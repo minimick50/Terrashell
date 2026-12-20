@@ -1,0 +1,367 @@
+class_name Ship extends Node3D
+var cls="scout"
+var side=0
+var hp=1.0
+var maxhp=1.0
+var sh=1.0
+var maxsh=1.0
+var vel=Vector3.ZERO
+var goal=null
+var tgt=null
+var order="idle"
+var cd=0.0
+var think=0.0
+var wary=0.0
+var ar=0
+var way=[]
+var fin=null
+var duty={}
+var rk_=null
+var blen=0.0
+var song=""
+var stage=0
+var kit=""
+var guns=[]
+var dressed=[]
+var bellr=1.0
+var sel=false
+var group=0
+var piloted=false
+var thrust=0.0
+var home=Vector3.ZERO
+var sep=Vector3.ZERO
+var guard=null
+var title=""
+var lod=-1
+var plumes=[]
+var mi:MeshInstance3D
+var bank=0.0
+var dmgk=1.0
+var spdk=1.0
+var hitT=0.0
+var route=[]
+var off=Vector3.ZERO
+var load=0.0
+var lk="ore"
+var dep=null
+var beam=null
+var say_=false
+var fire_=null
+var nav=[]
+var hush=false
+var tr=-1
+var sig=null
+var ret=null
+var docked=false
+var fl=0.0
+var parts=[]
+var fx={}
+var crew=0
+var cacc=0.0
+var officer=""
+var boss=null
+var role=""
+var vis=1.0
+var res=1.0
+var cloak=false
+var loot=null
+var local=false
+var wk=null
+var hold={}
+var hpart=[]
+var strip=null
+var dk=1.0
+var rngk=1.0
+var turnk=1.0
+var drone=null
+var bayt=0.0
+var road=null
+var shot=null
+var nm=""
+var xp=0.0
+var rk=0
+var kl=0
+static var mats={}
+static var pm:CylinderMesh
+static var pmat={}
+func D():
+	return Data.SHIP[cls]
+func length():
+	return blen if blen>0.0 else Data.WAY[stage] if cls=="scout" else Data.LEN[cls]
+func size():
+	return length()*Data.SS*vis
+func rng():
+	return D().rng*rngk
+const RED=["fighter","corvette","frigate","cruiser","flagship","dart","lancer","destroyer","monitor","carrier"]
+var body=""
+func pre():
+	return body if body!="" else "h_"+cls if hush else "s_way%d"%(stage+1) if cls=="scout" else ("n_" if side!=0 and side!=3 and cls in RED else "s_")+cls
+func setup(c,s,st=0):
+	cls=c
+	side=s
+	stage=st
+	var key="r" if s in [1,2] else "b" if s==0 else "c"
+	if not mats.has(key):
+		mats[key]=City.city_mat()
+		mats[key].set_shader_parameter("tscale",.3)
+		mats[key].set_shader_parameter("gain",1.05)
+	if pm==null:
+		pm=CylinderMesh.new()
+		pm.top_radius=1.0
+		pm.bottom_radius=.12
+		pm.height=1.0
+		pm.radial_segments=12
+		pm.rings=6
+		pm.cap_top=false
+		pm.cap_bottom=false
+	if not pmat.has(key):
+		pmat[key]=ShaderMaterial.new()
+		pmat[key].shader=load("res://shaders/plume.gdshader")
+		pmat[key].set_shader_parameter("col",Vector3(1.0,.22,.08) if key=="r" else Vector3(.22,.5,1.0))
+		pmat[key].render_priority=1
+	mi=MeshInstance3D.new()
+	mi.material_override=mats[key]
+	mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.scale=Vector3.ONE*Data.SS
+	add_child(mi)
+	set_lod(1)
+	for e in City.mesh(pre()+"_0").get_meta("info").paths:
+		if e.name=="dome":
+			glass(e)
+		if e.name!="engine":
+			continue
+		var q=e.pts[0]
+		var r=e.pts[1][0]
+		var n=MeshInstance3D.new()
+		n.mesh=plume_mesh()
+		n.material_override=pmat[key]
+		n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.scale=Vector3(r*.8,r*.8,r*9.0)
+		n.position=Vector3(q[0],q[1],q[2])
+		mi.add_child(n)
+		plumes.append(n)
+func remodel():
+	# same ship, new hull
+	mi.queue_free()
+	plumes=[]
+	nav=[]
+	dressed=[]
+	guns=[]
+	kit=""
+	lod=-1
+	setup(cls,side,stage)
+	mi.scale*=vis
+func glass(e):
+	var q=e.pts[0]
+	var R=e.pts[1][0]
+	for k in 2:
+		var n=MeshInstance3D.new()
+		n.mesh=City.sph[1]
+		n.material_override=City.gmat[k]
+		n.position=Vector3(q[0],q[1],q[2])
+		n.scale=Vector3.ONE*R*.1035
+		n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.add_child(n)
+static var qmat={}
+static func qm(q):
+	# fitted parts glow a little in the colour of their quality
+	if not qmat.has(q):
+		var m=City.city_mat()
+		m.set_shader_parameter("tscale",.5)
+		m.set_shader_parameter("gain",1.1)
+		var c=Color(Hangar.QCOL[q])
+		m.set_shader_parameter("emit_tint",Vector3(c.r,c.g,c.b)*1.25 if q!=1 else Vector3.ONE)
+		qmat[q]=m
+	return qmat[q]
+func add_part(nm,q,pos,rot,sc):
+	var n=MeshInstance3D.new()
+	n.mesh=City.mesh(nm+"_0")
+	n.set_meta("m",nm)
+	n.material_override=qm(q)
+	n.position=pos
+	n.rotation=rot
+	n.scale=Vector3.ONE*sc
+	n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_child(n)
+	dressed.append(n)
+	return n
+func dress(slots):
+	# put the parts she really carries on the outside, where you can see them
+	var sig=str(parts.map(func(p): return [p.s,p.k,p.t,p.q] if p!=null else 0))+str(stage)
+	if sig==kit:
+		return
+	kit=sig
+	for n in dressed:
+		if is_instance_valid(n):
+			n.queue_free()
+	dressed=[]
+	guns=[]
+	var info=City.mesh(pre()+"_0").get_meta("info").paths
+	var H={}
+	var E=[]
+	for e in info:
+		if e.name=="engine":
+			E.append(e)
+		else:
+			H[e.name]=e.pts
+	var L=length()
+	var u=L*.064*Data.DRESS.get(cls,1.0)*(.72 if L>20 else 1.0)
+	var gi=0
+	var xi=0
+	for i in slots.size():
+		var p=parts[i] if i<parts.size() else null
+		if slots[i]=="guns":
+			if p!=null and H.has("hg%d"%gi):
+				for q in H["hg%d"%gi]:
+					var under=q[1]<0
+					guns.append(add_part("x_"+p.k,p.q,Vector3(q[0],q[1],q[2]),Vector3(0,0,PI if under else 0.0),u*(.92+.10*p.t)))
+			gi+=1
+		elif slots[i]=="special":
+			if p!=null and H.has("hx%d"%xi):
+				for q in H["hx%d"%xi]:
+					add_part("x_"+p.k if p.q<4 else "x_relic",p.q,Vector3(q[0],q[1],q[2]),Vector3(0,0,PI if q[1]<0 else 0.0),u*(1.0+.07*p.t))
+			xi+=1
+		elif p==null:
+			continue
+		elif slots[i]=="shield" and H.has("hs"):
+			for q in H.hs:
+				add_part("x_"+p.k,p.q,Vector3(q[0],q[1],q[2]),Vector3(0,0,-PI/2 if q[0]>0 else PI/2),u*(.85+.08*p.t))
+		elif slots[i]=="plate" and H.has("hp"):
+			for q in H.hp:
+				for sd in [1,-1]:
+					add_part("x_"+p.k,p.q,Vector3(q[0]*sd,q[1],q[2]),Vector3(0,0.0 if sd>0 else PI,0),u*(1.25+.10*p.t))
+		elif slots[i]=="engine":
+			for e in E:
+				var q=e.pts[0]
+				var r=e.pts[1][0]
+				if r>L*.011:
+					add_part("x_"+p.k,p.q,Vector3(q[0],q[1],q[2]+r*.55),Vector3.ZERO,r*(.98+.03*p.t))
+func aim_guns(dt):
+	# turrets follow whatever she is shooting at
+	var to=null
+	if tgt!=null and is_instance_valid(tgt):
+		to=tgt.position
+	elif shot!=null and is_instance_valid(shot):
+		to=shot.position
+	var inv=mi.global_transform.affine_inverse() if to!=null else null
+	for n in guns:
+		if not is_instance_valid(n):
+			continue
+		var a=0.0
+		if to!=null:
+			var l=inv*(to+get_parent().position)-n.position
+			a=atan2(l.x,l.z)
+			if absf(n.rotation.z)>1.0:
+				a=-a
+		n.rotation.y=lerp_angle(n.rotation.y,a,min(1.0,dt*3.5))
+static var _pl:ArrayMesh
+static func plume_mesh():
+	if _pl:
+		return _pl
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var N=12
+	var K=6
+	for j in K:
+		for i in N:
+			var q=[]
+			for c in [[j,i],[j+1,i],[j+1,i+1],[j,i+1]]:
+				var t=float(c[0])/K
+				var a=TAU*c[1]/N
+				q.append([Vector3(cos(a)*(1.0-t*.85),sin(a)*(1.0-t*.85),-t),Vector3(cos(a),sin(a),0)])
+			for k in [0,1,2,0,2,3]:
+				st.set_normal(q[k][1])
+				st.add_vertex(q[k][0])
+	_pl=st.commit()
+	return _pl
+func set_lod(l):
+	if l==lod:
+		return
+	lod=l
+	mi.mesh=City.mesh(pre()+"_"+str(l))
+	for n in dressed:
+		if is_instance_valid(n):
+			n.visible=l<2
+			if l<2:
+				n.mesh=City.mesh(n.get_meta("m")+"_"+str(l))
+func full():
+	return 104.0 if cls=="barge" else 26.0
+func stats(hk=1.0,sk=1.0):
+	maxhp=D().hp*hk
+	maxsh=D().sh*sk
+func view(cam:Vector3):
+	var s=size()/max(1.0,cam.distance_to(global_position))
+	set_lod(0 if s>.05 else 1 if s>.014 else 2)
+	if s>.03 and guns.size()>0:
+		aim_guns(get_process_delta_time())
+		visible=s>.0012 and not cloak
+	mi.position.y=sin(Time.get_ticks_msec()*.0009+get_instance_id()%100)*.018*size()
+	if nav.is_empty() and s>.03 and size()>1.5:
+		for i in 2:
+			var n=MeshInstance3D.new()
+			n.mesh=City.nav_mesh(i)
+			n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.position=Vector3((1 if i else -1)*length()*.11,length()*.03,-length()*.22)
+			n.scale=Vector3.ONE*(.5+length()*.02)
+			mi.add_child(n)
+			nav.append(n)
+	for i in nav.size():
+		nav[i].visible=s>.02 and fmod(Time.get_ticks_msec()*.001+get_instance_id()%7*.2+i*.5,1.3)<.16
+	var hurt_=hp<maxhp*.45 and s>.02 and hp>0
+	if hurt_ and fire_==null:
+		fire_=City.burn(size())
+		add_child(fire_)
+	if fire_:
+		fire_.emitting=hurt_
+	for p in plumes:
+		p.set_instance_shader_parameter("thrust",thrust)
+		p.visible=s>.004
+func face(dir:Vector3,dt:float,rate:float):
+	if dir.length_squared()<.0001:
+		return
+	dir=dir.normalized()
+	var up=Vector3.UP if absf(dir.y)<.97 else Vector3.RIGHT
+	var q=Basis.looking_at(-dir,up).get_rotation_quaternion()
+	var cur=quaternion
+	var a=cur.angle_to(q)
+	if a>.0005:
+		quaternion=cur.slerp(q,min(1.0,rate*dt/a*(min(1.0,a*2.0)+.1)))
+	var yaw=signf((-basis.z).cross(-dir).y)*min(a,1.0)
+	bank=lerpf(bank,clampf(-yaw*.7,-.6,.6) if size()<8 else 0.0,min(1,dt*3))
+	mi.rotation.z=bank
+func steer(dt):
+	var d=D()
+	var sp=d.spd*spdk
+	var want=Vector3.ZERO
+	var aim=null
+	if tgt!=null and is_instance_valid(tgt) and d.dmg>0:
+		var tp=tgt.position
+		var to=tp-position
+		var dist=to.length()
+		var tr=tgt.radius() if tgt is City else tgt.size()*.4
+		if cls in ["fighter","dart"]:
+			if goal==null or position.distance_to(goal)<5.0:
+				var a=randf()*TAU
+				goal=tp+Vector3(cos(a),randf_range(-.4,.5),sin(a))*(tr+randf_range(9,20))
+			want=goal-position
+		else:
+			var ring=d.rng*rngk*.7+tr
+			if dist>ring:
+				want=to
+			else:
+				aim=to.cross(Vector3.UP).normalized()+to.normalized()*.35
+				want=aim*2.0
+	elif goal!=null:
+		want=goal-position
+		if want.length()<1.2+size()*.3:
+			want=Vector3.ZERO
+	var dl=want.length()
+	var v=want.normalized()*sp*clampf(dl/(size()*2.2+3.0),0.0,1.0) if dl>.01 else Vector3.ZERO
+	v+=sep*sp*.5
+	var fwd=basis.z
+	face(aim if aim!=null else (v if v.length()>.4 else Vector3(fwd.x,0,fwd.z)),dt,d.turn*turnk)
+	var al=clampf(fwd.dot(v.normalized())*.5+.5,.0,1.0) if v.length()>.1 else 1.0
+	vel=vel.lerp(v*(.25+.75*al*al),min(1.0,dt*(1.6 if size()<6 else .7)))
+	position+=vel*dt
+	thrust=lerpf(thrust,clampf(vel.length()/sp*1.1,.08,1.0),min(1,dt*3))
+

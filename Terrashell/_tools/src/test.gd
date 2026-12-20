@@ -1,0 +1,488 @@
+extends Node
+var g; var n=0
+func shot(nm,fr=3):
+	if DisplayServer.get_name()=="headless": return
+	for i in fr: await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/tmp/t_"+nm+".png"); print("shot ",nm," cities ",g.cities.size()," ships ",g.ships.size()," draws ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," tris ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+func run(sec,step=.1): for i in int(sec/step): g._process(step)
+func study(B):
+	for t in Grow.TREE:
+		if not t[0].begins_with(B) or g.gr.pick.has(t[0]): continue
+		if g.gr.locked(t)=="" and g.res.rp>=g.gr.tcost(t): g.gr.learn(t[0],randi()%2)
+		return
+func frontier():
+	g.late_game()
+	var to=int(OS.get_environment("LATE"))
+	for i in 12:
+		if g.cur==to: break
+		var q=g.portals.filter(func(x): return Data.AREAS[x.to].t>g.tier_())
+		if q.is_empty(): break
+		q.sort_custom(func(x,y): return absi(x.to-to)<absi(y.to-to))
+		g.gt.st[g.gt.key(g.cur,q[0].to)]={dead=true,by=0}
+		g.go(q[0].to,g.fleet_for("all"))
+		run(6)
+	print("frontier ",g.cur," ",g.A_().name)
+func count_(l,_R): return l.size()
+func choose_all():
+	if g.rp_target=="": for B in ["ind","civic","fleet","science","trade"]: study(B)
+	for k in g.crew: while g.gr.open_picks(k)>0: g.gr.take(k,randi()%2)
+	for c in g.mine(): while g.gr.dist_open(c): g.gr.grow(c,randi()%2)
+		;while g.gr.gov_open(c)>0: g.gr.gov_take(c,randi()%2)
+func kit(n,rank):
+	# roughly what a player has learned by the time they meet a tier n enemy
+	for t in Grow.TREE: if t[1]<=n and t[0].begins_with("fleet"): g.gr.pick[t[0]]=randi()%2
+	g.crew.voss=rank; g.crew.mara=rank; g.gr.perk={voss=range(rank-1).map(func(_x): return 0),mara=range(rank-1).map(func(_x): return 1)}; g.gr.recount()
+func settle(): for i in 60: g.camera(.1)
+func _ready():
+	g=get_parent(); await get_tree().process_frame; var want=OS.get_environment("TS_TEST").split(",")
+	if "menu" in want: settle(); await shot("menu")
+	if "early" in want:
+		g.hud.menu(false); g.new_game(); g.hud.refresh(); run(3); await shot("start")
+		g.res.metal=900; g.res.cr=2500; g.res.crystal=200; g.res.circuits=200; g.res.hull=200; g.res.energy=400; g.res.ammo=200
+		g.build("foundry"); g.build("garden"); g.build("ice"); run(6); g.focus(g.cities[0],105); g.cp_g=.5; g.hud.show_panel("build"); settle(); await shot("early")
+		g.hud.show_panel(""); g.enter_pilot(); g.hud.test_mouse=Vector2.ZERO; g.pilot.position=Vector3(34,4,44); g.pilot.rotation=Vector3(0,PI+.75,0); g.pcam=g.pilot.global_basis.orthonormalized(); g.throttle=.8; run(1.2); await shot("pilot"); g.leave_pilot()
+		g.focus(g.cities[0],13); g.ct_g=Vector3(2.6,-1.6,0.8); g.cp_g=.5; settle(); run(.5); await shot("close")
+		g.ct_g=Vector3(-1.,-2.6,5.5); g.cd_g=9; g.cp_g=.32; settle(); await shot("close2")
+		g.save(); var a=g.cities.size(); g.load_game(); print("save ok ",a==g.cities.size())
+	if "eco" in want:
+		g.hud.menu(false); g.new_game(); print("start ",g.res); for k in ["mining","foundry","energy","ice","farm","shipyard","research","military","garden"]:
+			var t0=g.T; while g.build(k)==null and g.T-t0<900: run(5)
+			print(k," at ",int(g.T)," ",g.mine().size()," cr ",int(g.res.cr)," metal ",int(g.res.metal)," food ",int(g.res.food)," en ",int(g.res.energy))
+		for b in 8: g.order_ship("corvette"); run(60); print(int(g.T)," ships ",g.ships.filter(func(s): return s.side==0).size()," nem ",g.nem_cities().size()," nships ",g.ships.filter(func(s): return s.side==1).size()," ",g.rate)
+		for s in g.signals: if not s.done and s.type!="raiders": g.res.cr+=100; g.res.metal+=100; g.claim(s,"recover")
+		run(5); print("after claims ",g.mine().size()," kills ",g.stats_)
+	if "late" in want:
+		g.hud.menu(false); g.late_game(); run(3); settle(); g.hud.show_panel(""); g.hud.toasts=[]; await shot("late")
+		g.ct_g=Vector3(60,2,30); g.cd_g=58; g.cy_g=.75; g.cp_g=.28; settle(); await shot("fleet")
+		g.cd_g=620; g.cp_g=.9; g.ct_g=Vector3(250,0,-250); settle(); await shot("map")
+		var f=g.ships.filter(func(s): return s.side==0 and s.cls!="freighter"); var e=g.ships.filter(func(s): return s.side==1); for i in e.size(): e[i].position=Vector3(60,10,-60)+Vector3(i%7*6,i/7*4,-i/7*8); e[i].order="raid"; e[i].guard=g.cities[0]
+		for s in f: s.position+=Vector3(0,4,-60)
+		run(7); g.ct_g=Vector3(62,6,-28); g.cd_g=75; g.cy_g=1.15; g.cp_g=.3; settle(); run(.4); await shot("battle",2); var t=Time.get_ticks_usec(); run(20); print("sim ms/frame ",(Time.get_ticks_usec()-t)/200000.0); print("alive p ",g.ships.filter(func(s): return s.side==0).size()," n ",g.ships.filter(func(s): return s.side==1).size()," ",g.stats_)
+	if "econ" in want:
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; for i in 5: g.areas[i].won=true
+		g.ships.filter(func(s): return s.cls=="miner")[0].hp+=0; for i in 60: g.eco.tick(6.0)
+		for i in 3: g.eco.offer()
+		g.eco.news.append({k="circuits",m=1.9,s="A circuit works has burned down. Circuits are dear everywhere.",t=200.0}); g.eco.cycle("ore"); g.eco.cycle("water"); g.eco.cycle("metal"); g.eco.cycle("metal"); g.eco.works={halo={st=4,left=0.0},muster={st=3,left=0.0},spire={st=1,left=40.0}}; g.eco.show_works(); run(2)
+		for q in ["market","policy","works"]: g.hud.show_panel(q); run(.5); g.hud.toasts=[]; await shot("p_"+q)
+		g.hud.show_panel("market"); await get_tree().process_frame; await get_tree().process_frame; g.hud.side.get_child(0).get_node("S").scroll_vertical=9999; run(.1); await shot("p_market2"); g.hud.show_panel(""); g.ct_g=Vector3(30,10,-60); g.cd_g=330; g.cp_g=.3; g.cy_g=.3; settle(); run(1); g.hud.toasts=[]; await shot("works"); g.save(); g.load_game(); print("after load works ",g.eco.works," deals ",g.eco.deals.size()," auto ",g.eco.auto)
+	if "evs" in want:
+		g.hud.menu(false); g.late_game(); g.gt.st["0-1"]={dead=true,by=0}; var bad=0
+		for e in People.EVENTS:
+			for i in e.o.size():
+				for k in 6: g.res.merge({cr=1e6,food=1e6,water=1e6,energy=1e6,ore=1e6,metal=1e6},true); g.ev={e=g.scaled(e),c=g.mine()[0],done=""}; g.crew={iona=1,mara=1,rusk=1,voss=1,nyra=1,orin=1}; g.choose(i); if g.ev.done=="" or "{" in g.ev.done: bad+=1
+		print("events ",People.EVENTS.size()," bad ",bad); g.ev={e=g.scaled(People.EVENTS.filter(func(e): return e.id=="a9")[0]),c=g.mine()[0],done=""}; g.hud.show_event(); run(.2); g.hud.toasts=[]; await shot("ev")
+	if "jobs" in want:
+		g.hud.menu(false); g.new_game({name="Elias Vale",look="elias",mods={}}); g.ev_t=9e9; run(3); g.hud.refresh(); print("tabs ",g.hud.tabs.values().filter(func(b): return b.visible).size()); g.hud.toasts=[]; await shot("job0"); for k in g.res: g.res[k]=3000.0
+		for k in ["mining","foundry"]: g.build(k)
+		run(3); print("step ",g.jb.step()," ",g.jb.job()[0]); g.enter_pilot(g.ships.filter(func(s): return s.title=="Wayfarer")[0]); run(27); g.leave_pilot(); run(1); print("step ",g.jb.step()," ",g.jb.job()[0])
+		for s in g.signals.duplicate(): if s.type in ["cache","anomaly"] and g.jb.step()<4: g.claim(s); run(1)
+		for k in ["farm","ice","energy","shipyard"]: g.build(k)
+		run(3); print("step ",g.jb.step()," ",g.jb.job()[0]); for i in 4: g.add_ship("corvette",0,Vector3(20+i*5,0,20))
+		run(2); g.jb.base["0"].kills=-10; run(2); print("chain done ",g.jb.done(0)," perk ",g.jb.perk("cr"))
+		g.T=500; seed(4); for i in 30: g.sig_t=0; run(1); if g.signals.any(func(s): return s.type=="distress" and not s.done): break
+		var D=g.signals.filter(func(s): return s.type=="distress" and not s.done); print("distress ",D.size()); g.sel=[g.ships.filter(func(s): return s.cls=="corvette" and s.side==0)[0]]; g.sel[0].position=D[0].pos+Vector3(3,0,0); run(2); print("saved ",g.stats_.get("saved",0)); g.rad.call_("attack",g.sel[0]); g.save(); g.load_game(); print("after load done ",g.jb.done(0)); g.arrive(1,g.fleet_for("all"),false); run(1); g.hud.show_panel("jobs"); g.rad.cd={}; g.rad.call_("attack",g.ships[0]); run(.3); g.hud.refresh(); g.hud.toasts=[]; await shot("job1")
+		for a in 14: for q in Jobs.CHAIN[a].j: g.cur=a; g.jb.at[str(a)]=Jobs.CHAIN[a].j.find(q); g.jb.progress()
+		print("all 47 goals read ok")
+	if "faces" in want:
+		g.hud.menu(false); g.late_game(); g.crew={iona=1,rusk=1,mara=1,voss=1,nyra=1,orin=1}; run(1); g.hud.show_panel("crew"); await get_tree().create_timer(.5).timeout; await shot("faces"); g.hud.side.get_child(0).get_node("S").scroll_vertical=700; await get_tree().create_timer(.2).timeout; await shot("faces2")
+
+	if "end" in want:
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; for i in 13: g.areas[i].won=true
+		g.arrive(13,g.fleet_for("all"),false); run(1); g.hud.toasts=[]; print("throne here ",g.gt.sleepers.map(func(b): return b.kind)," red ",g.nem_cities().size()); var TB=g.gt.sleepers.filter(func(b): return b.kind=="throne")[0]; for q in TB.parts.duplicate(): if g.valid(q) and q.role=="lamp": g.hurt(q,1e9,g.ships[0])
+			;
+		g.gt.shut(TB); g.hurt(TB.s,1e9,g.ships[0]); run(.2); g.hud.toasts=[]; await shot("throne"); var m0=g.eco.cap(); g.choose(1); print("ending ",g.eco.ending," cap +",g.eco.cap()-m0); g.close_event(); await get_tree().create_timer(.3).timeout; await shot("epilogue"); g.load_game(); print("kept after load ",g.eco.ending," ",g.rv.over); g.new_game({}); g.rv.met=true; g.rv.rel=80; for i in 5: g.areas[i].won=true
+		g.rv.act("peace"); await get_tree().create_timer(.3).timeout; await shot("peace"); print("peace ",g.eco.ending," ",g.rv.over)
+	if "feel" in want:
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; g.hud.show_panel(""); run(1); var V=Vector3(0,120,0)
+		var a=g.add_ship("flagship",1,V); var b=g.add_ship("cruiser",0,V+Vector3(60,-6,12)); g.focus(a,95); g.follow=null; g.cp_g=.25; settle(); run(.3); g.hurt(a,1e9,b); run(1.6); g.hud.toasts=[]; await shot("die1"); run(2.2); await shot("die2"); for i in 12: run(.5)
+		print("hulks ",g.hulks.size()," rings ",g.rings.size())
+		g.sel=[b]; b.sel=true; var c=g.mine()[3]; g.ct_g=c.position; g.cd_g=160; settle(); run(.3); g.hov=g.what(g.cam.unproject_position(c.position)); print("hover ",g.hov); print("hover deposit ",g.deps.map(func(d): return g.what(g.cam.unproject_position(d.pos))).filter(func(x): return x!=null).size()," of ",g.deps.size())
+		var ct0=g.ct_g; g.zoom_at(Vector2(300,300)); print("zoom moved ",ct0.distance_to(g.ct_g)); g.alert_p=null; g.hurt(g.mine()[5],1,null); print("alert ",g.alert_p==g.mine()[5].position); g.to_alert(); print("jumped ",g.ct_g==g.mine()[5].position)
+		g.hud.menu(true); await get_tree().create_timer(.3).timeout; await shot("menu2"); g.hud.settings(); await get_tree().create_timer(.3).timeout; await shot("settings")
+		g.op.put("ui",1.2); g.op.put("music",.4); g.hud.menu(false); await get_tree().create_timer(.3).timeout; g.hud.show_panel("market"); run(.5); await get_tree().create_timer(.4).timeout; await shot("big_text"); var P=g.mine()[2]; var sp=g.cam.unproject_position(P.position); print("pick at big text ",g.pick(sp)!=null); g.op.put("ui",1.4); await get_tree().create_timer(.4).timeout; g.hud.show_panel("fleet"); await get_tree().create_timer(.4).timeout; await shot("huge"); g.op.put("ui",1.0); g.op.put("music",.8)
+		get_window().size=Vector2i(1280,720); await get_tree().create_timer(.4).timeout; g.hud.show_panel("works"); await get_tree().create_timer(.4).timeout; await shot("small"); g.hud.menu(true); await get_tree().create_timer(.3).timeout; await shot("small_menu"); g.hud.menu(false); get_window().size=Vector2i(1600,900); await get_tree().create_timer(.3).timeout
+		g.save(); var n0=g.mine().size(); g.shelve(); g.new_game({}); g.save(); print("new ",g.mine().size()); g.load_game(g.PREV); print("previous back ",g.mine().size()==n0); for k in ["Music","Sfx"]: print(k," bus ",AudioServer.get_bus_index(k))
+	if "life" in want:
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); g.hud.show_panel(""); g.hud.toasts=[]
+		var M=g.ships.filter(func(s): return s.cls=="miner"); var r0=g.res.duplicate(); for i in 40: run(1); if M.any(func(s): return g.valid(s) and s.beam!=null): break
+		var m=M.filter(func(s): return g.valid(s) and s.beam!=null); print("mining ",m.size()," of ",M.size()," deps ",g.deps.size()); g.follow=m[0]; g.ct_g=m[0].position; g.cd_g=24; g.cy_g=.9; g.cp_g=.3; settle(); run(.3); g.hud.toasts=[]; await shot("mine")
+		var d0=0.0; for d in g.deps: d0+=d.left
+		run(60); var d1=0.0; for d in g.deps: d1+=d.left
+		print("mined in 60s ",d0-d1," loads ",M.map(func(s): return int(s.load))); g.follow=null
+		for k in ["shipyard","energy","mining","farm","garden","foundry"]: var c=g.mine().filter(func(c): return c.kind==k)[0]; g.focus(c,c.radius()*3.1); g.cp_g=.42; g.cy_g=.2; settle(); run(1.5); g.hud.toasts=[]; await shot("c_"+k); print(k," props ",c.props.size()," fx ",c.smoke.size())
+		g.focus(g.mine()[0],30); g.cy_g=0; settle(); run(4); g.hud.toasts=[]; await shot("c_home"); g.focus(g.mine()[0],300); g.cp_g=.36; settle(); run(.2); await shot("map3d")
+	if "area" in want:
+		g.hud.menu(false); g.late_game(); run(2); g.hud.toasts=[]; g.ev_t=9e9; g.hud.sel_area=1; g.hud.show_panel("paths"); await shot("paths"); g.hud.show_panel("")
+		var q0=g.portals[0]; g.focus(g.mine()[0]); g.ct_g=q0.pos*.93; g.cd_g=46; g.cy_g=atan2(-q0.pos.x,-q0.pos.z)+.5; g.cp_g=.22; settle(); run(3); g.hud.toasts=[]; await shot("portal")
+		var b0=g.mine().size(); var s0=g.ships.filter(func(s): return s.side==0).size(); print("start bubbles ",b0," fleet ",s0," total ",g.total_bubbles())
+		for i in range(1,14):
+			g.areas[g.cur].won=true; var to=i; g.areas[to].seen=g.areas[to].seen or not to in g.A_().to; if not g.can_go(to): print("CANNOT ",to," ",g.why_sealed(to)); continue
+			g.go(to,g.fleet_for("all")); run(1.4); if i==1: await shot("tunnel",2)
+			run(1.6); g.hud.toasts=[]; g.hud.bigt.l=0; g.ev=null; g.focus(g.mine()[0]); g.cd_g=150; g.cp_g=.30; g.cy_g=.6+i; settle(); run(.2)
+			print(g.A_().name," cur ",g.cur," mine ",g.mine().size()," fleet ",g.ships.filter(func(s): return s.side==0).size()," foes ",g.ships.filter(func(s): return s.side==1).size()," holds ",g.nem_cities().size()," portals ",g.portals.map(func(p): return p.to)," total ",g.total_bubbles()); await shot("a%d"%i,2)
+			if i in [8,12]: g.cp_g=.62; for z in [[8.6e6,"g"],[8.8e8,"u"],[1.05e10,"m"]]: g.cd=z[1-1]; g.cd_g=z[0]; g.cpitch=.62; g._process(.01); await shot("a%d%s"%[i,z[1]],2)
+		g.save(); g.load_game(); print("reload cur ",g.cur," total ",g.total_bubbles()," mine ",g.mine().size()); g.go(0,g.fleet_for("all")); run(3); print("home again: mine ",g.mine().size()," expected ",b0," fleet ",g.ships.filter(func(s): return s.side==0).size()," of ",s0," cr rate ",g.rate.cr)
+	if "pace" in want:
+		g.hud.menu(false); g.new_game({name="Elias Vale",look="elias",mods={build=.85,out=1.0},contact="mara"}); g.set_process(false); g.hud.set_process(false); g.pace=float(OS.get_environment("PACE")) if OS.has_environment("PACE") else 1.0
+		var full=OS.has_environment("FULL")
+		if not full: for s in g.ships.duplicate(): if s.side!=0: g.ships.erase(s); s.queue_free()
+		var mk={}; var last=0.0; var nsig=120.0; var ord=["mining","foundry","energy","ice","farm","research","shipyard","garden","military"]; var act=0; var act5=0; var gap=0.0; var biggap=[0.0,0.0]; var evs=0
+		while g.T<(3600.0 if full else 36000.0) and not mk.has("all multiverse"):
+			gap+=1.0
+			if full: for i in 8: g._process(.125)
+			else: g.T+=1.0; g.economy(1.0); g.outer(1.0); g.event_tick(1.0); g.explore()
+			if g.ev and g.ev.done=="":
+				for i in g.ev.e.o.size(): var o=g.ev.e.o[i]; if g.ev.done=="" and not (o.has("crew") and not g.crew.has(o.crew)) and not (o.has("c") and not g.can(o.c)): g.choose(i)
+				evs+=1; g.close_event()
+			if g.T>nsig: nsig=g.T+150.0; for s in g.signals: if s.seen and not s.done and s.type!="raiders": g.claim(s); break
+			act5+=1; if act5%5!=0: continue
+			var did=false; var m=g.mine()
+			if g.rp_target=="": for k in ["array1","logistics","array2","automation","array3","array4","plating","weapons","capital","engines","shields","sensors","flagship"]: if g.rp_target=="" and not g.tech.has(k) and g.why_locked(k)=="": g.rp_target=k
+			for tr in [5,4,3,2]: for s in g.sites: if not did and s.tier==tr and tr<=g.unlocked and s.o==-1 and s.left<=0 and s.guard==0 and g.trips()<g.trip_max() and g.can(g.site_cost(s)): g.expedition(s); did=true
+			var saving=g.unlocked>=2 and g.sites.any(func(s): return s.tier==g.unlocked and s.o==-1 and s.guard==0) and g.trips()<g.trip_max() and int(g.T)%40!=0
+			if not did and not saving:
+				var homes=m.filter(func(c): return c.kind=="home")
+				for h in homes:
+					var have=g.specialists(h).map(func(c): return c.kind)
+					for k in ord: if not did and not k in have and g.can(g.build_cost(k)): g.build(k,h); did=true
+						elif not k in have: break
+				if not did and homes.size()<15 and homes.all(func(h): return g.slots(h)>=9) and g.can(g.build_cost("home")): g.build("home",homes[-1]); did=true
+				var low=m.filter(func(c): return c.level<6); low.sort_custom(func(a,b): return a.level<b.level)
+				if not did and low.size() and m.size()>=7 and g.can(g.up_cost(low[0])): g.upgrade(low[0]); did=true
+			if did: act+=1; if gap>biggap[0]: biggap=[gap,g.T]
+				;gap=0.0
+			for q in [["3 bubbles",m.size()>=3],["7 bubbles",m.size()>=7],["star system",g.unlocked>=2],["10 bubbles",m.size()>=10],["galaxy",g.unlocked>=3],["20 bubbles",m.size()>=20],["universe",g.unlocked>=4],["40 bubbles",m.size()>=40],["multiverse",g.unlocked>=5],["all multiverse",g.owned(5)>=10]]:
+				if q[1] and not mk.has(q[0]): mk[q[0]]=g.T; print("%-15s %5.1f min   bubbles %d  cr %d +%.1f  metal %d +%.1f  rp +%.2f  sites %d/%d/%d/%d  longest wait %ds at %d min"%[q[0],g.T/60,m.size(),g.res.cr,g.rate.cr,g.res.metal,g.rate.metal,g.rate.rp,g.owned(2),g.owned(3),g.owned(4),g.owned(5),biggap[0],biggap[1]/60]); biggap=[0.0,0.0]
+		for j in g.journal.slice(0,6): print("  J ",j.s)
+		if full: print("dark ",g.mine().filter(func(c): return c.dead).size()," of ",g.mine().size()," stats ",g.stats_," nem bubbles ",g.nem_cities().size()," ships ",g.ships.filter(func(s): return s.side==1).size()); for j in g.journal: if "Dominion" in j.s or "dark" in j.s or "sacked" in j.s: print("  R %d:%02d %s"%[int(j.t)/60,int(j.t)%60,j.s])
+		print("events ",evs," actions ",act," at ",int(g.T/60)," res ",g.res)
+	if "old" in want:
+		g.hud.menu(false); g.load_game(); g.hud.refresh(); run(3); await shot("old"); print("old save: bubbles ",g.mine().size()," areas ",g.eco.won_n()," cur ",g.cur," fleet ",g.ships.filter(func(s): return s.side==0).map(func(s): return s.cls.left(3)+str(s.parts.size()))," berths ",g.cap_used(),"/",g.cap_max()," red ",g.nem_cities().size()," gates open ",g.gt.st.size()," here ",g.gt.sleepers.map(func(b): return b.kind)," rival ",int(g.rv.P)," res ",g.RESLINE()); run(90); g.save(); g.load_game(); run(2); print("old save again ",g.mine().size()," ",g.ships.size())
+		for i in 14: if g.areas[i].won and i!=g.cur: g.arrive(i,g.fleet_for("all"),false); run(3); print("old save visit ",g.A_().name," bubbles ",g.mine().size()," ships ",g.ships.size()," red ",g.nem_cities().size()," gates ",g.gt.sleepers.size()); break
+	if "founder" in want:
+		for i_ in 4: g.hud.pickf={look=i_,background=0,personality=0,asset=0,contact=0,speciality=0,complication=0,family=0}; g.hud.founder_screen(); await shot("f%d"%i_)
+		 g.hud.begin(); run(2); print("founder ",g.founder)
+		g.crew.rusk=1; g.ev={e=People.EVENTS.filter(func(e): return e.id=="merchant")[0],c=g.mine()[0],done=""}; g.hud.show_event(); await shot("rusk"); g.choose(2); await shot("rusk2"); g.close_event(); g.hud.show_panel("crew"); await shot("people"); g.hud.show_panel("build")
+		g.ev_t=0; g.event_tick(1); g.bd.open(g.bd.items[-1].id); await shot("event"); for i in g.ev.e.o.size(): if not g.ev.e.o[i].has("crew") and g.ev.done=="": g.choose(i)
+		await shot("event2"); g.close_event(); var n=0
+		for k in Data.CREW: g.crew[k]=1
+		for e in People.EVENTS:
+			for i in e.o.size():
+				for k in Data.RES: g.res[k]=900.0
+				g.ev={e=e,c=g.mine()[0],done=""}; g.choose(i); n+=1
+				if g.ev.done=="": print("EMPTY ",e.id)
+		print("event choices run ",n); g.close_event(); g.hud.show_panel("crew"); g.focus(g.mine()[0],20); g.ct_g=Vector3(0,-2.4,4); settle(); run(6); await shot("talk"); g.save(); g.load_game(); print("gov ",g.mine()[0].gov," ",g.founder.name)
+	if "zoom" in want:
+		g.hud.menu(false); g.late_game(); run(2); g.hud.toasts=[]; g.ev_t=9e9; g.hud.refresh()
+		for q in [["z1",700],["z2",5000],["z3",22000],["z4",9e4],["z5",5e5],["z6",2.4e6],["z7",8.6e6],["z8",6e7],["z9",2.4e8],["z10",8.8e8],["z11",2.2e9],["z12",1.05e10],["z13",4e10],["z14",1.0e11],["z15",2e11],["z16",4.2e11]]: g.cd=q[1]; g.cd_g=q[1]; g.cp_g=.62; g.cpitch=.62; g._process(.01); await shot(q[0],2)
+		g.jump(3); settle(); run(.1); var s=g.sites.filter(func(x): return x.tier==3 and x.o==-1 and not x.has("area") and g.rl.why(x)=="")[0]; var w=g.cam.unproject_position(g.cosmos.world(2,s.p)); g.pick_site(w); print("picked ",g.sel_site.name if g.sel_site else null); g.expedition(g.sel_site); run(90); print("claimed ",s.o)
+		g.cd_g=5e11; g.cd=4.2e11; run(1); print("loop cd ",g.cd)
+
+	if "look" in want:
+		g.hud.pickf={look=1,background=1,personality=2,asset=0,contact=3,speciality=1,complication=1,family=2}; g.hud.pickd=2; g.hud.founder_screen(); await shot("L1"); g.hud.begin(); run(2); await get_tree().create_timer(.4).timeout; await shot("L2")
+		g.bd.add("event",Rival.LETTER,g.mine()[0],900.0); g.bd.open(g.bd.items[-1].id); await get_tree().create_timer(.3).timeout; await shot("L3"); g.choose(0); g.close_event(); var d=g.signals.filter(func(s): return s.type=="derelict")[0]; d.seen=true; g.bd.report(d,g.ships[0]); g.bd.open(g.bd.items[-1].id); await get_tree().create_timer(.3).timeout; await shot("L4"); g.choose(1); print("tow ",g.ships.filter(func(s): return s.side==0).map(func(s): return [s.title,s.order,int(s.hp)])); g.close_event()
+		g.hud.show_panel("research"); await get_tree().create_timer(.3).timeout; await shot("L5"); g.hud.show_panel("crew"); await get_tree().create_timer(.3).timeout; await shot("L6"); for k in ["iona","mara","rusk"]: g.crew[k]=3; g.gr.xp[k]=200.0; g.gr.perk[k]=[]
+		g.hud.refresh(); await get_tree().create_timer(.3).timeout; await shot("L7"); g.hud.show_panel(""); var b=g.gt.sleepers[0]; g.follow=null; g.ct_g=b.c; g.cd_g=130; g.cp_g=.3; settle(); run(1); await shot("L8")
+	if "soak" in want:
+		seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 1); g.hud.menu(false); g.diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1; g.new_game({name="Elias Vale",look="elias",mods={},contact="iona"}); frontier() if OS.has_environment("LATE") else null; g.pace=.55; var ord=["mining","foundry","energy","ice","farm","shipyard","research","garden","military"]; var H=g.hg; g.set_meta("dbg",{}); var mins=float(OS.get_environment("MIN")) if OS.has_environment("MIN") else 60.0; var nl=g.T; mins+=g.T/60.0
+		while g.T<mins*60.0 and not g.won:
+			if not OS.has_environment("NOFRAMES"): await get_tree().process_frame
+			if int(g.T)%600<4: print("objects ",Performance.get_monitor(Performance.OBJECT_COUNT)," nodes ",Performance.get_monitor(Performance.OBJECT_NODE_COUNT)," orphans ",Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)," mem ",int(Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.0))
+			run(4); g.res.merge({cr=g.res.cr+14,metal=g.res.metal+9,circuits=g.res.circuits+2,hull=g.res.hull+5,crystal=g.res.crystal+3,energy=g.res.energy+4,rp=g.res.rp+3,ammo=g.res.ammo+3},true); choose_all(); var m=g.mine(); var hh=m[0]
+			if g.ev==null and g.bd.items.size()>0: g.bd.open(g.bd.items[0].id)
+			if g.ev and g.ev.done=="": for i in g.ev.e.o.size(): var o=g.ev.e.o[i]; if g.ev.done=="" and not (o.has("crew") and not g.crew.has(o.crew)) and not (o.has("c") and not g.can(o.c)): g.choose(i)
+			if g.ev: g.close_event()
+			if g.rp_target=="": for k in ["mark2","array1","mark3","capital","array2","mark4"]: if g.rp_target=="" and not g.tech.has(k) and g.why_locked(k)=="": g.rp_target=k
+			var have=g.specialists(hh).map(func(c): return c.kind); var miss=ord.filter(func(k): return not k in have); if miss.size()>0 and g.can(g.build_cost(miss[0])): g.build(miss[0],hh)
+			for c in m: if c.dead and c.fix<=0: g.relight(c)
+				elif c.hp<c.maxhp*.9: g.patch(c)
+				elif c.level<4 and have.size()>=8 and g.can(g.up_cost(c)): g.upgrade(c)
+			for l in g.rd2.broken(): g.rd2.fix(l)
+			for k in ["miner","salvager"]: if have.has("shipyard") and g.ships.filter(func(x): return x.cls==k and x.side==0).size()<1 and m.all(func(c): return c.queue.is_empty()): g.order_ship(k)
+			for k in ["cruiser","frigate","corvette"]: if have.has("shipyard") and g.cap_used()+Data.SHIP[k].cap<=g.cap_max() and g.can(Data.SHIP[k].cost) and (not Data.SHIP[k].has("tech") or g.tech.has(Data.SHIP[k].tech)): g.order_ship(k)
+			for q in H.lost.duplicate(): if q.has("need"): H.rebuild(q)
+			if H.stash.size()>25: H.clear_spares()
+			var W=g.all_ships().filter(func(x): return x.side==0 and Hangar.SLOTS.has(x.cls) and x.drone==null)
+			for s in W: if s.hp<s.maxhp*.6 and s.order!="repair" and g.gt.f==null: g.send_repair(s)
+				;if g.docked_near(s): for i in s.parts.size(): var b=H.best_for(s,i); if b.size()>0 and (s.parts[i]==null or H.score(b[0])>H.score(s.parts[i])+.02): H.fit(s,i,b[0])
+				;if g.docked_near(s) and Hangar.NEXT.has(s.cls) and H.grow_why(s,Hangar.NEXT[s.cls][0])=="" and g.can(H.grow_cost(s,Hangar.NEXT[s.cls][0])) and s.order=="idle": H.grow(s,Hangar.NEXT[s.cls][0]); break
+			if H.queue.is_empty() and have.has("shipyard"): var sl=Hangar.SNAME.keys().pick_random(); H.craft(sl,Hangar.KIND[sl].keys().pick_random(),H.top_tier())
+			var fl=g.fleet_for("all").filter(func(s): return s.order=="idle" and s.hp>s.maxhp*.6); var sg=g.signals.filter(func(q): return q.seen and not q.done and not q.get("held",false)); if fl.size()>0 and sg.size()>0 and randf()<.4: var q=sg.pick_random(); if q.type=="raiders": if fl.size()>1: g.survey(fl,q)
+				else: g.survey([fl.pick_random()],q)
+			if fl.size()>0 and g.sv.wrecks.size()>0 and randf()<.3: g.hud.strip_near(g.sv.wrecks.pick_random())
+			var FA=g.all_ships().filter(func(x): return x.side==0 and Hangar.SLOTS.has(x.cls) and x.drone==null); var st=g.hud.strength(FA); var goals=[]
+			for a in g.wd.W.keys():
+				for q in (g.portals if a==g.cur else g.wd.W[a].portals):
+					if not g.wd.has(q.to) and Data.AREAS[q.to].t>=Data.AREAS[a].t: goals.append([g.gt.rec(a,q.to),a,q.to])
+					elif g.wd.has(q.to) and g.wd.found_why(q.to)=="" and g.can(g.wd.found_cost(q.to)): g.wd.found(q.to); print("%d colony to %d"%[g.T/60,q.to])
+			goals.sort_custom(func(x,y): return x[0]<y[0])
+			if g.gt.f==null:
+				if goals.size()>0 and st>goals[0][0]*1.15 and FA.filter(func(x): return x.hp>x.maxhp*.6).size()>=FA.size()*.7:
+					var G=goals[0]
+					if FA.filter(func(x): return x.ar==G[1]).size()>=FA.size()*.8:
+						g.wd.look(G[1]); print("%d challenge %s from %d to %d str %d rec %d"%[g.T/60,g.gt.holder(G[1],G[2]),G[1],G[2],st,G[0]]); g.gt.challenge(G[2])
+					elif g.T>g.get_meta("sent",0.0): g.set_meta("sent",g.T+90.0); g.wd.send(FA.filter(func(x): return x.ar!=G[1] and x.order!="repair"),G[1],null)
+				if g.gt.f==null and int(g.T/30)%3==0: var hb=g.wd.W.keys().filter(func(a): return g.wd.hub(a)!=null); g.wd.look(hb.pick_random())
+				elif g.gt.f==null: g.wd.look(0)
+			if g.gt.f!=null: for s in W: if s.order in ["idle","attack"] and (s.tgt==null or not is_instance_valid(s.tgt)): var T=g.gt.f.parts.filter(func(x): return g.valid(x) and x.res>0 and not x.cloak); if T.size()>0: T.sort_custom(func(a,b): return a.position.distance_to(s.position)<b.position.distance_to(s.position)); s.tgt=T[0]; s.order="attack"; s.goal=null
+					elif g.gt.f.kind=="unheard": s.order="move"; s.goal=g.gt.f.c+Vector3(randf_range(-70,70),0,randf_range(-70,70))
+			if g.unlocked>=2 and int(g.T/4)%4==0:
+				var R=g.rl
+				for q in g.sites:
+					if q.has("area") or q.tier>g.unlocked: continue
+					if q.o!=0 and R.why(q)=="" and g.can(R.cost(q)): R.claim(q,randi()%3 if q.tier==2 else 0); print("%d claim T%d %s"%[g.T/60,q.tier,q.name]); break
+					elif q.o==0 and q.tier<4 and R.st(q).lv<(5 if q.tier==2 else 3) and g.can(R.cost(q,true)) and randf()<.3: R.raise(q); break
+				if R.sun<5 and R.sun_t<=0 and g.can(R.sun_cost()) and randf()<.2: R.build_sun()
+				if R.belt<5 and g.can(R.belt_cost()) and randf()<.2: R.build_belt()
+				if R.br_t==null: for e in R.lanes[4]: if R.mine(4,e[0]) and R.mine(4,e[1]) and not R.has_bridge(e[0],e[1]) and g.can(R.bridge_cost()): R.build_bridge(e[0],e[1]); break
+				for k in R.nodes(5): if k.o==0 and not k.has("area") and R.laws.size()<R.slots() and not (k.i%10 in R.laws): R.toggle(k.i%10)
+			if g.T>nl: nl=g.T+300; var t0=Time.get_ticks_usec(); run(1); print("   beyond ",[2,3,4,5].map(func(t): return g.rl.nodes(t).filter(func(q): return q.o==0).size())," lvls ",g.rl.nodes(2).map(func(q): return g.rl.st(q).lv)," sun ",g.rl.sun," belt ",g.rl.belt," br ",g.rl.bridges.size()," foes ",g.rl.nodes(3).filter(func(q): return q.o==1).size()); print("%3d min A%d bub %d ships %s str %d cap %d/%d kills %d lost %d wr %d stash %d hands %d jobs %d dead %d cut %d rival %d/%d %s ms %.2f"%[g.T/60,g.cur,m.size(),W.map(func(s): return s.cls.left(3)),st,g.cap_used(),g.cap_max(),g.stats_.kills,g.stats_.lost,g.sv.wrecks.size(),H.stash.size(),H.hands,g.jb.step(),m.filter(func(c): return c.dead).size(),g.rd2.broken().size(),g.rv.P,g.rv.held.size(),g.crew.keys(),(Time.get_ticks_usec()-t0)/10000.0])
+		var Q=g.get_meta("dbg"); var QK=Q.keys(); QK.sort_custom(func(a,b): return Q[a]>Q[b]); for k in QK.slice(0,26): print("loss ",Q[k]," ",k)
+		g.save(); var a=[g.mine().size(),g.ships.filter(func(s): return s.side==0).size(),H.stash.size(),g.sv.wrecks.size(),g.links.size(),g.gt.st.size(),int(g.rv.P)]; g.load_game(); print("save ",a," load ",[g.mine().size(),g.ships.filter(func(s): return s.side==0).size(),H.stash.size(),g.sv.wrecks.size(),g.links.size(),g.gt.st.size(),int(g.rv.P)])
+		for j in g.journal.slice(0,40): print("   %d:%02d %s"%[int(j.t)/60,int(j.t)%60,j.s])
+	if "v6b" in want:
+		g.hud.menu(false); g.late_game(); run(1); var h=g.mine()[0]; var L=g.rd2.of(h); for i in L.size(): for k in i%3: L[i].lv=mini(3,L[i].lv+1)
+			;g.rd2.look(L[i])
+		g.rd2.hit(L[1],99999,null); g.hud.toasts=[]; g.focus(h,95); g.follow=null; g.cp_g=.55; settle(); run(2); g.hud.toasts=[]; g.hud.show_panel("missions"); await get_tree().create_timer(.3).timeout; await shot("c1")
+		g.sel_city=g.rd2.other(L[2],h); g.hud.show_panel("city"); await get_tree().create_timer(.3).timeout; await shot("c2"); g.hud.show_panel("fleet"); await get_tree().create_timer(.3).timeout; await shot("c3"); g.hud.hship=g.ships.filter(func(s): return s.cls=="flagship")[0]; g.hud.refresh(); await get_tree().create_timer(.3).timeout; await shot("c4"); g.hud.hship=null; g.hud.ftab="shop"; g.hud.wtier=4; g.hud.refresh(); await get_tree().create_timer(.3).timeout; g.hud.side.get_child(0).get_node("S").scroll_vertical=800; await shot("c5")
+		g.hud.show_panel("paths"); await get_tree().create_timer(.3).timeout; await shot("c6"); g.rv.met=true; g.rv.posts={}; g.rv.posts[0]={left=200.0,n=3}; g.rv.show_post(); g.rv.target=0; g.rv.strength_=9000; g.rv.t=1.0; run(3); g.hud.toasts=[]; g.hud.show_panel("missions"); g.focus(h,150); g.ct_g=g.rv.posts[0].b.c; g.follow=null; g.cd_g=100; g.cp_g=.25; settle(); run(.4); await get_tree().create_timer(.3).timeout; await shot("c7")
+		print("wave ships ",g.rv.ships_().size()," here ",g.rv.here); run(90); print("after 90s ",g.rv.ships_().size()," wrecks ",g.sv.wrecks.size()," mine ",g.ships.filter(func(s): return s.side==0 and not s.cls in Data.CIV).size()," lost ",g.hg.lost.size()," posts ",g.rv.posts.size()," stash ",g.hg.stash.size()); g.hud.toasts=[]; await shot("c8"); g.save(); g.load_game(); run(2); print("loaded ",g.mine().size()," ",g.ships.size()," gates ",g.gt.sleepers.size()," posts ",g.rv.posts)
+	if "fly" in want:
+		g.hud.menu(false); g.late_game(); run(1); g.hud.toasts=[]; g.hud.show_panel(""); var F_=g.fl
+		for k in (["corvette","scout","cruiser"] if not OS.has_environment("ONE") else [OS.get_environment("ONE")]):
+			var w=g.ships.filter(func(s): return s.cls==k and s.side==0)[0]; w.position=Vector3(30,6,70); w.rotation=Vector3(0,2.6,0); g.enter_pilot(w); g.throttle=1.0; g.hud.test_mouse=Vector2(.5,-.1)
+			var y0=F_.ay; run(1.0,.033); var lag=wrapf(F_.ay-atan2(w.basis.z.x,w.basis.z.z),-PI,PI); g.hud.test_mouse=Vector2.ZERO; var tt=0.0
+			while absf(wrapf(F_.ay-atan2(w.basis.z.x,w.basis.z.z),-PI,PI))>.03 and tt<9: run(.033,.033); tt+=.033
+			run(2,.033); print(k," looked ",snappedf(F_.ay-y0,.01)," lag ",snappedf(lag,.01)," caught up in ",snappedf(tt,.01)," speed ",snappedf(w.vel.length(),.1)," top ",snappedf(F_.top(),.1)); g.hud.toasts=[]; await shot("fly_"+k)
+			# a fight, aiming the way a person would: at the lead mark, not perfectly
+			var E_=[]; for i in 4: var e=g.add_ship("corvette" if i%2 else "fighter",2,w.position+w.basis.z*(40+i*9)+w.basis.x*(i*6-9)); e.tgt=w; e.order="attack"; E_.append(e)
+			g.hud.test_fire=true; var t1=0.0; var h0=w.hp+w.sh
+			while E_.any(func(e): return is_instance_valid(e) and e.hp>0) and t1<60.0 and g.pilot!=null:
+				if g.lock!=null and is_instance_valid(g.lock): var to=(F_.lead(g.lock)-w.position).normalized(); var ey=wrapf(atan2(to.x,to.z)-F_.ay,-PI,PI); var ep=asin(to.y)-F_.ap; F_.ay+=ey*.12+randf_range(-.02,.02); F_.ap+=ep*.12+randf_range(-.02,.02)
+				elif E_.any(func(e): return is_instance_valid(e) and e.hp>0): var e=E_.filter(func(x): return is_instance_valid(x) and x.hp>0)[0]; var to=(e.position-w.position).normalized(); F_.ay+=wrapf(atan2(to.x,to.z)-F_.ay,-PI,PI)*.08; F_.ap+=(asin(to.y)-F_.ap)*.08
+				g.throttle=.5; run(.033,.033); t1+=.033
+				if fmod(t1,9.0)<.033: F_.special()
+				if t1>1.6 and t1<1.634: g.hud.toasts=[]; await shot("fight_"+k)
+			print("   four raiders in ",snappedf(t1,.1)," s, cost ",int(h0-w.hp-w.sh)," of ",int(h0)); g.hud.test_fire=false
+			for e in E_: if is_instance_valid(e): g.ships.erase(e); e.queue_free()
+			if g.pilot!=null: g.leave_pilot()
+		var w=g.ships.filter(func(s): return s.cls=="scout" and s.side==0)[0]; w.hp=w.maxhp; g.enter_pilot(w); F_.dodge(1.0); run(.2,.033); await shot("fly_roll"); F_.goal={p=g.portals[0].pos,n="the gate",r=11.0}; var t2=0.0; while F_.goal!=null and t2<90: run(.05,.033); t2+=.05
+		print("autopilot arrived after ",snappedf(t2,.1)," distance ",w.position.distance_to(g.portals[0].pos))
+		w.position=F_.rings[0].position-F_.rings[0].basis.z*-20.0; g.hud.test_mouse=Vector2.ZERO; var t3=0.0
+		while (F_.run!=null or F_.best.is_empty()) and t3<200:
+			var n=F_.rings[0 if F_.run==null else F_.run.i%13]; var to=(n.position-w.position).normalized(); F_.ay+=wrapf(atan2(to.x,to.z)-F_.ay,-PI,PI)*.2; F_.ap+=(asin(to.y)-F_.ap)*.2; g.throttle=1.0; run(.033,.033); t3+=.033
+			if t3>12 and t3<12.034: g.hud.toasts=[]; await shot("fly_run")
+		print("run ",F_.best," medals ",F_.medals(0)," took ",t3)
+		for k in F_.SPEC: var q=g.add_ship(k,0,Vector3(200,40,0)); g.enter_pilot(q); g.lock=null; F_.special(); run(.3); g.leave_pilot(); g.ships.erase(q); q.queue_free()
+		g.enter_pilot(w); var t0=Time.get_ticks_usec(); run(3,.033); print("ms ",(Time.get_ticks_usec()-t0)/90000.0)
+	if "bwar" in want:
+		g.hud.menu(false); g.set_process(false); g.hud.set_process(false); g.hud.set_physics_process(false); g.diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1
+		var FL={1:[["corvette",1],["corvette",1],["corvette",1]],2:[["frigate",2],["corvette",2],["corvette",2]],3:[["cruiser",3],["frigate",3],["frigate",2]],4:[["cruiser",4],["cruiser",3],["frigate",4],["frigate",3]],5:[["flagship",5],["cruiser",4],["cruiser",4]],6:[["flagship",5],["cruiser",5],["cruiser",5],["frigate",5]]}
+		var only=OS.get_environment("STEP").split(",") if OS.has_environment("STEP") else ["1","2","3","4","5","6"]
+		for n in only: for k in (Gates.ORDER if n!="6" else ["throne"]):
+			var out=[]; for rep in int(OS.get_environment("REP")) if OS.has_environment("REP") else 1:
+				g.new_game({}); kit(int(n),[0,1,2,3,3,4,5][int(n)]); g.ev_t=9e9; g.party=9e9; g.nest_t=9e9; g.rv.P=0; g.gr.retreat=false; for s in g.signals: s.done=true
+				g.gt.clear(); for s in g.ships.duplicate(): if s.side!=0: g.ships.erase(s); s.queue_free()
+				var b=g.gt.wake_body(k,"0-1",int(n),Vector3(-230,10,-60),g.portals[0]); var L=[g.ships[0]]; for q in FL[int(n)]: var s=g.add_ship(q[0],0,b.c+Vector3(80+randf()*14,0,30+L.size()*12)); s.parts=g.hg.standard(q[0],q[1]); for x in s.parts.size(): if s.parts[x]==null: s.parts[x]=g.hg.make("special",["computer","drones","jammer","quarters"].pick_random(),q[1])
+					;s.crew=g.hg.need(s); g.apply_ship(s); s.hp=s.maxhp; s.sh=s.maxsh; L.append(s)
+				var st=0.0; for s in L: st+=s.maxhp+s.maxsh
+				var gi=0
+				while g.hud.strength(L)<Gates.REC[int(n)]*1.02 and gi<9:
+					var q=FL[int(n)][gi%FL[int(n)].size()]
+					gi+=1
+					var s=g.add_ship(q[0],0,b.c+Vector3(80+randf()*14,0,30+L.size()*12))
+					s.parts=g.hg.standard(q[0],q[1])
+					for x in s.parts.size(): if s.parts[x]==null: s.parts[x]=g.hg.make("special",["computer","drones","jammer","quarters"].pick_random(),q[1])
+					s.crew=g.hg.need(s); g.apply_ship(s); s.hp=s.maxhp; s.sh=s.maxsh; L.append(s)
+				st=0.0
+				var g_str=g.hud.strength(L)
+				for s in L: st+=s.maxhp+s.maxsh
+				var el=0.0; while el<300 and b in g.gt.sleepers and L.any(func(s): return g.valid(s) and s.cls!="scout"):
+					for s in L: if g.valid(s) and s.cls!="scout":
+						var T=b.parts.filter(func(x): return g.valid(x) and not x.cloak and x.res>0.0 and not x.get_meta("out",false)); var pr={lamp=0,heart=0,voice=1,rib=1,tail=1,port=1,star=1,rose=1,ghost=3,gun=1,engine=2,core=2}; T.sort_custom(func(x,y): return pr[x.role]*60+x.position.distance_to(s.position)<pr[y.role]*60+y.position.distance_to(s.position))
+						if T.is_empty(): s.tgt=null; s.order="move"; s.goal=b.c+Vector3(cos(el*.12+s.size()),.0,sin(el*.12+s.size()))*55.0
+						elif s.order!="attack" or not is_instance_valid(s.tgt) or s.tgt==null: s.tgt=T[0]; s.order="attack"; s.goal=null
+					for i in 20: g._process(.1)
+					el+=2.0
+				var left=0.0; for s in L: if g.valid(s): left+=s.maxhp*.0+s.hp+s.sh
+				out.append("%s %ds %d%%"%["WIN" if not b in g.gt.sleepers else "lost(%d%%)"%(100*g.gt.left(b)),el,100*left/st]); if rep==0: out.push_front("str %d rec %d ships %d"%[g_str,Gates.REC[int(n)],L.size()])
+			print("S",n," %-10s "%k,out)
+	if "road" in want:
+		g.hud.menu(false); g.diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1; g.new_game({name="Elias Vale",look="elias",mods={build=.85},contact="mara"}); g.set_process(false); g.hud.set_process(false); g.pace=float(OS.get_environment("PACE")) if OS.has_environment("PACE") else 1.0
+		var ord=["mining","foundry","energy","ice","farm","shipyard","research","garden","military"]; var tick=0; var nsig=120.0; var nlog=0.0; var H=g.hg; var salv=0.0
+		var strip=func(): for s in g.ships.duplicate(): if s.side!=0 and s.side!=3 and s.boss==null: g.ships.erase(s); s.queue_free()
+		strip.call(); g.set_meta("dt",0.0)
+		while g.T<57600.0 and not g.won:
+			g.T+=1.0; g.economy(1.0); g.outer(1.0); g.event_tick(1.0); g.explore(); H.tick(1.0); g.rd2.tick(1.0); tick+=1; for x in g.ships: if x.cls=="miner" and x.side==0: for z in 4: g.miner_ai(x,.25)
+			g.rv.tick(1.0)
+			if g.rv.here: var me=g.hud.strength(g.fleet_for("all")); if me>=g.rv.strength_*.7: strip.call()
+				else: g.areas[g.cur].lost=0.0; g.res.metal*=.8; strip.call(); print("   hit by wave ",int(g.rv.strength_)," mine ",int(me))
+			if g.rv.posts.has(g.cur) and g.hud.strength(g.fleet_for("all"))>2500*g.rv.posts[g.cur].n: g.rv.post_down(Vector3.ZERO); strip.call()
+			if g.ev==null and g.bd.items.size()>0 and int(g.T)%45==0: g.bd.open(g.bd.items[0].id)
+			if g.ev and g.ev.done=="":
+				for i in g.ev.e.o.size(): var o=g.ev.e.o[i]; if g.ev.done=="" and not (o.has("crew") and not g.crew.has(o.crew)) and not (o.has("c") and not g.can(o.c)): g.choose(i)
+				g.close_event()
+			if g.T>nsig: nsig=g.T+170.0; for s in g.ships: if s.side==0 and Hangar.SLOTS.has(s.cls): g.yd.earn(s,.18)
+				; for s in g.signals: if s.seen and not s.done and s.type!="raiders": g.claim(s); break
+				;if g.T>600: var nb=int(130*Data.PAY[g.tier_()]*pow(g.cost_k(),.6)); if randf()<.22: g.res.cr+=nb; if randf()<.55: H.found(H.roll(H.drop_tier(),.1))
+				;if g.ships.any(func(x): return x.cls=="salvager"): var c_=Data.SHIP[["corvette","corvette","frigate","frigate","cruiser","cruiser","cruiser"][g.tier_()]].cost; g.res.metal+=c_.hull*.5; g.res.hull+=c_.hull*.3; g.res.circuits+=c_.circuits*.3; salv+=1; if randf()<.14: H.found(H.roll(H.drop_tier()))
+			if tick%5: continue
+			for c in g.mine(): if c.hp<c.maxhp*.9: g.patch(c)
+				;if c.dead and c.fix<=0: g.relight(c)
+			for s in g.ships: if s.side==0 and s.hp<s.maxhp*.95 and s.order!="repair": g.send_repair(s); s.position=s.goal if s.goal!=null else s.position
+			var m=g.mine(); var E=g.eco; var t_=g.tier_()
+			for d in E.deals.duplicate(): if g.res[d.k]>=d.q and (E.worth(d.k)-d.q*Data.PRICE[d.k])*1.6>E.worth(d.pk)*.5: E.fill(d)
+			for k in ["food","water","energy","ore","crystal","hull","ammo"]: var kp=800.0*g.cost_k()*(3.0 if k=="hull" else 1.0); if g.res[k]>kp*1.5: E.auto[k]=["sell",kp]
+				else: E.auto.erase(k)
+			if g.res.metal<600*g.cost_k(): E.auto.metal=["buy",600*g.cost_k()]
+			if g.res.circuits<60*g.cost_k(): E.auto.circuits=["buy",60*g.cost_k()]
+			if tick%60==0: for w in Econ.WORKS: E.start(w)
+				;if g.rp_target=="" and g.gr.pick.size()>=25: for k in E.refs: E.refine(k)
+			choose_all()
+			if g.rp_target=="": for k in ["mark2","array1","capital","mark3","array2","mark4","flagship","array3","mark5","array4"]: if g.rp_target=="" and not g.tech.has(k) and g.why_locked(k)=="" and g.gr.pick.size()>={mark2=1,array1=4,capital=5,mark3=6,array2=9,mark4=11,flagship=13,array3=15,mark5=16,array4=19}[k]: g.rp_target=k
+			if g.T-float(g.get_meta("dt"))>9000.0*maxf(1.0,g.pace) and not g.has_meta("dx"): g.set_meta("dx",1); print("STALL at ",int(g.T/60)," area ",g.cur," have ",m.map(func(c): return "%s%d q%d%s"%[c.kind,c.level,c.queue.size()," DEAD" if c.dead else ""])," cap ",g.cap_used(),"/",g.cap_max()," str ",g.hud.strength(g.fleet_for("all"))," res ",g.RESLINE()); return
+			var did=false
+			for tr in [2,3,4,5]: for s in g.sites: if not did and s.tier==tr and tr<=g.unlocked and s.o==-1 and s.left<=0 and s.guard==0 and not s.has("area") and g.trips()<g.trip_max() and g.can(g.site_cost(s)): g.expedition(s); did=true
+			var h=m.filter(func(c): return c.kind=="home")[0]; var have=g.specialists(h).map(func(c): return c.kind)
+			for k in ord: if not did and not k in have and g.can(g.build_cost(k)): g.build(k,h); did=true
+				elif not k in have: break
+			if not did and have.size()>=6 and have.has("shipyard"):
+				for k in ["miner","salvager"]: if not did and g.ships.filter(func(x): return x.cls==k).size()<2 and not m.any(func(c): return c.queue.any(func(x): return x.c==k)) and g.can(Data.SHIP[k].cost): g.order_ship(k); did=true
+				var W=g.ships.filter(func(x): return x.side==0 and Hangar.SLOTS.has(x.cls) and x.cls!="scout")
+				for s in W: for i in s.parts.size(): var b=H.best_for(s,i); if b.size()>0 and not b[0].get("dm",false) and (s.parts[i]==null or H.score(b[0])>H.score(s.parts[i])+.02): s.position=h.position+Vector3(0,0,18); H.fit(s,i,b[0])
+				for p in H.stash.duplicate(): if p.get("dm",false): if g.can(H.mend_cost(p)): H.mend(p)
+					elif p.q<4 and p.t<H.top_tier(): H.break_down(p)
+				if H.queue.is_empty() and not did: for s in W: for i in s.parts.size(): if H.queue.is_empty(): var sl=Hangar.slots(s)[i]; var cur=s.parts[i]; if cur==null or cur.t<H.top_tier(): if g.can(H.cost(sl,H.top_tier())): H.craft(sl,Hangar.KIND[sl].keys().pick_random(),H.top_tier()); did=true
+				for s in W: if not did and Hangar.NEXT.has(s.cls) and H.grow_why(s,Hangar.NEXT[s.cls][0])=="" and g.can(H.grow_cost(s,Hangar.NEXT[s.cls][0])): s.position=h.position+Vector3(0,0,18); H.grow(s,Hangar.NEXT[s.cls][0]); did=true; break
+				if not did: for k in ["flagship","cruiser","frigate","corvette"]:
+					var d=Data.SHIP[k]; if did or (d.has("tech") and not g.tech.has(d.tech)) or g.cap_used()+d.cap>g.cap_max() or not g.can(d.cost): continue
+					g.order_ship(k); did=true
+			var low=m.filter(func(c): return c.level<6); low.sort_custom(func(a,b): return a.level-(2 if a.kind in ["military","shipyard"] else 0)<b.level-(2 if b.kind in ["military","shipyard"] else 0))
+			if not did and low.size() and have.size()>=9 and g.can(g.up_cost(low[0])): g.upgrade(low[0]); did=true
+			if not did and have.size()>=9 and tick%30==0: for l in g.links: if g.rd2.info(l).lv<3 and g.can(g.rd2.cost(l)) and g.res.cr>g.rd2.cost(l).cr*4: g.rd2.upgrade(l); break
+			if g.T>nlog: nlog=g.T+900*g.pace; print("%5.0f min A%d lv%s cap %d/%d str %d crew %d cr %d +%.0f res %s picks %d %s | rival P%d %d areas %d met %s w%d"%[g.T/60,g.cur,m.map(func(c): return c.level),g.cap_used(),g.cap_max(),g.hud.strength(g.fleet_for("all")),H.hands,g.res.cr,g.rate.cr,g.RESLINE(),g.gr.pick.size(),g.tech.keys(),g.rv.P,g.rv.held.size(),g.rv.power(),g.rv.met,g.rv.wave])
+			# a gate, when the fleet is ready for one
+			var G=g.portals.filter(func(q): return not g.gt.open(g.cur,q.to)); G.sort_custom(func(a,b): return Data.AREAS[a.to].t>Data.AREAS[b.to].t); var fl=g.fleet_for("all"); var st=g.hud.strength(fl); var to=-1
+			if g.cur==13: if st>=Gates.REC[6]*1.05: print("%5.0f min  THRONE  strength %d"%[g.T/60,st]); g.rv.fallen()
+				continue
+			for q in g.portals: if g.gt.open(g.cur,q.to) and not g.areas[q.to].won and Data.AREAS[q.to].t>t_: to=q.to
+			if to<0 and G.size()>0 and Data.AREAS[G[0].to].t>t_ and st>=g.gt.rec(g.cur,G[0].to)*1.08:
+				to=G[0].to; print("%5.0f min  GATE %s (%s) strength %d  ships %s  bubbles %d  salv %d"%[g.T/60,Data.AREAS[to].name,g.gt.holder(g.cur,to),st,fl.map(func(s): return s.cls.left(3)+str(s.parts.map(func(p): return p.t if p else 0))),g.total_bubbles(),salv]); var b=g.gt.for_gate(to); g.gt.won(b,b.c); for p in g.sv.wrecks[-1].parts: H.found(p)
+				g.sv.clear(); for s in fl: s.hp*=.45
+			if to>=0: g.set_meta("dt",g.T); g.arrive(to,g.fleet_for("all")+g.ships.filter(func(x): return x.side==0 and x.cls in ["miner","salvager"]),false); strip.call()
+		print("end ",int(g.T/60)," min won ",g.won," over ",g.rv.over," works ",g.eco.works.keys()," contracts ",g.eco.done_n," res ",g.RESLINE())
+	if "dbg" in want:
+		g.hud.menu(false); g.diff=1; g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"}); run(5); g.res.merge({cr=9000.0,metal=3000.0,crystal=900.0,circuits=700.0,hull=900.0,energy=900.0,ammo=400.0,food=400.0,water=400.0,rp=900.0,ore=300.0},true); for k in ["mining","foundry","farm","ice","energy","shipyard","research"]: g.build(k)
+		run(12); for k in ["corvette","corvette","salvager","miner"]: g.order_ship(k); print(k," cap ",g.cap_used(),"/",g.cap_max()," q ",g.mine().map(func(c): return c.queue.size()))
+		for i in 6: var t0=Time.get_ticks_usec(); run(10); print(int(g.T)," ms/step %.2f"%((Time.get_ticks_usec()-t0)/100000.0)," ",g.ships.filter(func(s): return s.side==0).map(func(s): return s.title+":"+s.order+" "+str(int(s.hp))))
+		for j in g.journal.slice(0,12): print("  ",j.s)
+	if "v6" in want:
+		g.hud.menu(false); g.diff=1; g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"}); g.hud.refresh(); run(5); g.hud.show_panel("missions"); await get_tree().create_timer(.4).timeout; await shot("a1")
+		g.res.merge({cr=9000.0,metal=3000.0,crystal=900.0,circuits=700.0,hull=900.0,energy=900.0,ammo=400.0,food=400.0,water=400.0,rp=900.0,ore=300.0},true); for k in ["mining","foundry","farm","ice","energy","shipyard","research"]: g.build(k)
+		run(12); for k in ["corvette","corvette","salvager","miner"]: g.order_ship(k)
+		run(60); print("ships ",g.ships.filter(func(s): return s.side==0).map(func(s): return [s.title,s.nm,s.crew,int(s.maxhp)])); var c=g.ships.filter(func(s): return s.cls=="corvette" and s.side==0)[0]
+		g.hg.craft("guns","cannon",1); g.hg.craft("special","drones",1); run(60); print("stash ",g.hg.stash.map(func(p): return g.hg.full(p))); g.hud.hship=c; g.hud.hslot=0; g.hud.show_panel("fleet"); await get_tree().create_timer(.4).timeout; await shot("a2"); if g.hg.best_for(c,0).size(): g.hg.fit(c,0,g.hg.best_for(c,0)[0])
+		print("docked ",g.docked_near(c)," fitted ",g.hg.full(c.parts[0])); g.hud.hship=null; g.hud.ftab="shop"; g.hud.refresh(); await get_tree().create_timer(.3).timeout; await shot("a3"); g.hud.ftab="yard"; g.hud.refresh(); await get_tree().create_timer(.3).timeout; await shot("a4")
+		g.sel_city=g.mine()[2]; g.hud.show_panel("city"); await get_tree().create_timer(.3).timeout; await shot("a5"); g.hud.show_panel("paths"); g.hud.sel_area=2; g.hud.refresh(); await get_tree().create_timer(.3).timeout; await shot("a6")
+		g.rv.P=20; g.rv.stage=2; g.hud.ctab="rival"; g.hud.show_panel("council"); await get_tree().create_timer(.3).timeout; await shot("a7"); g.save(); g.load_game(); print("reload ",g.mine().size()," parts ",g.ships.filter(func(s): return s.nm==c.nm if is_instance_valid(c) else s.cls=="corvette").size()," gates ",g.gt.sleepers.size()," roads ",g.links.size())
+	if "spare" in want:
+		g.hud.menu(false); g.late_game(); run(2); for i in 14: g.hg.found(g.hg.roll(1+i%3))
+		var b4=g.hg.stash.size(); var oc=g.hg.outclassed(); var low=oc.filter(func(p): return p.q>2 or p.s=="special").size(); g.hud.toasts=[]; g.hud.hship=null; g.hud.ftab="shop"; g.hud.show_panel("fleet"); await get_tree().create_timer(.4).timeout; g.hud.side.get_child(0).get_node("S").scroll_vertical=9999; run(.1); g.hud.toasts=[]; await shot("sp1")
+		g.hud.side.get_child(0).get_node("S").scroll_vertical=560; run(.1); g.hud.toasts=[]; await shot("sp2"); g.hud.ftab="yard"; g.hud.refresh(); await get_tree().create_timer(.3).timeout; await shot("sp3")
+		var m0=g.res.metal; g.hg.clear_spares(); print("spares ",b4," outclassed ",oc.size()," wrongly counted ",low," after ",g.hg.stash.size()," metal +",g.res.metal-m0)
+	if "world" in want:
+		g.hud.menu(false); g.diff=1; g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"}); g.ev_t=9e9; run(3)
+		for k in Data.RES: g.res[k]=60000.0
+		for k in ["mining","foundry","ice","energy","farm","shipyard","research","military"]: g.build(k)
+		run(40); for k in 4: g.order_ship("corvette")
+		run(60); var b=g.gt.for_gate(1); print("gate body ",b!=null," kind ",b.kind); for q in b.parts.duplicate(): g.gone(q); q.queue_free()
+		g.gt.sleepers.erase(b); g.gt.won(b,b.c); run(2); print("live ",g.wd.live()," view ",g.view," cur ",g.cur," A1 sig ",g.wd.W[1].signals.size()," portals ",g.wd.W[1].portals.size())
+		print("found ",g.wd.found_why(1)," cost ",g.wd.found_cost(1)); g.wd.found(1); run(5); settle(); g.hud.toasts=[]; await shot("w1")
+		var t0=g.T; while g.wd.hub(1)==null and g.T-t0<200: run(5)
+		print("hub after ",g.T-t0," ",g.wd.hub(1)!=null," view ",g.view); run(5)
+		g.wd.go_look(1); for i in 90: g._process(.05)
+		print("view ",g.view," mine ",g.mine().size()," cd ",g.cd); for k in ["ice","research","energy","mining","farm"]: var r=g.build(k); print(k," ",r!=null)
+		run(20); g.hud.toasts=[]; g.hud.show_panel("build"); settle(); await shot("w2"); g.hud.show_panel("paths"); g.cd_g=2600; g.cp_g=1.1; g.ct_g=-g.wd.off(g.view)*.5; for i in 80: g._process(.05)
+		print("view at mid ",g.view); await shot("w3"); g.hud.show_panel(""); g.cd_g=60000; g.unlocked=5; for i in 80: g._process(.05)
+		await shot("w4")
+		g.wd.go_look(0); for i in 90: g._process(.05)
+		var F=g.fleet_for("all"); print("fleet ",F.size()," at ",F.map(func(q): return q.ar)); print("sent ",g.wd.send(F,1,null)); t0=g.T; run(60); print("after 60s ",F.filter(func(q): return is_instance_valid(q)).map(func(q): return q.ar))
+		var tm=Time.get_ticks_usec(); run(300); print("300s in ms/step ",(Time.get_ticks_usec()-tm)/3000.0/1000.0," fed ",g.areas[1].fed," sup ",g.areas[1].sup-g.T," rates ",g.areas[1].rate.rp," conv ",g.all_ships().filter(func(q): return not q.duty.is_empty()).map(func(q): return [q.title,q.ar,q.duty]))
+		print("before ",g.all_ships().map(func(s): return [s.ar,s.cls,s.order,s.duty.get("k",""),s.hp>0])); g.save(); var a0=[g.wd.live().size(),g.total_bubbles(),g.all_ships().size(),g.wd.W[1].cities.size()]; g.load_game(); run(3); print("save ",a0," load ",[g.wd.live().size(),g.total_bubbles(),g.all_ships().size(),g.wd.W[1].cities.size()]," view ",g.view); print("after ",g.all_ships().map(func(s): return [s.ar,s.cls,s.order,s.duty.get("k",""),s.hp>0]))
+		for e in [[1,4],[4,8]]: g.gt.st[Gates.key(e[0],e[1])]={dead=true,by=0}; g.wd.open_area(e[1]); g.wd.settle(e[1]); run(3)
+		print("live ",g.wd.live()," route ",g.wd.route(0,8)); g.wd.go_look(8); for i in 220: g._process(.05)
+		print("view ",g.view," cd ",g.cd," trip ",g.wd.trip); await shot("w5"); g.cd_g=3e6; for i in 90: g._process(.05)
+		await shot("w6"); g.cd_g=3e8; for i in 90: g._process(.05)
+		await shot("w7"); tm=Time.get_ticks_usec(); run(60); print("5 areas ms/step ",(Time.get_ticks_usec()-tm)/600.0/1000.0)
+	if "bay" in want:
+		g.hud.menu(false); g.late_game(); run(2); for i in 14: g.hg.found(g.hg.roll(1+i%5,.3))
+		g.hud.toasts=[]; var W=g.all_ships().filter(func(q): return q.title=="Wayfarer")[0]; W.parts=[g.hg.make("guns","cannon",3,2),g.hg.make("shield","quick",3,3),g.hg.make("plate","heavy",3,1),g.hg.make("engine","gyro",3,1),g.hg.relic("lock",3)]; g.apply_ship(W)
+		g.bay.open(W); for i in 60: g._process(.05)
+		g.hud.toasts=[]; await shot("bay1"); g.bay.step(1); for i in 60: g._process(.05)
+		g.hud.toasts=[]; await shot("bay2"); g.hg.restage(W,1); g.hud.hship=W; for i in 40: g._process(.05)
+		g.hud.hslot=0; for i in 40: g._process(.05)
+		g.hud.toasts=[]; await shot("bay3"); g.bay.close(); g.hud.show_panel(""); W.position=Vector3(0,10,60); W.vel=Vector3.ZERO; g.focus(W,40); for i in 60: g._process(.03)
+		g.hud.toasts=[]; await shot("bay4")
+		g.hg.restage(W,2); var x=-60; for k in ["dart","lancer","destroyer","tender","monitor","carrier","barge","surveyor"]: var s=g.add_ship(k,0,Vector3(x,30,90)); x+=16; s.order="idle"
+		g.follow=null; g.ct_g=Vector3(0,30,90); g.cd_g=78; g.cp_g=.35; g.cy_g=.3; for i in 60: g._process(.03)
+		g.hud.toasts=[]; await shot("bay5")
+	if "rocks" in want:
+		g.hud.menu(false); g.new_game({name="Elias Vale",look="elias",mods={}}); g.ev_t=9e9; g.party=9e9; run(2); var kk={}; for q in g.rx.R: kk[q.k]=kk.get(q.k,0)+1
+		print("rocks ",g.rx.R.size()," ",kk," finds ",g.rx.R.filter(func(q): return q.find!="").size()); var M=g.add_ship("miner",0,Vector3(20,5,20)); var B=g.add_ship("barge",0,Vector3(-20,5,20)); g.deps.clear(); var r0=g.res.duplicate(); run(240)
+		print("240s: ",g.res.ore-r0.ore," ",g.res.metal-r0.metal," ",g.res.crystal-r0.crystal," touched ",g.rx.snap().size()," gone ",g.rx.R.filter(func(q): return q.left<=0).size()," miner ",M.load," barge ",B.load)
+		var big_=g.rx.R.filter(func(q): return q.find!="" and q.left>0); print("cracking ",big_.map(func(q): return q.find)); for q in big_: g.rx.take(q,q.max*.6)
+		for q in g.rx.R.slice(0,12): g.rx.take(q,9e9)
+		var n0=g.rx.R.filter(func(q): return q.left<=0).size(); g.save(); g.load_game(); print("after load gone ",g.rx.R.filter(func(q): return q.left<=0).size()," was ",n0); g.T+=Rocks.DAY+5; run(8); print("a day later gone ",g.rx.R.filter(func(q): return q.left<=0).size())
+		g.cd_g=190; g.cp_g=.45; g.ct_g=Vector3.ZERO; settle(); g.hud.toasts=[]; await shot("rk1"); var Q=g.rx.R.filter(func(q): return q.s>2.5 and q.left>0); Q.sort_custom(func(a,b): return a.s>b.s); g.ct_g=Q[0].p; g.cd_g=34; var B2=g.ships.filter(func(x): return x.cls=="barge")[0]; B2.rk_=Q[0]; B2.position=Q[0].p+Vector3(16,3,10); for i in 80: g._process(.05)
+		g.hud.toasts=[]; await shot("rk2"); var tm=Time.get_ticks_usec(); run(30); print("ms/step ",(Time.get_ticks_usec()-tm)/300000.0)
+	if "march" in want:
+		g.hud.menu(false); g.late_game(); frontier(); g.ev_t=9e9; run(2); var to=g.portals[0].to; for q in g.portals: if not g.wd.has(q.to): to=q.to
+		if OS.has_environment("TO"): to=int(OS.get_environment("TO"))
+		var b=g.gt.for_gate(to); print("gate ",to," at ",b.c); g.gt.challenge(to)
+		for i in 12: run(10); print(i*10," on ",b.on," f ",g.gt.f!=null," open ",g.wd.has(to)," hp ",int(b.s.hp) if is_instance_valid(b.s) else -1," ",g.fleet_for("all").map(func(s): return [s.cls,s.order,int(s.position.distance_to(b.c)),int(s.position.distance_to(s.goal)) if s.goal!=null else -1]))
+	if "sights" in want:
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; g.rebonus(); run(3); for k in Data.FORMS: print(k," forms ",g.cities.filter(func(c): return c.kind==k and c.owner_id==0).map(func(c): return c.form))
+		var S_=g.st; print("nodes ",S_.nodes.map(func(q): return [q.k,q.p]))
+		for q in S_.nodes: g.hud.toasts=[]; g.hud.show_panel(""); g.ships[0].position=q.p+Vector3(14,6,22); g.focus(g.ships[0]); g.ct=q.p; g.ct_g=q.p; g.cd_g=q.r*4.2; g.cd=g.cd_g; g.follow=null; g.cp_g=.35; run(1.2); await shot("st_"+q.k)
+		print("items ",g.bd.items.map(func(q): return q.e.h)); for q in g.bd.items.duplicate(): if q.e.id=="sight": g.bd.open(q.id); g.choose(0); print(g.ev.done); g.close_event()
+		for a in 14: for j in 2: S_.found["%d:%d"%[a,j]]=j
+		g.gr.recount(); print("all ",g.gr.fx_text(S_.sum)," sets ",Sights.KIND.keys().map(func(k): return [S_.count(k),Sights.KIND[k].n.size(),Sights.KIND[k].t.size()]))
+		g.hud.show_panel("journal"); g.focus(g.cities[0],90); run(2); await shot("st_j"); g.hud.show_panel("")
+		for k in ["garden","shipyard","mining"]: var L=g.cities.filter(func(c): return c.kind==k and c.owner_id==0 and c.form==1); g.focus(L[0],26); g.cp_g=.6; run(3); g.hud.toasts=[]; await shot("f_"+k)
+		g.save(); var f0=g.cities.map(func(c): return c.form); g.load_game(); print("same ",f0==g.cities.map(func(c): return c.form)," found ",g.st.found.size())
+	if "realm" in want:
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); var R=g.rl; for k in Data.RES: g.res[k]=9e7
+		print("lanes ",R.lanes[3].size()," ",R.lanes[4].size()," owners ",R.nodes(3).map(func(q): return q.o)," sum ",R.sum," flat ",R.flat)
+		for q in R.nodes(2): if q.o!=0: R.claim(q,1)
+		run(90); for q in R.nodes(2): for k in 3: R.raise(q)
+		R.build_sun(); R.build_belt(); run(200); g.hud.show_panel("site"); g.sel_site=null; g.cd_g=1.1e5; R.comet={a=Vector3(900,40,300),b=Vector3(-500,-30,-900),t=30.0,T=150.0,got=false}; for i in 90: g._process(.05)
+		g.hud.toasts=[]; g.hud.refresh(); await shot("r2"); g.cinematic=0; var pl=g.cosmos.planets[4]; g.sel_site=R.nodes(2)[3]; g.hud.refresh(); var w=g.cosmos.world(1,pl.p); g.ct_g=Vector3.ZERO
+		g.hud.show_panel("site"); var far=R.nodes(3).filter(func(q): return R.why(q)==""); print("claimable stars ",far.size()); for q in far.slice(0,3): R.claim(q)
+		run(200); for k in 3: var f2=R.nodes(3).filter(func(q): return R.why(q)=="" and q.o==-1); if f2.size(): R.claim(f2[0]); run(150)
+		R.siege={i=R.nodes(3).filter(func(q): return q.o==0)[0].i,left=90.0,v=3000}; g.sel_site=null; g.cd_g=6.0e6; for i in 90: g._process(.05)
+		g.hud.toasts=[]; g.hud.refresh(); await shot("r3"); R.relieve(); print("siege ",R.siege)
+		for q in R.nodes(4): if not q.has("area") and count_(R.link(4,q.i),R)>0: q.o=0
+		R.recount(); print("mine4 ",R.nodes(4).map(func(q): return q.o)," lanes4 ",R.lanes[4]); for e in R.lanes[4]: if R.mine(4,e[0]) and R.mine(4,e[1]) and R.bridges.size()<3: for k in Data.RES: g.res[k]=9e7
+			;R.build_bridge(e[0],e[1]); run(150)
+		print("bridges ",R.bridges," joined ",R.nodes(4).filter(func(q): return q.o==0 and R.joined(q.i)).size()); g.cd_g=7e8; for i in 90: g._process(.05)
+		g.hud.toasts=[]; g.hud.refresh(); await shot("r4"); for q in R.nodes(5).slice(3,7): R.arrive(q)
+		R.toggle(R.nodes(5)[3].i%10); R.toggle(R.nodes(5)[4].i%10); R.toggle(R.nodes(5)[5].i%10); print("laws ",R.laws," of ",R.slots()); g.cd_g=8e9; for i in 90: g._process(.05)
+		g.hud.toasts=[]; g.hud.refresh(); await shot("r5"); g.cd_g=2.2e4; for i in 90: g._process(.05)
+		g.hud.toasts=[]; g.hud.show_panel(""); await shot("r1"); for t in [2,3,4,5]: for k in 5: R.happen(t)
+		print("events ",g.bd.items.map(func(q): return q.e.h)); for q in g.bd.items.duplicate(): if q.e.id.begins_with("rl_"): g.bd.open(q.id); g.choose(randi()%2); g.close_event()
+		var a0=[R.S.size(),R.sun,R.belt,R.laws,R.bridges,R.sum.size()]; g.save(); g.load_game(); R=g.rl; print("save ",a0," load ",[R.S.size(),R.sun,R.belt,R.laws,R.bridges,R.sum.size()]); run(400); print("owners ",R.nodes(3).map(func(q): return q.o))
+	if "bosses" in want:
+		g.hud.menu(false); g.late_game(); run(1); g.hud.toasts=[]; g.hud.show_panel("")
+		for k in ["lock","reed","choir","rib","unheard","cathedral","throne","post"]:
+			g.gt.wipe(); g.gt.clear(); for s in g.ships.duplicate(): if s.side==4 or s.boss!=null: g.ships.erase(s); s.queue_free()
+			var b=g.gt.wake_body(k,"0-1",4,Vector3(-260,20,-120),g.portals[0]); g.focus(g.cities[0],90); g.follow=null; g.ct_g=b.c; g.cd_g=118; g.cp_g=.26; g.cy_g=.6; var F=g.fleet_for("all"); for i in F.size(): F[i].position=b.c+Vector3(46+i*4,-3+i*2,30-i*9); F[i].hp=F[i].maxhp; F[i].order="idle"
+			g.gt.wake(b); for q in F: q.order="idle"
+			var sp_=0.0
+			while sp_<26.0:
+				run(.5); sp_+=.5; for q in F: if g.valid(q): q.hp=q.maxhp
+				if k=="unheard" and sp_>5 and b.hid: F[0].position=b.s.position+Vector3(9,2,9)
+				if sp_>6.0 and (g.gt.marks.any(func(m): return m.t<m.T*.6) or (k=="lock" and sp_>9) or (k=="unheard" and not b.hid)): break
+			g.follow=null; g.cinematic=0; g.ct_g=b.s.position; g.cd_g={rib=130,cathedral=125,throne=150,reed=100}.get(k,110); g.ct=g.ct_g; g.cd=g.cd_g; for i in 50: g.camera(.1)
+			g.hud.toasts=[]
+			await shot("b_"+k)
+	print("DONE"); get_tree().quit()
