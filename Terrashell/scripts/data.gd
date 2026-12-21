@@ -122,7 +122,7 @@ const AREAS=[
 
 const DEP={ore="Ore asteroid",metal="Metal-rich asteroid",crystal="Crystal cluster",water="Ice body",energy="Plasma geode"}
 # scenery: mesh, how many, smallest and largest scale, light level
-const LAND=[[],[["berg",11,.8,3.2,.75]],[["hulk",6,1.0,1.9,.45]],[["isle",10,.9,2.8,.8]],[["shard",11,.8,2.6,.7]],[["monolith",4,.9,2.4,.6]],[["scaffold",1,1.2,1.2,.5],["hulk",2,.8,1.1,.5]],[["halo",4,.7,2.0,.8],["isle",4,.8,1.6,.7]],[["hulk",4,.8,1.6,.5],["halo",1,2.4,2.4,.4]],[["hulk",14,.6,2.4,.5]],[["shard",3,.8,1.4,.7],["isle",3,.8,1.6,.8]],[["berg",6,.8,2.4,.8],["halo",2,1.0,1.9,.7]],[["scaffold",3,.8,1.6,.6],["hulk",2,.8,1.2,.5]],[["monolith",9,.8,2.8,.5],["hulk",4,.9,1.5,.45]]]
+const LAND=[[],[["berg",11,.8,3.2,.75]],[["hulk",6,1.0,1.9,.45]],[["isle",10,.9,2.8,.8]],[["shard",11,.8,2.6,.7]],[["shard",5,.9,2.4,.7]],[["scaffold",1,1.2,1.2,.5],["hulk",2,.8,1.1,.5]],[["halo",4,.7,2.0,.8],["isle",4,.8,1.6,.7]],[["hulk",4,.8,1.6,.5],["halo",1,2.4,2.4,.4]],[["hulk",14,.6,2.4,.5]],[["shard",3,.8,1.4,.7],["isle",3,.8,1.6,.8]],[["berg",6,.8,2.4,.8],["halo",2,1.0,1.9,.7]],[["scaffold",3,.8,1.6,.6],["hulk",2,.8,1.2,.5]],[["monolith",9,.8,2.8,.5],["hulk",4,.9,1.5,.45]]]
 
 # the first four places share one star, so you can see one from another
 const OFF={0:Vector3(0,0,0),1:Vector3(2990,180,-1820),2:Vector3(-650,-260,3510),3:Vector3(-3330,180,-940)}

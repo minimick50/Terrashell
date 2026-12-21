@@ -1,6 +1,6 @@
 extends Control
 var g; var panel=""; var top={}; var side:PanelContainer; var body:VBoxContainer; var ptitle:Label; var toasts=[]; var pings=[]; var F:Font; var FB:Font; var menu_n; var tabs={}; var selbox:PanelContainer; var sellab:RichTextLabel; var hint:Label; var tick=0.0; var test_mouse=null; var topbar; var tabbar; var live=[]; var help_t=14.0; var order_row; var ladder; var card_ev; var founder_ui=null; var pickf={}; var bigt={t="",l=0.0}; var lad=[]; var sel_area=-1; var tun; var floats=[]; var sel_sig=null; var ring=0.0; var ctab="policy"; var pickd=1; var hship=null; var hslot=-1; var ftab="ships"; var wslot="guns"; var wtier=1; var rtab=false
-var logo; var spd_b; var drop=false; var droppan
+var logo; var spd_b; var shop=""; var drop=false; var droppan
 const LADN=["City","Network","System","Galaxy","Universe","Multiverse"]
 const ACC=Color("d9a25c"); const INK=Color("ece3d4"); const DIM=Color("9a9288"); const BG=Color(.035,.032,.036,.90)
 func sb(c,b=Color(0,0,0,0),r=3,m=8,bw=1): var s=StyleBoxFlat.new(); s.bg_color=c; s.border_color=b; s.set_border_width_all(bw if b.a>0 else 0); s.set_corner_radius_all(r); s.set_content_margin_all(m); return s
@@ -386,6 +386,14 @@ func p_intel_(): head("Rival"); intel()
 func p_intel(): ptitle.text="Rival"; intel()
 func intel():
 	body.add_child(lab("The Crimson Dominion: %d areas, %d bubbles, strength near %d."%[g.rv.held.size(),g.rv.total(),int(g.rv.power()/500)*500],Color("ffb08a"),17)); body.add_child(lab("Ships destroyed %d, lost %d."%[g.stats_.kills,g.stats_.lost],DIM,16)); body.add_child(btn("Talk to them",func(): ctab="rival"; show_panel("council")))
+func p_market_boats():
+	var S=g.st; ptitle.text="The Moving Market"; if shop=="": return
+	body.add_child(lab("Forty boats and a fire. The stock changes every day.",DIM,16)); var L=S.shop_of(shop).L
+	if L.is_empty(): body.add_child(lab("They've sold out. Come back tomorrow.",ACC,17))
+	for i in L.size():
+		var it=L[i]
+		if it.has("p"): var pc=PanelContainer.new(); pc.add_theme_stylebox_override("panel",sb(Color(.085,.076,.072,.95),Color(.22,.18,.15),3,9)); var hh=HBoxContainer.new(); pc.add_child(hh); hh.add_child(part_lab(it.p)); hh.add_child(btn("Buy  "+costs(it.c),func(): S.buy(shop,i); refresh(),not g.can(it.c))); body.add_child(pc)
+		else: card("%d %s"%[it.n,Data.RNAME[it.r].to_lower()],"",costs(it.c),"Buy",func(): S.buy(shop,i); refresh(),not g.can(it.c))
 func p_journal():
 	ptitle.text="Journal"; var S=g.st; var any=false
 	for k in Sights.KIND:

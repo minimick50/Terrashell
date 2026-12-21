@@ -1,9 +1,10 @@
 class_name Gates
 extends RefCounted
 # every wormhole is held by something old. beat it and the way is open, to you and to everybody else
-const ORDER=["lock","reed","choir","rib","unheard","cathedral"]
+const ORDER=["lock","mirror","choir","rib","unheard","cathedral"]
 const INFO={
 	lock=["The Keeper","A lighthouse at the end of a road nobody uses.","Its beam burns whatever it touches, so keep moving round with it. Put out all three lamps before the first relights, and the tower opens.","Split up and take the lamps together. Quick ships."],
+	mirror=["The Mirror","It shows you yourself, and it doesn't like what it sees.","Every so often it copies some of your ships. While a copy lives, the Mirror is glass: it barely scratches, and it throws part of every hit back. Kill the copies first.","A big fleet makes big copies. Bring a few hard hitters rather than a crowd."],
 	reed=["The Reed","One blade, very fast, with a taste for the weak.","It draws a line before it charges. Get off the line. If there's a rock on it, it will hit the rock.","Fight it among rocks. Repeaters, and nobody left on their own."],
 	choir=["The Choir","Five voices and the one who leads them.","Each voice does one thing: one guards, one mends, one calls, one slows your guns, one shouts. Silence them in the order you can bear. When the great bell rings, put a rock between you and it.","Pick your order. Fast engines."],
 	rib=["The Long Rib","It doesn't wait at the gate. It comes to you.","A spine with a furnace in its head. It winds round your city and squeezes. Break its ribs one by one: every one you break slows it and opens the head.","Heavy cannon on the ribs. Stay out of its mouth."],
@@ -12,7 +13,7 @@ const INFO={
 	throne=["The Crimson Throne","Where the red light comes from.","Five lamps and a fleet that won't leave it. Then it stands up.","Everything you have, and everything you've learned from the others."],
 	fort=["A Dominion gatehouse","They beat what was here, and moved in.","Two generators keep its shield up. Put them out, then the core.","The same ships that beat a gatekeeper."],
 	post=["Dominion outpost","A foot in your door.","Two generators keep its shield up.","Warships, before it's finished."]}
-const KD={reed=.70,choir=.72,cathedral=.92,throne=.85}   # how hard each one hits, so they all feel fair at the strength we say
+const KD={rib=1.3,reed=.70,choir=.72,cathedral=.88,throne=.85,lock=.9,mirror=.85}   # how hard each one hits, so they all feel fair at the strength we say
 const HP=[0,4000,10000,22500,49000,94000,136000]
 const DPS=[0,15,35,75,157,268,360]
 const REC=[0,1500,4200,9000,21000,38000,76000]
@@ -23,7 +24,7 @@ var sleepers=[]     # everything waiting at a gate here
 static func key(a,b): return "%d-%d"%[mini(a,b),maxi(a,b)]
 static func edges(): var o=[]; for i in Data.AREAS.size(): for k in Data.AREAS[i].to: o.append([i,k])
 	;return o
-const AT={"0-1":"lock","0-2":"reed","0-3":"choir","1-4":"unheard","1-5":"choir","2-5":"cathedral","2-6":"lock","3-6":"reed","3-7":"rib","4-8":"cathedral","5-8":"reed","5-9":"rib","6-9":"unheard","6-10":"cathedral","7-10":"lock","8-11":"choir","9-11":"lock","9-12":"unheard","10-12":"choir","11-13":"rib","12-13":"reed"}
+const AT={"0-1":"lock","0-2":"mirror","0-3":"choir","1-4":"unheard","1-5":"choir","2-5":"cathedral","2-6":"lock","3-6":"mirror","3-7":"rib","4-8":"cathedral","5-8":"mirror","5-9":"rib","6-9":"unheard","6-10":"cathedral","7-10":"lock","8-11":"choir","9-11":"lock","9-12":"unheard","10-12":"choir","11-13":"rib","12-13":"mirror"}
 static func kind(a,b): return AT.get(key(a,b),"lock")
 static func step(a,b): return mini(Data.AREAS[a].t,Data.AREAS[b].t)
 func reset(): st={}; f=null; sleepers=[]
@@ -41,7 +42,7 @@ func rec(a,b): return int(REC[step(a,b)]*[.85,1.0,1.1,1.22][g.diff])
 # ---- putting them at their gates
 func place():
 	clear(); for q in g.portals: if not open(g.cur,q.to): wake_body(holder(g.cur,q.to),key(g.cur,q.to),step(g.cur,q.to),q.pos-q.pos.normalized()*30.0,q)
-const BL={b_keeper=44.0,b_lamp=8.0,b_reed=38.0,b_bell=26.0,b_voice=10.0,b_riba=26.0,b_ribs=15.0,b_ribt=20.0,b_manta=38.0,b_cath=78.0,b_throne=70.0}
+const BL={b_mirror=46.0,nemesis=34.0,b_keeper=44.0,b_lamp=8.0,b_reed=38.0,b_bell=26.0,b_voice=10.0,b_riba=26.0,b_ribs=15.0,b_ribt=20.0,b_manta=38.0,b_cath=78.0,b_throne=70.0}
 func part(b,cls,role,hp,off,vis=1.0,side=4,body=""):
 	var s=g.add_ship(cls,side,b.c+off,true)
 	if body!="": s.body=body; s.blen=BL[body]; s.remodel()
@@ -57,6 +58,8 @@ func wake_body(k,key_,n,c,portal):
 		"lock":
 			b.s=part(b,"core","core",H*.42,Vector3.ZERO,1.7,4,"b_keeper")
 			for i in 3: part(b,"node","lamp",H*.095,Vector3(cos(i*TAU/3)*34,(i-1)*9.0,sin(i*TAU/3)*34),1.5,4,"b_lamp")
+		"mirror":
+			b.s=part(b,"core","core",H*.50,Vector3.ZERO,1.0,4,"b_mirror")
 		"reed":
 			b.s=part(b,"corvette","core",H*.44,Vector3.ZERO,.95,4,"b_reed"); b.s.maxsh=H*.10; b.s.sh=b.s.maxsh
 		"choir":
@@ -71,12 +74,12 @@ func wake_body(k,key_,n,c,portal):
 			b.s=part(b,"flagship","core",H*.54,Vector3.ZERO,1.35,4,"b_cath")
 			part(b,"gun","port",H*.10,Vector3(9.5,-1.5,-2),1.5); part(b,"gun","star",H*.10,Vector3(-9.5,-1.5,-2),1.5); part(b,"node","heart",H*.14,Vector3(0,25,-2.5),1.5,4,"b_lamp"); part(b,"node","rose",H*.12,Vector3(0,6,16.5),1.2,4,"b_lamp")
 		"throne":
-			b.s=part(b,"core","core",H*.56,Vector3.ZERO,1.5,1,"b_throne"); for i in 5: part(b,"node","lamp",H*.07,Vector3(cos(i*TAU/5)*46,(i%3-1)*10.0,sin(i*TAU/5)*46),1.6,1,"b_lamp")
+			b.s=part(b,"core","core",H*.56,Vector3.ZERO,2.6,1,"b_throne"); for i in 5: part(b,"node","lamp",H*.07,Vector3(cos(i*TAU/5)*72,(i%3-1)*16.0,sin(i*TAU/5)*72),2.4,1,"b_lamp")
 		"fort":
-			b.s=part(b,"core","core",H*.40,Vector3.ZERO,.85,1); for i in 2: part(b,"node","lamp",H*.15,Vector3(21 if i else -21,2,0),1.1,1)
+			b.s=part(b,"core","core",H*.40,Vector3.ZERO,1.0,1,"nemesis"); for i in 2: part(b,"node","lamp",H*.15,Vector3(30 if i else -30,2,0),1.4,1,"b_lamp")
 			for i in 4: part(b,"gun","gun",H*.065,Vector3(cos(i*TAU/4+.5)*14,5 if i%2 else -5,sin(i*TAU/4+.5)*14),1.1,1)
 		"post":
-			b.s=part(b,"core","core",H*.5,Vector3.ZERO,.62,1); for i in 2: part(b,"node","lamp",H*.14,Vector3(17 if i else -17,2,0),.9,1)
+			b.s=part(b,"core","core",H*.5,Vector3.ZERO,.75,1,"nemesis"); for i in 2: part(b,"node","lamp",H*.14,Vector3(24 if i else -24,2,0),1.1,1,"b_lamp")
 			for i in 3: part(b,"gun","gun",H*.07,Vector3(cos(i*TAU/3)*11,4,sin(i*TAU/3)*11),.9,1)
 	for s in b.parts: s.title=INFO[k][0] if s.role=="core" else {lamp="Lamp",gun="Battery",heart="The great bell",rose="The rose window",port="Port guns",star="Starboard guns",rib="Rib",tail="Tail",voice="Voice"}[s.role] if s.role!="voice" else "The voice that "+{guard="guards",mend="mends",call="calls",slow="slows",shout="shouts"}[s.song]; s.face(-c if c.length()>1 else Vector3.FORWARD,1,99)
 	b.full=b.parts.map(func(s): return s.maxhp).reduce(func(a,x): return a+x,0.0); sleepers.append(b); shut(b); return b
@@ -93,6 +96,7 @@ func shut(b):
 		"lock": b.s.res=1.35 if o else 1.0 if b.ph>=2 else 0.0
 		"throne": b.s.res=1.3 if o else 1.0 if b.ph>=1 else 0.0
 		"reed": b.s.res=1.8 if o else .85
+		"mirror": b.s.res=.35 if alive(b,"copy").size()>0 else 1.4 if o else 1.0
 		"choir": b.s.res=0.0 if sing(b,"guard") else 1.15 if alive(b,"voice").size()==0 else .7
 		"cathedral": b.s.res=.35 if alive(b,"heart").size()>0 else 1.5 if o else 1.0
 		"rib": b.s.res=.30+.11*(8-alive(b,"rib").size()-alive(b,"tail").size())
@@ -114,7 +118,7 @@ func near_(b): b.warned=true; g.notify("%s is close. It sleeps until you come ne
 func wake(b):
 	if b.on: return
 	b.on=true; b.t=0.0; b.quiet=0.0; b.ph=0; b.open=0.0; b.say=""; f=b; if g.cur==g.view and g.pilot==null: g.follow=null; g.ct_g=b.c; g.cd_g=clampf(g.cd_g,110.0,170.0); g.cinematic=1.6
-	; g.hud.big(INFO[b.kind][0]); g.notify(INFO[b.kind][2],"b9a8ff" if b.kind not in ["throne","post","fort"] else "ff9a7a"); g.play("hush"); g.rad.call_("hush",null)
+	; g.hud.big(((AFF[aff_of(b)[0]][0]+" ") if aff_of(b).size()>0 and b.kind!="lock" else "")+INFO[b.kind][0]); if aff_of(b).size()>0 and b.kind!="lock": g.notify(AFF[aff_of(b)[0]][1],"b9a8ff"); g.notify(INFO[b.kind][2],"b9a8ff" if b.kind not in ["throne","post","fort"] else "ff9a7a"); g.play("hush"); g.rad.call_("hush",null)
 	if b.kind=="rib": g.notify("%s is coming for %s."%[INFO.rib[0],g.mine()[0].title],"ff7a5c"); g.alert_p=b.c; g.alert_t=g.T
 func rest(b):
 	# you left. it goes back to its place and mends
@@ -136,7 +140,9 @@ func tick(dt):
 		b.t+=dt; b.open=maxf(0.0,b.get("open",0.0)-dt); marks_tick(dt); var N=foes(b.s.position,230.0); if b.kind!="rib": N=N.filter(func(s): return s.position.distance_to(b.c)<185.0)
 		 b.quiet=0.0 if N.size()>0 else b.quiet+dt
 		if b.quiet>14.0 and b.kind!="rib": rest(b); continue
-		shut(b); call("do_"+{post="fort"}.get(b.kind,b.kind),b,dt,N)
+		shut(b); call("do_"+{post="fort"}.get(b.kind,b.kind),b,dt,N); affix_tick(b,dt,N); blink_tick(b,dt)
+		for q in alive(b,"add"): if g.valid(q.tgt) and q.tgt.hp>0: go(q,q.tgt.position,dt,22.0,2.0); if q.cd<=0.0 and q.position.distance_to(q.tgt.position)<30.0: q.cd=1.2; g.fire(q,q.tgt,b.dps*.04,0)
+			else: q.tgt=N.pick_random() if N.size()>0 else null
 		for s in b.parts: if g.valid(s): s.cd-=dt; s.sh=min(s.maxsh,s.sh)
 func gun(s,b,share,cdn,rng,list,n=2):
 	if s.cd>0 or list.is_empty(): return
@@ -269,7 +275,9 @@ func sheltered(p,s):
 	return false
 func land(m):
 	for s in foes(m.p,m.r+40.0):
-		if inside(m,s.position,s.size()*.28): g.hurt(s,m.dmg*s.dk,null)
+		if inside(m,s.position,s.size()*.28):
+			if m.fx=="frost": s.set_meta("frz",g.T+4.0); g.hud.float_text(s.position,"Frozen",Color(.6,.85,1.0))
+			elif m.dmg>0: g.hurt(s,m.dmg*s.dk,null)
 	if g.cur!=g.view: return
 	match m.k:
 		"ball":
@@ -528,6 +536,9 @@ func do_rib(b,dt,N):
 		H.hit_at=g.T
 		H.hit_t=1.0
 	go(s,to,dt,sp*1.6,1.5 if b.ph>=1 else .7)
+	for q in alive(b,"loose"):
+		var t=N[0] if N.size()>0 else null
+		if t!=null: go(q,t.position+(q.position-t.position).normalized()*25.0,dt,5.0,.8); gun(q,b,.05,2.2,60.0,[t],1)
 	# every rib follows the one in front
 	var lead=s
 	var gap=10.5
@@ -768,6 +779,11 @@ func soften(t,d,by):
 const FALL={lamp="A lamp goes out.",gun="One battery gone.",heart="The great bell has stopped.",rose="The rose window is dark.",port="The port guns are gone.",star="The starboard guns are gone.",rib="A rib breaks. It's slower now.",tail="The tail is gone.",voice="One voice fewer.",ghost="That one was only light."}
 func part_down(t):
 	var b=t.boss; g.boom(t.position,t.size()*.8); g.ring(t.position,t.size()*1.6); shut(b)
+	if t.role=="rib":
+		# the spine comes apart: everything behind the broken rib drifts loose and fights on its own
+		var i=b.parts.find(t); var n=0
+		for q in b.parts.slice(i+1): if g.valid(q) and q.role in ["rib","tail"]: q.role="loose"; q.title="Loose segment"; n+=1
+		if n>0: say(b,"The spine has broken. %d pieces have come loose."%n)
 	if t.role!="core":
 		g.hud.toast(FALL.get(t.role,""),"b9a8ff")
 		if t.role=="lamp" and alive(b,"lamp").is_empty(): g.notify("The last lamp is out. The core is open.","f2c46d"); g.play("good")
@@ -780,6 +796,56 @@ func part_down(t):
 	if b.kind=="throne": g.rv.fallen(); return
 	if b.kind=="post": g.rv.post_down(t.position); return
 	won(b,t.position)
+func do_mirror(b,dt,N):
+	var s=b.s; s.rotate_object_local(Vector3.FORWARD,dt*.25); if N.size()>0: go(s,b.c+(N[0].position-b.c).normalized()*20.0,dt,4.0,.6)
+	if hpf(b)<.5: phase(b,1,"It has cracked, and now it copies twice as many.")
+	b.cnt-=dt
+	if b.cnt<=0.0 and N.size()>0 and alive(b,"copy").size()==0:
+		b.cnt=18.0-4.0*b.ph; var L=N.duplicate(); L.sort_custom(func(x,y): return x.size()>y.size())
+		for x in L.slice(0,2+b.ph*2):
+			var c=part(b,x.cls,"copy",minf(x.maxhp*.30,b.H*.035),x.position-s.position+Vector3(randf_range(-9,9),6,randf_range(-9,9)),1.0,4)
+			c.position=x.position+Vector3(randf_range(-14,14),8,randf_range(-14,14)); c.title="Your reflection"; c.tgt=x; c.set_meta("die",g.T+26.0); c.mi.material_override=glassy()
+		say(b,"It has copied %d of your ships. Kill the copies and it breaks."%alive(b,"copy").size()); g.ring(s.position,40.0); g.play("hush")
+	for c in alive(b,"copy"):
+		if g.T>c.get_meta("die",1e9): g.boom(c.position,c.size()*.6); c.hp=0.0; g.gone(c); c.queue_free(); continue
+		var t=c.tgt if g.valid(c.tgt) and c.tgt.hp>0 else (N[0] if N.size()>0 else null)
+		if t==null: continue
+		c.tgt=t; go(c,t.position+(c.position-t.position).normalized()*18.0,dt,Data.SHIP[c.cls].spd*Data.SPV,1.4)
+		if c.cd<=0.0 and c.position.distance_to(t.position)<Data.SHIP[c.cls].rng*1.5: c.cd=Data.SHIP[c.cls].cd*1.6; g.fire(c,t,b.dps*.10,0)
+	if N.size()>0 and b.get("cnt2",0.0)<=0.0: b.cnt2=5.0; mark("line",s.position,1.8,b.dps*1.5,{d=(N.pick_random().position-s.position).normalized(),r=150.0,w=4.0,c=Color(.6,.85,1.0)})
+	b.cnt2=b.get("cnt2",0.0)-dt
+static var _glassy
+static func glassy():
+	if _glassy==null: _glassy=City.city_mat(); _glassy.set_shader_parameter("tint",Color(.55,.8,1.3)); _glassy.set_shader_parameter("gain",1.3)
+	return _glassy
+func reflect(b,d,by):
+	# while a copy lives, part of every hit comes back
+	if b.kind=="mirror" and alive(b,"copy").size()>0 and by!=null and is_instance_valid(by) and by is Ship and by.side==0: g.hurt(by,d*.15,b.s)
+# ---- variants: the second time you meet a kind of keeper it has learned something
+const AFF={frost=["Frozen","It throws ice. Anything caught in the blue is frozen for a few seconds."],blink=["Restless","It doesn't stay where you left it."],brood=["Mother","Things come out of it when it's hurt."]}
+func aff_of(b):
+	if b.has("aff"): return b.aff
+	var n=0; for k in AT: if AT[k]==b.kind and k<b.key: n+=1
+	var A=AFF.keys(); b.aff=[] if n==0 else [A[(n-1+b.kind.length())%3]]
+	if b.kind=="lock": b.aff=["frost","blink"]
+	return b.aff
+func affix_tick(b,dt,N):
+	var A=aff_of(b); if A.is_empty() or N.is_empty(): return
+	b.at_=b.get("at_",4.0)-dt
+	if b.at_>0.0: return
+	if "frost" in A and (b.kind!="lock" or b.ph>=2): b.at_=9.0; for x in N.slice(0,2): mark("ball",x.position+x.vel*1.4,1.9,0.0,{r=14.0,fx="frost",c=Color(.45,.8,1.0)})
+	if "blink" in A and (b.kind!="lock" or b.ph>=2) and randf()<.5:
+		b.at_=minf(b.at_,14.0) if b.at_>0 else 14.0; var to=b.c+Vector3(randf_range(-1,1),randf_range(-.3,.3),randf_range(-1,1)).normalized()*randf_range(30,70)
+		mark("ball",to,1.8,b.dps*2.5,{r=16.0}); g.ring(b.s.position,30.0); b.blink_to=to; b.blink_t=1.8
+	if "brood" in A and hpf(b)<1.0-.34*(b.get("brood_n",0)+1):
+		b.brood_n=b.get("brood_n",0)+1; b.at_=6.0; for i in 3+b.n: var a=part(b,"fighter","add",b.H*.012,Vector3(randf_range(-12,12),randf_range(-6,6),randf_range(-12,12)),1.0,4); a.title="Brood"; a.tgt=N.pick_random()
+		say(b,"Something has come out of it.")
+	if b.at_<=0.0: b.at_=6.0
+func blink_tick(b,dt):
+	if not b.has("blink_t"): return
+	b.blink_t-=dt
+	if b.blink_t<=0.0: var d=b.blink_to-b.s.position; for q in b.parts: if g.valid(q): q.position+=d
+		;g.ring(b.blink_to,30.0); g.boom(b.blink_to,6.0); b.erase("blink_t")
 func won(b,p):
 	st[b.key]={dead=true,by=2 if b.kind=="fort" else 0}; var to_=int(b.p.to); var fresh=not g.wd.has(to_); var n=b.n; if b.kind=="fort": g.rv.P=max(0.0,g.rv.P-3.0); g.rv.rel-=5
 	g.gr.gain("voss",40); g.gr.gain("iona",15); g.stats_.gates=g.stats_.get("gates",0)+1; var T=clampi(n+1,1,6)

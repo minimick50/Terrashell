@@ -1800,6 +1800,17 @@ func send_nearest(s):
 	l.sort_custom(func(a,b): return a.position.distance_to(s.pos)/Data.SHIP[a.cls].spd<b.position.distance_to(s.pos)/Data.SHIP[b.cls].spd)
 	survey([l[0]],s)
 	hud.toast("%s is on the way."%("The "+l[0].nm if l[0].nm!="" else l[0].title),"9fd8ff")
+func hush_wake(p,by):
+	# something old was asleep in there. not a keeper: a pair of its servants
+	var n=2+int(tier_()>=4)
+	for i in n:
+		var h=add_ship("flagship" if i==0 and tier_()>=4 else "corvette",4,p+Vector3(randf_range(-8,8),randf_range(2,6),randf_range(-8,8)),true)
+		h.tgt=by
+		h.order="attack"
+		h.title="Hush "+("warden" if h.cls=="flagship" else "sentry")
+		h.loot=hg.roll(hg.drop_tier(),.25) if i==0 else null
+	notify("Something in the wreck was only sleeping. Hush machines have woken.","b9a8ff")
+	play("hush")
 func survey_tick(s,dt):
 	var q=s.sig
 	if q==null or q.done or q.get("held",false):
@@ -1831,6 +1842,8 @@ func survey_tick(s,dt):
 			stats_.wrecks=stats_.get("wrecks",0)+1
 		if q.type=="anomaly":
 			gr.gain("orin",12)
+		if q.type in ["derelict","ruin"] and gt.beaten()>0 and randf()<.28:
+			hush_wake(q.pos,s)
 		bd.report(q,s)
 func sig_name(s):
 	return {"world":"Abandoned "+Data.CITY[s.sub].name,"derelict":"Derelict","anomaly":"Anomaly","cache":"Drifting freighter","raiders":"Raider nest","distress":"Distress call","ruin":"Ruins of "+s.get("nm","a stronghold")}[s.type]
@@ -2111,6 +2124,18 @@ func raiders_ai(dt):
 		s.road=road
 		s.fl=T+42.0+from.distance_to(tg.position if tg!=null else road.pts[0])/9.0
 		s.goal=tg.position if tg!=null else road.pts[road.pts.size()/2]
+		if i==0 and not boss_ and tier_()>=2 and randf()<.22:
+			# an elite: one of the Reeds that come loose from the old gates, fast and cruel to the weak
+			s.body="b_reed"
+			s.blen=Gates.BL.b_reed*.55
+			s.remodel()
+			s.title="A Reed"
+			s.maxhp*=3.2
+			s.hp=s.maxhp
+			s.dmgk*=1.7
+			s.spdk*=1.4
+			s.loot=hg.roll(hg.drop_tier(),.3)
+			notify("A Reed is with the raiders. It goes for whatever is weakest.","ffb08a")
 		if i==0 and boss_:
 			s.title=A_().foe.trim_prefix("The ").split(" ")[0]+" captain"
 			s.maxhp*=1.9
@@ -2147,7 +2172,7 @@ func targets(s):
 			continue
 		var d=s.position.distance_to(o.position)
 		if d<see:
-			var w=d*(1.0+abs(log(max(.2,o.size()/s.size())))*.25)*(.45 if thief and o.cls in Data.CIV else 1.0)
+			var w=d*(1.0+abs(log(max(.2,o.size()/s.size())))*.25)*(.45 if thief and o.cls in Data.CIV else 1.0)*(.25 if o.boss!=null and o.role in ["copy","add","loose"] else 1.0)
 			if w<bd:
 				bd=w
 				best=o
@@ -2220,6 +2245,10 @@ func gone(t):
 		wd.W[j].ships.erase(t)
 func ship_ai(s,dt):
 	if s.boss!=null:
+		return
+	if s.get_meta("frz",0.0)>T:
+		s.vel*=.9
+		s.position+=s.vel*dt
 		return
 	if s.tgt!=null and (not is_instance_valid(s.tgt) or s.tgt is Ship and s.tgt.ar!=s.ar):
 		s.tgt=null
@@ -2628,6 +2657,8 @@ func hurt(t,d,by):
 			city_down(t,by)
 		return
 	if t.boss!=null:
+		if t==t.boss.s:
+			gt.reflect(t.boss,d,by)
 		d=gt.soften(t,d,by)
 		if d<=0.0:
 			if spark<5 and by!=null and is_instance_valid(by):
@@ -3761,7 +3792,7 @@ func save():
 		areas[i].s=snap(ships)
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}
-	d.merge({v=7,founder=founder,debt=debt,pace=pace,free=free,areas=areas,sites=sites.map(func(s): return [s.o,s.left]),unlocked=unlocked,evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	d.merge({v=7,founder=founder,debt=debt,pace=pace,free=free,areas=areas,sites=sites.map(func(s): return [s.o,s.left]),unlocked=unlocked,evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
 	if f==null:
@@ -3885,6 +3916,7 @@ func load_game(path=SAVE):
 	rl.undump(d.get("rl",{}))
 	fl.undump(d.get("fl",{}))
 	st.found=d.get("sig_",{})
+	st.allies=d.get("sal_",{})
 	st.clear()
 	bd.undump(d.get("bd",{}))
 	wake_all()
@@ -4295,6 +4327,8 @@ func choose(i):
 		bd.done(ev.id)
 	if o.has("sight"):
 		txt=st.choose(ev.e.sight,o.sight)
+	if o.has("shop"):
+		txt="They spread out a blanket."
 	ev.done=txt
 	ev.g=", ".join(gains)
 	say(fill(ev.e.h,c)+". "+txt)

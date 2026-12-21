@@ -210,6 +210,11 @@ func autopilot():
 
 func tick(dt):
 	var p=g.pilot
+	if p.get_meta("frz",0.0)>g.T:
+		p.vel*=.92
+		p.position+=p.vel*dt
+		mouse=Vector2.ZERO
+		return
 	var d=Data.SHIP[p.cls]
 	var hv=heavy()
 	roll_t+=dt

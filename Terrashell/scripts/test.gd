@@ -1190,7 +1190,7 @@ func _ready():
 						for s in L:
 							if g.valid(s) and s.cls!="scout":
 								var T=b.parts.filter(func(x): return g.valid(x) and not x.cloak and x.res>0.0 and not x.get_meta("out",false))
-								var pr={lamp=0,heart=0,voice=1,rib=1,tail=1,port=1,star=1,rose=1,ghost=3,gun=1,engine=2,core=2}
+								var pr={lamp=0,heart=0,copy=0,add=0,loose=1,voice=1,rib=1,tail=1,port=1,star=1,rose=1,ghost=3,gun=1,engine=2,core=2}
 								T.sort_custom(func(x,y): return pr[x.role]*60+x.position.distance_to(s.position)<pr[y.role]*60+y.position.distance_to(s.position))
 								if T.is_empty():
 									s.tgt=null

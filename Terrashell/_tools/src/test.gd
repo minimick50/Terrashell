@@ -299,7 +299,7 @@ func _ready():
 				for s in L: st+=s.maxhp+s.maxsh
 				var el=0.0; while el<300 and b in g.gt.sleepers and L.any(func(s): return g.valid(s) and s.cls!="scout"):
 					for s in L: if g.valid(s) and s.cls!="scout":
-						var T=b.parts.filter(func(x): return g.valid(x) and not x.cloak and x.res>0.0 and not x.get_meta("out",false)); var pr={lamp=0,heart=0,voice=1,rib=1,tail=1,port=1,star=1,rose=1,ghost=3,gun=1,engine=2,core=2}; T.sort_custom(func(x,y): return pr[x.role]*60+x.position.distance_to(s.position)<pr[y.role]*60+y.position.distance_to(s.position))
+						var T=b.parts.filter(func(x): return g.valid(x) and not x.cloak and x.res>0.0 and not x.get_meta("out",false)); var pr={lamp=0,heart=0,copy=0,add=0,loose=1,voice=1,rib=1,tail=1,port=1,star=1,rose=1,ghost=3,gun=1,engine=2,core=2}; T.sort_custom(func(x,y): return pr[x.role]*60+x.position.distance_to(s.position)<pr[y.role]*60+y.position.distance_to(s.position))
 						if T.is_empty(): s.tgt=null; s.order="move"; s.goal=b.c+Vector3(cos(el*.12+s.size()),.0,sin(el*.12+s.size()))*55.0
 						elif s.order!="attack" or not is_instance_valid(s.tgt) or s.tgt==null: s.tgt=T[0]; s.order="attack"; s.goal=null
 					for i in 20: g._process(.1)

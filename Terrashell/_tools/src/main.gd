@@ -568,6 +568,10 @@ func survey(list,s):
 func send_nearest(s):
 	var l=ships.filter(func(h): return h.side==0 and h!=pilot and not h.cls in Data.CIV and h.order in ["idle","move","guard"] and h.cls!="flagship"); if l.is_empty(): return notify("No ship is free to go.","ff9a7a")
 	l.sort_custom(func(a,b): return a.position.distance_to(s.pos)/Data.SHIP[a.cls].spd<b.position.distance_to(s.pos)/Data.SHIP[b.cls].spd); survey([l[0]],s); hud.toast("%s is on the way."%("The "+l[0].nm if l[0].nm!="" else l[0].title),"9fd8ff")
+func hush_wake(p,by):
+	# something old was asleep in there. not a keeper: a pair of its servants
+	var n=2+int(tier_()>=4); for i in n: var h=add_ship("flagship" if i==0 and tier_()>=4 else "corvette",4,p+Vector3(randf_range(-8,8),randf_range(2,6),randf_range(-8,8)),true); h.tgt=by; h.order="attack"; h.title="Hush "+("warden" if h.cls=="flagship" else "sentry"); h.loot=hg.roll(hg.drop_tier(),.25) if i==0 else null
+	notify("Something in the wreck was only sleeping. Hush machines have woken.","b9a8ff"); play("hush")
 func survey_tick(s,dt):
 	var q=s.sig; if q==null or q.done or q.get("held",false): s.order="idle"; s.sig=null; s.goal=null; s.home=s.position; return
 	if s.position.distance_to(q.pos)>20.0+s.size()*.5+(8.0 if q.type in ["world","ruin"] else 0.0): return
@@ -577,6 +581,7 @@ func survey_tick(s,dt):
 	if q.type in ["world","distress"]: claim(q); if not q.done: q.prog=0.0
 	else: stats_.found+=1; gr.gain("iona",10); if q.type=="derelict": gr.gain("nyra",14); stats_.wrecks=stats_.get("wrecks",0)+1
 		;if q.type=="anomaly": gr.gain("orin",12)
+		;if q.type in ["derelict","ruin"] and gt.beaten()>0 and randf()<.28: hush_wake(q.pos,s)
 		;bd.report(q,s)
 func sig_name(s): return {"world":"Abandoned "+Data.CITY[s.sub].name,"derelict":"Derelict","anomaly":"Anomaly","cache":"Drifting freighter","raiders":"Raider nest","distress":"Distress call","ruin":"Ruins of "+s.get("nm","a stronghold")}[s.type]
 func pick_signal(mp):
@@ -676,6 +681,9 @@ func raiders_ai(dt):
 	else: var m=mine().filter(func(c): return c.hp>0 and c.kind!="home"); tg=m.pick_random() if m.size()>0 else seat()
 	for i in n:
 		var cl=band(i); var s=add_ship(cl,2,from+Vector3(randf_range(-9,9),randf_range(-3,3),randf_range(-9,9))); s.home=from; s.order="raid"; s.guard=tg; s.road=road; s.fl=T+42.0+from.distance_to(tg.position if tg!=null else road.pts[0])/9.0; s.goal=tg.position if tg!=null else road.pts[road.pts.size()/2]
+		if i==0 and not boss_ and tier_()>=2 and randf()<.22:
+			# an elite: one of the Reeds that come loose from the old gates, fast and cruel to the weak
+			s.body="b_reed"; s.blen=Gates.BL.b_reed*.55; s.remodel(); s.title="A Reed"; s.maxhp*=3.2; s.hp=s.maxhp; s.dmgk*=1.7; s.spdk*=1.4; s.loot=hg.roll(hg.drop_tier(),.3); notify("A Reed is with the raiders. It goes for whatever is weakest.","ffb08a")
 		if i==0 and boss_: s.title=A_().foe.trim_prefix("The ").split(" ")[0]+" captain"; s.maxhp*=1.9; s.hp=s.maxhp; s.dmgk*=1.35; s.vis=1.25; s.mi.scale*=1.25; s.loot=hg.roll(hg.drop_tier(),.22)
 	var what_="your %s"%tg.title.to_lower() if tg is Ship else tg.title if tg!=null else "the road to %s"%road.b.title
 	if boss_: notify("A %s is leading a raid on %s. They carry good parts."%[A_().foe.trim_prefix("The ").split(" ")[0]+" captain",what_],"ffb08a"); play("alert")
@@ -689,7 +697,7 @@ func targets(s):
 	for o in ships:
 		if not hostile(s.side,o.side) or o.hp<=0 or o.cloak: continue
 		if o.boss!=null and (s.side!=0 or not o.boss.on or o.res<=0.0): continue
-		var d=s.position.distance_to(o.position); if d<see: var w=d*(1.0+abs(log(max(.2,o.size()/s.size())))*.25)*(.45 if thief and o.cls in Data.CIV else 1.0); if w<bd: bd=w; best=o
+		var d=s.position.distance_to(o.position); if d<see: var w=d*(1.0+abs(log(max(.2,o.size()/s.size())))*.25)*(.45 if thief and o.cls in Data.CIV else 1.0)*(.25 if o.boss!=null and o.role in ["copy","add","loose"] else 1.0); if w<bd: bd=w; best=o
 	if best==null:
 		for c in cities: if c.owner_id!=3 and hostile(s.side,c.owner_id) and c.hp>0: 
 			if s.side==0 and s.order!="attack": continue
@@ -722,6 +730,7 @@ func gone(t):
 	ships.erase(t); for j in wd.W: wd.W[j].ships.erase(t)
 func ship_ai(s,dt):
 	if s.boss!=null: return
+	if s.get_meta("frz",0.0)>T: s.vel*=.9; s.position+=s.vel*dt; return
 	if s.tgt!=null and (not is_instance_valid(s.tgt) or s.tgt is Ship and s.tgt.ar!=s.ar): s.tgt=null
 	if not s.duty.is_empty():
 		s.duty.tk=float(s.duty.get("tk",0.0))-dt
@@ -865,6 +874,7 @@ func hurt(t,d,by):
 		if t.hp<=0: city_down(t,by)
 		return
 	if t.boss!=null:
+		if t==t.boss.s: gt.reflect(t.boss,d,by)
 		d=gt.soften(t,d,by); if d<=0.0: if spark<5 and by!=null and is_instance_valid(by): spark+=1.0; shield_hit(t,by.position)
 			;return
 	elif t.side==0: d*=t.dk
@@ -1288,7 +1298,7 @@ func save():
 	for i in wd.live():
 		wd.enter(i); areas[i].s=snap(ships)
 	wd.enter(o_)
-	var d={known=known_nem,nem=nem,cur=view}; d.merge({v=7,founder=founder,debt=debt,pace=pace,free=free,areas=areas,sites=sites.map(func(s): return [s.o,s.left]),unlocked=unlocked,evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	var d={known=known_nem,nem=nem,cur=view}; d.merge({v=7,founder=founder,debt=debt,pace=pace,free=free,areas=areas,sites=sites.map(func(s): return [s.o,s.left]),unlocked=unlocked,evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE); if f==null: return
 	f.store_string(JSON.stringify(d)); f.close(); if FileAccess.file_exists(SAVE): DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE),ProjectSettings.globalize_path(SAVE+".bak"))
@@ -1327,7 +1337,7 @@ func load_game(path=SAVE):
 	dep_back=d.get("db",[]).map(func(q): return {k=q[0],p=Vector3(q[1][0],q[1][1],q[1][2]),m=q[2],t=q[3],a=int(q[4])}); free=d.get("free",false); var v_=int(d.get("cur",0)); var as_=d.get("areas",[]); for i in min(as_.size(),areas.size()): areas[i]=as_[i]; for k in ["used","n"]: areas[i][k]=int(areas[i][k])
 	if d.get("v",3)<7: DirAccess.copy_absolute(ProjectSettings.globalize_path(path),ProjectSettings.globalize_path("user://terrashell_before_v7.json")); if d.get("v",3)<6: old_save(d)
 	if d.get("v",3)<7: one_world(d,v_)
-	eco.undump(d.get("eco",{})); diff=int(d.get("diff",1)); gt.undump(d.get("gt",{})); rv.undump(d.get("rv",{})); hg.undump(d.get("hg",{})); sv.undump(d.get("sv",{})); yd.undump(d.get("yd",{})); jb.undump(d.get("jb",{})); gr.undump(d.get("gr",{})); rl.undump(d.get("rl",{})); fl.undump(d.get("fl",{})); st.found=d.get("sig_",{}); st.clear(); bd.undump(d.get("bd",{})); wake_all(); gr.recount(); wd.apply_all(); nid=max(nid,int(d.nid))
+	eco.undump(d.get("eco",{})); diff=int(d.get("diff",1)); gt.undump(d.get("gt",{})); rv.undump(d.get("rv",{})); hg.undump(d.get("hg",{})); sv.undump(d.get("sv",{})); yd.undump(d.get("yd",{})); jb.undump(d.get("jb",{})); gr.undump(d.get("gr",{})); rl.undump(d.get("rl",{})); fl.undump(d.get("fl",{})); st.found=d.get("sig_",{}); st.allies=d.get("sal_",{}); st.clear(); bd.undump(d.get("bd",{})); wake_all(); gr.recount(); wd.apply_all(); nid=max(nid,int(d.nid))
 	for i in 2: factions[i].merge(d.f[i],true); factions[i].cities=factions[i].cities.map(func(x): return int(x))
 	for s in sites: if s.has("area") and areas[s.area].won: s.o=0
 	rebonus(); rl.deco(); started=true; wd.look(v_ if wd.has(v_) else 0); wd.slow(.01); sel_city=seat(); focus(sel_city,60)
@@ -1496,6 +1506,7 @@ func choose(i):
 		for q in bd.items: if q.id==ev.id and q.get("sig")!=null: var sg=q.sig; sg.done=true; if sg.node: sg.node.queue_free(); sg.node=null
 		bd.done(ev.id)
 	if o.has("sight"): txt=st.choose(ev.e.sight,o.sight)
+	if o.has("shop"): txt="They spread out a blanket."
 	ev.done=txt; ev.g=", ".join(gains); say(fill(ev.e.h,c)+". "+txt); play("good" if good else "click"); hud.show_event()
 func close_event(): var fin=ev!=null and ev.e.id=="throne"; ev=null; bd.open_id=-1; hud.show_event(); if fin: save(); hud.epilogue()
 func chatter(dt):
