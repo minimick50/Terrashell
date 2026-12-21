@@ -38,17 +38,20 @@ func build(area,st={}):
 		if k in ["ore","metal","crystal","water","energy"]:
 			K+=[k,k,k]
 	var belts=[[78,24,1.0],[118,26,1.0],[172,30,1.1],[235,34,1.2],[300,36,1.3],[370,40,1.4]]
+	for q in belts:
+		q[0]*=Data.SP
+		q[1]=int(q[1]*1.8)
 	var ok=func(p,s):
 		return not g.cities.any(func(c): return c.position.distance_to(p)<c.radius()+9.0+s) and not g.portals.any(func(q): return q.pos.distance_to(p)<34.0+s) and not g.signals.any(func(q): return q.pos.distance_to(p)<16.0+s)
 	for b in belts.size():
 		var a0=r.randf()*TAU
 		var arc=r.randf_range(.8,1.9)
-		var y0=r.randf_range(-26,26)
+		var y0=r.randf_range(-26,26)*Data.SP
 		var vein=K[r.randi()%K.size()]
 		for i in belts[b][1]:
 			var an=a0+r.randfn()*arc*.42
-			var d=belts[b][0]+r.randfn()*13.0
-			var p=Vector3(cos(an)*d,y0+r.randfn()*8.0+sin(an*2.0)*10.0,sin(an)*d)
+			var d=belts[b][0]+r.randfn()*13.0*Data.SP*.7
+			var p=Vector3(cos(an)*d,y0+r.randfn()*8.0*Data.SP*.6+sin(an*2.0)*10.0*Data.SP,sin(an)*d)
 			var s=(.55+pow(r.randf(),3.0)*4.6)*belts[b][2]
 			var k=vein if r.randf()<.55 else K[r.randi()%K.size()]
 			var f=""

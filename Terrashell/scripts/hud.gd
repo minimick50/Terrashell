@@ -40,6 +40,11 @@ var ftab="ships"
 var wslot="guns"
 var wtier=1
 var rtab=false
+var logo
+var spd_b
+var drop=false
+var droppan
+const LADN=["City","Network","System","Galaxy","Universe","Multiverse"]
 const ACC=Color("d9a25c")
 const INK=Color("ece3d4")
 const DIM=Color("9a9288")
@@ -84,12 +89,18 @@ func _ready():
 	var h=HBoxContainer.new()
 	h.add_theme_constant_override("separation",22)
 	topbar.add_child(h)
-	var ti=Label.new()
-	ti.text="TERRASHELL"
-	ti.add_theme_font_override("font",FB)
-	ti.add_theme_font_size_override("font_size",24)
-	ti.add_theme_color_override("font_color",ACC)
-	h.add_child(ti)
+	logo=Button.new()
+	logo.text="TERRASHELL"
+	logo.flat=true
+	logo.focus_mode=FOCUS_NONE
+	logo.add_theme_font_override("font",FB)
+	logo.add_theme_font_size_override("font_size",24)
+	for st in ["font_color","font_pressed_color","font_focus_color"]:
+		logo.add_theme_color_override(st,ACC)
+	logo.add_theme_color_override("font_hover_color",Color("ffdca0"))
+	logo.pressed.connect(func(): g.play("click"); drop=not drop; refresh())
+	logo.mouse_entered.connect(func(): g.play("hover"))
+	h.add_child(logo)
 	for k in Data.RES:
 		var v=VBoxContainer.new()
 		v.add_theme_constant_override("separation",-4)
@@ -107,28 +118,50 @@ func _ready():
 	var sp=Control.new()
 	sp.size_flags_horizontal=SIZE_EXPAND_FILL
 	h.add_child(sp)
-	for q in [["Pause",func(): g.speed=0.0 if g.speed>0 else 1.0; refresh()],["1x",func(): g.speed=1.0; refresh()],["3x",func(): g.speed=3.0; refresh()],["Menu",func(): menu(true)]]:
-		h.add_child(btn(q[0],q[1]))
+	ladder=HBoxContainer.new()
+	ladder.add_theme_constant_override("separation",2)
+	h.add_child(ladder)
+	for i in 6:
+		var b=btn(LADN[i],func(): g.jump(i))
+		b.custom_minimum_size=Vector2(0,30)
+		b.add_theme_font_size_override("font_size",14)
+		b.add_theme_stylebox_override("normal",sb(Color(.13,.11,.10,.95),Color(.36,.28,.2),3,5))
+		ladder.add_child(b)
+		lad.append(b)
+	for q in [["Pause",func(): g.speed=0.0 if g.speed>0 else 1.0; refresh()],["1x",func(): g.speed=3.0 if g.speed==1.0 else 1.0; refresh()],["Menu",func(): menu(true)]]:
+		var b=btn(q[0],q[1])
+		h.add_child(b)
+		if q[0]=="1x":
+			spd_b=b
+	droppan=PanelContainer.new()
+	droppan.add_theme_stylebox_override("panel",sb(Color(.03,.028,.03,.94),Color(.36,.28,.2),4,8))
+	add_child(droppan)
+	droppan.position=Vector2(10,52)
 	tabbar=VBoxContainer.new()
-	add_child(tabbar)
-	tabbar.position=Vector2(14,84)
-	tabbar.add_theme_constant_override("separation",5)
+	droppan.add_child(tabbar)
+	tabbar.add_theme_constant_override("separation",4)
 	for q in [["missions","Missions"],["build","Build"],["city","Bubble"],["fleet","Fleet"],["paths","Empire"],["site","Beyond"],["research","Research"],["market","Market"],["council","Council"],["crew","People"],["journal","Journal"]]:
-		var b=btn(q[1],func(): show_panel("" if panel==q[0] else q[0]))
-		b.custom_minimum_size=Vector2(104,36)
+		var b=btn(q[1],func(): drop=false; show_panel("" if panel==q[0] else q[0]))
+		b.custom_minimum_size=Vector2(150,36)
 		b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		tabbar.add_child(b)
 		tabs[q[0]]=b
 	side=PanelContainer.new()
 	add_child(side)
-	side.position=Vector2(126,84)
+	side.position=Vector2(14,60)
 	side.custom_minimum_size=Vector2(372,0)
 	var sv=VBoxContainer.new()
 	side.add_child(sv)
 	ptitle=Label.new()
 	ptitle.add_theme_font_override("font",FB)
 	ptitle.add_theme_font_size_override("font_size",26)
-	sv.add_child(ptitle)
+	ptitle.size_flags_horizontal=SIZE_EXPAND_FILL
+	var th=HBoxContainer.new()
+	sv.add_child(th)
+	th.add_child(ptitle)
+	var cx=btn("Close",func(): show_panel(""))
+	cx.add_theme_font_size_override("font_size",15)
+	th.add_child(cx)
 	var sc=ScrollContainer.new()
 	sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	sc.custom_minimum_size=Vector2(372,560)
@@ -166,15 +199,6 @@ func _ready():
 	hint.position+=Vector2(16,-14)
 	hint.add_theme_color_override("font_color",DIM)
 	hint.add_theme_font_size_override("font_size",16)
-	ladder=VBoxContainer.new()
-	add_child(ladder)
-	ladder.add_theme_constant_override("separation",3)
-	for i in range(5,-1,-1):
-		var b=btn(Cosmos.NAMES[i],func(): g.jump(i))
-		b.custom_minimum_size=Vector2(112,30)
-		b.add_theme_font_size_override("font_size",16)
-		ladder.add_child(b)
-		lad.push_front(b)
 	card_ev=PanelContainer.new()
 	add_child(card_ev)
 	card_ev.hide()
@@ -280,7 +304,17 @@ func refresh():
 	if g.started:
 		badges()
 	var on=g.started and g.pilot==null and menu_n==null
-	tabbar.visible=on
+	droppan.visible=on and drop
+	if droppan.visible:
+		droppan.move_to_front()
+	var nt=0
+	for k in tabs:
+		if tabs[k].visible:
+			var w=tabs[k].text.split("  ")
+			if w.size()>1:
+				nt+=int(w[1])
+	if logo!=null:
+		logo.text="TERRASHELL  %s"%("▴" if drop else "▾")+("   %d"%nt if nt>0 and not drop else "")
 	side.visible=on and panel!=""
 	ladder.visible=on and not g.bay.on
 	card_ev.visible=on and g.ev!=null
@@ -531,13 +565,36 @@ func p_ships():
 		gr.add_child(b)
 	if g.known_nem and g.rv.alive():
 		p_intel_()
+var icons={}
+func icon(k):
+	if not icons.has(k):
+		icons[k]=load("res://icons/%s.png"%k) if ResourceLoader.exists("res://icons/%s.png"%k) else null
+	return icons[k]
+func paint_(h,hx):
+	h.repaint(hx)
+	if g.bay.on and g.bay.dis!=null:
+		g.bay.dis.repaint(hx)
+	g.play("click")
+	refresh()
 func part_lab(p):
+	var h=HBoxContainer.new()
+	h.size_flags_horizontal=SIZE_EXPAND_FILL
+	var t=icon(p.k)
+	if t!=null:
+		var r=TextureRect.new()
+		r.texture=t
+		r.custom_minimum_size=Vector2(48,48)
+		r.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		r.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		r.size_flags_vertical=SIZE_SHRINK_CENTER
+		h.add_child(r)
 	var v=VBoxContainer.new()
 	v.size_flags_horizontal=SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation",0)
 	v.add_child(lab(g.hg.full(p),Color(Hangar.QCOL[p.q]),18,true))
 	v.add_child(lab(g.hg.lines(p),DIM,15))
-	return v
+	h.add_child(v)
+	return h
 func p_ship(h):
 	if h==null:
 		return
@@ -590,6 +647,20 @@ func p_ship(h):
 				qh.add_child(qb)
 			if SL[i]=="special" and p!=null:
 				v.add_child(btn("Take it out",func(): H.fit(h,i,null); refresh(),not at))
+	head("Colours")
+	var pr=HBoxContainer.new()
+	pr.add_theme_constant_override("separation",4)
+	body.add_child(pr)
+	for hx in ["","f2ead8","b8c4cc","7a8a6a","2f4a6e","6e2f2f","1c1c22","c08a3e","4f7f86","8a5a9a"]:
+		var b_=Button.new()
+		b_.custom_minimum_size=Vector2(30,30)
+		b_.focus_mode=FOCUS_NONE
+		b_.tooltip_text="Her own colours" if hx=="" else "Paint her"
+		var on_=h.get_meta("paint","")==hx
+		b_.add_theme_stylebox_override("normal",sb(Color(hx) if hx!="" else Color(.5,.45,.38),ACC if on_ else Color(.3,.25,.2),3,4,3 if on_ else 1))
+		b_.add_theme_stylebox_override("hover",sb(Color(hx) if hx!="" else Color(.5,.45,.38),Color.WHITE,3,4,2))
+		b_.pressed.connect(func(): paint_(h,hx))
+		pr.add_child(b_)
 	head("Officer")
 	body.add_child(lab("One of your people can serve aboard."+(" %s: %s."%[Data.CREW[h.officer].name,Hangar.OFF[h.officer].to_lower()] if h.officer!="" else ""),DIM,16))
 	var gr=GridContainer.new()
@@ -601,10 +672,34 @@ func p_ship(h):
 		gr.add_child(b)
 	if h.officer!="":
 		gr.add_child(btn("Nobody",func(): h.officer=""; g.apply_ship(h); refresh()))
+	if h.cls=="scout":
+		head("Terrashells aboard")
+		body.add_child(lab("Grow a small bubble on her back, of any kind you already own. Each gives her something of its own. Ships near her fight %d%% better."%int(100*(.04*(h.stage+1)+H.wfx(h,"aura"))),DIM,16))
+		var DM=H.domes(h)
+		var dc=H.dome_cost(h)
+		for i in DM.size():
+			if DM[i]!="":
+				var W_=Data.WDOME[DM[i]]
+				card(W_.n+"  (%s)"%Data.CITY[DM[i]].name,W_.d,"","",Callable())
+			else:
+				var gb=GridContainer.new()
+				gb.columns=3
+				var pc=PanelContainer.new()
+				pc.add_theme_stylebox_override("panel",sb(Color(.085,.076,.072,.95),Color(.22,.18,.15),3,9))
+				var vv=VBoxContainer.new()
+				pc.add_child(vv)
+				vv.add_child(lab("An empty Terrashell. Grow one:  %s"%costs(dc),ACC,16))
+				vv.add_child(gb)
+				body.add_child(pc)
+				for k in Data.WDOME:
+					var why=H.dome_why(h,k)
+					var b_=btn(Data.WDOME[k].n,func(): H.plant(h,i,k); refresh(),why!="" or not g.can(dc))
+					b_.tooltip_text=Data.WDOME[k].d+("\n"+why if why!="" else "")
+					gb.add_child(b_)
 	if h.cls=="scout" and h.stage<2:
 		var wc=H.way_cost(h)
 		var ww=H.way_why(h)
-		card("Rebuild the Wayfarer",["","A longer hull, more guns, and a second garden. Two gun mounts and two special slots.","A crown of light around a ship the size of a flagship. Three of everything."][h.stage+1],costs(wc),"Rebuild",func(): H.way_up(h); refresh(),ww!="" or not g.can(wc),ww)
+		card("Grow the Wayfarer",["","A longer hull, three Terrashells, more guns, and she leads the fleet harder. Needs Home City at level 3.","She becomes the heart of the fleet: five Terrashells, a crown of rings, and three of everything. Needs Home City at level 5."][h.stage+1],costs(wc),"Grow her",func(): H.way_up(h); refresh(),ww!="" or not g.can(wc),ww)
 	if Hangar.NEXT.has(h.cls):
 		head("A new hull")
 		body.add_child(lab("She keeps her name, her crew's experience and every part.",DIM,16))
@@ -683,7 +778,7 @@ func p_yard():
 		body.add_child(lab("Under construction",INK,20,true))
 		for x in q:
 			body.add_child(lab(x,Color("8fc8e8"),16))
-	for k in ["dart","corvette","lancer","destroyer","frigate","tender","monitor","cruiser","carrier","flagship","miner","barge","salvager","surveyor","freighter"]:
+	for k in ["dart","corvette","lancer","destroyer","frigate","tender","monitor","cruiser","carrier","flagship","miner","quarry","barge","salvager","surveyor","freighter","hauler","bulk"]:
 		var d=Data.SHIP[k]
 		var own=g.all_ships().filter(func(s): return s.cls==k and s.duty.is_empty()).size()
 		var lock=g.why_ship(k)
@@ -1163,8 +1258,6 @@ func menu(on):
 		if FileAccess.file_exists(g.SAVE) if g else false:
 			L.append(["Load last save",func(): menu(false); g.load_game(); refresh()])
 		L.append(["Late-game sandbox, everything open",func(): g.shelve(); menu(false); g.late_game(); help_t=25.0; show_panel("")])
-		if g and g.has_prev():
-			L.append(["Load the game before that",func(): menu(false); var cur_=FileAccess.get_file_as_string(g.SAVE); g.load_game(g.PREV); var f_=FileAccess.open(g.PREV,FileAccess.WRITE); f_.store_string(cur_); f_.close(); g.save(); refresh()])
 		L.append(["Settings",settings])
 		L.append(["Quit",func(): g.save(); get_tree().quit()])
 		for q in L:
@@ -1328,7 +1421,7 @@ func _process(dt):
 		size=vr
 	if fitw!=vr.x:
 		fitw=vr.x
-		fitx=(vr.x-400.0)/top.size()
+		fitx=(vr.x-470.0-ladder.size.x)/top.size()
 		var se=clampf(fitx*.2,4,22)
 		topbar.get_child(0).add_theme_constant_override("separation",int(se))
 		for k in top:
@@ -1345,15 +1438,17 @@ func _process(dt):
 		tun.material.set_shader_parameter("col",Vector3(tc.r*tc.r,tc.g*tc.g,tc.b*tc.b)*1.1+Vector3(.03,.05,.10))
 		move_child(tun,-1)
 	side.get_child(0).get_node("S").custom_minimum_size.y=clampf(vr.y-250.0,360.0,900.0)
-	ladder.position=Vector2(vr.x-128,vr.y-430)
 	bigt.l-=dt
+	if spd_b!=null:
+		spd_b.text="%dx"%int(g.speed) if g.speed>0 else "1x"
 	if card_ev.visible:
 		card_ev.position=Vector2(vr.x-card_ev.size.x-146,vr.y-card_ev.size.y-64)
 	if g.started:
 		var ti=g.cosmos.tier(g.cd_g)
 		for i in 6:
 			lad[i].disabled=i>g.unlocked
-			lad[i].text=Cosmos.NAMES[i] if i<=g.unlocked+1 else "?"
+			lad[i].text=LADN[i] if i<=g.unlocked+1 else "?"
+			lad[i].visible=i<=g.unlocked+1
 			lad[i].modulate=Color(1.45,1.15,.75) if i==ti else Color.WHITE
 	queue_redraw()
 var rf=0.0
@@ -2076,9 +2171,9 @@ func _draw():
 		draw_polyline(PackedVector2Array([p+Vector2(0,-k),p+Vector2(k,0),p+Vector2(0,k),p+Vector2(-k,0),p+Vector2(0,-k)]),col,2,true)
 		if s.get("prog",0.0)>0:
 			draw_arc(p,12,-PI/2,-PI/2+TAU*s.prog,32,col,2.5,true)
-		if g.cd<150 or s.type=="distress" or s==sel_sig or p.distance_to(get_local_mouse_position())<60:
+		if g.cd<150*Data.SP or s.type=="distress" or s==sel_sig or p.distance_to(get_local_mouse_position())<60:
 			txt(p+Vector2(0,24),g.sig_name(s)+("  "+mmss(s.get("t",0)) if s.type=="distress" else ""),col,15)
-	if not far and g.cd<1300:
+	if not far and g.cd<1300*Data.SP:
 		for w in g.sv.wrecks:
 			if not cam.is_position_behind(w.pos) and (w.parts.size()>0 or g.sel.any(func(h): return h.cls=="salvager") or g.pilot):
 				var p=cam.unproject_position(w.pos)
@@ -2123,6 +2218,8 @@ func _draw():
 				bar(p+Vector2(0,-r-9),clampf(r*1.2,18,70),s.hp/s.maxhp,col)
 				if s.sh>1:
 					bar(p+Vector2(0,-r-14),clampf(r*1.2,18,70),s.sh/s.maxsh,Color(.5,.7,1,.8))
+		if s.sel and not many and s.side==0 and r>6:
+			txt(p+Vector2(0,-r-20),"%d  /  %d"%[s.hp,s.sh],INK,13)
 		if s.side==0 and s.drone==null and ((s.title=="Wayfarer" and d>25) or (s.nm!="" and d>18 and d<170)):
 			txt(p+Vector2(0,r+16),"Wayfarer" if s.title=="Wayfarer" else s.nm,col,14)
 		elif s.title.ends_with("captain"):
@@ -2142,15 +2239,20 @@ func _draw():
 		draw_pilot(cam,vs)
 	draw_talk(cam,vs)
 	if bigt.l>0:
-		var a=clampf(min(bigt.l,7.0-bigt.l)*.9,0,1)
-		txt(Vector2(vs.x/2,vs.y*.30),bigt.t.to_upper(),Color(ACC,a),86,true,FB)
+		var a=clampf(min(bigt.l,7.0-bigt.l)*1.4,0,1)
+		var bt=bigt.t.to_upper()
+		var bw=FB.get_string_size(bt,0,-1,86).x
+		var bp=Vector2(vs.x/2-bw/2,vs.y*.30)
+		draw_rect(Rect2(Vector2(0,bp.y-86),Vector2(vs.x,118)),Color(0,0,0,.42*a))
+		draw_string_outline(FB,bp,bt,0,-1,86,14,Color(0,0,0,.9*a))
+		draw_string(FB,bp,bt,0,-1,86,Color(1.0,.80,.48,a))
 	for q in floats:
 		if not cam.is_position_behind(q.p) and not far:
 			txt(cam.unproject_position(q.p)-Vector2(0,(1.6-q.l)*34+14),q.t,Color(q.c,clampf(q.l,0,1)),17,true,FB)
-	if not far and g.cd<1300:
+	if not far and g.cd<1300*Data.SP:
 		var tall=g.pilot==null and g.cd>75
 		for q in g.deps:
-			if cam.is_position_behind(q.pos) or (cp.distance_to(q.pos)>430 and g.cd<700):
+			if cam.is_position_behind(q.pos) or (cp.distance_to(q.pos)>430*Data.SP and g.cd<700*Data.SP):
 				continue
 			var p=cam.unproject_position(q.pos)
 			if not Rect2(Vector2.ZERO,vs).has_point(p):
@@ -2162,6 +2264,21 @@ func _draw():
 				draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),c,false,1.8)
 			if p.distance_to(get_local_mouse_position())<70 or (g.pilot and cp.distance_to(q.pos)<90) or g.sel.any(func(s): return s.cls=="miner"):
 				txt(p+Vector2(0,r+15),"%s  %d"%[Data.DEP[q.k],q.left],Color(c,.85),14)
+		# how far along anything being mined is
+		for d in g.worked.duplicate():
+			if g.T-d.wk>1.5 or d.left<=0:
+				d.erase("wk")
+				g.worked.erase(d)
+				continue
+			var P=g.dep_pos(d)
+			if cam.is_position_behind(P) or cp.distance_to(P)>260*Data.SP:
+				continue
+			var p=cam.unproject_position(P)
+			var c=Color(Data.RCOL[d.k])
+			var f=d.left/maxf(1.0,d.max if d.has("max") else d.get("mx",d.left))
+			draw_arc(p,22,-PI/2,-PI/2+TAU*f,40,Color(c,.9),3,true)
+			draw_arc(p,22,-PI/2+TAU*f,PI*1.5,40,Color(0,0,0,.45),3,true)
+			txt(p+Vector2(0,40),"%s  %d left"%[Data.DEP[d.k] if not d.has("id") else Data.RNAME[d.k],d.left],Color(c,.95),14)
 		for q in g.portals:
 			if tall:
 				stalk(cam,q.pos,Color(Data.DCOL[Data.AREAS[q.to].t]))
@@ -2264,7 +2381,8 @@ func boss_bar(vs,cam):
 	var op=b.get("open",0.0)>0.0
 	var cc=Color("f2c46d") if op else Color("ff6a50") if red_ else Color("a58cff")
 	draw_rect(Rect2(o-Vector2(12,10),Vector2(w+24,62)),Color(.03,.028,.035,.82))
-	txt(Vector2(vs.x/2,o.y+10),Gates.INFO[b.kind][0],Color("d9ccff") if not red_ else Color("ffb0a0"),22,true,FB)
+	txt(Vector2(vs.x/2,o.y+10),Gates.INFO[b.kind][0],Color("e8deff") if not red_ else Color("ffc4b8"),26,true,FB)
+	txt(Vector2(o.x+w-60,o.y+48),"%d / %d"%[b.s.hp,b.s.maxhp],INK,15,true)
 	draw_rect(Rect2(o+Vector2(0,20),Vector2(w,11)),Color(.16,.14,.18))
 	draw_rect(Rect2(o+Vector2(0,20),Vector2(w*clampf(b.s.hp/b.s.maxhp,0,1),11)),cc)
 	for q in {lock=[.5],reed=[.6,.28],choir=[.45],rib=[.35],unheard=[.5],cathedral=[.3],throne=[.3]}.get(b.kind,[]):
@@ -2579,6 +2697,7 @@ func draw_pilot(cam,vs):
 			draw_line(e,e-Vector2(a[0]*k*.35,0),cc,2,true)
 			draw_line(e,e-Vector2(0,a[1]*k*.35),cc,2,true)
 		bar(q+Vector2(0,k+8),clampf(k*1.6,36,120),T.hp/T.maxhp,Color("ff7a5c"))
+		txt(q+Vector2(0,k+50),"hull %d   shield %d"%[T.hp,T.sh if T is Ship else 0],Color(1,.8,.7,.85),13)
 		if T is Ship and T.sh>1:
 			bar(q+Vector2(0,k+14),clampf(k*1.6,36,120),T.sh/T.maxsh,Color(.5,.7,1,.8))
 		txt(q+Vector2(0,k+32),"%s  %d m"%[T.title,T.global_position.distance_to(p.position)*10],cc,15)
@@ -2637,7 +2756,7 @@ func draw_pilot(cam,vs):
 	txt(b+Vector2(252,0)-Vector2(F.get_string_size(sp,0,-1,20).x,9),sp,Color("9fd8ff"),20,false)
 	for q in [["Hull",p.hp/p.maxhp,Color("f0b070") if p.hp>p.maxhp*.3 else Color("ff6a4a"),-202],["Shield",p.sh/maxf(1.0,p.maxsh),Color("7fb0ff"),-67],["Throttle",abs(g.throttle),Color("7fe0c0"),67],["Boost",f.tank/100.0,Color("ff8a6a") if f.hot else Color("9fd8ff"),202]]:
 		bar(b+Vector2(q[3],10),118,q[1],q[2])
-		txt(b+Vector2(q[3],32),q[0],DIM,15)
+		txt(b+Vector2(q[3],32),q[0]+({"Hull":"  %d/%d"%[p.hp,p.maxhp],"Shield":"  %d/%d"%[p.sh,p.maxsh]}.get(q[0],"")),DIM if q[0] in ["Throttle","Boost"] else INK,15)
 	txt(Vector2(vs.x/2,vs.y-104),"E  "+f.SPEC[p.cls][0]+("" if f.spec_t<=0 else "  %d"%ceil(f.spec_t)),Color(1,.82,.5,1.0 if f.spec_t<=0 else .45),16)
 	if f.goal!=null:
 		txt(Vector2(vs.x/2,104),"Autopilot: "+f.goal.n,Color("9fd8ff"),18)

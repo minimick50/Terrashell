@@ -14,7 +14,13 @@ const KIND={
 		pulse=["Pulse guns","No surprises.",{dmg=1.0}],
 		cannon=["Heavy cannon","Slow and hard. Best against big targets.",{dmg=1.0,big=1.22,small=.78}],
 		repeater=["Repeaters","A wall of small shots. Best against small targets.",{dmg=1.0,big=.82,small=1.22}],
-		lance=["Long lance","Reaches further, hits a little softer.",{dmg=.88,rng=1.32}]},
+		lance=["Long lance","Reaches further, hits a little softer.",{dmg=.88,rng=1.32,from=2}],
+		laser=["Laser","Never misses, burns through shields.",{dmg=.95,shp=1.35,hlp=.85,from=2,mesh="lance"}],
+		rocket=["Rocket pods","Heavy bursts that chase their target.",{dmg=1.12,big=1.15,small=.9,from=3,mesh="repeater"}],
+		plasma=["Plasma","Melts shields, splashes off armour.",{dmg=1.05,shp=1.7,hlp=.7,from=3,mesh="pulse"}],
+		rail=["Railgun","A long, slow shot that goes straight through plating.",{dmg=1.1,rng=1.45,shp=.75,hlp=1.4,from=4,mesh="cannon"}],
+		tesla=["Tesla coil","Arcs that jump from shield to shield.",{dmg=1.0,shp=1.5,small=1.25,from=4,mesh="pulse"}],
+		breaker=["Hull breaker","Ancient work. Brutal against anything big.",{dmg=1.3,big=1.4,small=.7,hlp=1.3,rng=.9,from=5,mesh="cannon"}]},
 	shield={
 		bubble=["Bubble shield","Steady.",{cap=1.0,reg=1.0}],
 		deep=["Deep shield","Holds more, refills slowly.",{cap=1.28,reg=.55}],
@@ -46,7 +52,7 @@ const RELIC={
 const BASE={guns={metal=46,circuits=8,cr=70},shield={crystal=20,energy=60,circuits=6,cr=60},plate={hull=60,metal=40,cr=40},engine={metal=40,energy=60,circuits=6,cr=60},special={circuits=14,crystal=14,metal=24,cr=110}}
 const CK=[0.0,1.0,2.3,5.2,11.5,25.0,54.0]
 const CREW={scout=3,dart=6,lancer=12,destroyer=34,tender=26,monitor=48,carrier=110,barge=8,surveyor=6,corvette=10,frigate=24,cruiser=60,flagship=150,miner=4,freighter=4,salvager=6,fighter=0}
-const NEXT={dart=["corvette","destroyer"],corvette=["frigate","destroyer"],lancer=["frigate","monitor"],frigate=["cruiser","carrier"],destroyer=["cruiser","carrier"],monitor=["cruiser"],cruiser=["flagship"],carrier=["flagship"]}
+const NEXT={freighter=["hauler"],hauler=["bulk"],miner=["quarry"],quarry=["barge"],dart=["corvette","destroyer"],corvette=["frigate","destroyer"],lancer=["frigate","monitor"],frigate=["cruiser","carrier"],destroyer=["cruiser","carrier"],monitor=["cruiser"],cruiser=["flagship"],carrier=["flagship"]}
 static func slots(h): return SLOTS["scout%d"%(h.stage+1)] if h.cls=="scout" and h.stage>0 else SLOTS.get(h.cls,[])
 const DIFF=[["Easy","Lost ships are towed home. The rival grows slowly."],["Normal","Lost ships must be rebuilt and may lose a part or two."],["Hard","Lost ships are gone. You can fetch parts from the wreck if you're quick."],["Brutal","Lost ships are gone, with everyone and everything aboard."]]
 var g
@@ -76,7 +82,8 @@ func strength(p): return POW[p.t]*QK[p.q]*(.8 if p.get("dm",false) else 1.0)
 func lines(p):
 	var i=info(p)[2]; var o=[]; var S=strength(p)
 	match p.s:
-		"guns": o.append("damage x%.2f"%(S*i.dmg)); if i.has("big"): o.append("%+d%% against big ships"%roundi(i.big*100-100)); o.append("%+d%% against small ones"%roundi(i.small*100-100))
+		"guns": o.append("damage x%.2f"%(S*i.dmg)); if i.has("big"): o.append("%+d%% against big ships"%roundi(i.big*100-100)); o.append("%+d%% against small ones"%roundi(i.small*100-100)); if i.has("shp") and i.shp!=1.0: o.append("%+d%% against shields"%roundi(i.shp*100-100))
+			;if i.has("hlp") and i.hlp!=1.0: o.append("%+d%% against hulls"%roundi(i.hlp*100-100))
 			;if i.has("rng"): o.append("range %+d%%"%roundi(i.rng*100-100))
 		"shield": o.append("shields x%.2f"%(S*i.cap)); if i.reg!=1.0: o.append("refills at %d%%"%roundi(i.reg*100))
 		"plate": o.append("hull x%.2f"%(S*i.hull)); if i.has("speed"): o.append("speed %+d%%"%roundi(i.speed*100-100))
@@ -107,14 +114,14 @@ func standard(cls,t=1): var o=[]; for s in SLOTS.get(cls,[]): o.append(make(s,{g
 	;return o
 func stats(h):
 	# everything the fitted parts do, as one set of numbers
-	var o={dmg=0.0,big=0.0,small=0.0,rng=1.0,cap=1.0,reg=1.0,hull=1.0,speed=1.0,turn=1.0,mend=0.0,salv=0.0,see=1.0,dodge=0.0,crew=1.0,learn=0.0,bay=0,bayt=1,aura=0.0,siege=1.0,run=0.0}
+	var o={dmg=0.0,big=0.0,small=0.0,rng=1.0,shp=1.0,hlp=1.0,cap=1.0,reg=1.0,hull=1.0,speed=1.0,turn=1.0,mend=0.0,salv=0.0,see=1.0,dodge=0.0,crew=1.0,learn=0.0,bay=0,bayt=1,aura=0.0,siege=1.0,run=0.0}
 	var n=0; for s in slots(h): if s=="guns": n+=1
 	if h.cls=="carrier": o.bay=6; o.bayt=maxi(1,g.gt.beaten())
 	for p in h.parts:
 		if p==null: continue
 		var i=info(p)[2]; var S=strength(p); o.run+=p.t*(i.get("run",1.0))
 		match p.s:
-			"guns": o.dmg+=S*i.dmg/n; o.big+=i.get("big",1.0)/n; o.small+=i.get("small",1.0)/n; o.rng+=(i.get("rng",1.0)-1.0)/n
+			"guns": o.dmg+=S*i.dmg/n; o.big+=i.get("big",1.0)/n; o.small+=i.get("small",1.0)/n; o.rng+=(i.get("rng",1.0)-1.0)/n; o.shp+=(i.get("shp",1.0)-1.0)/n; o.hlp+=(i.get("hlp",1.0)-1.0)/n
 			"shield": o.cap*=S*i.cap; o.reg*=i.reg
 			"plate": o.hull*=S*i.hull; o.speed*=i.get("speed",1.0)
 			"engine": o.speed*=espeed(p); o.turn*=i.turn*(1.0+.04*(p.t-1))
@@ -198,7 +205,7 @@ func buy(p):
 	g.res.cr-=c; stock.erase(p); stash.append(p); g.play("trade"); g.gr.gain("rusk",6)
 # ---- what turns up, and where
 func roll(t,luck=0.0,boss=false):
-	var s=["guns","shield","plate","engine","special"].pick_random(); var k=KIND[s].keys().pick_random(); var r=randf()-luck; var q=3 if r<.07 else 2 if r<.30 else 1 if r<.80 else 0
+	var s=["guns","shield","plate","engine","special"].pick_random(); var ks=KIND[s].keys().filter(func(x): return int(KIND[s][x][2].get("from",1))<=t+int(boss)); var k=ks.pick_random(); var r=randf()-luck; var q=3 if r<.07 else 2 if r<.30 else 1 if r<.80 else 0
 	return make(s,k,clampi(t+(1 if randf()<.15+luck*.5 else 0),1,6),max(q,2) if boss else q,not boss and randf()<.45)
 func found(p,where=""): stash.append(p); g.notify("%s: %s. It's in the hangar."%[where if where!="" else "Found",full(p)],QCOL[p.q]); g.play("good")
 func drop_tier(): return clampi(g.tier_()+(1 if randf()<.2 else 0)-(1 if randf()<.35 else 0),1,6)
@@ -314,8 +321,9 @@ func way_cost(h):
 	return o
 func way_why(h):
 	if h.stage>=2: return "done"
-	var n=Data.WAYG[h.stage+1]
-	if g.gt.beaten()<n: return "Beat %d gatekeepers first. You've beaten %d."%[n,g.gt.beaten()]
+	var n=Data.WAYH[h.stage+1]; var hl=0; for c in g.wd.bubbles(): if c.owner_id==0 and c.kind=="home": hl=maxi(hl,c.level)
+	if hl<n: return "Home City has to reach level %d first. It's level %d."%[n,hl]
+	if domes(h).has(""): return "Grow a Terrashell in every place she has for one first."
 	if not g.docked_near(h): return "Bring her in to a Shipyard or a Home City."
 	return ""
 func way_up(h):
@@ -328,9 +336,29 @@ func way_up(h):
 	g.play("work")
 	g.hud.big(Data.WAYN[h.stage])
 	g.notify("The Wayfarer has been rebuilt. People came out onto the glass to watch her leave the dock.","f2c46d")
+func domes(h):
+	var d=h.get_meta("domes",[]) if h.has_meta("domes") else []
+	while d.size()<Data.WAYD[h.stage]: d.append("")
+	h.set_meta("domes",d); return d
+func dome_cost(h):
+	var o={}; for k in Data.WDC: o[k]=int(Data.WDC[k]*[1.0,2.6,6.0][h.stage]*lerpf(1.0,g.pace,.7)*g.cost_k())
+	return o
+func dome_why(h,k):
+	if not g.wd.bubbles().any(func(c): return c.owner_id==0 and c.kind==k): return "You need a %s of your own first."%Data.CITY[k].name
+	if k in domes(h): return "She already carries one."
+	if not g.docked_near(h): return "Bring her in to a Shipyard or a Home City."
+	return ""
+func plant(h,i,k):
+	var c=dome_cost(h); if dome_why(h,k)!="" or not g.can(c): return
+	g.pay(c); domes(h)[i]=k; g.apply_ship(h); h.kit=""; h.dress(slots(h)); g.play("build"); g.notify("A %s is growing aboard the Wayfarer."%Data.WDOME[k].n.to_lower(),"9fe0a8")
+func wfx(h,k):
+	var v=0.0; if h.cls!="scout" or h.side!=0: return v
+	for d in domes(h): if d!="" and Data.WDOME[d].fx.has(k): v+=Data.WDOME[d].fx[k]
+	return v
 func restage(h,st):
 	var old=h.parts.duplicate()
 	h.stage=st
+	domes(h)
 	h.parts=regear(old,slots(h))
 	h.remodel()
 	g.apply_ship(h)

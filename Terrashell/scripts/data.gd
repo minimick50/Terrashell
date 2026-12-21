@@ -35,17 +35,41 @@ const SHIP={
  node={name="Lamp",hp=300,sh=0,dmg=0,rng=0,cd=9,spd=0,turn=.1,cap=0,cost={cr=0,hull=90}},
  gun={name="Battery",hp=200,sh=0,dmg=10,rng=64,cd=1.1,spd=0,turn=2,cap=0,cost={cr=0,hull=60}},
  miner={name="Mining ship",hp=320,sh=80,dmg=0,rng=0,cd=9,spd=11,turn=1.3,cap=0,cost={cr=130,hull=18,metal=50},time=14},
- freighter={name="Freighter",hp=260,sh=60,dmg=0,rng=0,cd=9,spd=9,turn=.9,cap=0,cost={cr=180,hull=40,metal=40},time=16}}
-const CIV=["freighter","miner","salvager","barge","surveyor"]
+ freighter={name="Freighter",hp=260,sh=60,dmg=0,rng=0,cd=9,spd=9,turn=.9,cap=0,cost={cr=180,hull=40,metal=40},time=16},
+ hauler={name="Hauler",desc="A freighter with a second spine of cargo. Moves twice as much.",hp=620,sh=160,dmg=0,rng=0,cd=9,spd=8.5,turn=.75,cap=0,cost={cr=900,hull=220,metal=260,circuits=40},time=40,home=3},
+ bulk={name="Bulk carrier",desc="A long train of holds. Moves four times as much, and nobody hurries her.",hp=1500,sh=380,dmg=0,rng=0,cd=9,spd=7.5,turn=.5,cap=0,cost={cr=3200,hull=760,metal=900,circuits=160},time=90,home=5},
+ quarry={name="Quarry ship",desc="Bigger cutters and a bigger hold. Twice what a Mining ship carries.",hp=560,sh=130,dmg=0,rng=0,cd=9,spd=10,turn=1.0,cap=0,cost={cr=340,hull=60,metal=130},time=26,home=2}}
+const CIV=["freighter","miner","salvager","barge","surveyor","hauler","bulk","quarry"]
+const FREIGHT={freighter=1,hauler=2,bulk=4}   # how much each carries
+const MINERS=["miner","quarry","barge"]
+const ALIAS={hauler=["freighter",1.45],bulk=["freighter",2.05],quarry=["miner",1.35]}   # until they have their own designs
 const WAY=[22.0,30.0,42.0]       # the Wayfarer's three hulls
-const WAYK=[1.0,2.5,6.4]
+const WAYK=[1.0,4.5,17.0]         # hull and shields: a grown Wayfarer is worth one and a half flagships
+const WAYKD=[1.0,2.5,6.5]         # damage
 const WAYN=["Wayfarer","Wayfarer, rebuilt","Wayfarer, crowned"]
 const WAYC=[{},{cr=3200,hull=900,circuits=220,crystal=160},{cr=24000,hull=6200,circuits=1500,crystal=1200}]
 const WAYG=[0,2,5]
+const WAYH=[0,3,5]                # home city level each Wayfarer form needs
+const WAYD=[1,3,5]                # Terrashells she can carry in each form
+# a small bubble grown aboard the Wayfarer. each gives her something real, and the city kind has to be yours already
+const WDOME={
+	farm={n="Glasshouse",d="Her crew eat fresh. The hull mends itself slowly, even in a fight.",fx={mend=.004}},
+	garden={n="Garden",d="Her people are happy aboard. Crew learn twice as fast, and every ship near her fights a little better.",fx={xp=1.0,aura=.04}},
+	energy={n="Reactor",d="A second heart. Shields are stronger and come back quicker.",fx={cap=.25,regen=.6}},
+	research={n="Observatory",d="She sees further, and her special is ready sooner.",fx={sense=.4,spec=.25}},
+	military={n="Battery",d="Gunners live aboard. She hits harder.",fx={dmg=.18}},
+	shipyard={n="Dry dock",d="Out of a fight she repairs herself quickly, and mends the ships near her.",fx={dock=.012,heal=.005}},
+	foundry={n="Forge",d="Thicker plates, poured aboard.",fx={hull=.22}},
+	mining={n="Assay",d="Mining by hand yields twice as much, and she carries more.",fx={mine=1.0}},
+	ice={n="Coolant",d="Her engines run cold and hard. Quicker, and she turns better.",fx={speed=.12,turn=.15}}}
+const WDC={cr=600,metal=260,crystal=60}
 const SHOTS={fighter=1,scout=2,dart=2,corvette=1,lancer=2,frigate=2,destroyer=3,monitor=1,cruiser=3,carrier=2,flagship=4}
 const DRESS={corvette=1.0,dart=.85,lancer=.9}
-const LEN={dart=7.0,lancer=11.0,destroyer=18.0,tender=16.0,monitor=22.0,carrier=34.0,barge=18.0,surveyor=11.0,salvager=10.0,core=30.0,node=7.0,gun=6.0,miner=8.0,fighter=3.2,scout=22.0,corvette=8.0,frigate=14.0,cruiser=24.0,flagship=40.0,freighter=12.0}
+const LEN={dart=7.0,lancer=11.0,destroyer=18.0,tender=16.0,monitor=22.0,carrier=34.0,barge=18.0,surveyor=11.0,salvager=10.0,core=30.0,node=7.0,gun=6.0,miner=8.0,fighter=3.2,scout=22.0,corvette=8.0,frigate=14.0,cruiser=24.0,flagship=40.0,freighter=12.0,hauler=17.4,bulk=24.6,quarry=10.8}
 const SS=.5
+const SP=2.6    # how far apart everything in an area is
+const BS=2.4    # how far apart bubbles are
+const SPV=1.7   # ships move this much quicker to cover it
 const FORMS=["farm","garden","energy","research","military","mining","shipyard","foundry","ice"]   # kinds with a second design
 const TECH={
  mark2={name="Mark II works",desc="Your Shipyards can make Mark II parts.",cost=110},
@@ -101,7 +125,7 @@ const DEP={ore="Ore asteroid",metal="Metal-rich asteroid",crystal="Crystal clust
 const LAND=[[],[["berg",11,.8,3.2,.75]],[["hulk",6,1.0,1.9,.45]],[["isle",10,.9,2.8,.8]],[["shard",11,.8,2.6,.7]],[["monolith",4,.9,2.4,.6]],[["scaffold",1,1.2,1.2,.5],["hulk",2,.8,1.1,.5]],[["halo",4,.7,2.0,.8],["isle",4,.8,1.6,.7]],[["hulk",4,.8,1.6,.5],["halo",1,2.4,2.4,.4]],[["hulk",14,.6,2.4,.5]],[["shard",3,.8,1.4,.7],["isle",3,.8,1.6,.8]],[["berg",6,.8,2.4,.8],["halo",2,1.0,1.9,.7]],[["scaffold",3,.8,1.6,.6],["hulk",2,.8,1.2,.5]],[["monolith",9,.8,2.8,.5],["hulk",4,.9,1.5,.45]]]
 
 # the first four places share one star, so you can see one from another
-const OFF={0:Vector3(0,0,0),1:Vector3(1150,70,-700),2:Vector3(-250,-100,1350),3:Vector3(-1280,70,-360)}
+const OFF={0:Vector3(0,0,0),1:Vector3(2990,180,-1820),2:Vector3(-650,-260,3510),3:Vector3(-3330,180,-940)}
 # what each place is for. kinds: what can be built there. the great work is one of a kind and felt everywhere
 const PLACE={
 	1:{kinds=["ice","research","energy","mining"],nm="The Deep Well",d="Water and crystal +30% everywhere, and shields hold 8% more.",fx={r_water=.30,r_crystal=.30,shield=.08},cost={cr=500,metal=420,energy=160},mesh="p_bigring_0",sc=2.2},

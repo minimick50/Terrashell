@@ -27,6 +27,10 @@ const PROPS={
 func reform(f=-1):
 	var w=1-form if f<0 else f; if w==form: return
 	form=w; var nb=near; set_near(false); lod=-1; set_lod(1); if nb: set_near(true)
+static func glass_on(n,bb):
+	# a Terrashell round anything with life on it
+	statics(); var c=bb.get_center(); var r=maxf(bb.size.x,bb.size.z)*.5*1.08
+	for i in 2: var q=MeshInstance3D.new(); q.mesh=sph[1]; q.material_override=gmat[i]; q.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.position=c; q.scale=Vector3.ONE*r/10.0; n.add_child(q)
 func shape(): return kind+("2" if form==1 else "")
 static func nav_mesh(i):
 	if _nav.is_empty(): for k in 2: var q=QuadMesh.new(); q.size=Vector2(1,1); var m=ShaderMaterial.new(); m.shader=load("res://shaders/sprite.gdshader"); m.set_shader_parameter("col",Vector3(1,.12,.06) if k else Vector3(.1,1,.35)); m.set_shader_parameter("core",.2); q.material=m; _nav.append(q)
@@ -40,9 +44,9 @@ static func burn(sz):
 	var p=parts(18,1.3,35,.2*sz,.5*sz,Vector3(0,.1*sz,0),.10*sz,.26*sz,Color(1,.5,.15,.9),Color(.15,.03,.01,0)); p.process_material.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_BOX; p.process_material.emission_box_extents=Vector3(.05,.05,.28)*sz; p.local_coords=false; return p
 func add_prop(d,r):
 	match d[0]:
-		"drones": for i in d[1]: prop_node("p_drone",Vector3(r.randf_range(-3,3),r.randf_range(1.6,4.6),r.randf_range(-3,3)),"fly",r.randf_range(.25,.6)*(1 if i%2 else -1),r.randf_range(2.2,4.6),r.randf()*TAU)
-		"birds": for i in d[1]: prop_node("p_bird",Vector3(r.randf_range(-1.5,1.5),r.randf_range(2.2,5),r.randf_range(-1.5,1.5)),"bird",r.randf_range(.5,.9),r.randf_range(2,5.5),r.randf()*TAU)
-		"lanterns": for i in d[1]: var a=r.randf()*TAU; var q=r.randf_range(2,6.8); prop_node("p_lantern",Vector3(cos(a)*q,r.randf_range(.5,4),sin(a)*q),"bob",r.randf_range(.3,.7),.35,r.randf()*TAU)
+		"drones": for i in busy(d[1]): prop_node("p_drone",Vector3(r.randf_range(-3,3),r.randf_range(1.6,4.6),r.randf_range(-3,3)),"fly",r.randf_range(.25,.6)*(1 if i%2 else -1),r.randf_range(2.2,4.6),r.randf()*TAU)
+		"birds": for i in busy(d[1]): prop_node("p_bird",Vector3(r.randf_range(-1.5,1.5),r.randf_range(2.2,5),r.randf_range(-1.5,1.5)),"bird",r.randf_range(.5,.9),r.randf_range(2,5.5),r.randf()*TAU)
+		"lanterns": for i in busy(d[1]): var a=r.randf()*TAU; var q=r.randf_range(2,6.8); prop_node("p_lantern",Vector3(cos(a)*q,r.randf_range(.5,4),sin(a)*q),"bob",r.randf_range(.3,.7),.35,r.randf()*TAU)
 		"spark": var p=parts(16,.55,60,1.2,3.0,Vector3(0,-5,0),.05,.11,Color(1,.9,.65,1),Color(1,.3,.05,0)); p.explosiveness=.55; spawn_fx(p,d[1]); p.set_meta("flick",r.randf()*9.0)
 		"embers": var p=parts(40,2.6,22,.8,2.2,Vector3(.1,.35,0),.04,.12,Color(1,.6,.2,1),Color(.8,.12,.02,0)); p.process_material.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; p.process_material.emission_sphere_radius=1.1; spawn_fx(p,d[1])
 		"mist": var p=parts(20,2.4,55,.3,.8,Vector3(0,.05,.1),.5,1.2,Color(.75,.88,1,.16),Color(.8,.9,1,0),false); p.process_material.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_BOX; p.process_material.emission_box_extents=Vector3(.9,.1,.5); spawn_fx(p,d[1])
@@ -64,7 +68,7 @@ func move_props(dt):
 			"bob": n.position.y=q.p.y+sin(t)*q.e; n.rotation.y=t*.4
 			"slidex": n.position.x=q.p.x+q.e*sin(pt*TAU/q.s)
 			"slidez": n.position.z=q.p.z+q.e*sin(pt*TAU/q.s)
-			"orbit": n.position=q.p+Vector3(cos(t)*q.e,sin(t*2.3)*.22,sin(t)*q.e); n.rotation.y=-t+(PI if q.s>0 else 0.0)
+			"orbit": n.position=q.p+Vector3(cos(t)*q.e,sin(t*2.3)*.22,sin(t)*q.e); n.rotation.y=-t+(0.0 if q.s>0 else PI)
 			"fly","bird":
 				var f=func(u): return q.p+Vector3(sin(u)*q.e,sin(u*1.7+q.h)*.8,cos(u*(.73 if q.m=="fly" else 1.0)+q.h)*q.e).limit_length(7.6-absf(q.p.y)*.5)
 				var a=f.call(t); var v=f.call(t+.05*signf(q.s))-a; n.position=a; if v.length()>.001: n.basis=Basis.looking_at(-Vector3(v.x,v.y*.3,v.z+.0001).normalized(),Vector3.UP)
@@ -105,6 +109,8 @@ func vary():
 	if kind=="home" or kind=="nemesis": return
 	rotation.y=[0.0,.75,-.8,1.5,-1.55,2.4,-2.3][id%7]; tone=[Color(1,1,1),Color(1.07,1.0,.92),Color(.93,.99,1.08),Color(1.05,.95,.95),Color(.95,1.05,.97)][id%5]; mat.set_meta("l",-1)
 var gul=0
+func fill(): return 1.0 if owner_id!=0 else clampf((level-1)/5.0,0.0,1.0)   # a new bubble is quiet; a full one is busy
+func busy(n): return maxi(1,int(round(n*(.3+.8*fill()))))
 func grow_look():
 	# what the bubble has grown on the outside, one set of parts per level
 	var lv=clampi(level,1,6) if owner_id!=1 and kind!="nemesis" else 1; gul=level
@@ -116,13 +122,13 @@ func grow_look():
 func set_kind(k): kind=k; lod=-1; set_near(false); scale=Vector3.ONE*base_scale(); set_lod(1)
 func update_view(cam:Vector3,dt:float,px:float):
 	var d=max(1.0,cam.distance_to(global_position)-radius()*.8); var s=radius()/d*bias
-	if gul!=level: grow_look()
+	if gul!=level: grow_look(); if near: set_near(false); set_near(true)
 	var want=0 if s>.16 else 1 if s>.045 else 2
 	if want>lod and lod>=0 and s>(.13 if lod==0 else .038): want=lod
 	set_lod(want); set_near(s>.2 and not dead)
 	var tl=.05 if dead else 1.0
 	if not is_equal_approx(light,tl) or hit_t>0 or mat.get_meta("l",-1)!=tl:
-		light=move_toward(light,tl,dt*.5); hit_t=max(0.0,hit_t-dt*3.0); mat.set_shader_parameter("gain",.16+.84*light); mat.set_shader_parameter("glow",light); mat.set_shader_parameter("tint",Color(1,1,1).lerp(Color(.6,.68,.8),1.0-light)*tone); mat.set_meta("l",tl if is_equal_approx(light,tl) and hit_t<=0 else -1)
+		light=move_toward(light,tl,dt*.5); hit_t=max(0.0,hit_t-dt*3.0); mat.set_shader_parameter("gain",.16+.84*light); mat.set_shader_parameter("glow",light*(.45+.55*fill())); mat.set_shader_parameter("tint",Color(1,1,1).lerp(Color(.6,.68,.8),1.0-light)*tone); mat.set_meta("l",tl if is_equal_approx(light,tl) and hit_t<=0 else -1)
 	var bs=base_scale()*grow
 	if absf(scale.x-bs)>.001: scale=Vector3.ONE*lerpf(scale.x,bs,min(1.0,dt*2.5))
 	if near: animate(dt)
@@ -144,11 +150,12 @@ func set_near(b):
 		var L=pts.size()-1; var loop=path.closed; var ground=kind!="home"
 		# one speed and even spacing in each lane, so nothing drives or walks through anything else. the joining road stays quiet
 		if path.name!="left":
-			for dir in [1,-1]: var n=maxi(1,int(L/24.0)); var v=r.randf_range(2.0,2.6)*dir; var o=r.randf()*L; if not loop and dir<0: continue
+			for dir in [1,-1]: var n=maxi(1,int(L/24.0*(.35+.9*fill()))); if dir<0 and fill()<.3: continue
+				; var v=r.randf_range(2.0,2.6)*dir; var o=r.randf()*L; if not loop and dir<0: continue
 				;for i in n: add_mover("truck%d"%r.randi_range(0,3 if kind=="military" else 2),pts,loop,fposmod(o+i*float(L)/n,float(L)),v,.27,0.0,0)
 		if ground or path.name=="street":
-			for lane in [[1,.80],[-1,.98],[1,-.98],[-1,-.80]]: var v=r.randf_range(.85,1.2)*lane[0]; var o=r.randf()*L
-				;for i in 2: add_mover("person%d"%r.randi_range(1,8),pts,loop,clampf(fposmod(o+i*L*.5,float(L)),L*.14,L*.86) if not loop else fposmod(o+i*L*.5,float(L)),v,lane[1],-.22,2)
+			for lane in [[1,.80],[-1,.98],[1,-.98],[-1,-.80]].slice(0,1+int(round(fill()*3.0))): var v=r.randf_range(.85,1.2)*lane[0]; var o=r.randf()*L
+				;for i in 1+int(fill()>.55): add_mover("person%d"%r.randi_range(1,8),pts,loop,clampf(fposmod(o+i*L*.5,float(L)),L*.14,L*.86) if not loop else fposmod(o+i*L*.5,float(L)),v,lane[1],-.22,2)
 static func mvm(t):
 	if not mvmat.has(t):
 		var m=city_mat(); m.set_shader_parameter("gain",.85); m.set_shader_parameter("detail",0.0)

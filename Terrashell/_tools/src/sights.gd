@@ -7,6 +7,7 @@ var nodes=[]
 var at_=-1
 var sum={}
 const HERE=[["v_light","v_market"],["v_train","v_chapel"],["v_chapel","v_tree"],["v_whale","v_light"],["v_hand","v_ring"],["v_clock","v_train"],["v_tree","v_market"],["v_ring","v_hand"],["v_whale","v_clock"],["v_chapel","v_train"],["v_market","v_tree"],["v_hand","v_whale"],["v_ring","v_clock"],["v_light","v_tree"]]
+const LIFE=["v_light","v_hand","v_whale","v_market","v_chapel","v_train","v_tree"]   # people and trees only live under glass
 const SCALE={v_light=.9,v_hand=1.5,v_whale=1.3,v_ring=1.5,v_market=.8,v_clock=1.4,v_chapel=.9,v_train=.95,v_tree=1.0}
 const KIND={
 	v_light={set="The Lamplighters",did="Three lighthouses, one keeper. Every lamp you own burns a little truer.",gift={r_energy=.05,sensor=.1},o=[["Mend the lamp",{sensor=.05}],["Invite the keeper to supper",{mood=1.0}]],n=["A lighthouse","Another lighthouse","The third lighthouse"],t=["A lighthouse, a very long way from any sea. The lamp is lit. The stairs have been swept this morning.","It's the same lighthouse. Same cracked step, same kettle. The keeper says he's never moved.","This one is dark until you arrive. Then the lamp comes on, and the other two answer it."]},
@@ -37,17 +38,17 @@ func spot(i,j):
 	var a=r.randf()*TAU
 	for tr in 40:
 		a=r.randf()*TAU
-		var d=r.randf_range(150,215)
-		var p=Vector3(cos(a)*d,r.randf_range(26,74)*(1 if r.randf()<.5 else -1),sin(a)*d)
+		var d=r.randf_range(150,215)*Data.SP
+		var p=Vector3(cos(a)*d,r.randf_range(26,74)*Data.SP*(1 if r.randf()<.5 else -1),sin(a)*d)
 		var ok=true
 		for q in g.wd.W[i].portals if g.wd.W.has(i) and i!=g.cur else g.portals:
-			if q.pos.distance_to(p)<70.0:
+			if q.pos.distance_to(p)<70.0*Data.SP:
 				ok=false
-		if j==1 and p.distance_to(spot(i,0))<120.0:
+		if j==1 and p.distance_to(spot(i,0))<120.0*Data.SP:
 			ok=false
 		if ok:
 			return p
-	return Vector3(cos(a)*190.0,50.0,sin(a)*190.0)
+	return Vector3(cos(a)*190.0,50.0,sin(a)*190.0)*Data.SP
 
 func clear():
 	for q in nodes:
@@ -72,6 +73,7 @@ func put():
 		n.scale=Vector3.ONE*SCALE[k]
 		n.rotation.y=randf()*TAU
 		g.net.add_child(n)
+		if k in LIFE: City.glass_on(n,n.mesh.get_aabb())
 		nodes.append({n=n,j=j,k=k,p=n.position,r=13.0*SCALE[k]})
 
 func key(q):
@@ -99,7 +101,7 @@ func tick(_dt):
 func view(cp):
 	for q in nodes:
 		if is_instance_valid(q.n):
-			q.n.mesh=City.mesh(q.k+("_0" if cp.distance_to(q.p)<190.0 else "_1"))
+			q.n.mesh=City.mesh(q.k+("_0" if cp.distance_to(q.p)<190.0*Data.SP else "_1"))
 
 func met(q):
 	var K=KIND[q.k]

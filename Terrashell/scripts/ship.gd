@@ -95,7 +95,7 @@ func rng():
 const RED=["fighter","corvette","frigate","cruiser","flagship","dart","lancer","destroyer","monitor","carrier"]
 var body=""
 func pre():
-	return body if body!="" else "h_"+cls if hush else "s_way%d"%(stage+1) if cls=="scout" else ("n_" if side!=0 and side!=3 and cls in RED else "s_")+cls
+	return body if body!="" else "h_"+cls if hush else "s_"+Data.ALIAS[cls][0] if Data.ALIAS.has(cls) else "s_way%d"%(stage+1) if cls=="scout" else ("n_" if side!=0 and side!=3 and cls in RED else "s_")+cls
 func setup(c,s,st=0):
 	cls=c
 	side=s
@@ -120,9 +120,9 @@ func setup(c,s,st=0):
 		pmat[key].set_shader_parameter("col",Vector3(1.0,.22,.08) if key=="r" else Vector3(.22,.5,1.0))
 		pmat[key].render_priority=1
 	mi=MeshInstance3D.new()
-	mi.material_override=mats[key]
+	mi.material_override=mats[key] if not has_meta("paint") else painted(mats[key],get_meta("paint"))
 	mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.scale=Vector3.ONE*Data.SS
+	mi.scale=Vector3.ONE*Data.SS*(Data.ALIAS[cls][1] if Data.ALIAS.has(cls) else 1.0)
 	add_child(mi)
 	set_lod(1)
 	for e in City.mesh(pre()+"_0").get_meta("info").paths:
@@ -140,6 +140,22 @@ func setup(c,s,st=0):
 		n.position=Vector3(q[0],q[1],q[2])
 		mi.add_child(n)
 		plumes.append(n)
+static var pcache={}
+static func painted(base,hx):
+	# your colours. the paint goes over the hull; lights and glass stay as they are
+	if not pcache.has(hx):
+		var m=base.duplicate()
+		var c=Color(hx)
+		m.set_shader_parameter("tint",Color(c.r*1.6,c.g*1.6,c.b*1.6))
+		pcache[hx]=m
+	return pcache[hx]
+func repaint(hx):
+	if hx=="":
+		remove_meta("paint")
+	else:
+		set_meta("paint",hx)
+	var key="b" if side==0 else "r" if side in [1,2] else "c"
+	mi.material_override=mats[key] if hx=="" else painted(mats[key],hx)
 func remodel():
 	# same ship, new hull
 	mi.queue_free()
@@ -185,9 +201,67 @@ func add_part(nm,q,pos,rot,sc):
 	mi.add_child(n)
 	dressed.append(n)
 	return n
+func dome_spots():
+	# where her Terrashells sit: the ones built into the hull first, then along her back
+	var o=[]
+	for e in City.mesh(pre()+"_0").get_meta("info").paths:
+		if e.name=="dome":
+			o.append([Vector3(e.pts[0][0],e.pts[0][1],e.pts[0][2]),e.pts[1][0],true])
+	var c0=o[0][0] if o.size()>0 else Vector3(0,1,0)
+	var r0=o[0][1] if o.size()>0 else 2.0
+	var r=r0*.52
+	for q in [[-1.45,-.38,.95],[1.45,-.38,.95],[-1.45,-.38,-1.0],[1.45,-.38,-1.0],[0,-.30,2.05]]:
+		o.append([c0+Vector3(q[0]*r0,q[1]*r0,q[2]*r0),r,false])
+	return o
+func dress_domes():
+	for n in dressed:
+		if is_instance_valid(n) and n.has_meta("dome"):
+			n.queue_free()
+	if cls!="scout" or side!=0:
+		return
+	var D=get_meta("domes",[])
+	var S=dome_spots()
+	for i in mini(D.size(),S.size()):
+		var sp=S[i]
+		var at=sp[0]
+		var R=sp[1]
+		if not sp[2]:
+			var cy=CylinderMesh.new()
+			cy.top_radius=R*.9
+			cy.bottom_radius=R*.55
+			cy.height=R*.9
+			cy.radial_segments=18
+			var base=MeshInstance3D.new()
+			base.mesh=cy
+			base.material_override=mats["b"]
+			base.position=at-Vector3(0,R*.78,0)
+			base.set_meta("dome",1)
+			mi.add_child(base)
+			dressed.append(base)
+			for k in 2:
+				var n=MeshInstance3D.new()
+				n.mesh=City.sph[1]
+				n.material_override=City.gmat[k]
+				n.position=at
+				n.scale=Vector3.ONE*R*.1035
+				n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				n.set_meta("dome",1)
+				mi.add_child(n)
+				dressed.append(n)
+		if D[i]=="":
+			continue
+		var c=MeshInstance3D.new()
+		c.mesh=City.mesh(D[i]+"_2")
+		c.material_override=City.mvm(0)
+		c.position=at-Vector3(0,R*.25,0)
+		c.scale=Vector3.ONE*R*.088
+		c.set_meta("dome",1)
+		c.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.add_child(c)
+		dressed.append(c)
 func dress(slots):
 	# put the parts she really carries on the outside, where you can see them
-	var sig=str(parts.map(func(p): return [p.s,p.k,p.t,p.q] if p!=null else 0))+str(stage)
+	var sig=str(parts.map(func(p): return [p.s,p.k,p.t,p.q] if p!=null else 0))+str(stage)+str(get_meta("domes",[]))
 	if sig==kit:
 		return
 	kit=sig
@@ -236,6 +310,7 @@ func dress(slots):
 				var r=e.pts[1][0]
 				if r>L*.011:
 					add_part("x_"+p.k,p.q,Vector3(q[0],q[1],q[2]+r*.55),Vector3.ZERO,r*(.98+.03*p.t))
+	dress_domes()
 func aim_guns(dt):
 	# turrets follow whatever she is shooting at
 	var to=null
@@ -281,11 +356,11 @@ func set_lod(l):
 	mi.mesh=City.mesh(pre()+"_"+str(l))
 	for n in dressed:
 		if is_instance_valid(n):
-			n.visible=l<2
-			if l<2:
+			n.visible=l<2 or n.has_meta("dome")
+			if l<2 and not n.has_meta("dome"):
 				n.mesh=City.mesh(n.get_meta("m")+"_"+str(l))
 func full():
-	return 104.0 if cls=="barge" else 26.0
+	return 104.0 if cls=="barge" else 52.0 if cls=="quarry" else 26.0
 func stats(hk=1.0,sk=1.0):
 	maxhp=D().hp*hk
 	maxsh=D().sh*sk
@@ -331,7 +406,7 @@ func face(dir:Vector3,dt:float,rate:float):
 	mi.rotation.z=bank
 func steer(dt):
 	var d=D()
-	var sp=d.spd*spdk
+	var sp=d.spd*Data.SPV*spdk
 	var want=Vector3.ZERO
 	var aim=null
 	if tgt!=null and is_instance_valid(tgt) and d.dmg>0:

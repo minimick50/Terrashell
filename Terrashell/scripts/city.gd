@@ -72,6 +72,19 @@ func reform(f=-1):
 	set_lod(1)
 	if nb:
 		set_near(true)
+static func glass_on(n,bb):
+	# a Terrashell round anything with life on it
+	statics()
+	var c=bb.get_center()
+	var r=maxf(bb.size.x,bb.size.z)*.5*1.08
+	for i in 2:
+		var q=MeshInstance3D.new()
+		q.mesh=sph[1]
+		q.material_override=gmat[i]
+		q.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.position=c
+		q.scale=Vector3.ONE*r/10.0
+		n.add_child(q)
 func shape():
 	return kind+("2" if form==1 else "")
 static func nav_mesh(i):
@@ -131,13 +144,13 @@ static func burn(sz):
 func add_prop(d,r):
 	match d[0]:
 		"drones":
-			for i in d[1]:
+			for i in busy(d[1]):
 				prop_node("p_drone",Vector3(r.randf_range(-3,3),r.randf_range(1.6,4.6),r.randf_range(-3,3)),"fly",r.randf_range(.25,.6)*(1 if i%2 else -1),r.randf_range(2.2,4.6),r.randf()*TAU)
 		"birds":
-			for i in d[1]:
+			for i in busy(d[1]):
 				prop_node("p_bird",Vector3(r.randf_range(-1.5,1.5),r.randf_range(2.2,5),r.randf_range(-1.5,1.5)),"bird",r.randf_range(.5,.9),r.randf_range(2,5.5),r.randf()*TAU)
 		"lanterns":
-			for i in d[1]:
+			for i in busy(d[1]):
 				var a=r.randf()*TAU
 				var q=r.randf_range(2,6.8)
 				prop_node("p_lantern",Vector3(cos(a)*q,r.randf_range(.5,4),sin(a)*q),"bob",r.randf_range(.3,.7),.35,r.randf()*TAU)
@@ -203,7 +216,7 @@ func move_props(dt):
 				n.position.z=q.p.z+q.e*sin(pt*TAU/q.s)
 			"orbit":
 				n.position=q.p+Vector3(cos(t)*q.e,sin(t*2.3)*.22,sin(t)*q.e)
-				n.rotation.y=-t+(PI if q.s>0 else 0.0)
+				n.rotation.y=-t+(0.0 if q.s>0 else PI)
 			"fly","bird":
 				var f=func(u):
 					return q.p+Vector3(sin(u)*q.e,sin(u*1.7+q.h)*.8,cos(u*(.73 if q.m=="fly" else 1.0)+q.h)*q.e).limit_length(7.6-absf(q.p.y)*.5)
@@ -315,6 +328,10 @@ func vary():
 	tone=[Color(1,1,1),Color(1.07,1.0,.92),Color(.93,.99,1.08),Color(1.05,.95,.95),Color(.95,1.05,.97)][id%5]
 	mat.set_meta("l",-1)
 var gul=0
+func fill():
+	return 1.0 if owner_id!=0 else clampf((level-1)/5.0,0.0,1.0)
+func busy(n):
+	return maxi(1,int(round(n*(.3+.8*fill()))))
 func grow_look():
 	# what the bubble has grown on the outside, one set of parts per level
 	var lv=clampi(level,1,6) if owner_id!=1 and kind!="nemesis" else 1
@@ -341,6 +358,9 @@ func update_view(cam:Vector3,dt:float,px:float):
 	var s=radius()/d*bias
 	if gul!=level:
 		grow_look()
+		if near:
+			set_near(false)
+			set_near(true)
 	var want=0 if s>.16 else 1 if s>.045 else 2
 	if want>lod and lod>=0 and s>(.13 if lod==0 else .038):
 		want=lod
@@ -351,7 +371,7 @@ func update_view(cam:Vector3,dt:float,px:float):
 		light=move_toward(light,tl,dt*.5)
 		hit_t=max(0.0,hit_t-dt*3.0)
 		mat.set_shader_parameter("gain",.16+.84*light)
-		mat.set_shader_parameter("glow",light)
+		mat.set_shader_parameter("glow",light*(.45+.55*fill()))
 		mat.set_shader_parameter("tint",Color(1,1,1).lerp(Color(.6,.68,.8),1.0-light)*tone)
 		mat.set_meta("l",tl if is_equal_approx(light,tl) and hit_t<=0 else -1)
 	var bs=base_scale()*grow
@@ -425,7 +445,9 @@ func set_near(b):
 		# one speed and even spacing in each lane, so nothing drives or walks through anything else. the joining road stays quiet
 		if path.name!="left":
 			for dir in [1,-1]:
-				var n=maxi(1,int(L/24.0))
+				var n=maxi(1,int(L/24.0*(.35+.9*fill())))
+				if dir<0 and fill()<.3:
+					continue
 				var v=r.randf_range(2.0,2.6)*dir
 				var o=r.randf()*L
 				if not loop and dir<0:
@@ -433,10 +455,10 @@ func set_near(b):
 				for i in n:
 					add_mover("truck%d"%r.randi_range(0,3 if kind=="military" else 2),pts,loop,fposmod(o+i*float(L)/n,float(L)),v,.27,0.0,0)
 		if ground or path.name=="street":
-			for lane in [[1,.80],[-1,.98],[1,-.98],[-1,-.80]]:
+			for lane in [[1,.80],[-1,.98],[1,-.98],[-1,-.80]].slice(0,1+int(round(fill()*3.0))):
 				var v=r.randf_range(.85,1.2)*lane[0]
 				var o=r.randf()*L
-				for i in 2:
+				for i in 1+int(fill()>.55):
 					add_mover("person%d"%r.randi_range(1,8),pts,loop,clampf(fposmod(o+i*L*.5,float(L)),L*.14,L*.86) if not loop else fposmod(o+i*L*.5,float(L)),v,lane[1],-.22,2)
 static func mvm(t):
 	if not mvmat.has(t):

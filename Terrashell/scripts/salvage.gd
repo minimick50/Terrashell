@@ -265,7 +265,7 @@ func visit():
 	if wrecks.size()<2 or crews.size()>1:
 		return
 	var a=randf()*TAU
-	var s=g.add_ship("salvager",3,Vector3(cos(a),.05,sin(a))*380.0)
+	var s=g.add_ship("salvager",3,Vector3(cos(a),.05,sin(a))*380.0*Data.SP)
 	s.title="Independent salvager"
 	crews.append({s=s,t=200.0})
 	g.bd.add("event",CALL,g.seat(),190.0)
@@ -297,7 +297,7 @@ func vultures():
 	var a=randf()*TAU
 	var n=1+mini(2,g.tier_()/2)
 	for i in n:
-		var s=g.add_ship("fighter" if i else "corvette",2,w.pos+Vector3(cos(a),.1,sin(a))*150.0+Vector3(i*4,0,0))
+		var s=g.add_ship("fighter" if i else "corvette",2,w.pos+Vector3(cos(a),.1,sin(a))*150.0*Data.SP*.6+Vector3(i*4,0,0))
 		s.goal=w.pos
 		s.home=w.pos
 		s.order="idle"

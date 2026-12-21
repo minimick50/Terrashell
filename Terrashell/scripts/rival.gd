@@ -259,7 +259,7 @@ func spy():
 	if M.is_empty():
 		return
 	var a=randf()*TAU
-	var s=g.add_ship("corvette",1,Vector3(cos(a),.12,sin(a))*230.0)
+	var s=g.add_ship("corvette",1,Vector3(cos(a),.12,sin(a))*230.0*Data.SP)
 	s.title="Dominion scout"
 	s.order="scout"
 	s.home=s.position
@@ -332,7 +332,7 @@ func hush_ships():
 func spawn(v):
 	var a=randf()*TAU
 	var gate=g.portals.filter(func(q): return held.has(q.to) and g.gt.opened(g.cur,q.to))
-	var o=gate[0].pos if gate.size()>0 else Vector3(cos(a),.12,sin(a))*250.0
+	var o=gate[0].pos if gate.size()>0 else Vector3(cos(a),.12,sin(a))*250.0*Data.SP
 	g.alert_p=o
 	g.alert_t=g.T
 	g.alert_a=g.cur
@@ -508,7 +508,7 @@ func settle():
 		g.gt.wake_body("throne","",5 if P<250 else 6,d*-230.0+Vector3(0,20,0),null)
 		d=-d
 	for i in mini(6,bubbles(g.cur)):
-		var p=d*190.0+Vector3(0,r.randf_range(-20,30),0) if c0==null else g.spot(c0 if i<4 else g.nem_cities()[1],38.0)
+		var p=d*190.0*Data.SP+Vector3(0,r.randf_range(-20,30)*Data.SP,0) if c0==null else g.spot(c0 if i<4 else g.nem_cities()[1],38.0)
 		if p==null:
 			continue
 		var c=g.add_city("nemesis",p,1,1+int(g.tier_()>3))

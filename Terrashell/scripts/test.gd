@@ -1734,6 +1734,49 @@ func _ready():
 		var tm=Time.get_ticks_usec()
 		run(30)
 		print("ms/step ",(Time.get_ticks_usec()-tm)/300000.0)
+	if "domes" in want:
+		g.hud.menu(false)
+		g.late_game()
+		g.ev_t=9e9
+		run(1)
+		var w=g.wayfarer()
+		for st_ in [0,1,2]:
+			g.hg.restage(w,st_)
+			var D_=g.hg.domes(w)
+			var ks=["farm","energy","military","shipyard","garden"]
+			for i in D_.size():
+				D_[i]=ks[i]
+			g.apply_ship(w)
+			w.kit=""
+			w.dress(Hangar.slots(w))
+			print("stage ",st_," domes ",D_," hp ",int(w.maxhp)," sh ",int(w.maxsh)," dmg ",snappedf(w.dmgk,.01)," why ",g.hg.way_why(w))
+			g.bay.open(w)
+			run(2.0)
+			g.hud.toasts=[]
+			await shot("dome%d"%st_)
+			g.bay.close()
+		g.focus(w,30)
+		g.hud.show_panel("")
+		run(2)
+		await shot("dome_out")
+		print("aura ",g.aura(g.ships.filter(func(x): return x.side==0 and x.cls=="cruiser")[0]))
+	if "tour" in want:
+		g.hud.menu(false)
+		g.late_game()
+		g.ev_t=9e9
+		run(2)
+		var seen={}
+		for c in g.cities:
+			if c.owner_id!=0 or seen.has(c.shape()):
+				continue
+			seen[c.shape()]=1
+			g.focus(c,c.radius()*2.2)
+			g.cp_g=.42
+			g.cy_g=.6
+			g.hud.show_panel("")
+			run(2.5)
+			g.hud.toasts=[]
+			await shot("tour_"+c.shape())
 	if "march" in want:
 		g.hud.menu(false)
 		g.late_game()

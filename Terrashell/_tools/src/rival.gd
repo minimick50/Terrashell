@@ -124,7 +124,7 @@ func scouts(dt):
 func spy():
 	var M=g.mine()
 	if M.is_empty(): return
-	var a=randf()*TAU; var s=g.add_ship("corvette",1,Vector3(cos(a),.12,sin(a))*230.0); s.title="Dominion scout"; s.order="scout"; s.home=s.position; s.goal=M.pick_random().position+Vector3(0,26,0); s.fl=g.T+110.0; power_up(s); s.loot=g.hg.roll(g.hg.drop_tier(),.1) if randf()<.5 else null; g.quiet("A red ship is having a look at you.","ffb08a")
+	var a=randf()*TAU; var s=g.add_ship("corvette",1,Vector3(cos(a),.12,sin(a))*230.0*Data.SP); s.title="Dominion scout"; s.order="scout"; s.home=s.position; s.goal=M.pick_random().position+Vector3(0,26,0); s.fl=g.T+110.0; power_up(s); s.loot=g.hg.roll(g.hg.drop_tier(),.1) if randf()<.5 else null; g.quiet("A red ship is having a look at you.","ffb08a")
 func power_up(s): var k=1.0+.12*(g.tier_()-1)+min(1.2,P*.0045); s.maxhp*=k; s.hp=s.maxhp; s.maxsh*=k; s.sh=s.maxsh; s.dmgk=1.0+(k-1.0)*.8
 # ---- waves: seldom, announced, and sized to what it can spare
 func reach():
@@ -158,7 +158,7 @@ func land():
 func ships_(): return g.ships.filter(func(s): return s.side==1 and s.boss==null and s.order!="scout" and not s.local)
 func hush_ships(): return ships_()
 func spawn(v):
-	var a=randf()*TAU; var gate=g.portals.filter(func(q): return held.has(q.to) and g.gt.opened(g.cur,q.to)); var o=gate[0].pos if gate.size()>0 else Vector3(cos(a),.12,sin(a))*250.0; g.alert_p=o; g.alert_t=g.T; g.alert_a=g.cur; var n=0; var k=1.0+.12*(g.tier_()-1)+min(1.2,P*.0045)
+	var a=randf()*TAU; var gate=g.portals.filter(func(q): return held.has(q.to) and g.gt.opened(g.cur,q.to)); var o=gate[0].pos if gate.size()>0 else Vector3(cos(a),.12,sin(a))*250.0*Data.SP; g.alert_p=o; g.alert_t=g.T; g.alert_a=g.cur; var n=0; var k=1.0+.12*(g.tier_()-1)+min(1.2,P*.0045)
 	if v>26000: one("flagship",o,n); n+=1; v-=VAL.flagship*k
 	var left=v
 	for i in 4: var share=left*[.45,.5,.6,1.0][i]; while share>=VAL[CL[i]]*k and n<36: one(CL[i],o,n); n+=1; share-=VAL[CL[i]]*k; left-=VAL[CL[i]]*k
@@ -217,7 +217,7 @@ func settle():
 	var r=RandomNumberGenerator.new(); r.seed=randi(); var q=g.portals.filter(func(x): return held.has(x.to)); var d=q[0].pos.normalized() if q.size()>0 else Vector3(cos(1.0),0,sin(1.0)); var c0=null
 	if g.cur==13: g.gt.wake_body("throne","",5 if P<250 else 6,d*-230.0+Vector3(0,20,0),null); d=-d
 	for i in mini(6,bubbles(g.cur)):
-		var p=d*190.0+Vector3(0,r.randf_range(-20,30),0) if c0==null else g.spot(c0 if i<4 else g.nem_cities()[1],38.0); if p==null: continue
+		var p=d*190.0*Data.SP+Vector3(0,r.randf_range(-20,30)*Data.SP,0) if c0==null else g.spot(c0 if i<4 else g.nem_cities()[1],38.0); if p==null: continue
 		var c=g.add_city("nemesis",p,1,1+int(g.tier_()>3)); c.title="Dominion "+["Seat","Yard","Spire","Forge","Garden","Watch"][i]; if c0==null: c0=c
 		else: c.parent_i=c0.id; g.add_link(c0,c)
 	var v=power()*(.55 if g.cur==13 else .22); var k=1.0+.12*(g.tier_()-1)+min(1.2,P*.0045); var n=0; for i in 4: var sh=v*[.4,.3,.2,.1][i]; while sh>=VAL[CL[i]]*k and n<22 and c0: var s=g.add_ship(ALT[CL[i]].pick_random(),1,c0.position+Vector3(r.randf_range(-40,40),r.randf_range(-8,14),r.randf_range(-40,40))); s.home=s.position; s.local=true; power_up(s); sh-=VAL[CL[i]]*k; n+=1

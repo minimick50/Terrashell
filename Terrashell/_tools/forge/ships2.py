@@ -328,3 +328,32 @@ def b_throne(k):
         rod(k,[(q*9,-3,-2),(q*19,1,-6),(q*27,-2,4),(q*29,-5,17),(q*24,-6,28)],3.0,'nhull',t1=.3); rod(k,[(q*19,2.4,-6),(q*27,-.4,4),(q*29,-3.8,17)],.5,'redg',t1=.15); rod(k,[(q*9,-4,-6),(q*16,-8,-16),(q*15,-12,-27)],2.2,'nhulld',t1=.2)
         for i in range(6): t=i/5; k.box(q*(17+10*t),-1-2*t,-5+16*t,1.3,3.5-1.4*t,2.2,'nred',.2,rz=-q*20)
     k.lathe(0,-6,0,[(0,0),(8,0),(6,-3),(6.4,-4),(3.2,-8),(.3,-19),(0,-19)],'nhulld',30); k.ball(0,-13.5,0,1.6,'redg',16); k.light(0,11,3,'#ff3020',160); k.light(0,-2,12,'#ff3020',60)
+
+# ---- the deeper guns. each is a turret with barrels you can tell apart from a distance
+def turret_(k,w=.62,h=.40,m='hull'):
+    base_(k,.48); k.lathe(0,.12,0,[(0,0),(.40,0),(.42,.05),(.38,.16),(0,.18)],'gun',22); k.box(0,.24,-.06,w,h,.72,m,.07,taper=.8); k.box(0,.24+h*.5,-.08,w*.7,.05,.56,'hulld',.02)
+    [k.box(q*w*.5,.26,-.1,.04,.16,.3,'brass',.01) for q in (-1,1)]
+def x_laser(k):
+    turret_(k,.5,.34,'wblue'); k.cyl(0,.40,.22,.07,1.15,'steel',14,rx=90); [k.lathe(0,.40,.30+i*.28,[(.10,0),(.115,.02),(.115,.08),(.10,.1)],'blueg' if i%2 else 'brass',14,rx=90) for i in range(3)]
+    k.lathe(0,.40,1.36,[(.06,0),(.12,.04),(.12,.14),(.05,.18)],'dark',14,rx=90); k.ball(0,.40,1.48,.05,'blueh',10); k.box(0,.52,-.2,.18,.12,.3,'blueg',.02)
+def x_rocket(k):
+    turret_(k,.72,.46,'hullg')
+    for q in (-1,1):
+        k.box(q*.30,.44,.25,.30,.38,.70,'hulld',.05)
+        for i in range(3):
+            for j in range(2): k.cyl(q*.30+(i-1)*.085,.36+j*.15,.62,.035,.04,'redg',8,rx=90); k.lathe(q*.30+(i-1)*.085,.36+j*.15,.58,[(.045,0),(.05,.03),(.05,.05)],'dark',8,rx=90)
+    k.box(0,.62,-.2,.12,.18,.12,'yellow',.02)
+def x_plasma(k):
+    turret_(k,.6,.40,'hull'); k.cyl(0,.42,.18,.11,.70,'gun',16,rx=90)
+    for i in range(4): k.lathe(0,.42,.30+i*.16,[(.14,0),(.18,.02),(.18,.08),(.14,.1)],'brass',16,rx=90)
+    k.ball(0,.42,.98,.15,'violet',14); [k.beam((q*.14,.42,.85),(q*.16,.42,1.12),.03,'steel') for q in (-1,1)]; k.ball(0,.62,-.15,.09,'violet',10)
+def x_rail(k):
+    turret_(k,.56,.36,'hulld'); [k.box(q*.08,.42,.75,.05,.10,1.9,'steel',.01) for q in (-1,1)]; k.box(0,.42,.75,.06,.04,1.86,'cyang',0)
+    [k.box(0,.42,.0+i*.4,.30,.22,.07,'brass',.02) for i in range(5)]; k.box(0,.42,1.72,.26,.16,.1,'dark',.02)
+def x_tesla(k):
+    turret_(k,.5,.32,'cream'); k.cyl(0,.38,0,.06,.6,'steel',10)
+    for i in range(4): k.lathe(0,.42+i*.12,0,[(.10+.04*(i%2),-.03),(.16+.04*(i%2),0),(.10+.04*(i%2),.03)],'copper',18)
+    k.ball(0,1.0,0,.13,'blueh',14); [k.beam((0,1.0,0),(math.cos(a)*.22,1.14,math.sin(a)*.22),.02,'cyang') for a in np.arange(5)*math.pi*.4]
+def x_breaker(k):
+    turret_(k,.80,.52,'gun'); k.lathe(0,.46,.25,[(0,0),(.24,0),(.26,.1),(.18,.4),(.16,1.2),(.24,1.26),(.24,1.5),(.14,1.52),(0,1.52)],'gun',18,rx=90)
+    [k.lathe(0,.46,.6+i*.3,[(.19,0),(.21,.03),(.21,.1),(.19,.12)],'redg' if i==1 else 'brass',18,rx=90) for i in range(3)]; k.box(0,.82,-.2,.4,.14,.5,'hulld',.04); k.ball(0,.46,1.80,.08,'redg',10)

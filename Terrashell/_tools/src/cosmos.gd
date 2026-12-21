@@ -1,7 +1,7 @@
 class_name Cosmos extends Node3D
 # Everything beyond the bubble network. Each layer has its own unit size; all are drawn relative to the camera distance, so one scroll runs from a street to the multiverse.
 const U=[1.0,40.0,4000.0,4.0e5,4.0e7,1.3e10]
-const VIEW=[34.0,150.0,1.0e5,8.6e6,8.8e8,1.05e10,4.42e11]
+const VIEW=[34.0,390.0,1.0e5,8.6e6,8.8e8,1.05e10,4.42e11]
 const NAMES=["City","Network","Star system","Galaxy","Universe","Multiverse"]
 const PMAX=30000.0
 var g; var L=[null]; var home=[Vector3.ZERO,Vector3(-400,38,-275),Vector3.ZERO,Vector3(212,-44,166),Vector3.ZERO,Vector3(-6.6,3.0,-4.1)]

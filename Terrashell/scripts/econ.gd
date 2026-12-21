@@ -101,7 +101,7 @@ func quote(k,buying):
 	var edge=min(.11,(.04 if g.factions[0].get("join",false) else 0.0)+g.cf("rusk",.01)+g.gr.v("trade")+g.fm0("trade")*.5)
 	return g.price[k]*(1.12*(1.0-edge) if buying else .88*(1.0+edge))
 func haul():
-	return (.5+.45*g.all_ships().filter(func(s): return s.cls=="freighter" and s.duty.is_empty()).size())*depth()
+	return (.5+.45*g.all_ships().filter(func(s): return s.cls in Data.FREIGHT and s.duty.is_empty()).reduce(func(a,s): return a+Data.FREIGHT[s.cls],0))*depth()
 # ---- the tick
 func tick(dt):
 	for k in K:

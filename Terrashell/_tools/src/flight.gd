@@ -327,7 +327,7 @@ func tick(dt):
 
 func top():
 	var p=g.pilot
-	return Data.SHIP[p.cls].spd*SPEED*p.spdk*(1.0+g.cf("iona",.04)+g.gr.v("fly"))*g.fm("fly")
+	return Data.SHIP[p.cls].spd*SPEED*Data.SPV*p.spdk*(1.0+g.cf("iona",.04)+g.gr.v("fly"))*g.fm("fly")
 
 func touch(p):
 	# glass and rock don't give way
@@ -419,7 +419,7 @@ func bolt(p,b,a,dm,i,n):
 	var to=p.position+a*far
 	if g.lock_on and is_instance_valid(g.lock):
 		to=lead(g.lock)
-	g.bolts.append({p=o,v=(to-o).normalized()*120.0+p.vel*.25,l=maxf(.5,Data.SHIP[p.cls].rng*1.9/120.0),t=null,fr=true,d=dm,s=p,k=clampf(sz/8.0,.45,2.0),c=Color(1.0,.72,.3,1) if sz>6.0 else Color(.4,.75,1.0,1)})
+	g.bolts.append({p=o,v=(to-o).normalized()*120.0+p.vel*.25,l=maxf(.5,Data.SHIP[p.cls].rng*1.9/120.0),t=null,fr=true,d=dm,s=p,k=clampf(sz/8.0,.45,2.0),c=g.GUNC.get(p.get_meta("gun",""),Color(1.0,.72,.3,1) if sz>6.0 else Color(.4,.75,1.0,1))})
 
 func strike(b,dt):
 	# a free bolt: does it meet anything on the way?
@@ -463,8 +463,8 @@ func mine(p,a,d):
 			bst=q
 	if bst==null:
 		return false
-	p.cd=.45 if not p.cls in ["miner","barge"] else .25
-	var v=g.take(bst,2.4*Data.PAY[g.tier_()]*(2.0 if p.cls in ["miner","barge"] else 1.0))
+	p.cd=.45 if not p.cls in Data.MINERS else .25
+	var v=g.take(bst,2.4*Data.PAY[g.tier_()]*(2.0 if p.cls in Data.MINERS else 1.0)*(1.0+g.hg.wfx(p,"mine")))
 	g.res[bst.k]+=v
 	var at=g.dep_pos(bst)
 	g.hud.float_text(at,"+%.1f %s"%[v,Data.RNAME[bst.k].to_lower()],Color(Data.RCOL[bst.k]))
@@ -542,7 +542,7 @@ func special():
 					s.seen=true
 					n+=1
 			g.hud.toast("Something out there: %d new."%n if n>0 else "Nothing new nearby. Rocks with something inside are marked.","9fd8ff")
-	spec_t=SPEC[p.cls][1]
+	spec_t=SPEC[p.cls][1]*(1.0-g.hg.wfx(p,"spec"))
 	g.shake=minf(1.0,g.shake+.15)
 
 # ------------------------------------------------------------ camera, trails
@@ -632,13 +632,13 @@ func course(a):
 	var r=RandomNumberGenerator.new()
 	r.seed=a*771+19
 	var l=[]
-	var R=92.0
+	var R=92.0*Data.SP*.8
 	var ph=r.randf()*TAU
 	var n=13
 	for i in n:
 		var t=ph+TAU*i/n
 		var rr=R*(1.0+.42*sin(t*3.0+ph)+r.randf_range(-.10,.10))
-		l.append(Vector3(cos(t)*rr,sin(t*2.0+ph)*26.0+r.randf_range(-7,7),sin(t)*rr))
+		l.append(Vector3(cos(t)*rr,sin(t*2.0+ph)*26.0*Data.SP*.8+r.randf_range(-7,7),sin(t)*rr))
 	cc[a]=l
 	return l
 

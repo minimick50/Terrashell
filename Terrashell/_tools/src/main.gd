@@ -11,7 +11,7 @@ var res={}; var rate={}; var cities=[]; var ships=[]; var signals=[]; var links=
 var T=0.0; var speed=1.0; var started=false; var nid=1; var rp_target=""; var known_nem=false; var nem={power=0.0,next=240.0,raid=600.0,res=0.0}; var won=false; var stats_={kills=0,lost=0,built=0,found=0}
 var cam:Camera3D; var ct=Vector3.ZERO; var cd=34.0; var cyaw=0.0; var cpitch=.44; var ct_g=Vector3.ZERO; var cd_g=34.0; var cy_g=0.0; var cp_g=.5; var pilot=null; var pv=Vector2.ZERO; var throttle=0.0; var pcam=Basis.IDENTITY; var pfire=0.0; var shake=0.0; var follow=null
 var sel_city=null; var sel=[]; var drag0=null; var orbit=false; var rmb0=Vector2.ZERO; var rmbm=0.0; var hud; var env:Environment; var skym
-var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var tram_data=[]; var booms=[]; var snd={}; var link_mat; var dyn=0; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
+var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var tram_data=[]; var booms=[]; var snd={}; var link_mat; var dyn=0; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
 func _ready():
 	cam=Camera3D.new(); cam.fov=38; cam.near=.15; cam.far=600000; add_child(cam)
 	env=Environment.new(); var sky=Sky.new(); skym=ShaderMaterial.new(); skym.shader=load("res://shaders/sky.gdshader"); sky.sky_material=skym; sky.radiance_size=Sky.RADIANCE_SIZE_32; sky.process_mode=Sky.PROCESS_MODE_QUALITY; env.background_mode=Environment.BG_SKY; env.sky=sky; env.ambient_light_source=Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED; env.tonemap_mode=Environment.TONE_MAPPER_ACES; env.tonemap_exposure=1.05; env.glow_enabled=true; env.glow_intensity=.5; env.glow_bloom=.03; env.glow_hdr_threshold=1.0; env.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
@@ -68,7 +68,7 @@ func tier_(): return A_().t
 func gen_world():
 	var r=RandomNumberGenerator.new(); r.seed=randi()
 	for f in factions:
-		f.cities=[]; for k in 3: var c=add_city(f.kinds[k],f.pos+Vector3(cos(k*2.1)*(0 if k==0 else 34),r.randf_range(-13,13),sin(k*2.1)*(0 if k==0 else 34)),3,1 if k else 2); c.title=f.name if k==0 else f.name.split(" ")[0]+" "+Data.CITY[c.kind].name; c.parent_i=0 if k==0 else f.cities[0]; f.cities.append(c.id); if k: add_link(city(f.cities[0]),c)
+		f.cities=[]; for k in 3: var c=add_city(f.kinds[k],f.pos*Data.SP+Vector3(cos(k*2.1)*(0 if k==0 else 34*Data.BS),r.randf_range(-13,13)*Data.BS,sin(k*2.1)*(0 if k==0 else 34*Data.BS)),3,1 if k else 2); c.title=f.name if k==0 else f.name.split(" ")[0]+" "+Data.CITY[c.kind].name; c.parent_i=0 if k==0 else f.cities[0]; f.cities.append(c.id); if k: add_link(city(f.cities[0]),c)
 	fill_area(r)
 func fill_area(r):
 	var a=A_(); var t=a.t; var ang=-.82 if cur==0 else r.randf()*TAU; add_portals(ang)
@@ -80,20 +80,20 @@ func fill_area(r):
 	add_deposits(r)
 	var i=0
 	for k in kinds:
-		var d=70.0+i*15.0; var q=Vector3.ZERO
+		var d=(70.0+i*15.0)*Data.SP; var q=Vector3.ZERO
 		for tr in 40:
-			var b=r.randf()*TAU; q=Vector3(cos(b)*d,r.randf_range(-1,1)*min(62.0,d*.32),sin(b)*d); var ok=true
-			for c in cities: if c.position.distance_to(q)<45: ok=false
-			for s in signals: if s.pos.distance_to(q)<36: ok=false
-			for s in portals: if s.pos.distance_to(q)<105: ok=false
+			var b=r.randf()*TAU; q=Vector3(cos(b)*d,r.randf_range(-1,1)*min(62.0*Data.SP,d*.32),sin(b)*d); var ok=true
+			for c in cities: if c.position.distance_to(q)<45*Data.SP: ok=false
+			for s in signals: if s.pos.distance_to(q)<36*Data.SP: ok=false
+			for s in portals: if s.pos.distance_to(q)<105*Data.SP: ok=false
 			if ok: break
 		add_signal({type=k,pos=q,seen=false,done=false,sub=["mining","ice","farm","garden","foundry","energy","research"][i%7],v=r.randi_range(0,2)}); i+=1
-	for w in 1+a.get("wreck",0)/3: var b=r.randf()*TAU; var d=r.randf_range(150,250); sv.add(Vector3(cos(b)*d,r.randf_range(-40,40),sin(b)*d),"cruiser" if t>2 else "frigate",Vector3.ZERO,1,[hg.roll(t,.1)])
+	for w in 1+a.get("wreck",0)/3: var b=r.randf()*TAU; var d=r.randf_range(150,250)*Data.SP; sv.add(Vector3(cos(b)*d,r.randf_range(-40,40)*Data.SP,sin(b)*d),"cruiser" if t>2 else "frigate",Vector3.ZERO,1,[hg.roll(t,.1)])
 	gt.place()
 func add_deposits(r):
 	var a=A_(); var K=["ore","ore","metal","crystal","water","energy","ore","metal"]; for k in a.mul: if k in ["ore","metal","crystal","water","energy"]: K+=[k,k,k]
 	for i in 9+tier_(): var k=K[i%K.size()] if i<6 else K.pick_random(); var q=Vector3.ZERO
-		;for tr in 40: var b=r.randf()*TAU; var d=48.0+i*17.0; q=Vector3(cos(b)*d,r.randf_range(-1,1)*min(50.0,d*.35),sin(b)*d); if not cities.any(func(c): return c.position.distance_to(q)<32) and not portals.any(func(c): return c.pos.distance_to(q)<36): break
+		;for tr in 40: var b=r.randf()*TAU; var d=(48.0+i*17.0)*Data.SP; q=Vector3(cos(b)*d,r.randf_range(-1,1)*min(50.0*Data.SP,d*.35),sin(b)*d); if not cities.any(func(c): return c.position.distance_to(q)<32*Data.BS) and not portals.any(func(c): return c.pos.distance_to(q)<80): break
 		;var v=float(int(r.randf_range(700,1700)*Data.PAY[tier_()]*(.55 if k in ["crystal"] else 1.0))); make_dep(k,q,v,v)
 func make_dep(k,q,left,mx):
 	var n=Node3D.new(); net.add_child(n); n.position=q; var mi=MeshInstance3D.new(); mi.mesh=City.mesh("dep_"+k+"_0"); var m=City.city_mat(); m.set_shader_parameter("tscale",.4); m.set_shader_parameter("gain",.85); mi.material_override=m; n.add_child(mi); var rk=MultiMesh.new(); rk.transform_format=MultiMesh.TRANSFORM_3D; rk.mesh=City.mesh("asteroid_1"); rk.instance_count=14
@@ -107,6 +107,8 @@ func dep_tick():
 		dep_back.erase(q)
 		if not cities.any(func(c): return c.position.distance_to(q.p)<c.radius()+14.0): make_dep(q.k,q.p,q.m,q.m)
 func take(d,v):
+	if not d.has("wk"): worked.append(d)
+	d.wk=T
 	if d.has("id"): return rx.take(d,v)
 	var x=min(v,d.left); d.left-=x; dep_look(d); if d.left<=0: boom(d.pos,3.0); d.node.queue_free(); deps.erase(d); quiet(Data.DEP[d.k]+" is mined out. Another will drift in tomorrow.","d0b48a"); dep_back.append({k=d.k,p=d.pos,m=d.max,t=T+Rocks.DAY,a=cur})
 	;return x
@@ -129,7 +131,7 @@ func miner_ai(s,dt):
 	if s.dep==null and s.rk_==null:
 		if s.think>0: s.steer(dt); return
 		s.think=1.0; var bd=1e9
-		for d in deps: var w=d.pos.distance_to(s.position)+d.pos.length()*.6+90.0*ships.filter(func(o): return o.cls in ["miner","barge"] and o!=s and o.dep==d).size()-30.0; if w<bd: bd=w; s.dep=d
+		for d in deps: var w=d.pos.distance_to(s.position)+d.pos.length()*.6+90.0*ships.filter(func(o): return o.cls in Data.MINERS and o!=s and o.dep==d).size()-30.0; if w<bd: bd=w; s.dep=d
 		var q=rx.best_for(s)
 		if q!=null and (s.dep==null or s.cls=="barge" or q.p.distance_to(s.position)+q.p.length()*.5<bd): s.rk_=q; s.dep=null
 		if s.dep==null and s.rk_==null: s.goal=null; s.steer(dt); return
@@ -137,17 +139,17 @@ func miner_ai(s,dt):
 	if L>R_+2.0: s.goal=P+(s.position-P).normalized()*R_
 	else:
 		s.goal=null; s.face(P-s.position,dt,1.6); s.beam=P; s.lk=d.k
-		var got=take(d,2.6*(4.2 if s.cls=="barge" else 1.0)*Data.PAY[tier_()]*(1.0+gr.v("mining"))*dt); s.load+=got/Data.PAY[tier_()]; s.hold[d.k]=s.hold.get(d.k,0.0)+got; jb.c.mined+=got
+		var got=take(d,2.6*(4.2 if s.cls=="barge" else 2.0 if s.cls=="quarry" else 1.0)*Data.PAY[tier_()]*(1.0+gr.v("mining"))*dt); s.load+=got/Data.PAY[tier_()]; s.hold[d.k]=s.hold.get(d.k,0.0)+got; jb.c.mined+=got
 		if cur==view and randf()<dt*3 and cam.global_position.distance_to(P)<120: boom(P+(s.position-P).normalized()*3.0,.35,true)
 	s.steer(dt)
 # ------------------------------------------------------------ scenery: landmarks, drifting clouds and stars, different in every area
 func scenery():
 	for n in scen: n.queue_free()
-	scen=[]; var a=A_(); var r=RandomNumberGenerator.new(); r.seed=900+cur; var far_ok=func(p): return not portals.any(func(q): return q.pos.distance_to(p)<90) and not nem_cities().any(func(c): return c.position.distance_to(p)<80) and not mine().any(func(c): return c.position.distance_to(p)<80)
+	scen=[]; var a=A_(); var r=RandomNumberGenerator.new(); r.seed=900+cur; var far_ok=func(p): return not portals.any(func(q): return q.pos.distance_to(p)<90*Data.SP) and not nem_cities().any(func(c): return c.position.distance_to(p)<80*Data.SP) and not mine().any(func(c): return c.position.distance_to(p)<80*Data.SP)
 	for L in Data.LAND[cur]: for i in L[1]:
 		var s=r.randf_range(L[2],L[3]); var p=Vector3.ZERO
-		for tr in 30: var b=r.randf()*TAU; var d=r.randf_range(95,430)+s*22; p=Vector3(cos(b)*d,r.randf_range(-1,1)*min(130.0,d*.5),sin(b)*d); if far_ok.call(p): break
-		var n=MeshInstance3D.new(); var big=L[0]=="scaffold"; n.mesh=City.mesh(L[0]+("_1" if big or i>2 else "_0")); var m=City.city_mat(); m.set_shader_parameter("gain",L[4]); m.set_shader_parameter("glow",.8); m.set_shader_parameter("tscale",.1); n.material_override=m; n.position=p; n.scale=Vector3.ONE*s; n.rotation=Vector3(r.randf_range(-.6,.6),r.randf()*TAU,r.randf_range(-.6,.6)) if not L[0] in ["isle","shard"] else Vector3(r.randf_range(-.15,.15),r.randf()*TAU,r.randf_range(-.15,.15)); n.set_meta("spin",r.randf_range(-.012,.012)); net.add_child(n); scen.append(n)
+		for tr in 30: var b=r.randf()*TAU; var d=r.randf_range(95,430)*Data.SP+s*22; p=Vector3(cos(b)*d,r.randf_range(-1,1)*min(130.0*Data.SP,d*.5),sin(b)*d); if far_ok.call(p): break
+		var n=MeshInstance3D.new(); var big=L[0]=="scaffold"; n.mesh=City.mesh(L[0]+("_1" if big or i>2 else "_0")); var m=City.city_mat(); m.set_shader_parameter("gain",L[4]); m.set_shader_parameter("glow",.8); m.set_shader_parameter("tscale",.1); n.material_override=m; n.position=p; n.scale=Vector3.ONE*s; if L[0]=="isle": City.glass_on(n,n.mesh.get_aabb()); n.rotation=Vector3(r.randf_range(-.6,.6),r.randf()*TAU,r.randf_range(-.6,.6)) if not L[0] in ["isle","shard"] else Vector3(r.randf_range(-.15,.15),r.randf()*TAU,r.randf_range(-.15,.15)); n.set_meta("spin",r.randf_range(-.012,.012)); net.add_child(n); scen.append(n)
 	for i in 20*a.get("clouds",1):
 		var n=MeshInstance3D.new(); var q=QuadMesh.new(); q.size=Vector2(2,2); n.mesh=q; var m=ShaderMaterial.new(); m.shader=load("res://shaders/cloud.gdshader"); var c=Vector3(a.neb[0],a.neb[1],a.neb[2])*r.randf_range(1.6,3.4) if r.randf()<.7 else Vector3(a.hot[0],a.hot[1],a.hot[2])*.22; m.set_shader_parameter("col",c); m.set_shader_parameter("seed",r.randf()*90.0); m.render_priority=-4; n.material_override=m; var b=r.randf()*TAU; var d=r.randf_range(170,620); var s=r.randf_range(80,230); n.position=Vector3(cos(b)*d,r.randf_range(-160,120),sin(b)*d); n.scale=Vector3.ONE*s; n.custom_aabb=AABB(Vector3.ONE*-2,Vector3.ONE*4); net.add_child(n); scen.append(n)
 	for i in a.get("stars",0): var n=MeshInstance3D.new(); n.mesh=cosmos.quad(2); var m=cosmos.sm("sprite"); m.set_shader_parameter("col",[Vector3(1,.75,.5),Vector3(.7,.8,1),Vector3(1,.55,.8)][i%3]*.8); m.set_shader_parameter("core",.10); n.material_override=m; var b=r.randf()*TAU; var d=r.randf_range(140,700); n.position=Vector3(cos(b)*d,r.randf_range(-220,220),sin(b)*d); n.scale=Vector3.ONE*r.randf_range(5,17); net.add_child(n); scen.append(n)
@@ -185,7 +187,7 @@ func fx_tick(dt):
 	for q in junk: q.l-=dt; q.n.position+=q.v*dt; q.n.rotate(q.a,dt*q.w); if q.l<1.0: q.n.scale=Vector3.ONE*max(.01,q.s*q.l)
 	for q in junk: if q.l<=0: q.n.queue_free()
 	junk=junk.filter(func(q): return q.l>0); for n in scen: if n.has_meta("spin"): n.rotate_y(n.get_meta("spin")*dt)
-	if cd<700 or pilot: for d in deps: d.node.rotate_y(dt*.05)
+	if cd<700*Data.SP or pilot: for d in deps: d.node.rotate_y(dt*.05)
 func wreckage(p,sz,v):
 	if cur!=view: return
 	for i in int(clampf(sz*1.6,3,14)): if junk.size()<70: var n=MeshInstance3D.new(); n.mesh=City.mesh("p_debris_0"); n.material_override=City.mvm(0); var s=clampf(sz*.16,.25,1.6)*randf_range(.5,1.3); n.scale=Vector3.ONE*s; n.position=p+Vector3(randfn(0,1),randfn(0,1),randfn(0,1))*sz*.15; net.add_child(n); junk.append({n=n,v=v*.5+Vector3(randfn(0,1),randfn(0,1),randfn(0,1))*(1.5+sz*.3),a=Vector3(randfn(0,1),randfn(0,1),1).normalized(),w=randf_range(.5,4),l=randf_range(5,11),s=s})
@@ -198,10 +200,10 @@ func add_portals(ang):
 		for k in A_().to+parents_of(cur):
 			if not Data.OFF.has(k): continue
 			var d=(wd.off(k)-wd.off(cur)).normalized()
-			make_portal(k,Vector3(d.x,.05+d.y*.5,d.z).normalized()*228.0)
+			make_portal(k,Vector3(d.x,.05+d.y*.5,d.z).normalized()*228.0*Data.SP)
 	var kids=A_().to.filter(func(x): return not (Data.OFF.has(cur) and Data.OFF.has(x))); var n=kids.size()
-	for k in n: make_portal(kids[k],Vector3(cos(ang+(k-(n-1)/2.0)*.62),.06,sin(ang+(k-(n-1)/2.0)*.62))*(225.0+18.0*(k%2))+Vector3(0,(k-(n-1)/2.0)*34.0+(16 if k%2 else -12),0))
-	var back=parents_of(cur).filter(func(x): return not (Data.OFF.has(cur) and Data.OFF.has(x))); for k in back.size(): make_portal(back[k],Vector3(cos(ang+PI+(k-(back.size()-1)/2.0)*.6),.04,sin(ang+PI+(k-(back.size()-1)/2.0)*.6))*215.0+Vector3(0,(k%2)*26.0-12.0,0))
+	for k in n: make_portal(kids[k],Vector3(cos(ang+(k-(n-1)/2.0)*.62),.06,sin(ang+(k-(n-1)/2.0)*.62))*(225.0+18.0*(k%2))*Data.SP+Vector3(0,(k-(n-1)/2.0)*34.0+(16 if k%2 else -12),0)*Data.SP)
+	var back=parents_of(cur).filter(func(x): return not (Data.OFF.has(cur) and Data.OFF.has(x))); for k in back.size(): make_portal(back[k],Vector3(cos(ang+PI+(k-(back.size()-1)/2.0)*.6),.04,sin(ang+PI+(k-(back.size()-1)/2.0)*.6))*215.0*Data.SP+Vector3(0,(k%2)*26.0-12.0,0)*Data.SP)
 func make_portal(to,pos):
 	var n=Node3D.new(); net.add_child(n); n.position=pos; n.look_at_from_position(pos,Vector3(0,pos.y,0),Vector3.UP); var m=City.city_mat(); m.set_shader_parameter("tscale",.12); var mi=MeshInstance3D.new(); mi.mesh=City.mesh("portal_0"); mi.material_override=m; n.add_child(mi)
 	var d=MeshInstance3D.new(); var q=QuadMesh.new(); q.size=Vector2(20,20); d.mesh=q; var w=ShaderMaterial.new(); w.shader=load("res://shaders/wormhole.gdshader"); var c=Color(Data.DCOL[Data.AREAS[to].t]) if not areas[to].get("won",false) else Color("6ab4ff"); w.set_shader_parameter("col",Vector3(c.r*c.r,c.g*c.g,c.b*c.b)); d.material_override=w; n.add_child(d); portals.append({to=to,pos=pos,node=n,m=m,w=w,k=0.0})
@@ -225,7 +227,7 @@ func warp_tick(dt):
 	if warp.is_empty(): return
 	warp.t+=dt/2.6; if warp.t>=.5 and not warp.done: warp.done=true; arrive(warp.to,warp.list,warp.pilot)
 	if warp.t>=1.0: warp={}
-func pack(s): return {sg=s.stage,c=s.cls,s=s.side,p=v3(s.position),h=v3(s.home),hp=s.hp,sh=s.sh,g=s.group,t=s.title,r=v3(s.rotation),ld=s.load,lk=s.lk,hu=s.hush,nm=s.nm,xp=s.xp,kl=s.kl,rk=s.rk,tr=s.tr,rt=v3(s.ret) if s.ret!=null else null,od=s.order if s.order=="repair" else "",pt=s.parts,cw=s.crew,of=s.officer,lc=s.local,du=s.duty,wy=s.way,mx=[s.maxhp,s.maxsh,s.dmgk] if s.side!=0 else null}
+func pack(s): return {pnt=s.get_meta("paint",""),dm=s.get_meta("domes",[]),sg=s.stage,c=s.cls,s=s.side,p=v3(s.position),h=v3(s.home),hp=s.hp,sh=s.sh,g=s.group,t=s.title,r=v3(s.rotation),ld=s.load,lk=s.lk,hu=s.hush,nm=s.nm,xp=s.xp,kl=s.kl,rk=s.rk,tr=s.tr,rt=v3(s.ret) if s.ret!=null else null,od=s.order if s.order=="repair" else "",pt=s.parts,cw=s.crew,of=s.officer,lc=s.local,du=s.duty,wy=s.way,mx=[s.maxhp,s.maxsh,s.dmgk] if s.side!=0 else null}
 func arrive(to,list,fly_):
 	var lead=pilot if pilot and is_instance_valid(pilot) else null
 	if lead: lead.piloted=false
@@ -284,10 +286,16 @@ func apply_ship(h):
 	if h.side!=0:
 		var nk=1.0+(.13*(tier_()-1) if h.side==2 else 0.0); h.stats(nk*[.85,1.0,1.1,1.25][diff],nk); h.dmgk=nk*[.8,1.0,1.1,1.25][diff]; h.hp=min(h.hp,h.maxhp); return
 	if h.parts.is_empty() and Hangar.SLOTS.has(h.cls): h.parts=hg.standard(h.cls if h.stage==0 else "scout%d"%(h.stage+1))
-	var P=hg.stats(h); h.fx=P; var v=1.0+[0,.03,.06,.10][h.rk]; var tr=Grow.CAPX[h.tr][2] if h.tr>=0 else {}; var O=h.officer; var has=h.parts.size()>0; var m=hg.manned(h)
+	var P=hg.stats(h); h.fx=P; var gk=""; for p_ in h.parts: if p_!=null and p_.s=="guns": gk=p_.k; break
+	h.set_meta("gun",gk); var v=1.0+[0,.03,.06,.10][h.rk]; var tr=Grow.CAPX[h.tr][2] if h.tr>=0 else {}; var O=h.officer; var has=h.parts.size()>0; var m=hg.manned(h)
 	var wk=Data.WAYK[h.stage] if h.cls=="scout" else 1.0; h.stats(wk*(1.0+gr.v("hull")+.01*eco.refs.hull+tr.get("hull",0.0))*P.hull*v,(1.0+gr.v("shield")+tr.get("shield",0.0)+(.08 if O=="orin" else 0.0))*P.cap*wk)
-	h.dmgk=wk*(1.0+gr.v("dmg")+cf("voss",.02)+.01*eco.refs.guns+tr.get("dmg",0.0)+(.06 if O=="voss" else 0.0)+(gr.v("d_small") if h.cls in ["fighter","corvette","dart","lancer"] else gr.v("d_big") if h.cls in ["cruiser","flagship","monitor","carrier"] else 0.0))*fm("dmg")*(P.dmg if has else 1.0)*v*(.55+.45*m)
-	h.spdk=(1.0+gr.v("speed")+tr.get("speed",0.0)+(.06 if O=="iona" else 0.0))*P.speed*(.7+.3*m); h.turnk=P.turn*(1.12 if O=="iona" else 1.0); h.rngk=P.rng; h.dk=1.0-P.dodge-(.06 if O=="nyra" else 0.0); h.sh=min(h.sh,h.maxsh); h.hp=min(h.hp,h.maxhp); if has: h.dress(Hangar.slots(h))
+	h.dmgk=(Data.WAYKD[h.stage] if h.cls=="scout" else 1.0)*(1.0+gr.v("dmg")+cf("voss",.02)+.01*eco.refs.guns+tr.get("dmg",0.0)+(.06 if O=="voss" else 0.0)+(gr.v("d_small") if h.cls in ["fighter","corvette","dart","lancer"] else gr.v("d_big") if h.cls in ["cruiser","flagship","monitor","carrier"] else 0.0))*fm("dmg")*(P.dmg if has else 1.0)*v*(.55+.45*m)
+	if h.cls=="scout": h.maxhp*=1.0+hg.wfx(h,"hull"); h.maxsh*=1.0+hg.wfx(h,"cap"); h.dmgk*=1.0+hg.wfx(h,"dmg")
+	h.spdk=(1.0+gr.v("speed")+tr.get("speed",0.0)+(.06 if O=="iona" else 0.0)+hg.wfx(h,"speed"))*P.speed*(.7+.3*m); h.turnk=P.turn*(1.12 if O=="iona" else 1.0)*(1.0+hg.wfx(h,"turn")); h.rngk=P.rng*(1.0+.25*hg.wfx(h,"sense")); h.dk=1.0-P.dodge-(.06 if O=="nyra" else 0.0); h.sh=min(h.sh,h.maxsh); h.hp=min(h.hp,h.maxhp); if has: h.dress(Hangar.slots(h))
+func road_tier():
+	var lv=1; for c in cities: if c.owner_id==0 and c.kind=="home": lv=maxi(lv,c.level)
+	return 1+int(lv>=2)+int(lv>=4)+int(lv>=6)
+func remake_roads(): for l in links: if is_instance_valid(l.node): l.node.mesh=link_mesh(l.pts,l.a.owner_id==1)
 func mine(): return cities.filter(func(c): return c.owner_id==0)
 func nem_cities(): return cities.filter(func(c): return c.owner_id==1)
 # ------------------------------------------------------------ links between bubbles
@@ -301,6 +309,7 @@ func add_link(a,b):
 	for i in max(1,int(n/13)): tram_data.append({l=l,t=randf()*n,v=(1 if i%2 else -1)*randf_range(2.6,3.8)})
 	return l
 func link_mesh(pts,red):
+	var rt=road_tier() if not red else 1
 	var V=PackedVector3Array();var N=PackedVector3Array();var C=PackedColorArray();var B=PackedByteArray();var A=PackedByteArray();var I=PackedInt32Array()
 	var bk=func(v,e): var b=PackedByteArray(); b.resize(8); b.encode_half(0,v*1.15); b.encode_half(2,v*.95); b.encode_half(4,v*.72); b.encode_half(6,e); return b
 	var quad=func(a,b,c,d,nn,col,lit,e,dt):
@@ -323,6 +332,13 @@ func link_mesh(pts,red):
 		if i%4==1 and i>1 and i<P.size()-2:
 			for sd in [-1,1]: box.call(a[0]+a[1]*.74*sd+up*.45,a[1],up,a[2],.03,.32,.03,rail,.5,0.0); box.call(a[0]+a[1]*.66*sd+up*.78,a[1],up,a[2],.11,.04,.07,lampc,.8,1.7)
 		if i%3==0: box.call(a[0]-up*.5,a[1],up,a[2],.36,.2,.08,rail,.22,0.0); box.call(a[0]-up*.2,a[1],up,a[2],.82,.05,.05,lampc,.3,.35 if i%6==0 else 0.0)
+		# the roads grow with the home city: rails, then a truss underneath, then lit arches
+		if rt>=2: for sd in [-1,1]: box.call((a[0]+b[0])/2+a[1]*.72*sd+up*.34,a[1],up,a[2],.018,.018,a[0].distance_to(b[0])*.5,rail,.6,0.0)
+			;if i%2==1: for sd in [-1,1]: box.call((a[0]+b[0])/2+a[1]*.33*sd+up*.012,a[1],up,a[2],.015,.006,.18,Color(.95,.8,.4),.8,0.0)
+		if rt>=3 and i%2==0: var m_=(a[0]+b[0])/2; box.call(m_-up*.62,a[1],up,a[2],.5,.03,.03,rail,.3,0.0); for sd in [-1,1]: box.call(m_+a[1]*.38*sd-up*.47,a[1],up,a[2],.03,.17,.03,rail,.3,0.0)
+		if rt>=4 and i%5==2 and i>2 and i<P.size()-3:
+			for k in 9: var an=PI*k/8.0; var an2=PI*(k+1)/8.0; var p1=a[0]+a[1]*cos(an)*.80+up*(.16+sin(an)*.95); var p2=a[0]+a[1]*cos(an2)*.80+up*(.16+sin(an2)*.95); if k<8: box.call((p1+p2)/2,a[1],up,a[2],.03,.03,.03,rail,.6,0.0); box.call(p1.lerp(p2,.5),(p2-p1).normalized(),a[2],(p2-p1).normalized().cross(a[2]),p1.distance_to(p2)*.5,.022,.04,rail,.55,0.0)
+			box.call(a[0]+up*1.12,a[1],up,a[2],.08,.05,.08,lampc,.8,1.6)
 	var arr=[]; arr.resize(Mesh.ARRAY_MAX); arr[0]=V; arr[1]=N; arr[3]=C; arr[Mesh.ARRAY_CUSTOM0]=B; arr[Mesh.ARRAY_CUSTOM1]=A; arr[Mesh.ARRAY_INDEX]=I; var m=ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr,[],{},(Mesh.ARRAY_CUSTOM_RGBA_HALF<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)|(Mesh.ARRAY_CUSTOM_RGBA8_UNORM<<Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); return m
 # ------------------------------------------------------------ building & economy
 func can(cost):
@@ -330,16 +346,16 @@ func can(cost):
 	return true
 func pay(cost): for k in cost: res[k]-=cost[k]
 func spot(par,r=34.0):
-	var best=null; var bs=1e9
-	for ring in [r,r+12,r+26,r+42,r+64,r+95]:
+	var best=null; var bs=1e9; var B=Data.BS; r*=B
+	for ring in [r,r+12*B,r+26*B,r+42*B,r+64*B,r+95*B]:
 		for i in 18:
-			var a=i*TAU/18+.35+par.id*.7; var p=par.position+Vector3(cos(a)*ring,0,sin(a)*ring); p.y=clampf(sin(p.x*.047+cur*1.7)*cos(p.z*.041+cur)*30.0,par.position.y-(28.0 if r>60 else 15.0),par.position.y+(28.0 if r>60 else 15.0)); var s=p.distance_to(Vector3(-30,0,20))*.06+ring*.5; var ok=true
+			var a=i*TAU/18+.35+par.id*.7; var p=par.position+Vector3(cos(a)*ring,0,sin(a)*ring); p.y=clampf(sin(p.x*.047+cur*1.7)*cos(p.z*.041+cur)*30.0,par.position.y-(28.0 if r>60*B else 15.0)*B,par.position.y+(28.0 if r>60*B else 15.0)*B); var s=p.distance_to(Vector3(-30,0,20))*.06+ring*.5; var ok=true
 			for c in cities: 
-				var d=c.position.distance_to(p); if d<24.0: ok=false; break
-				s+=max(0.0,60.0-d)*.12
-			if ok: for g in portals: if g.pos.distance_to(p)<30: ok=false
-			if ok: for g in signals: if not g.done and g.pos.distance_to(p)<24: ok=false
-			if ok: for l in links: if l.pts[l.pts.size()/2].distance_to(p)<11: ok=false; break
+				var d=c.position.distance_to(p); if d<24.0*B: ok=false; break
+				s+=max(0.0,60.0*B-d)*.12
+			if ok: for g in portals: if g.pos.distance_to(p)<75: ok=false
+			if ok: for g in signals: if not g.done and g.pos.distance_to(p)<50: ok=false
+			if ok: for l in links: if l.pts[l.pts.size()/2].distance_to(p)<20: ok=false; break
 			if ok and s<bs: bs=s; best=p
 		if best!=null: break
 	return best
@@ -375,6 +391,7 @@ func upgrade(c):
 	if gr.dist_open(c): return notify("Choose a district for "+c.title+" first.","ff9a7a")
 	var k=up_cost(c); if not can(k): notify("Not enough resources to upgrade.","ff9a7a"); return
 	pay(k); var hf=c.hp/c.maxhp; c.level+=1; gr.gain("mara",5+2*c.level); apply_city(c); c.hp=c.maxhp*hf; play("build"); notify("%s reached level %d."%[c.title,c.level],"f2c46d")
+	if c.kind=="home" and c.owner_id==0: remake_roads()
 func health(c): return (.35+.65*clampf(c.hp/max(1.0,c.maxhp)/.9,0.0,1.0))*(.25 if c.mute>T else 1.0)
 func mult(c):
 	var m=1.0+.12*(c.level-1)+gr.v("out")+gr.cv(c,"out"); var h=home_of(c)
@@ -417,7 +434,7 @@ func empire_econ(dt,r):
 	r.cr-=eco.upkeep()*max(.4,1.0+gr.v("upkeep"))
 	if stats_.get("vtrade",0) and rv.over!="fallen": r.cr+=(2.0+rv.rel*.03)*tk
 	for f in factions: if f.pact: r.cr+=(1.5+f.rel*.03)*tk
-	r.cr+=wd.fleet().filter(func(s): return s.cls=="freighter" and s.duty.is_empty()).size()*.8*tk
+	r.cr+=wd.fleet().filter(func(s): return s.cls in Data.FREIGHT and s.duty.is_empty()).reduce(func(a,s): return a+Data.FREIGHT[s.cls],0)*.8*tk
 	for k in r: res[k]=max(0.0,res[k]+r[k]*dt); rate[k]=r[k]
 	eco.tick(dt)
 	if rp_target!="":
@@ -456,6 +473,8 @@ func why_ship(k):
 	var d=Data.SHIP[k]
 	if d.has("tech") and not tech.has(d.tech): return "Needs research: %s."%Data.TECH[d.tech].name
 	if d.has("gates") and gt.beaten()<d.gates: return "Beat a gatekeeper first."
+	if d.has("home"): var hl=0; for c in wd.bubbles(): if c.owner_id==0 and c.kind=="home": hl=maxi(hl,c.level)
+		;if hl<d.home: return "Home City has to reach level %d."%d.home
 	var pl=wd.place_for(k)
 	if pl>=0 and not wd.built(pl): return "Needs %s, in %s."%[Data.PLACE[pl].nm,Data.AREAS[pl].name]
 	return ""
@@ -465,7 +484,7 @@ func order_ship(k):
 	if yards.is_empty(): notify("You need a Shipyard first.","ff9a7a"); return
 	var d=Data.SHIP[k]; if why_ship(k)!="": notify(why_ship(k),"ff9a7a"); return
 	if k=="salvager" and ships.filter(func(s): return s.side==0 and s.cls=="salvager").size()>=5: notify("Five salvage ships is plenty for one area.","ff9a7a"); return
-	if k in ["miner","barge"] and ships.filter(func(s): return s.side==0 and s.cls in ["miner","barge"]).size()>=12: notify("Twelve mining ships is all this area can keep busy.","ff9a7a"); return
+	if k in Data.MINERS and ships.filter(func(s): return s.side==0 and s.cls in Data.MINERS).size()>=12: notify("Twelve mining ships is all this area can keep busy.","ff9a7a"); return
 	if d.cap>0 and hulls()>=HULLS: notify("Eight warships is as many as you can build. Give one a bigger hull instead.","ff9a7a"); return
 	if cap_used()+d.cap>cap_max(): notify("No berths left. Build or upgrade a Citadel.","ff9a7a"); return
 	if not can(d.cost): notify("Not enough resources.","ff9a7a"); return
@@ -540,7 +559,7 @@ func explore():
 		if s.seen and T>2: quiet("New signal on the scope.","9fd8ff")
 func survey_time(s): return {"world":10.0,"derelict":14.0,"anomaly":18.0,"cache":9.0,"ruin":12.0}.get(s.type,8.0)/(1.0+gr.v("survey"))
 func survey(list,s):
-	var ok=list.filter(func(h): return is_instance_valid(h) and h.side==0 and not h.cls in ["miner","barge"]); if ok.is_empty(): return notify("Mining ships can't survey.","ff9a7a")
+	var ok=list.filter(func(h): return is_instance_valid(h) and h.side==0 and not h.cls in Data.MINERS); if ok.is_empty(): return notify("Mining ships can't survey.","ff9a7a")
 	if s.type=="raiders": for h in ok: h.order="move"; h.goal=s.pos; h.home=s.pos; h.tgt=null
 		;return play("attack")
 	var i=0; ok.sort_custom(func(a,b): return a.position.distance_to(s.pos)<b.position.distance_to(s.pos))
@@ -621,7 +640,7 @@ func new_signals(dt):
 	sig_t=randf_range(150,260)*(1.0+.4*(eco.won_n()-1)); var open=signals.filter(func(s): return not s.done).size(); if signals.any(func(s): return s.type=="distress" and not s.done): return
 	signals=signals.filter(func(s): return not s.done or s.type=="raiders"); var ty="distress" if randf()<.45 else "" if open>=14 else ["derelict","cache","anomaly","derelict"].pick_random(); var q=Vector3.ZERO
 	if ty=="": return
-	for tr in 40: var b=randf()*TAU; var d=randf_range(90,260); q=Vector3(cos(b)*d,randf_range(-50,50),sin(b)*d); if not cities.any(func(c): return c.position.distance_to(q)<45) and not portals.any(func(c): return c.pos.distance_to(q)<100): break
+	for tr in 40: var b=randf()*TAU; var d=randf_range(90,260)*Data.SP; q=Vector3(cos(b)*d,randf_range(-50,50)*Data.SP,sin(b)*d); if not cities.any(func(c): return c.position.distance_to(q)<45*Data.SP) and not portals.any(func(c): return c.pos.distance_to(q)<100*Data.SP): break
 	add_signal({type=ty,pos=q,seen=ty=="distress",done=false,sub="home",v=mini(2,tier_()/2)}); if ty=="distress": signals[-1].t=150.0; alert_a=cur; notify("Distress call: a freighter is burning. Send a ship from Missions within two and a half minutes.","ffb08a"); hud.ring_tab(); play("event"); hud.ping(q,Color("ffb08a")); alert_p=q; alert_t=T; alert_a=cur
 # ------------------------------------------------------------ rival & combat
 func tend(s,dt):
@@ -639,18 +658,18 @@ func look_about(s):
 	var best=null; var bd=1e9
 	for q in signals: if not q.done and not q.get("held",false) and q.type!="raiders" and q.seen and not ships.any(func(o): return o.sig==q): var d=q.pos.distance_to(s.position); if d<bd: bd=d; best=q
 	if best!=null: survey([s],best); return
-	if s.goal==null: var a=randf()*TAU; var R=randf_range(110,290); s.order="move"; s.goal=Vector3(cos(a)*R,randf_range(-40,40),sin(a)*R); s.home=s.goal
+	if s.goal==null: var a=randf()*TAU; var R=randf_range(110,290)*Data.SP; s.order="move"; s.goal=Vector3(cos(a)*R,randf_range(-40,40)*Data.SP,sin(a)*R); s.home=s.goal
 func spread(): return 1.0+.6*(eco.won_n()-1)
 func raiders_ai(dt):
 	# the everyday trouble: nests that send out parties, and new nests when the old ones are gone
 	var N=signals.filter(func(s): return s.type=="raiders" and not s.done); nest_t-=dt
 	if nest_t<=0:
 		nest_t=randf_range(620,900)*lerpf(1.0,pace,.5)*spread()
-		if N.size()<2: var q=Vector3.ZERO; for tr in 40: var b=randf()*TAU; var d=randf_range(170,270); q=Vector3(cos(b)*d,randf_range(-40,40),sin(b)*d); if not cities.any(func(c): return c.position.distance_to(q)<70) and not portals.any(func(c): return c.pos.distance_to(q)<110): break
+		if N.size()<2: var q=Vector3.ZERO; for tr in 40: var b=randf()*TAU; var d=randf_range(170,270)*Data.SP; q=Vector3(cos(b)*d,randf_range(-40,40)*Data.SP,sin(b)*d); if not cities.any(func(c): return c.position.distance_to(q)<70*Data.SP) and not portals.any(func(c): return c.pos.distance_to(q)<110*Data.SP): break
 			;add_signal({type="raiders",pos=q,seen=false,done=false,sub="home",v=randi()%3}); quiet("%s are setting up somewhere near."%A_().foe,"ffb08a")
 	party-=dt; if party>0 or mine().size()<3: return
 	party=randf_range(270,440)*lerpf(1.0,pace,.5)*[1.25,1.0,.9,.8][diff]*spread(); if gt.f!=null or rv.at==cur: return
-	var from=N.pick_random().pos if N.size()>0 else Vector3(cos(T),.1,sin(T))*260.0; var t=tier_(); var n=clampi(t+randi()%2-int(T<900)+int(T>2400*pace),1,5); var boss_=T>1200 and randf()<.22
+	var from=N.pick_random().pos if N.size()>0 else Vector3(cos(T),.1,sin(T))*260.0*Data.SP; var t=tier_(); var n=clampi(t+randi()%2-int(T<900)+int(T>2400*pace),1,5); var boss_=T>1200 and randf()<.22
 	var civ=ships.filter(func(s): return s.side==0 and s.cls in Data.CIV); var rd=rd2.nearest(from,400.0); var pick_=randf(); var tg=null; var road=null
 	if pick_<.38 and civ.size()>0: tg=civ.pick_random()
 	elif pick_<.66 and rd!=null and links.size()>4: road=rd
@@ -682,6 +701,22 @@ func separate(s,dt):
 	for o in ships: if o!=s: var d=s.position-o.position; var m=(s.size()+o.size())*.6+1.0; if d.length_squared()<m*m: s.sep+=d.normalized()*.8
 	for c in cities: var d=s.position-c.position; var m=c.radius()+2.5; if d.length()<m: s.sep+=d.normalized()*1.6
 func valid(x): return x!=null and is_instance_valid(x) and not x.is_queued_for_deletion() and x.hp>0
+var _wf=null
+func wayfarer():
+	if _wf!=null and is_instance_valid(_wf) and _wf.side==0 and _wf.cls=="scout": return _wf
+	_wf=null; for s in all_ships(): if s.side==0 and s.cls=="scout" and s.drone==null: _wf=s; break
+	return _wf
+func aura(s):
+	# the Wayfarer leads: ships near her fight better
+	var w=wayfarer(); if w==null or not is_instance_valid(w) or w.ar!=s.ar or w.hp<=0: return 0.0
+	var R=60.0+20.0*w.stage; if w.position.distance_to(s.position)>R: return 0.0
+	return .04*(w.stage+1)+hg.wfx(w,"aura")
+func wayfarer_tick(dt):
+	var w=wayfarer(); if w==null or not is_instance_valid(w) or w.hp<=0: return
+	w.xp+=dt*.0015*hg.wfx(w,"xp"); var mend=hg.wfx(w,"mend"); var dk=hg.wfx(w,"dock"); var fight=T-w.hitT<6.0
+	w.hp=minf(w.maxhp,w.hp+w.maxhp*(mend+(0.0 if fight else dk))*dt)
+	if hg.wfx(w,"regen")>0 and T-w.hitT>3.0: w.sh=minf(w.maxsh,w.sh+w.maxsh*.04*hg.wfx(w,"regen")*dt)
+	var hl=hg.wfx(w,"heal"); if hl>0 and not fight: for s in ships: if s.side==0 and s!=w and s.hp>0 and s.position.distance_to(w.position)<60.0: s.hp=minf(s.maxhp,s.hp+s.maxhp*hl*dt)
 func gone(t):
 	# off every list, whichever area happens to be in hand
 	ships.erase(t); for j in wd.W: wd.W[j].ships.erase(t)
@@ -696,7 +731,7 @@ func ship_ai(s,dt):
 	if s.way.size()>0 and s.order in ["move","idle"]: wd.travel(s); if s.ar!=cur: return
 	if s.cls=="tender" and s.side==0 and s.order in ["idle","guard"] and tend(s,dt): return
 	if s.cls=="surveyor" and s.side==0 and s.order=="idle": look_about(s)
-	if s.cls in ["miner","barge"] and s.side==0 and s.order!="move": separate(s,dt); return miner_ai(s,dt)
+	if s.cls in Data.MINERS and s.side==0 and s.order!="move": separate(s,dt); return miner_ai(s,dt)
 	if s.cls=="salvager" and s.side==0 and not s.order in ["move","repair"]: separate(s,dt); return sv.hauler(s,dt)
 	if s.drone!=null and drone_ai(s,dt): return
 	if s.order=="scout": if T>s.fl or s.hp<s.maxhp*.6: s.goal=s.position.normalized()*460.0; if s.position.length()>430: gone(s); s.queue_free(); s.hp=0.0; return
@@ -706,7 +741,7 @@ func ship_ai(s,dt):
 	s.think-=dt
 	if s.side==0 and gt.f!=null and gt.marks.size()>0 and (s.rk>0 or s.cls in ["dart","scout"] or s.officer!="" or s.order in ["idle","attack","guard"] and s.get_instance_id()%3==0):
 		var ow=gt.out_of(s.position,s.size()*.3)
-		if ow!=null: s.vel=s.vel.lerp(ow*Data.SHIP[s.cls].spd*s.spdk*1.35,minf(1.0,dt*2.4)); s.position+=s.vel*dt; s.thrust=1.4; s.cd-=dt; return
+		if ow!=null: s.vel=s.vel.lerp(ow*Data.SHIP[s.cls].spd*Data.SPV*s.spdk*1.35,minf(1.0,dt*2.4)); s.position+=s.vel*dt; s.thrust=1.4; s.cd-=dt; return
 	if s.tgt!=null and not valid(s.tgt): s.tgt=null
 	if s.think<=0:
 		s.think=.35+randf()*.2; var D=Data.SHIP[s.cls]; s.sep=Vector3.ZERO
@@ -730,11 +765,13 @@ func ship_ai(s,dt):
 			if s.order=="guard": if valid(s.guard): s.goal=s.guard.position+(s.guard.global_transform.basis.orthonormalized()*s.off if s.guard is Ship else s.off)
 				else: s.order="raid" if s.side==1 and mine().size()>0 else "idle"; s.home=s.position; s.guard=seat() if s.side==1 and mine().size()>0 else null
 		if s.order=="move" and s.goal!=null and s.position.distance_to(s.goal)<2.0+s.size()*.5: s.order="idle"; s.home=s.goal; s.goal=null
-		if s.cls=="freighter" and s.side==0 and s.duty.is_empty() and s.order=="idle" and s.goal==null: var m=mine(); if m.size()>1: var c=m.pick_random(); s.goal=c.position+Vector3(0,c.radius()+4,0); s.order="move"
+		if s.cls in Data.FREIGHT and s.side==0 and s.duty.is_empty() and s.order=="idle" and s.goal==null: var m=mine(); if m.size()>1: var c=m.pick_random(); s.goal=c.position+Vector3(0,c.radius()+4,0); s.order="move"
 		if s.cls=="freighter" and s.side==3 and s.goal==null: s.goal=s.route.pick_random() if s.route.size()>0 else null
 	if s.order=="survey": if s.wk!=null: strip_tick(s,dt)
 		else: survey_tick(s,dt)
-	if s.side==0 and s.fx.get("bay",0)>0 and s.tgt!=null and s.drone==null: launch_bay(s,dt)
+	if s.side==0 and s.fx.get("bay",0)>0 and s.drone==null:
+		bay_fill(s,dt)
+		if s.tgt!=null: launch_bay(s,dt)
 	if s.road!=null and s.cd<=0 and s.tgt==null and s.order=="raid": var mp_=s.road.pts[s.road.pts.size()/2]; if s.position.distance_to(mp_)<26: s.cd=Data.SHIP[s.cls].cd*1.4; rd2.hit(s.road,Data.SHIP[s.cls].dmg*s.dmgk*2.0,s); if cur==view: bolts.append({p=s.position,v=(mp_-s.position).normalized()*62,l=s.position.distance_to(mp_)/62.0,t=null,d=0,s=s,k=.5,c=Color(1.0,.3,.1,1)})
 	if s.order=="survey": pass
 	elif s.side==0 and s.cls!="miner" and s.beam!=null: s.beam=null
@@ -756,6 +793,7 @@ func ship_ai(s,dt):
 	if T-s.hitT>(6.0 if s.side!=0 else 5.0/s.fx.get("reg",1.0)): s.sh=min(s.maxsh,s.sh+s.maxsh*.05*(s.fx.get("reg",1.0) if s.side==0 else 1.0)*dt); if s.side!=0: s.hp=min(s.maxhp,s.hp+s.maxhp*.004*dt)
 func gunk(s,t):
 	var big=t is City or t.size()>6.5 or t.boss!=null; var k=Data.SHIP[s.cls].get("big" if big else "small",1.0)
+	if s.side==0 and s.cls!="scout": k*=1.0+aura(s)
 	return k if s.side!=0 or s.fx.is_empty() else k*(s.fx.big if big else s.fx.small)
 func volley(s):
 	var D=Data.SHIP[s.cls]; var n=Data.SHOTS.get(s.cls,1)
@@ -767,13 +805,28 @@ func volley(s):
 	else:
 		var t=s.tgt
 		for i in n: if valid(t): fire(s,t,D.dmg*s.dmgk*gunk(s,t)/n,i)
+func stock(s): if not s.has_meta("stock"): s.set_meta("stock",int(s.fx.bay))
+	;return int(s.get_meta("stock"))
+func deck(s):
+	# the fighters at home, parked on her deck where you can see them
+	if s.cls!="carrier" or cur!=view: return
+	var n=stock(s); var have=s.get_meta("parked",[]); if have.size()==n: return
+	for q in have: if is_instance_valid(q): q.queue_free()
+	have=[]; var bb=s.mi.mesh.get_aabb()
+	for i in n: var f=MeshInstance3D.new(); f.mesh=City.mesh("s_fighter_1"); f.material_override=s.mi.material_override; f.scale=Vector3.ONE*bb.size.z*.08; f.position=Vector3((i%2-.5)*bb.size.x*.28,bb.position.y+bb.size.y*.92,bb.position.z+bb.size.z*(.30+.12*(i/2))); s.mi.add_child(f); have.append(f)
+	s.set_meta("parked",have)
+func bay_fill(s,dt):
+	var own=ships.filter(func(o): return o.drone==s).size(); var st=stock(s); deck(s)
+	if own+st<int(s.fx.bay): s.set_meta("build",s.get_meta("build",0.0)+dt); if s.get_meta("build")>25.0: s.set_meta("build",0.0); s.set_meta("stock",st+1); deck(s)
 func launch_bay(s,dt):
-	s.bayt-=dt; if s.bayt>0: return
-	var own=ships.filter(func(o): return o.drone==s); if own.size()>=s.fx.bay: s.bayt=4.0; return
+	s.bayt-=dt; var st=stock(s)
+	if s.bayt>0: return
+	if st<=0: s.bayt=2.0; return
+	s.set_meta("stock",st-1); deck(s)
 	s.bayt=2.5; var o=add_ship("fighter",0,s.position+s.basis.y*s.size()*.2+s.basis.z*s.size()*.2); o.drone=s; o.title="Fighter"; var k=Hangar.POW[s.fx.bayt]*1.5; o.maxhp=45*k; o.hp=o.maxhp; o.maxsh=15*k; o.sh=o.maxsh; o.dmgk=k*1.2; o.tgt=s.tgt; o.order="attack"
 func drone_ai(s,dt):
 	var m=s.drone; if m==null or not is_instance_valid(m) or m.hp<=0: s.hp=0; gone(s); s.queue_free(); boom(s.position,.6,true); return true
-	if s.tgt==null and m.tgt==null: s.goal=m.position; s.order="guard"; s.guard=m; s.steer(dt); if s.position.distance_to(m.position)<m.size()*.6+3.0: s.hp=0; gone(s); s.queue_free(); m.bayt=3.0
+	if (s.tgt==null and m.tgt==null) or s.hp<s.maxhp*.35: s.goal=m.position; s.order="guard"; s.guard=m; s.tgt=null if s.hp<s.maxhp*.35 else s.tgt; s.steer(dt); if s.position.distance_to(m.position)<m.size()*.6+3.0: s.hp=0; gone(s); s.queue_free(); m.bayt=3.0; m.set_meta("stock",stock(m)+1); deck(m)
 		;return true
 	if m.tgt!=null and valid(m.tgt): s.tgt=m.tgt; s.order="attack"
 	return false
@@ -781,6 +834,7 @@ func strip_tick(s,dt):
 	var w=s.wk; if not w in sv.wrecks: s.order="idle"; s.wk=null; s.goal=null; s.home=s.position; s.beam=null; return
 	if s.position.distance_to(w.pos)>16.0+s.size()*.5: s.goal=w.pos+(s.position-w.pos).normalized()*(8.0+s.size()*.5); return
 	s.goal=null; s.beam=w.pos; s.load+=dt; s.face(w.pos-s.position,dt,1.2); if s.load>9.0/(1.0+gr.v("survey")): s.load=0.0; s.beam=null; sv.strip(s,w); s.order="idle"; s.wk=null; s.home=s.position
+const GUNC={laser=Color(.45,.85,1.0,1),plasma=Color(.85,.5,1.0,1),rocket=Color(1.0,.6,.3,1),rail=Color(.6,1.0,1.0,1),tesla=Color(.7,.9,1.0,1),breaker=Color(1.0,.35,.25,1),lance=Color(.5,.75,1.0,1)}
 func fire(s,t,dmg,i=0):
 	if cur!=view: hurt(t,dmg*.85,s); return
 	if bolts.size()>480: hurt(t,dmg,s); return
@@ -791,7 +845,7 @@ func fire(s,t,dmg,i=0):
 		bolts.append({p=o+b.x*(i-.5)*s.size()*.24,v=(b.z if s.cls=="lancer" else (aim-o).normalized())*sp_,l=o.distance_to(aim)/sp_*(1.25 if s.cls=="lancer" else 1.0)+.4,t=t,d=dmg,s=s,k=1.5 if s.cls=="lancer" else 3.2,h=sp_,c=Color(1.0,.45,.15,1) if s.side!=0 else Color(1.0,.85,.5,1)})
 		if cam.global_position.distance_to(o)<130: play("cannon"); boom(o+b.z,1.1 if s.cls=="monitor" else .5,true); if s.cls=="monitor": shake=min(1.0,shake+.12)
 		return
-	bolts.append({p=o,v=(aim-o).normalized()*(62.0+big*8),l=o.distance_to(aim)/(62.0+big*8),t=t,d=dmg,s=s,k=big,c=Color(1.0,.22,.08,1) if s.side in [1,2] else Color(.66,.5,1.0,1) if s.side==4 else (Color(1.0,.72,.3,1) if s.cls in ["frigate","cruiser","flagship","scout","carrier"] else Color(.4,.7,1.0,1))})
+	bolts.append({p=o,v=(aim-o).normalized()*(62.0+big*8),l=o.distance_to(aim)/(62.0+big*8),t=t,d=dmg,s=s,k=big,c=Color(1.0,.22,.08,1) if s.side in [1,2] else Color(.66,.5,1.0,1) if s.side==4 else GUNC.get(s.get_meta("gun",""),Color(1.0,.72,.3,1) if s.cls in ["frigate","cruiser","flagship","scout","carrier"] else Color(.4,.7,1.0,1))})
 	if cam.global_position.distance_to(o)<90: play("cannon" if big>.95 else "laser"); if big>.95 and spark<6: spark+=1; boom(o+b.z*.6,.28*big,true)
 func city_fire(c,dt):
 	c.fire_cd-=dt
@@ -818,7 +872,9 @@ func hurt(t,d,by):
 	if t.side==0 and t.size()>3: if t.hp<t.maxhp*.35: rad.call_("low",t)
 		elif t.sh<=0: rad.call_("hurt",t)
 	if t.sh<=0 and t.size()>2.5 and spark<9 and cam.global_position.distance_to(t.position)<120: spark+=1.5; boom(t.position+Vector3(randf()-.5,randf()-.5,randf()-.5)*t.size()*.45,.35,true); play("hit")
-	t.hitT=T; var a=min(t.sh,d); t.sh-=a; t.hp-=d-a
+	t.hitT=T
+	var sk=1.0; var hk=1.0; if by!=null and is_instance_valid(by) and by is Ship and by.side==0 and not by.fx.is_empty(): sk=by.fx.get("shp",1.0); hk=by.fx.get("hlp",1.0)
+	var a=min(t.sh,d*sk); t.sh-=a; t.hp-=maxf(0.0,d-a/sk)*hk
 	if t.side==0 and not t.tgt and t.order=="idle" and valid(by): t.tgt=by
 	if t==pilot: shake=min(1.0,shake+.15)
 	if by==pilot and pilot!=null: hitm=.18
@@ -911,6 +967,7 @@ func _process(dt):
 			wd.works_tick(sim_acc)
 			outer(sim_acc)
 			st.tick(sim_acc)
+			if cur==view: wayfarer_tick(sim_acc)
 			rv.tick(sim_acc)
 			hg.tick(sim_acc)
 			jb.tick(sim_acc)
@@ -1043,12 +1100,12 @@ func command(mp):
 		;hud.ping(t.position,Color(.4,.9,.6)); return play("order")
 	var near=func(p,px): return not cam.is_position_behind(p) and cam.unproject_position(p).distance_to(mp)<px
 	for d in deps: if near.call(d.pos,24):
-		for s in list: if s.cls in ["miner","barge"]: s.dep=d; s.rk_=null; s.order="idle"; s.say_=true
+		for s in list: if s.cls in Data.MINERS: s.dep=d; s.rk_=null; s.order="idle"; s.say_=true
 			else: s.goal=d.pos+formation(i,list.size(),s)+Vector3(0,7,0); s.order="move"; s.tgt=null; s.home=s.goal; i+=1
 		hud.ping(d.pos,Color(1,.75,.4)); return play("order")
 	var rk=rx.pick(mp) if t==null else null
 	if rk!=null:
-		var dig=list.filter(func(x): return x.cls in ["miner","barge"])
+		var dig=list.filter(func(x): return x.cls in Data.MINERS)
 		for s in dig:
 			if s.cls=="miner" and rk.s>4.6: hud.toast("Too big for a Mining ship. That one needs a Rock breaker.","ffb08a"); continue
 			s.rk_=rk; s.dep=null; s.order="idle"; s.say_=true
@@ -1056,7 +1113,7 @@ func command(mp):
 		hud.ping(rk.p,Color(1,.75,.4)); return play("order")
 	var wr=sv.pick(mp) if t==null else null
 	if wr!=null:
-		for s in list: if s.cls in ["miner","barge"]: continue
+		for s in list: if s.cls in Data.MINERS: continue
 			;s.wk=wr; wr.told=s.get_instance_id(); s.tgt=null; s.load=0.0 if s.cls!="salvager" else s.load; s.order="idle" if s.cls=="salvager" else "survey" if s==list[-1] or list.size()==1 else "move"; s.sig=null; s.goal=wr.pos+formation(i,list.size(),s)*.6+Vector3(0,4,10); if s.order=="move": s.wk=null; s.home=s.goal
 			;i+=1
 		hud.ping(wr.pos,Color(.85,.7,.5)); return play("order")
@@ -1073,7 +1130,7 @@ func command(mp):
 	hud.ping(g,Color(.5,.8,1)); play("order")
 func zoom_at(mp):
 	# wheel towards whatever the cursor is over
-	if cd_g<46 or cd_g>4000 or follow!=null: return
+	if cd_g<46 or cd_g>4000*Data.SP or follow!=null: return
 	var x=pick(mp); var q=x.position if x else ground(mp)
 	if q!=null and q.distance_to(ct_g)<cd_g*1.6: ct_g=ct_g.lerp(q,.20 if x else .12)
 func to_alert():
@@ -1084,7 +1141,7 @@ func to_alert():
 	follow=null; ct_g=alert_p; cd_g=clampf(cd_g,60,120)
 func what(mp):
 	# what is under the cursor, and what a right click would do with the ships in hand
-	var x=pick(mp); var has=sel.any(func(s): return is_instance_valid(s)); var mn=has and sel.any(func(s): return is_instance_valid(s) and s.cls in ["miner","barge"])
+	var x=pick(mp); var has=sel.any(func(s): return is_instance_valid(s)); var mn=has and sel.any(func(s): return is_instance_valid(s) and s.cls in Data.MINERS)
 	if x is Ship: return {p=x.position,r=x.size()*.5,n=("The "+x.nm.trim_prefix("The ") if x.nm!="" else x.title),s="%d%% hull"%(100*x.hp/x.maxhp),a="Right click to attack" if has and hostile(0,x.side) else "Right click to escort" if has and x.side==0 and not x in sel else "",c=Color(1,.45,.35) if hostile(0,x.side) else Color(.6,.88,1)}
 	if x is City and x in cities: return {p=x.position,r=x.radius(),n=x.title,s="Level %d, %d%% intact"%[x.level,100*x.hp/x.maxhp] if x.owner_id!=3 else "Level %d, neutral"%x.level,a="Right click to attack" if has and x.owner_id in [1,2] else "Right click to guard" if has else "",c=Color(1,.45,.35) if x.owner_id in [1,2] else Color(.95,.78,.5)}
 	var sg=pick_signal(mp); if sg: return {p=sg.pos,r=4.0,n=sig_name(sg),s="%d%% surveyed"%(sg.prog*100) if sg.get("prog",0.0)>0 else "",a=("Right click to attack" if sg.type=="raiders" else "Right click to send your ships") if has else "Click for options",c=Color(.8,.9,1)}
@@ -1202,7 +1259,9 @@ func old_dist(q):
 	if q.has("ds"): return q.ds.map(func(x): return int(x))
 	var o=[]; if Grow.DIST.has(q.k) and int(q.o)==0: for i in mini(3,int(q.l)/2): o.append(0)
 	return o
-func vet(s,q): s.local=q.get("lc",false); s.duty=q.get("du",{}); if s.cls=="scout" and int(q.get("sg",0))>0: s.stage=int(q.sg); s.parts=[]; s.remodel(); s.mi.scale*=1.0
+func vet(s,q): if q.has("dm"): s.set_meta("domes",q.dm)
+	if str(q.get("pnt",""))!="": s.repaint(q.pnt)
+	s.local=q.get("lc",false); s.duty=q.get("du",{}); if s.cls=="scout" and int(q.get("sg",0))>0: s.stage=int(q.sg); s.parts=[]; s.remodel(); s.mi.scale*=1.0
 	; s.crew=int(q.get("cw",hg.need(s))); s.officer=q.get("of",""); if q.has("pt") and q.pt.size()>0: s.parts=q.pt.map(Hangar.fix)
 	;if s.side==0: apply_ship(s); s.hp=min(s.maxhp,q.hp); s.sh=min(s.maxsh,q.sh)
 	elif q.get("mx")!=null: s.maxhp=q.mx[0]; s.maxsh=q.mx[1]; s.dmgk=q.mx[2]; s.hp=q.hp; s.sh=q.sh

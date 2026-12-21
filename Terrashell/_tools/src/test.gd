@@ -435,6 +435,18 @@ func _ready():
 		var n0=g.rx.R.filter(func(q): return q.left<=0).size(); g.save(); g.load_game(); print("after load gone ",g.rx.R.filter(func(q): return q.left<=0).size()," was ",n0); g.T+=Rocks.DAY+5; run(8); print("a day later gone ",g.rx.R.filter(func(q): return q.left<=0).size())
 		g.cd_g=190; g.cp_g=.45; g.ct_g=Vector3.ZERO; settle(); g.hud.toasts=[]; await shot("rk1"); var Q=g.rx.R.filter(func(q): return q.s>2.5 and q.left>0); Q.sort_custom(func(a,b): return a.s>b.s); g.ct_g=Q[0].p; g.cd_g=34; var B2=g.ships.filter(func(x): return x.cls=="barge")[0]; B2.rk_=Q[0]; B2.position=Q[0].p+Vector3(16,3,10); for i in 80: g._process(.05)
 		g.hud.toasts=[]; await shot("rk2"); var tm=Time.get_ticks_usec(); run(30); print("ms/step ",(Time.get_ticks_usec()-tm)/300000.0)
+	if "domes" in want:
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(1); var w=g.wayfarer()
+		for st_ in [0,1,2]:
+			g.hg.restage(w,st_); var D_=g.hg.domes(w); var ks=["farm","energy","military","shipyard","garden"]; for i in D_.size(): D_[i]=ks[i]
+			g.apply_ship(w); w.kit=""; w.dress(Hangar.slots(w)); print("stage ",st_," domes ",D_," hp ",int(w.maxhp)," sh ",int(w.maxsh)," dmg ",snappedf(w.dmgk,.01)," why ",g.hg.way_why(w))
+			g.bay.open(w); run(2.0); g.hud.toasts=[]; await shot("dome%d"%st_); g.bay.close()
+		g.focus(w,30); g.hud.show_panel(""); run(2); await shot("dome_out"); print("aura ",g.aura(g.ships.filter(func(x): return x.side==0 and x.cls=="cruiser")[0]))
+	if "tour" in want:
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); var seen={}
+		for c in g.cities:
+			if c.owner_id!=0 or seen.has(c.shape()): continue
+			seen[c.shape()]=1; g.focus(c,c.radius()*2.2); g.cp_g=.42; g.cy_g=.6; g.hud.show_panel(""); run(2.5); g.hud.toasts=[]; await shot("tour_"+c.shape())
 	if "march" in want:
 		g.hud.menu(false); g.late_game(); frontier(); g.ev_t=9e9; run(2); var to=g.portals[0].to; for q in g.portals: if not g.wd.has(q.to): to=q.to
 		if OS.has_environment("TO"): to=int(OS.get_environment("TO"))

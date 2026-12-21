@@ -16,6 +16,8 @@ var dist_g=26.0
 var foc=Vector3.ZERO
 var foc_g=Vector3.ZERO
 var hall
+var room            # the hall and everything in it. it grows for the biggest ships
+var rk=1.0
 var folk=[]
 var carts=[]
 var racks=[]         # {p,n,at}
@@ -31,13 +33,15 @@ var idle_t=0.0
 func build():
 	if hall!=null: return
 	position=AT_
+	room=Node3D.new()
+	add_child(room)
 	hall=MeshInstance3D.new()
 	hall.mesh=City.mesh("hall_0")
 	var m=City.city_mat()
 	m.set_shader_parameter("tscale",.16)
 	m.set_shader_parameter("gain",1.25)
 	hall.material_override=m
-	add_child(hall)
+	room.add_child(hall)
 	for e in City.mesh("hall_0").get_meta("info").paths:
 		if e.name=="plinth": pl=e.pts
 	for i in 14:
@@ -46,8 +50,8 @@ func build():
 		n.material_override=City.mvm(2)
 		var h=n.mesh.get_aabb().size.y
 		n.scale=Vector3.ONE*(1.75/max(.01,h))
-		add_child(n)
-		var up=i%4==3
+		room.add_child(n)
+		var up=false
 		var a=spot_(up)
 		n.position=a
 		folk.append({n=n,a=a,b=spot_(up),w=randf()*4.0,up=up})
@@ -56,11 +60,11 @@ func build():
 		n.mesh=City.mesh("truck%d_0"%i if ResourceLoader.exists("res://meshes/truck%d_0.res"%i) else "truck1_0")
 		n.material_override=City.mvm(0)
 		n.scale=Vector3.ONE*(3.4/max(.01,n.mesh.get_aabb().size.z))
-		add_child(n)
+		room.add_child(n)
 		carts.append({n=n,t=randf(),s=1 if i%2 else -1,v=randf_range(.016,.03)})
-func spot_(up):
+func spot_(up,q=0):
 	if up: return Vector3((1 if randf()<.5 else -1)*20.3,9.25,randf_range(-36,38))
-	var q=1 if randf()<.5 else -1
+	if q==0: q=1 if randf()<.5 else -1
 	return Vector3(q*randf_range(5.8,14.0),0.02,randf_range(-36,38))
 func open(h):
 	if h==null: return
@@ -94,7 +98,7 @@ func show_ship(h):
 	foc=foc_g
 	dist=dist_g*1.5
 	dist_g=home_d()
-func home_d(): return clampf(dis.length()*1.45,11.0,46.0) if dis!=null else 26.0
+func home_d(): return clampf(dis.length()*1.45,11.0,46.0*rk) if dis!=null else 26.0
 func rest_y(L): return 5.0+L*.075
 func refresh():
 	# rebuild her if the hull changed, re-dress her if a part did
@@ -108,7 +112,9 @@ func refresh():
 		dis.mi.scale=Vector3.ONE
 		dis.set_lod(0)
 		for p in dis.plumes: p.visible=false
-		dis.position=Vector3(0,rest_y(dis.length()),0)
+		rk=maxf(1.0,dis.length()*1.3/70.0)
+		room.scale=Vector3.ONE*rk
+		dis.position=Vector3(0,rest_y(dis.length())*rk if rk>1.0 else rest_y(dis.length()),0)
 		foc_g=dis.position
 		dist_g=home_d()
 	dis.parts=ship.parts
@@ -167,7 +173,7 @@ func restock():
 		var sz=n.mesh.get_aabb().size
 		n.scale=Vector3.ONE*(1.7/maxf(sz.x,maxf(sz.y,sz.z*.8)))
 		n.position=Vector3(v[0],v[1]+(0.0 if p.s in ["guns","shield","special"] else .95),v[2])
-		add_child(n)
+		room.add_child(n)
 		racks.append({p=p,n=n,at=Vector3(v[0],v[1]+.8,v[2])})
 func sparks(n):
 	for i in n:
@@ -218,7 +224,7 @@ func tick(dt):
 	foc=foc.lerp(foc_g,k)
 	var d=Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
 	var c=foc+d*dist
-	c=Vector3(clampf(c.x,-18.2,18.2),clampf(c.y,.9,18.0),clampf(c.z,-37.0,62.0))
+	c=Vector3(clampf(c.x,-18.2*rk,18.2*rk),clampf(c.y,.9,18.0*rk),clampf(c.z,-37.0*rk,62.0*rk))
 	g.cam.h_offset=0.0
 	g.cam.v_offset=0.0
 	g.cam.fov=44.0
@@ -230,7 +236,7 @@ func tick(dt):
 		var to=f.b-f.n.position
 		if to.length()<.3:
 			f.w=randf_range(1.5,8.0)
-			f.b=spot_(f.up) if not f.up else Vector3(f.n.position.x,9.25,randf_range(-36,38))
+			f.b=spot_(false,signf(f.n.position.x) if f.n.position.x!=0.0 else 1)
 			continue
 		f.n.position+=to.normalized()*dt*1.5
 		f.n.rotation.y=lerp_angle(f.n.rotation.y,atan2(to.x,to.z),min(1.0,dt*5.0))
@@ -261,7 +267,7 @@ func pick():
 	bd=46.0
 	if hov<0:
 		for r in racks:
-			var w=AT_+r.at
+			var w=AT_+r.at*rk
 			if g.cam.is_position_behind(w): continue
 			var d=g.cam.unproject_position(w).distance_to(mp)
 			if d<bd:
@@ -348,7 +354,7 @@ func draw(c,F,FB):
 			var t=Hangar.SNAME[s.k]+": "+(Hg.full(part) if part!=null else "empty")
 			c.txt(p+Vector2(0,-r-9),t,col,16)
 	for r in racks:
-		var w=AT_+r.at
+		var w=AT_+r.at*rk
 		if cam.is_position_behind(w): continue
 		var p=cam.unproject_position(w)
 		if r==hovr:

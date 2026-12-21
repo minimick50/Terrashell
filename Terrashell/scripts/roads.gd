@@ -67,7 +67,7 @@ func k(c):
 			v+=.02
 	return min(1.22,v)
 func cost(l):
-	var L=l.pts.size()*.5
+	var L=l.pts.size()*.5/Data.BS
 	var n=info(l).lv
 	return {cr=int((30+L*3.0)*[0,1,2.6][n]*g.cost_k()*g.pace),metal=int((16+L*1.6)*[0,1,2.6][n]*g.cost_k()*g.pace)} if n<3 else {}
 func upgrade(l):
@@ -83,13 +83,14 @@ func upgrade(l):
 	g.gr.gain("mara",3)
 func lay_cost(a,b):
 	var d=a.position.distance_to(b.position)-a.radius()-b.radius()
+	d/=Data.BS
 	return {cr=int((40+d*2.2)*g.cost_k()*g.pace),metal=int((24+d*1.4)*g.cost_k()*g.pace)}
 func why(a,b):
 	if a==b or a.owner_id!=0 or b.owner_id!=0:
 		return "no"
 	if g.links.any(func(l): return (l.a==a and l.b==b) or (l.a==b and l.b==a)):
 		return "They're already joined."
-	if a.position.distance_to(b.position)>95.0:
+	if a.position.distance_to(b.position)>95.0*Data.BS:
 		return "Too far apart for a road."
 	if of(a).size()>=(12 if a.kind=="home" else 4) or of(b).size()>=(12 if b.kind=="home" else 4):
 		return "There's no room on the glass for another road."
