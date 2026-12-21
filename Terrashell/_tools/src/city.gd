@@ -5,7 +5,7 @@ var mi:MeshInstance3D; var g0:MeshInstance3D; var g1:MeshInstance3D; var lod=-1;
 static var cache={}; static var bias=1.0; static var plate:Texture2D; static var sph=[]; static var gmat=[]; static var smoke_mat; static var smoke_mesh; static var mvmat={}; static var _nav=[]; static var _burn={}; static var _spk
 # mesh, position, motion, speed or period, extra
 const PROPS={
- home=[["mech2",[1.0,-3.59,5.6],"spin",.35],["p_blimp",[0,5.3,0],"orbit",.16,3.9],["spark",[-2.0,-2.4,5.3]],["spark",[-5.0,.5,2.7]],["drones",4]],
+ home=[["clock",[0,4.3,0]],["mech2",[1.0,-3.59,5.6],"spin",.35],["p_blimp",[0,5.3,0],"orbit",.16,3.9],["spark",[-2.0,-2.4,5.3]],["spark",[-5.0,.5,2.7]],["drones",4]],
  farm=[["p_blades",[-6.4,.1,-.2],"spinz",1.1],["birds",6],["drones",2]],
  garden=[["birds",10],["lanterns",16],["p_blimp",[0,5.6,0],"orbit",.13,5.0],["mist",[0,-2.3,6.6]]],
  energy=[["p_bigring",[0,1.1,0],"ring",.8,1.5],["p_bigring",[0,1.1,0],"ring",-.6,-1.5],["spark",[5.1,-.1,0]],["spark",[-2.5,-.1,4.4]],["drones",3]],
@@ -44,6 +44,7 @@ static func burn(sz):
 	var p=parts(18,1.3,35,.2*sz,.5*sz,Vector3(0,.1*sz,0),.10*sz,.26*sz,Color(1,.5,.15,.9),Color(.15,.03,.01,0)); p.process_material.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_BOX; p.process_material.emission_box_extents=Vector3(.05,.05,.28)*sz; p.local_coords=false; return p
 func add_prop(d,r):
 	match d[0]:
+		"clock": if level>=3 and owner_id==0: prop_node("v_clock",Vector3(d[1][0],d[1][1],d[1][2]),"spin",.06,1.0,0.0); props[-1].n.scale=Vector3.ONE*.085
 		"drones": for i in busy(d[1]): prop_node("p_drone",Vector3(r.randf_range(-3,3),r.randf_range(1.6,4.6),r.randf_range(-3,3)),"fly",r.randf_range(.25,.6)*(1 if i%2 else -1),r.randf_range(2.2,4.6),r.randf()*TAU)
 		"birds": for i in busy(d[1]): prop_node("p_bird",Vector3(r.randf_range(-1.5,1.5),r.randf_range(2.2,5),r.randf_range(-1.5,1.5)),"bird",r.randf_range(.5,.9),r.randf_range(2,5.5),r.randf()*TAU)
 		"lanterns": for i in busy(d[1]): var a=r.randf()*TAU; var q=r.randf_range(2,6.8); prop_node("p_lantern",Vector3(cos(a)*q,r.randf_range(.5,4),sin(a)*q),"bob",r.randf_range(.3,.7),.35,r.randf()*TAU)

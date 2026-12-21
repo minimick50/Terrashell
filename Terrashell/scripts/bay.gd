@@ -124,6 +124,10 @@ func refresh():
 		dis.set_lod(0)
 		for p in dis.plumes:
 			p.visible=false
+		if ship.has_meta("paint"):
+			dis.repaint(ship.get_meta("paint"))
+		if ship.has_meta("trim"):
+			dis.set_meta("trim",ship.get_meta("trim"))
 		rk=maxf(1.0,dis.length()*1.3/70.0)
 		room.scale=Vector3.ONE*rk
 		dis.position=Vector3(0,rest_y(dis.length())*rk if rk>1.0 else rest_y(dis.length()),0)

@@ -455,6 +455,18 @@ func _ready():
 			var k_=g.link_kind(l.a,l.b); if done_.has(k_) or done_.size()>=4 or l.a.owner_id!=0: continue
 			done_[k_]=1; var m_=l.pts[l.pts.size()/2]; g.ct_g=m_; g.cd_g=9.0; g.cp_g=.5; g.hud.show_panel(""); run(1.5); g.hud.toasts=[]; await shot("line_"+k_)
 		print("road tier ",g.road_tier()," goods ",g.tram_data.filter(func(t): return t.get("gd",false)).size())
+	if "held" in want:
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); g.res.cr=9e6; g.res.metal=9e6
+		var H_=g.gt.held(0); print("held ",H_," all ",g.gt.st.keys())
+		if H_.size()>0: g.gt.set_use(H_[0],"toll")
+		if H_.size()>1: g.gt.set_use(H_[1],"watch")
+		print("toll ",g.gt.toll()," watches ",g.gt.watches()); var c0=g.res.cr; run(10); print("cr in 10s ",g.res.cr-c0)
+		g.hud.show_panel("missions"); run(1); g.hud.toasts=[]; await shot("held")
+		g.save(); g.load_game(); print("after load toll ",g.gt.toll())
+	if "paint" in want:
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(1); var w=g.ships.filter(func(x): return x.side==0 and x.cls=="cruiser")[0]
+		w.repaint("2f4a6e"); w.retrim("c08a3e"); g.bay.open(w); run(2.0); g.hud.toasts=[]; await shot("paint"); g.bay.close()
+		g.save(); g.load_game(); print("trim after load ",g.ships.filter(func(x): return x.get_meta("trim","")!="").size())
 	if "tour" in want:
 		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); var seen={}
 		for c in g.cities:

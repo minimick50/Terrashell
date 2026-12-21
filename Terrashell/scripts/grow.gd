@@ -115,6 +115,8 @@ func recount():
 			if float(a.get("uq",0.0))>=1.0:
 				add(Data.PLACE[i].fx)
 		add(g.rl.sum)
+		if g.cities.any(func(c): return c.owner_id==0 and c.kind=="home" and c.level>=3):
+			add({r_rp=.05,build=-.04})
 		if g.eco.has("muster"):
 			add({yard=.20})
 		if g.eco.has("spire"):

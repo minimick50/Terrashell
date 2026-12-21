@@ -53,6 +53,37 @@ func opened(a,b):
 	return g.free or st.get(key(a,b),{}).get("dead",false)
 func holder(a,b):
 	return "fort" if opened(a,b) and not open(a,b) else kind(a,b)
+# a beaten gate is yours. it can be made to pay its way, or to watch the lanes
+const USE={toll=["Toll gate","Traders pay to come through. Credits every second, more for a harder gate."],watch=["Watch gate","Its old guns turn outward. Raids come 10% less often for each one, and the guns fire on anything hostile nearby."]}
+func held(a):
+	var o=[]
+	for k in st:
+		if st[k].get("dead",false) and int(st[k].get("by",0))!=1 and str(a) in k.split("-"):
+			o.append(k)
+	return o
+func use_cost(k):
+	var n=int(st[k].get("n",1))
+	return {cr=int(900*pow(1.7,n)*g.pace),metal=int(300*pow(1.6,n)*g.pace)}
+func set_use(k,u):
+	var c=use_cost(k)
+	if not g.can(c) or st[k].get("use","")!="":
+		return
+	g.pay(c)
+	st[k].use=u
+	g.play("build")
+	g.notify("%s: the gate is now a %s."%[k,USE[u][0].to_lower()],"f2c46d")
+func toll():
+	var t=0.0
+	for k in st:
+		if st[k].get("use","")=="toll":
+			t+=1.2*(1.0+int(st[k].get("n",1)))
+	return t
+func watches():
+	var t=0
+	for k in st:
+		if st[k].get("use","")=="watch":
+			t+=1
+	return t
 func beaten():
 	var n=0
 	for k in st:
@@ -1248,7 +1279,7 @@ func blink_tick(b,dt):
 		g.boom(b.blink_to,6.0)
 		b.erase("blink_t")
 func won(b,p):
-	st[b.key]={dead=true,by=2 if b.kind=="fort" else 0}
+	st[b.key]={dead=true,by=2 if b.kind=="fort" else 0,n=b.n,use=""}
 	var to_=int(b.p.to)
 	var fresh=not g.wd.has(to_)
 	var n=b.n

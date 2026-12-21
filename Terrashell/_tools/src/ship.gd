@@ -28,6 +28,11 @@ func repaint(hx):
 	if hx=="": remove_meta("paint")
 	else: set_meta("paint",hx)
 	var key="b" if side==0 else "r" if side in [1,2] else "c"; mi.material_override=mats[key] if hx=="" else painted(mats[key],hx)
+func retrim(hx):
+	# the fittings (guns, engines, modules) take their own colour
+	if hx=="": remove_meta("trim")
+	else: set_meta("trim",hx)
+	for n in dressed: if is_instance_valid(n) and n.has_meta("q"): n.material_override=qm(n.get_meta("q")) if hx=="" else painted(qm(n.get_meta("q")),hx)
 func remodel():
 	# same ship, new hull
 	mi.queue_free(); plumes=[]; nav=[]; dressed=[]; guns=[]; kit=""; lod=-1; setup(cls,side,stage); mi.scale*=vis
@@ -41,7 +46,7 @@ static func qm(q):
 	if not qmat.has(q): var m=City.city_mat(); m.set_shader_parameter("tscale",.5); m.set_shader_parameter("gain",1.1); var c=Color(Hangar.QCOL[q]); m.set_shader_parameter("emit_tint",Vector3(c.r,c.g,c.b)*1.25 if q!=1 else Vector3.ONE); qmat[q]=m
 	return qmat[q]
 func add_part(nm,q,pos,rot,sc):
-	var n=MeshInstance3D.new(); n.mesh=City.mesh(nm+"_0"); n.set_meta("m",nm); n.material_override=qm(q); n.position=pos; n.rotation=rot; n.scale=Vector3.ONE*sc; n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(n); dressed.append(n); return n
+	var n=MeshInstance3D.new(); n.mesh=City.mesh(nm+"_0"); n.set_meta("m",nm); n.set_meta("q",q); n.material_override=qm(q) if not has_meta("trim") else painted(qm(q),get_meta("trim")); n.position=pos; n.rotation=rot; n.scale=Vector3.ONE*sc; n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(n); dressed.append(n); return n
 func dome_spots():
 	# where her Terrashells sit: the ones built into the hull first, then along her back
 	var o=[]; for e in City.mesh(pre()+"_0").get_meta("info").paths: if e.name=="dome": o.append([Vector3(e.pts[0][0],e.pts[0][1],e.pts[0][2]),e.pts[1][0],true])

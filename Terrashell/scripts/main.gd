@@ -896,7 +896,7 @@ func warp_tick(dt):
 	if warp.t>=1.0:
 		warp={}
 func pack(s):
-	return {pnt=s.get_meta("paint",""),dm=s.get_meta("domes",[]),sg=s.stage,c=s.cls,s=s.side,p=v3(s.position),h=v3(s.home),hp=s.hp,sh=s.sh,g=s.group,t=s.title,r=v3(s.rotation),ld=s.load,lk=s.lk,hu=s.hush,nm=s.nm,xp=s.xp,kl=s.kl,rk=s.rk,tr=s.tr,rt=v3(s.ret) if s.ret!=null else null,od=s.order if s.order=="repair" else "",pt=s.parts,cw=s.crew,of=s.officer,lc=s.local,du=s.duty,wy=s.way,mx=[s.maxhp,s.maxsh,s.dmgk] if s.side!=0 else null}
+	return {pnt=s.get_meta("paint",""),trm=s.get_meta("trim",""),dm=s.get_meta("domes",[]),sg=s.stage,c=s.cls,s=s.side,p=v3(s.position),h=v3(s.home),hp=s.hp,sh=s.sh,g=s.group,t=s.title,r=v3(s.rotation),ld=s.load,lk=s.lk,hu=s.hush,nm=s.nm,xp=s.xp,kl=s.kl,rk=s.rk,tr=s.tr,rt=v3(s.ret) if s.ret!=null else null,od=s.order if s.order=="repair" else "",pt=s.parts,cw=s.crew,of=s.officer,lc=s.local,du=s.duty,wy=s.way,mx=[s.maxhp,s.maxsh,s.dmgk] if s.side!=0 else null}
 func arrive(to,list,fly_):
 	var lead=pilot if pilot and is_instance_valid(pilot) else null
 	if lead:
@@ -1432,6 +1432,12 @@ func upgrade(c):
 	c.hp=c.maxhp*hf
 	play("build")
 	notify("%s reached level %d."%[c.title,c.level],"f2c46d")
+	if c.kind=="home" and c.level==3:
+		notify("The Timekeepers have hung their clock under your glass. Research +5%, and new bubbles cost 4% less.","c79bff")
+		gr.changed()
+		if c.near:
+			c.set_near(false)
+			c.set_near(true)
 	if c.kind=="home" and c.owner_id==0:
 		remake_roads()
 func health(c):
@@ -1513,6 +1519,7 @@ func empire_econ(dt,r):
 		if debt<=0:
 			notify("The last of the debt is paid. {0} owes nobody.".format([founder.get("name","The founder")]),"f2c46d")
 	r.cr-=eco.upkeep()*max(.4,1.0+gr.v("upkeep"))
+	r.cr+=gt.toll()
 	if stats_.get("vtrade",0) and rv.over!="fallen":
 		r.cr+=(2.0+rv.rel*.03)*tk
 	for f in factions:
@@ -2163,7 +2170,7 @@ func raiders_ai(dt):
 	party-=dt
 	if party>0 or mine().size()<3:
 		return
-	party=randf_range(270,440)*fm("raid")*lerpf(1.0,pace,.5)*[1.25,1.0,.9,.8][diff]*spread()
+	party=randf_range(270,440)*fm("raid")*(1.0+.1*gt.watches())*lerpf(1.0,pace,.5)*[1.25,1.0,.9,.8][diff]*spread()
 	if gt.f!=null or rv.at==cur:
 		return
 	var from=N.pick_random().pos if N.size()>0 else Vector3(cos(T),.1,sin(T))*260.0*Data.SP
@@ -2679,6 +2686,31 @@ func fire(s,t,dmg,i=0):
 		if big>.95 and spark<6:
 			spark+=1
 			boom(o+b.z*.6,.28*big,true)
+var watch_cd=0.0
+func watch_fire(dt):
+	watch_cd-=dt
+	if watch_cd>0:
+		return
+	watch_cd=.8
+	for q in portals:
+		var k="%d-%d"%[mini(cur,q.to),maxi(cur,q.to)]
+		if gt.st.get(k,{}).get("use","")!="watch":
+			continue
+		var best=null
+		var bd=70.0
+		for s in ships:
+			if hostile(0,s.side) and s.boss==null:
+				var d=s.position.distance_to(q.pos)
+				if d<bd:
+					bd=d
+					best=s
+		if best==null:
+			continue
+		var dm=30.0*(1.0+.5*int(gt.st[k].get("n",1)))
+		if cur!=view:
+			hurt(best,dm,null)
+			continue
+		bolts.append({p=q.pos,v=(best.position-q.pos).normalized()*80,l=q.pos.distance_to(best.position)/80.0,t=best,d=dm,s=null,k=1.2,c=Color(1,.85,.45,1)})
 func city_fire(c,dt):
 	c.fire_cd-=dt
 	if c.fire_cd>0 or c.hp<=0 or c.owner_id==3:
@@ -2992,6 +3024,7 @@ func area_step(sd):
 		fly(sd)
 	for c in cities:
 		city_fire(c,sd)
+	watch_fire(sd)
 	gt.tick(sd)
 	sv.tick(sd)
 func _process(dt):
@@ -3767,6 +3800,8 @@ func vet(s,q):
 		s.set_meta("domes",q.dm)
 	if str(q.get("pnt",""))!="":
 		s.repaint(q.pnt)
+	if str(q.get("trm",""))!="":
+		s.retrim(q.trm)
 	s.local=q.get("lc",false)
 	s.duty=q.get("du",{})
 	if s.cls=="scout" and int(q.get("sg",0))>0:

@@ -35,6 +35,17 @@ func undump(d): st=d.get("st",{}) if not d.is_empty() else {}
 func open(a,b): var q=st.get(key(a,b),{}); return g.free or (q.get("dead",false) and (int(q.by)!=1 or g.rv.over!=""))
 func opened(a,b): return g.free or st.get(key(a,b),{}).get("dead",false)
 func holder(a,b): return "fort" if opened(a,b) and not open(a,b) else kind(a,b)
+# a beaten gate is yours. it can be made to pay its way, or to watch the lanes
+const USE={toll=["Toll gate","Traders pay to come through. Credits every second, more for a harder gate."],watch=["Watch gate","Its old guns turn outward. Raids come 10% less often for each one, and the guns fire on anything hostile nearby."]}
+func held(a): var o=[]; for k in st: if st[k].get("dead",false) and int(st[k].get("by",0))!=1 and str(a) in k.split("-"): o.append(k)
+	;return o
+func use_cost(k): var n=int(st[k].get("n",1)); return {cr=int(900*pow(1.7,n)*g.pace),metal=int(300*pow(1.6,n)*g.pace)}
+func set_use(k,u): var c=use_cost(k); if not g.can(c) or st[k].get("use","")!="": return
+	;g.pay(c); st[k].use=u; g.play("build"); g.notify("%s: the gate is now a %s."%[k,USE[u][0].to_lower()],"f2c46d")
+func toll(): var t=0.0; for k in st: if st[k].get("use","")=="toll": t+=1.2*(1.0+int(st[k].get("n",1)))
+	;return t
+func watches(): var t=0; for k in st: if st[k].get("use","")=="watch": t+=1
+	;return t
 func beaten(): var n=0; for k in st: if st[k].dead and int(st[k].by)!=1: n+=1
 	;return n
 func strength(a,b): var s=step(a,b); return HP[s]
@@ -852,7 +863,7 @@ func blink_tick(b,dt):
 	if b.blink_t<=0.0: var d=b.blink_to-b.s.position; for q in b.parts: if g.valid(q): q.position+=d
 		;g.ring(b.blink_to,30.0); g.boom(b.blink_to,6.0); b.erase("blink_t")
 func won(b,p):
-	st[b.key]={dead=true,by=2 if b.kind=="fort" else 0}; var to_=int(b.p.to); var fresh=not g.wd.has(to_); var n=b.n; if b.kind=="fort": g.rv.P=max(0.0,g.rv.P-3.0); g.rv.rel-=5
+	st[b.key]={dead=true,by=2 if b.kind=="fort" else 0,n=b.n,use=""}; var to_=int(b.p.to); var fresh=not g.wd.has(to_); var n=b.n; if b.kind=="fort": g.rv.P=max(0.0,g.rv.P-3.0); g.rv.rel-=5
 	g.gr.gain("voss",40); g.gr.gain("iona",15); g.stats_.gates=g.stats_.get("gates",0)+1; var T=clampi(n+1,1,6)
 	var w=g.sv.add(p,"frigate" if n<3 else "cruiser",Vector3.ZERO,1,[g.hg.relic(b.kind,T) if b.kind!="fort" else g.hg.roll(T,.35,true),g.hg.roll(T,.3,true)]); w.nm=INFO[b.kind][0]; w.no=false; for k in w.res: w.res[k]=int(w.res[k]*(.6+.5*n))
 	var cr=int(260*pow(1.9,n)); var rp=int(34*pow(2.0,n)); g.res.cr+=cr; g.res.rp+=rp; g.play("victory"); g.hud.big("The way is open")

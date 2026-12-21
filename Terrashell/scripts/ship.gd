@@ -156,6 +156,15 @@ func repaint(hx):
 		set_meta("paint",hx)
 	var key="b" if side==0 else "r" if side in [1,2] else "c"
 	mi.material_override=mats[key] if hx=="" else painted(mats[key],hx)
+func retrim(hx):
+	# the fittings (guns, engines, modules) take their own colour
+	if hx=="":
+		remove_meta("trim")
+	else:
+		set_meta("trim",hx)
+	for n in dressed:
+		if is_instance_valid(n) and n.has_meta("q"):
+			n.material_override=qm(n.get_meta("q")) if hx=="" else painted(qm(n.get_meta("q")),hx)
 func remodel():
 	# same ship, new hull
 	mi.queue_free()
@@ -193,7 +202,8 @@ func add_part(nm,q,pos,rot,sc):
 	var n=MeshInstance3D.new()
 	n.mesh=City.mesh(nm+"_0")
 	n.set_meta("m",nm)
-	n.material_override=qm(q)
+	n.set_meta("q",q)
+	n.material_override=qm(q) if not has_meta("trim") else painted(qm(q),get_meta("trim"))
 	n.position=pos
 	n.rotation=rot
 	n.scale=Vector3.ONE*sc

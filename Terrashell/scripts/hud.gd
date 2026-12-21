@@ -581,10 +581,15 @@ func icon(k):
 	if not icons.has(k):
 		icons[k]=load("res://icons/%s.png"%k) if ResourceLoader.exists("res://icons/%s.png"%k) else null
 	return icons[k]
-func paint_(h,hx):
-	h.repaint(hx)
-	if g.bay.on and g.bay.dis!=null:
-		g.bay.dis.repaint(hx)
+func paint_(h,hx,trim=false):
+	if trim:
+		h.retrim(hx)
+		if g.bay.on and g.bay.dis!=null:
+			g.bay.dis.retrim(hx)
+	else:
+		h.repaint(hx)
+		if g.bay.on and g.bay.dis!=null:
+			g.bay.dis.repaint(hx)
 	g.play("click")
 	refresh()
 func part_lab(p):
@@ -659,19 +664,21 @@ func p_ship(h):
 			if SL[i]=="special" and p!=null:
 				v.add_child(btn("Take it out",func(): H.fit(h,i,null); refresh(),not at))
 	head("Colours")
-	var pr=HBoxContainer.new()
-	pr.add_theme_constant_override("separation",4)
-	body.add_child(pr)
-	for hx in ["","f2ead8","b8c4cc","7a8a6a","2f4a6e","6e2f2f","1c1c22","c08a3e","4f7f86","8a5a9a"]:
-		var b_=Button.new()
-		b_.custom_minimum_size=Vector2(30,30)
-		b_.focus_mode=FOCUS_NONE
-		b_.tooltip_text="Her own colours" if hx=="" else "Paint her"
-		var on_=h.get_meta("paint","")==hx
-		b_.add_theme_stylebox_override("normal",sb(Color(hx) if hx!="" else Color(.5,.45,.38),ACC if on_ else Color(.3,.25,.2),3,4,3 if on_ else 1))
-		b_.add_theme_stylebox_override("hover",sb(Color(hx) if hx!="" else Color(.5,.45,.38),Color.WHITE,3,4,2))
-		b_.pressed.connect(func(): paint_(h,hx))
-		pr.add_child(b_)
+	for tr_ in [false,true]:
+		body.add_child(lab("Fittings: guns, engines and modules" if tr_ else "Hull",DIM,15))
+		var pr=HBoxContainer.new()
+		pr.add_theme_constant_override("separation",4)
+		body.add_child(pr)
+		for hx in ["","f2ead8","b8c4cc","7a8a6a","2f4a6e","6e2f2f","1c1c22","c08a3e","4f7f86","8a5a9a"]:
+			var b_=Button.new()
+			b_.custom_minimum_size=Vector2(30,30)
+			b_.focus_mode=FOCUS_NONE
+			b_.tooltip_text="Her own colours" if hx=="" else "Paint her"
+			var on_=h.get_meta("trim" if tr_ else "paint","")==hx
+			b_.add_theme_stylebox_override("normal",sb(Color(hx) if hx!="" else Color(.5,.45,.38),ACC if on_ else Color(.3,.25,.2),3,4,3 if on_ else 1))
+			b_.add_theme_stylebox_override("hover",sb(Color(hx) if hx!="" else Color(.5,.45,.38),Color.WHITE,3,4,2))
+			b_.pressed.connect(func(): paint_(h,hx,tr_))
+			pr.add_child(b_)
 	head("Officer")
 	body.add_child(lab("One of your people can serve aboard."+(" %s: %s."%[Data.CREW[h.officer].name,Hangar.OFF[h.officer].to_lower()] if h.officer!="" else ""),DIM,16))
 	var gr=GridContainer.new()
@@ -986,6 +993,20 @@ func p_missions():
 		for w in W.slice(0,4):
 			var on=g.ships.any(func(h): return h.side==0 and h.wk==w)
 			card(g.sv.name_of(w),"There's a part aboard.","","On the way" if on else "Send nearest",func(): strip_near(w),on,"Breaks up in "+mmss(w.life) if not w.big else "")
+	var Hd=g.gt.held(g.cur)
+	if Hd.size()>0:
+		head("Gates you hold")
+	for k in Hd:
+		var u=g.gt.st[k].get("use","")
+		var to_=Array(k.split("-")).map(func(x): return int(x))
+		var oth=to_[0] if to_[1]==g.cur else to_[1]
+		var nm_="The gate to %s"%Data.AREAS[oth].name
+		if u!="":
+			card(nm_,Gates.USE[u][0]+". "+Gates.USE[u][1],"","",func(): pass,true)
+		else:
+			var uc=g.gt.use_cost(k)
+			for uu in ["toll","watch"]:
+				card("%s: make it a %s"%[nm_,Gates.USE[uu][0].to_lower()],Gates.USE[uu][1],costs(uc),"Build",func(): g.gt.set_use(k,uu); refresh(),not g.can(uc))
 	var Gt=g.portals.filter(func(q): return g.gt.for_gate(q.to)!=null)
 	if Gt.size()>0:
 		head("The gates")

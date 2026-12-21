@@ -42,7 +42,7 @@ static var _burn={}
 static var _spk
 # mesh, position, motion, speed or period, extra
 const PROPS={
-home=[["mech2",[1.0,-3.59,5.6],"spin",.35],["p_blimp",[0,5.3,0],"orbit",.16,3.9],["spark",[-2.0,-2.4,5.3]],["spark",[-5.0,.5,2.7]],["drones",4]],
+home=[["clock",[0,4.3,0]],["mech2",[1.0,-3.59,5.6],"spin",.35],["p_blimp",[0,5.3,0],"orbit",.16,3.9],["spark",[-2.0,-2.4,5.3]],["spark",[-5.0,.5,2.7]],["drones",4]],
 farm=[["p_blades",[-6.4,.1,-.2],"spinz",1.1],["birds",6],["drones",2]],
 garden=[["birds",10],["lanterns",16],["p_blimp",[0,5.6,0],"orbit",.13,5.0],["mist",[0,-2.3,6.6]]],
 energy=[["p_bigring",[0,1.1,0],"ring",.8,1.5],["p_bigring",[0,1.1,0],"ring",-.6,-1.5],["spark",[5.1,-.1,0]],["spark",[-2.5,-.1,4.4]],["drones",3]],
@@ -143,6 +143,10 @@ static func burn(sz):
 	return p
 func add_prop(d,r):
 	match d[0]:
+		"clock":
+			if level>=3 and owner_id==0:
+				prop_node("v_clock",Vector3(d[1][0],d[1][1],d[1][2]),"spin",.06,1.0,0.0)
+				props[-1].n.scale=Vector3.ONE*.085
 		"drones":
 			for i in busy(d[1]):
 				prop_node("p_drone",Vector3(r.randf_range(-3,3),r.randf_range(1.6,4.6),r.randf_range(-3,3)),"fly",r.randf_range(.25,.6)*(1 if i%2 else -1),r.randf_range(2.2,4.6),r.randf()*TAU)
