@@ -52,7 +52,7 @@ def one(n,l):
                 for sx in (-.46,.46): k.box(sx,.0,.3,.02,.5,.45,'win',0)
         k.box(0,.3,3.05,.6,.3,.25,'hullg',.15,taper=.5); k.box(0,.35,3.15,.4,.1,.05,'lamp',0); k.box(0,.35,-3.0,.5,.1,.05,'redg',0); return forge.export(k,f'{n}_{l}',64,WARM)
     if n.startswith('goods_'): # goods trains: an engine and wagons carrying what the line's bubble makes
-        kd=n[6:]; cargo={'mining':'rockd','foundry':'plate','farm':'leaf','ice':'icel','energy':'cyang','shipyard':'orange'}[kd]
+        kd=n[6:]; cargo={'mining':'rockd','foundry':'plate','farm':'leaf','ice':'ice','energy':'teal','shipyard':'orange'}[kd]
         with k.at(0,.12,2.4): k.box(0,0,0,.9,.7,1.4,'rust' if kd!='energy' else 'yellow',.1); k.box(0,.42,-.2,.7,.3,.7,'dark',.05); k.box(0,.2,.71,.5,.2,.03,'lamp',0); k.cyl(0,.6,.3,.1,.3,'dark',8)
         for i in range(3):
             with k.at(0,.0,1.0-i*1.6):

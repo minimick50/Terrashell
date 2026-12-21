@@ -380,7 +380,7 @@ func deco(r):
 			for j in int(F_[i].lv):
 				var n=MeshInstance3D.new()
 				n.mesh=City.mesh(f.mesh)
-				n.material_override=cm
+				City.skin(n,cm)
 				n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				var a_=j*2.09
 				n.position=Vector3(cos(a_),0,sin(a_))*p.r*(1.35+.18*i)

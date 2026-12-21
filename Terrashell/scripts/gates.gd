@@ -179,7 +179,7 @@ func part(b,cls,role,hp,off,vis=1.0,side=4,body=""):
 	s.sh=0.0
 	s.home=s.position
 	b.parts.append(s)
-	if side==1:
+	if side==1 and not City.std(s.mi.mesh):
 		s.mi.material_override=red()
 	return s
 static var _red

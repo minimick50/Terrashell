@@ -511,7 +511,7 @@ func make_dep(k,q,left,mx):
 	var m=City.city_mat()
 	m.set_shader_parameter("tscale",.4)
 	m.set_shader_parameter("gain",.85)
-	mi.material_override=m
+	City.skin(mi,m)
 	n.add_child(mi)
 	var rk=MultiMesh.new()
 	rk.transform_format=MultiMesh.TRANSFORM_3D
@@ -1135,8 +1135,8 @@ func foe_mod(h):
 const SIG={
 	undead={n="Lantern hulk",c="cruiser",body="hulk",bl=30.0,hp=2.4,dmg=.8,sp=.55,d="A dead warship with a lamp lit in it. Every few seconds, the dead round it get up again."},
 	machines={n="Siege engine",c="monitor",body="",bl=0.0,hp=2.0,dmg=1.3,sp=.7,d="Stops out of reach of your guns and shells your bubbles from there. Go out and meet it."},
-	swarm={n="Brood mother",c="cruiser",body="b_manta",bl=24.0,hp=2.2,dmg=.5,sp=.8,d="Lets loose a clutch of small ships every few seconds. Kill her and the rest scatter."},
-	shard={n="Prism",c="frigate",body="b_lamp",bl=10.0,hp=1.6,dmg=.6,sp=1.0,d="Feeds its shields to every ship round it. Bring it down first."},
+	swarm={n="Brood mother",c="cruiser",body="b_brood",bl=24.0,hp=2.2,dmg=.5,sp=.8,d="Lets loose a clutch of small ships every few seconds. Kill her and the rest scatter."},
+	shard={n="Prism",c="frigate",body="b_prism",bl=10.0,hp=1.6,dmg=.6,sp=1.0,d="Feeds its shields to every ship round it. Bring it down first."},
 	abyss={n="Lurker",c="cruiser",body="",bl=0.0,hp=1.5,dmg=2.2,sp=1.2,hush=true,d="Can't be seen until it's close, and its first shot is the worst."}}
 # what each enemy flies most: the more often a class is written, the more often you see it
 const BANDS={swarm=["fighter","fighter","dart","dart","fighter","corvette"],machines=["frigate","destroyer","frigate","corvette","destroyer","monitor"],shard=["lancer","frigate","corvette","lancer","dart"],undead=["corvette","frigate","corvette","cruiser","frigate"],abyss=["corvette","frigate","lancer","cruiser","dart"]}
@@ -3596,7 +3596,7 @@ func _process(dt):
 			continue
 		if t.get("gd",false):
 			p=a.lerp(b,t.t-i)-Vector3(0,.7+goods_h*.5,0)
-		var tf=Transform3D(Basis.looking_at(-d*signf(t.v),Vector3.UP).scaled(Vector3.ONE*.56),p)
+		var tf=Transform3D(Basis.looking_at(-d*signf(t.v),Vector3.UP)*Basis.from_scale(Vector3(.56,.56,.56) if rtr<2 or t.get("gd",false) else Vector3(.81,.81,.56)),p)
 		if t.get("gd",false):
 			var j_=gn.get(t.k,0)
 			if j_<120:

@@ -84,7 +84,7 @@ func part(b,cls,role,hp,off,vis=1.0,side=4,body=""):
 	var s=g.add_ship(cls,side,b.c+off,true)
 	if body!="": s.body=body; s.blen=BL[body]; s.remodel()
 	s.boss=b; s.role=role; s.vis=vis; s.mi.scale*=vis; s.off=off; s.maxhp=hp; s.hp=hp; s.maxsh=0.0; s.sh=0.0; s.home=s.position; b.parts.append(s)
-	if side==1: s.mi.material_override=red()
+	if side==1 and not City.std(s.mi.mesh): s.mi.material_override=red()   # the new Dominion designs carry their own black and red
 	return s
 static var _red
 static func red(): if _red==null: _red=City.city_mat(); _red.set_shader_parameter("tscale",.3); _red.set_shader_parameter("gain",1.1); _red.set_shader_parameter("tint",Color(1.25,.42,.36))

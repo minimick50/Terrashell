@@ -353,7 +353,7 @@ def x_rail(k):
 def x_tesla(k):
     turret_(k,.5,.32,'cream'); k.cyl(0,.38,0,.06,.6,'steel',10)
     for i in range(4): k.lathe(0,.42+i*.12,0,[(.10+.04*(i%2),-.03),(.16+.04*(i%2),0),(.10+.04*(i%2),.03)],'copper',18)
-    k.ball(0,1.0,0,.13,'blueh',14); [k.beam((0,1.0,0),(math.cos(a)*.22,1.14,math.sin(a)*.22),.02,'cyang') for a in np.arange(5)*math.pi*.4]
+    k.ball(0,1.0,0,.13,'blueg',14); [k.beam((0,1.0,0),(math.cos(a)*.22,1.14,math.sin(a)*.22),.02,'cyang') for a in np.arange(5)*math.pi*.4]
 def x_breaker(k):
     turret_(k,.80,.52,'gun'); k.lathe(0,.46,.25,[(0,0),(.24,0),(.26,.1),(.18,.4),(.16,1.2),(.24,1.26),(.24,1.5),(.14,1.52),(0,1.52)],'gun',18,rx=90)
     [k.lathe(0,.46,.6+i*.3,[(.19,0),(.21,.03),(.21,.1),(.19,.12)],'redg' if i==1 else 'brass',18,rx=90) for i in range(3)]; k.box(0,.82,-.2,.4,.14,.5,'hulld',.04); k.ball(0,.46,1.80,.08,'redg',10)
@@ -361,7 +361,7 @@ def x_breaker(k):
 def b_mirror(k,v=0):
     """the Mirror: a ring of glass blades round a cold eye"""
     r=k.rng
-    k.ball(0,0,0,2.6,'blueh',26); k.lathe(0,0,0,[(2.8,-.4),(3.3,-.2),(3.3,.2),(2.8,.4),(2.6,0)],'gun',40,rx=90)
+    k.ball(0,0,0,2.6,'blueg',26); k.ball(0,0,2.1,1.0,'ice',18); k.lathe(0,0,0,[(2.8,-.4),(3.3,-.2),(3.3,.2),(2.8,.4),(2.6,0)],'gun',40,rx=90)
     for i in range(14):
         a=i*math.pi*2/14; c,s=math.cos(a),math.sin(a); L=r.uniform(3.6,6.2)
         k.box(c*(3.4+L*.5),s*(3.4+L*.5),r.uniform(-.4,.4),L,.18+r.uniform(0,.15),.9,'icel' if i%3 else 'ice',.02,rz=math.degrees(a)); k.box(c*3.5,s*3.5,0,.6,.5,1.2,'steel',.06,rz=math.degrees(a))

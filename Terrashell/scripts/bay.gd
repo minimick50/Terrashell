@@ -61,7 +61,7 @@ func build():
 		var n=MeshInstance3D.new()
 		n.mesh=City.mesh("truck%d_0"%i if ResourceLoader.exists("res://meshes/truck%d_0.res"%i) else "truck1_0")
 		City.skin(n,City.mvm(0))
-		n.scale=Vector3.ONE*(3.4/max(.01,n.mesh.get_aabb().size.z))
+		n.scale=Vector3.ONE*(4.6/max(.01,n.mesh.get_aabb().size.z))
 		room.add_child(n)
 		carts.append({n=n,t=randf(),s=1 if i%2 else -1,v=randf_range(.016,.03)})
 func spot_(up,q=0):

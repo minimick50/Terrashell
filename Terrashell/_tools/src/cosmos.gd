@@ -136,7 +136,7 @@ func deco(r):
 		for i in F_.size():
 			var f=Realm.FAC[F_[i].id]; var pv=Node3D.new(); L[1].add_child(pv); pv.position=p.p; pv.rotation=Vector3(.25+i*.37,i*2.1,.1*i); dn.append(pv); spinners.append([pv,.05+.02*(i%3)])
 			for j in int(F_[i].lv):
-				var n=MeshInstance3D.new(); n.mesh=City.mesh(f.mesh); n.material_override=cm; n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var a_=j*2.09; n.position=Vector3(cos(a_),0,sin(a_))*p.r*(1.35+.18*i); n.rotation.y=-a_; n.scale=Vector3.ONE*(.16+p.r*.0042)*(1.0+.15*j); pv.add_child(n)
+				var n=MeshInstance3D.new(); n.mesh=City.mesh(f.mesh); City.skin(n,cm); n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var a_=j*2.09; n.position=Vector3(cos(a_),0,sin(a_))*p.r*(1.35+.18*i); n.rotation.y=-a_; n.scale=Vector3.ONE*(.16+p.r*.0042)*(1.0+.15*j); pv.add_child(n)
 				var gm=sm("sprite"); gm.set_shader_parameter("col",Vector3(f.c[0],f.c[1],f.c[2])); gm.set_shader_parameter("core",.12); var gq=MeshInstance3D.new(); gq.mesh=quad(2.0); gq.material_override=gm; gq.position=n.position; gq.scale=Vector3.ONE*2.4; pv.add_child(gq); dm[1].append(gm)
 	dimk=1.0-.15*r.sun; sun_m.set_shader_parameter("dim",1.0-.09*r.sun)
 	if r.sun>0 and k==0:

@@ -251,6 +251,7 @@ func _ready():
 		print("map ",Data.GAL.map(func(G): return "%s:%s"%[G.theme,G.areas]))
 		while g.T<float(OS.get_environment("MINS") if OS.has_environment("MINS") else "420")*60.0 and not g.won:
 			g.T+=1.0; g.economy(1.0); g.outer(1.0); g.event_tick(1.0); g.hg.tick(1.0); tick+=1
+			if tick%600==0: await get_tree().process_frame
 			if g.ev and g.ev.done=="":
 				for i in g.ev.e.o.size(): var o=g.ev.e.o[i]; if g.ev.done=="" and not (o.has("crew") and not g.crew.has(o.crew)) and not (o.has("c") and not g.can(o.c)): g.choose(i)
 				g.close_event()
@@ -472,6 +473,8 @@ func _ready():
 		while g.T<57600.0 and not g.won:
 			g.T+=1.0; g.economy(1.0); g.outer(1.0); g.event_tick(1.0); g.explore(); H.tick(1.0); g.rd2.tick(1.0); tick+=1; for x in g.ships: if x.cls=="miner" and x.side==0: for z in 4: g.miner_ai(x,.25)
 			g.rv.tick(1.0)
+			if int(g.T)%600==0: await get_tree().process_frame   # lets panels the simulation rebuilt actually be freed, as a frame does in play
+			if int(g.T)%1800==0: print("MEM t=%d obj %d nodes %d orphans %d static %dMB ships %d signals %d"%[g.T,Performance.get_monitor(Performance.OBJECT_COUNT),Performance.get_monitor(Performance.OBJECT_NODE_COUNT),Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),Performance.get_monitor(Performance.MEMORY_STATIC)/1048576,g.ships.size(),g.signals.size()])
 			if g.rv.here: var me=g.hud.strength(g.fleet_for("all")); if me>=g.rv.strength_*.7: strip.call()
 				else: g.areas[g.cur].lost=0.0; g.res.metal*=.8; strip.call(); print("   hit by wave ",int(g.rv.strength_)," mine ",int(me))
 			if g.rv.posts.has(g.cur) and g.hud.strength(g.fleet_for("all"))>2500*g.rv.posts[g.cur].n: g.rv.post_down(Vector3.ZERO); strip.call()
@@ -839,6 +842,49 @@ func _ready():
 		print("DONE")
 	if "q2" in want:
 		g.hud.menu(false); g.late_game(); run(2); print("DONE")
+	if "gallery" in want:
+		# every model on its own, a sheet at a time, each scaled to fit its cell; and the people and vehicles at their real sizes together
+		g.hud.menu(false); g.late_game(); run(1); g.ev_t=9e9; g.hud.visible=false
+		var O=Vector3(0,48000,0); var root=Node3D.new(); g.add_child(root); var mat=City.city_mat()
+		g.cosmos.visible=false; g.glob.visible=false; g.env.glow_intensity=.15; g.env.background_mode=Environment.BG_COLOR; g.env.background_color=Color(.13,.13,.15)
+		var fl_=OmniLight3D.new(); fl_.omni_range=400; fl_.light_energy=1.2; fl_.position=O+Vector3(-30,40,60); g.add_child(fl_)
+		var fams=OS.get_environment("FAMS").split(";")
+		var sheet=0
+		for fam in fams:
+			var names=fam.split(",")
+			for start in range(0,names.size(),8):
+				for c in root.get_children(): c.queue_free()
+				var page=names.slice(start,start+8); var n=0
+				for nm in page:
+					var m=City.mesh(nm+"_0"); if m==null: m=City.mesh(nm+"_1")
+					if m==null: print("GALLERY missing ",nm); n+=1; continue
+					var mi=MeshInstance3D.new(); mi.mesh=m; root.add_child(mi); City.skin(mi,mat)
+					var bb=m.get_aabb(); var k=10.0/maxf(.001,maxf(bb.size.x,maxf(bb.size.y,bb.size.z)))
+					var cx=(n%4-1.5)*13.0; var cy=-(int(n/4)-.5)*12.5
+					mi.scale=Vector3.ONE*k; mi.rotation.y=-.6; mi.position=O+Vector3(cx,cy,0)-(Basis(Vector3.UP,-.6)*(bb.get_center()*k))
+					var lb=Label3D.new(); lb.text="%s  %.1f x %.1f x %.1f"%[nm,bb.size.x,bb.size.y,bb.size.z]; lb.pixel_size=.01; lb.font_size=40; lb.position=O+Vector3(cx,cy-5.9,3); lb.modulate=Color(1,.9,.6); root.add_child(lb)
+					n+=1
+				g.follow=null; g.cinematic=0; g.ct_g=O+Vector3(0,0,0); g.ct=g.ct_g; g.cd_g=44.0; g.cd=44.0; g.cp_g=.12; g.cpitch=.12; g.cy_g=0.0; g.cyaw=0.0
+				for i in 6: g.camera(.1)
+				await shot("gal_%02d"%sheet); sheet+=1
+		print("DONE")
+	if "lineup" in want:
+		# people, vehicles and mechs side by side at the size the cities use them
+		g.hud.menu(false); g.late_game(); run(1); g.ev_t=9e9; g.hud.visible=false
+		var O=Vector3(0,48000,0); var mat=City.city_mat(); var x=-9.0
+		g.cosmos.visible=false; g.glob.visible=false; g.env.glow_intensity=.15; g.env.background_mode=Environment.BG_COLOR; g.env.background_color=Color(.13,.13,.15)
+		var fl_=OmniLight3D.new(); fl_.omni_range=400; fl_.light_energy=1.2; fl_.position=O+Vector3(-10,20,30); g.add_child(fl_)
+		for nm in OS.get_environment("LINE").split(","):
+			var m=City.mesh(nm+"_0"); if m==null: print("LINEUP missing ",nm); continue
+			var bb=m.get_aabb(); var mi=MeshInstance3D.new(); mi.mesh=m; g.add_child(mi); City.skin(mi,mat)
+			mi.position=O+Vector3(x-bb.position.x,-bb.position.y,0); print("LINEUP %s size %.2f x %.2f x %.2f  base y %.2f"%[nm,bb.size.x,bb.size.y,bb.size.z,bb.position.y])
+			var lb=Label3D.new(); lb.text=nm; lb.pixel_size=.0025; lb.font_size=40; lb.position=O+Vector3(x+bb.size.x/2,-.25,.8); lb.modulate=Color(1,.9,.6); g.add_child(lb)
+			x+=bb.size.x+.35
+		var fl=MeshInstance3D.new(); var pm=PlaneMesh.new(); pm.size=Vector2(40,6); fl.mesh=pm; fl.position=O+Vector3(0,-.01,0); g.add_child(fl)
+		g.follow=null; g.cinematic=0; g.ct_g=O+Vector3((x-9.0)/2.0-4.5,.9,0); g.ct=g.ct_g; g.cd_g=(x+9.0)*.95; g.cd=g.cd_g; g.cp_g=.1; g.cpitch=.1; g.cy_g=0.0; g.cyaw=0.0
+		for i in 6: g.camera(.1)
+		await shot("lineup")
+		print("DONE")
 	if "saw" in want:
 		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); var L=g.cities.filter(func(c): return c.kind=="ice")
 		var c=L[0]; if c.form!=1: c.reform(1)

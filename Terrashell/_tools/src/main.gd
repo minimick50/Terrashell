@@ -98,7 +98,7 @@ func add_deposits(r):
 		;for tr in 40: var b=r.randf()*TAU; var d=(48.0+i*17.0)*Data.SP; q=Vector3(cos(b)*d,r.randf_range(-1,1)*min(50.0*Data.SP,d*.35),sin(b)*d); if not cities.any(func(c): return c.position.distance_to(q)<32*Data.BS) and not portals.any(func(c): return c.pos.distance_to(q)<80): break
 		;var v=float(int(r.randf_range(700,1700)*Data.PAY[tier_()]*(.55 if k in ["crystal"] else 1.0))); make_dep(k,q,v,v)
 func make_dep(k,q,left,mx):
-	var n=Node3D.new(); net.add_child(n); n.position=q; var mi=MeshInstance3D.new(); mi.mesh=City.mesh("dep_"+k+"_0"); var m=City.city_mat(); m.set_shader_parameter("tscale",.4); m.set_shader_parameter("gain",.85); mi.material_override=m; n.add_child(mi); var rk=MultiMesh.new(); rk.transform_format=MultiMesh.TRANSFORM_3D; rk.mesh=City.mesh("asteroid_1"); rk.instance_count=14
+	var n=Node3D.new(); net.add_child(n); n.position=q; var mi=MeshInstance3D.new(); mi.mesh=City.mesh("dep_"+k+"_0"); var m=City.city_mat(); m.set_shader_parameter("tscale",.4); m.set_shader_parameter("gain",.85); City.skin(mi,m); n.add_child(mi); var rk=MultiMesh.new(); rk.transform_format=MultiMesh.TRANSFORM_3D; rk.mesh=City.mesh("asteroid_1"); rk.instance_count=14
 	for i in 14: var a=randf()*TAU; var d=randf_range(5.5,13); rk.set_instance_transform(i,Transform3D(Basis.from_euler(Vector3(randf()*6,randf()*6,0)).scaled(Vector3.ONE*randf_range(.15,.8)),Vector3(cos(a)*d,randf_range(-3,3),sin(a)*d)))
 	var mm=MultiMeshInstance3D.new(); mm.multimesh=rk; mm.material_override=m; n.add_child(mm); deps.append({k=k,pos=q,left=left,max=mx,node=n,mi=mi,mm=mm}); dep_look(deps[-1])
 func dep_look(d): d.mi.scale=Vector3.ONE*(.45+.65*d.left/max(1.0,d.max))
@@ -297,8 +297,8 @@ func foe_mod(h):
 const SIG={
 	undead={n="Lantern hulk",c="cruiser",body="hulk",bl=30.0,hp=2.4,dmg=.8,sp=.55,d="A dead warship with a lamp lit in it. Every few seconds, the dead round it get up again."},
 	machines={n="Siege engine",c="monitor",body="",bl=0.0,hp=2.0,dmg=1.3,sp=.7,d="Stops out of reach of your guns and shells your bubbles from there. Go out and meet it."},
-	swarm={n="Brood mother",c="cruiser",body="b_manta",bl=24.0,hp=2.2,dmg=.5,sp=.8,d="Lets loose a clutch of small ships every few seconds. Kill her and the rest scatter."},
-	shard={n="Prism",c="frigate",body="b_lamp",bl=10.0,hp=1.6,dmg=.6,sp=1.0,d="Feeds its shields to every ship round it. Bring it down first."},
+	swarm={n="Brood mother",c="cruiser",body="b_brood",bl=24.0,hp=2.2,dmg=.5,sp=.8,d="Lets loose a clutch of small ships every few seconds. Kill her and the rest scatter."},
+	shard={n="Prism",c="frigate",body="b_prism",bl=10.0,hp=1.6,dmg=.6,sp=1.0,d="Feeds its shields to every ship round it. Bring it down first."},
 	abyss={n="Lurker",c="cruiser",body="",bl=0.0,hp=1.5,dmg=2.2,sp=1.2,hush=true,d="Can't be seen until it's close, and its first shot is the worst."}}
 # what each enemy flies most: the more often a class is written, the more often you see it
 const BANDS={swarm=["fighter","fighter","dart","dart","fighter","corvette"],machines=["frigate","destroyer","frigate","corvette","destroyer","monitor"],shard=["lancer","frigate","corvette","lancer","dart"],undead=["corvette","frigate","corvette","cruiser","frigate"],abyss=["corvette","frigate","lancer","cruiser","dart"]}
@@ -1257,7 +1257,7 @@ func _process(dt):
 		var i=min(int(t.t),L-1); var a=t.l.pts[i]; var b=t.l.pts[i+1]; var d=(b-a).normalized(); var p=a.lerp(b,t.t-i)+Vector3(-d.z,0,d.x)*.3*signf(t.v)
 		if p.distance_squared_to(cp)>=90000: continue
 		if t.get("gd",false): p=a.lerp(b,t.t-i)-Vector3(0,.7+goods_h*.5,0)
-		var tf=Transform3D(Basis.looking_at(-d*signf(t.v),Vector3.UP).scaled(Vector3.ONE*.56),p)
+		var tf=Transform3D(Basis.looking_at(-d*signf(t.v),Vector3.UP)*Basis.from_scale(Vector3(.56,.56,.56) if rtr<2 or t.get("gd",false) else Vector3(.81,.81,.56)),p)   # the upgraded trams are as wide and tall as the first ones
 		if t.get("gd",false): var j_=gn.get(t.k,0); if j_<120: goods[t.k].set_instance_transform(j_,tf); gn[t.k]=j_+1
 		else: trams.set_instance_transform(n,tf); n+=1
 	for k_ in goods: goods[k_].visible_instance_count=gn.get(k_,0)

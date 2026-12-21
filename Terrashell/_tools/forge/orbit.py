@@ -26,7 +26,7 @@ def o_skim(k):
 def o_panel(k):
     """one leaf of the lantern"""
     for x in (-3.1,0,3.1):
-        for y in (-3.1,0,3.1): k.box(x,y-1.45,0,2.9,2.9,.16,'copper',.04); k.box(x,y-1.3,.10,2.6,2.6,.04,'winh' if (x+y)==0 else 'win',0)
+        for y in (-3.1,0,3.1): k.box(x,y-1.45,0,2.9,2.9,.16,'copper',.04); k.box(x,y-1.3,.10,2.6,2.6,.04,'icel' if (x+y)==0 else 'ice',0)
     k.beam((0,-5,-.5),(0,5,-.5),.35,'bronze'); k.beam((-5,0,-.5),(5,0,-.5),.35,'bronze'); k.ball(0,0,-1.0,.8,'hulld',14); k.box(0,-.2,-2,.5,.4,1.6,'gun',.05)
 def o_dome(k):
     """somewhere to live, on somebody's moon"""

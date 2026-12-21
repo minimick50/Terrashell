@@ -9,6 +9,25 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
 
+WHAT'S NEW: VISUAL REVIEW
+Every model was checked on its own and alongside the things it appears with. What didn't match was rebuilt
+  in Blender in the design pack's own materials:
+  The Hush fighter, frigate and cruiser now match the armoured Hush corvette and flagship.
+  The Cantor's bell and singer are the Choir's designs, aged to bronze and lit amber.
+  The Long Rib's head and tail are bone and amber like its body segments.
+  The Unheard is a plated manta; the Brood mother has her own body (a swollen carapace hung with lit egg
+  pods); the Prism is a crystal cluster in a brass cradle; the lamps round the Keeper and the Throne are
+  brass lanterns instead of bare lights.
+  The Dominion fort, outpost and shield pylons are in the Dominion fleet's black and red.
+  The Skimmers planet job is a gas-scoop tanker under its mooring ring.
+  City props (lanterns, ore carts, dishes, drones, wheels, rings) and the building decks outside each
+  city were rebuilt with railings, hatches, lit windows and proper materials.
+Sizes: trucks are now a person-and-a-half tall instead of smaller than the people beside them, and the
+  upgraded trams are as wide and tall as the first ones.
+Glow: nothing should blow out to white any more. The mirror farms reflect instead of glowing, and the
+  market barges, goods wagons, tesla coil, crystal deposit, tram lamps and the Mirror's eye were toned down.
+  The metal deposit's ore is steel grey instead of white.
+
 WHAT'S NEW IN THIS UPDATE
 Next card. Bottom right, always: during the tutorial it shows the step you're on; after that it shows the one
   thing most worth doing (a guardian to fight, a city gone dark, a shortage, skills to choose, research to

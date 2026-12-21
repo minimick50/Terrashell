@@ -76,6 +76,7 @@ func move_props(dt):
 				if q.m=="bird": n.scale=Vector3(1,1+.9*sin(pt*13+q.h),1)
 	for p in smoke: if p.has_meta("flick"): p.emitting=sin(pt*1.3+p.get_meta("flick"))>-.1
 # old models with no design of their own wear the nearest new one, so old and new never stand side by side
+const TRUCK_K=1.45   # trucks came out of the redesign smaller than the people beside them
 const RESKIN={tram3="tram2",mech0="w_mining",mech1="w_foundry",mech2="w_farm",w_energy="w_foundry",w_garden="w_farm",w_research="w_ice",w_military="w_mining",w_shipyard="w_foundry"}
 static func mesh(n):
 	if not cache.has(n):
@@ -150,7 +151,7 @@ func annex(ways):
 		if j>=pick.size(): break
 		var id=str(want_[j]); var nm=str(Builds.T[id].get("gun",id)) if Builds.T.has(id) else id
 		var m=mesh("ax_%s_%d"%[nm,lv]); if m==null: continue
-		var n=MeshInstance3D.new(); n.mesh=m; n.material_override=mat; n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var n=MeshInstance3D.new(); n.mesh=m; skin(n,mat); n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var be=pick[j]*PI/4.0; n.rotation.y=-be; n.position=Vector3(cos(be)*1.6,5.1,sin(be)*1.6); n.set_meta("b",id); add_child(n); ax.append(n)
 var dist=[]
 var blds=[]
@@ -211,7 +212,7 @@ func set_near(b):
 		if path.name!="left":
 			for dir in [1,-1]: var n=maxi(1,int(L/24.0*(.35+.9*fill()))); if dir<0 and fill()<.3: continue
 				; var v=r.randf_range(2.0,2.6)*dir; var o=r.randf()*L; if not loop and dir<0: continue
-				;for i in n: add_mover("truck%d"%([0,1,2,4,5,3][r.randi_range(0,5 if kind=="military" else 4)]),pts,loop,fposmod(o+i*float(L)/n,float(L)),v,.27,0.0,0)
+				;for i in n: add_mover("truck%d"%([0,1,2,4,5,3][r.randi_range(0,5 if kind=="military" else 4)]),pts,loop,fposmod(o+i*float(L)/n,float(L)),v,.38,0.0,0); movers[-1].sc=TRUCK_K
 		if ground or path.name=="street":
 			for lane in [[1,.80],[-1,.98],[1,-.98],[-1,-.80]].slice(0,1+int(round(fill()*3.0))): var v=r.randf_range(.85,1.2)*lane[0]; var o=r.randf()*L
 				;for i in 1+int(fill()>.55): add_mover("person%d"%r.randi_range(1,8),pts,loop,clampf(fposmod(o+i*L*.5,float(L)),L*.14,L*.86) if not loop else fposmod(o+i*L*.5,float(L)),v,lane[1],-.22,2)
@@ -224,7 +225,7 @@ static func figures(parent,info,seed_)->Array:
 	for q in info.get("spots",[]):
 		var k=str(q[0]); var nm="person%d"%r.randi_range(1,11) if k=="person" else "truck%d"%(int(q[6])%6) if k=="truck" else "mech%d"%clampi(int(q[6])%3,0,2)
 		var n=MeshInstance3D.new(); n.mesh=mesh(nm+"_0"); n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; skin(n,mvm(0)); parent.add_child(n)
-		n.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(q[4]))).scaled(Vector3.ONE*float(q[5])),Vector3(q[1],q[2],q[3])); out.append(n)
+		n.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(q[4]))).scaled(Vector3.ONE*float(q[5])*(TRUCK_K if k=="truck" else 1.0)),Vector3(q[1],q[2],q[3])); out.append(n)
 		if k=="person": n.set_meta("who",true)
 	return out
 func add_mechs():

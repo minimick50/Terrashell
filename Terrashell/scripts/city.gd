@@ -235,6 +235,7 @@ func move_props(dt):
 		if p.has_meta("flick"):
 			p.emitting=sin(pt*1.3+p.get_meta("flick"))>-.1
 # old models with no design of their own wear the nearest new one, so old and new never stand side by side
+const TRUCK_K=1.45
 const RESKIN={tram3="tram2",mech0="w_mining",mech1="w_foundry",mech2="w_farm",w_energy="w_foundry",w_garden="w_farm",w_research="w_ice",w_military="w_mining",w_shipyard="w_foundry"}
 static func mesh(n):
 	if not cache.has(n):
@@ -400,7 +401,7 @@ func annex(ways):
 			continue
 		var n=MeshInstance3D.new()
 		n.mesh=m
-		n.material_override=mat
+		skin(n,mat)
 		n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var be=pick[j]*PI/4.0
 		n.rotation.y=-be
@@ -561,7 +562,8 @@ func set_near(b):
 				if not loop and dir<0:
 					continue
 				for i in n:
-					add_mover("truck%d"%([0,1,2,4,5,3][r.randi_range(0,5 if kind=="military" else 4)]),pts,loop,fposmod(o+i*float(L)/n,float(L)),v,.27,0.0,0)
+					add_mover("truck%d"%([0,1,2,4,5,3][r.randi_range(0,5 if kind=="military" else 4)]),pts,loop,fposmod(o+i*float(L)/n,float(L)),v,.38,0.0,0)
+					movers[-1].sc=TRUCK_K
 		if ground or path.name=="street":
 			for lane in [[1,.80],[-1,.98],[1,-.98],[-1,-.80]].slice(0,1+int(round(fill()*3.0))):
 				var v=r.randf_range(.85,1.2)*lane[0]
@@ -585,7 +587,7 @@ static func figures(parent,info,seed_)->Array:
 		n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		skin(n,mvm(0))
 		parent.add_child(n)
-		n.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(q[4]))).scaled(Vector3.ONE*float(q[5])),Vector3(q[1],q[2],q[3]))
+		n.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(q[4]))).scaled(Vector3.ONE*float(q[5])*(TRUCK_K if k=="truck" else 1.0)),Vector3(q[1],q[2],q[3]))
 		out.append(n)
 		if k=="person":
 			n.set_meta("who",true)
