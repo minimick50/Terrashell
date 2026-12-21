@@ -532,7 +532,7 @@ func look_inside():
 	if c.blds.is_empty(): hud.show_panel("city"); return hud.toast("%s has no buildings yet. Choose one under Buildings."%c.title,"ffb08a")
 	var i=int(c.get_meta("room_i",0))%c.blds.size(); c.set_meta("room_i",i+1); room.open(c,c.blds[i])
 func hull_max(): return HULLS+hired/2
-func hire_cost(): return {cr=int(1500*pow(1.5,hired)*pace*pow(cost_k(),.5)),hull=int(120*pow(1.35,hired)*pace)}
+func hire_cost(): return {cr=int(1500*pow(1.45,hired)*pace*pow(cost_k(),.5))}
 func hire():
 	# credits into crews: one more berth, dearer every time
 	var c=hire_cost(); if not can(c): return

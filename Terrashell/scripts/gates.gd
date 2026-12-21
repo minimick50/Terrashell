@@ -15,9 +15,9 @@ const INFO={
 	fort=["A Dominion gatehouse","They beat what was here, and moved in.","Two generators keep its shield up. Put them out, then the core.","The same ships that beat a gatekeeper."],
 	post=["Dominion outpost","A foot in your door.","Two generators keep its shield up.","Warships, before it's finished."]}
 const KD={rib=2.4,reed=.70,choir=.72,cantor=.72,cathedral=.88,throne=.85,lock=.9,mirror=.85}
-const HP=[0,4000,10000,20000,36000,60000,90000]
-const DPS=[0,15,35,65,110,170,240]
-const REC=[0,1500,4200,8500,16000,27000,42000]
+const HP=[0,4000,10000,20000,34000,52000,78000]
+const DPS=[0,15,35,65,105,150,210]
+const REC=[0,1500,4200,8500,15000,24000,36000]
 var g
 static var st={}
 var f=null
@@ -120,7 +120,7 @@ func strength(a,b):
 	var s=step(a,b)
 	return HP[s]
 func rec(a,b):
-	return int(REC[step(a,b)]*[.85,1.0,1.1,1.22][g.diff])
+	return int(REC[step(a,b)]*[.85,1.0,1.1,1.22][g.diff]*(.75 if Data.is_exit(a,b) and mini(Data.gal_of(a),Data.gal_of(b))==0 else 1.0))
 # ---- putting them at their gates
 func place():
 	clear()
@@ -134,6 +134,13 @@ func place():
 		var k=mini(Data.gal_of(g.cur),Data.gal_of(b.p.to))
 		b.final=k
 		var T=Data.THEMES[Data.GAL[k].theme]
+		if k==0:
+			for s_ in b.parts:
+				if g.valid(s_):
+					s_.maxhp*=.75
+					s_.hp=s_.maxhp
+		if k==0:
+			b.dps*=.8
 		if T.paint!="":
 			for s_ in b.parts:
 				if g.valid(s_):

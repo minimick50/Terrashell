@@ -15,9 +15,9 @@ const INFO={
 	fort=["A Dominion gatehouse","They beat what was here, and moved in.","Two generators keep its shield up. Put them out, then the core.","The same ships that beat a gatekeeper."],
 	post=["Dominion outpost","A foot in your door.","Two generators keep its shield up.","Warships, before it's finished."]}
 const KD={rib=2.4,reed=.70,choir=.72,cantor=.72,cathedral=.88,throne=.85,lock=.9,mirror=.85}   # how hard each one hits, so they all feel fair at the strength we say
-const HP=[0,4000,10000,20000,36000,60000,90000]
-const DPS=[0,15,35,65,110,170,240]
-const REC=[0,1500,4200,8500,16000,27000,42000]
+const HP=[0,4000,10000,20000,34000,52000,78000]
+const DPS=[0,15,35,65,105,150,210]
+const REC=[0,1500,4200,8500,15000,24000,36000]
 var g
 static var st={}           # "a-b" -> {dead,by}
 var f=null          # the fight in this area, if one is awake: {kind,key,s,parts,...}
@@ -64,7 +64,7 @@ func watches(): var t=0; for k in st: if st[k].get("use","")=="watch": t+=1
 func beaten(): var n=0; for k in st: if st[k].dead and int(st[k].by)!=1: n+=1
 	;return n
 func strength(a,b): var s=step(a,b); return HP[s]
-func rec(a,b): return int(REC[step(a,b)]*[.85,1.0,1.1,1.22][g.diff])
+func rec(a,b): return int(REC[step(a,b)]*[.85,1.0,1.1,1.22][g.diff]*(.75 if Data.is_exit(a,b) and mini(Data.gal_of(a),Data.gal_of(b))==0 else 1.0))
 # ---- putting them at their gates
 func place():
 	clear(); for q in g.portals: if not open(g.cur,q.to) and (g.exit_ready(g.cur,q.to) or opened(g.cur,q.to)): wake_body(holder(g.cur,q.to),key(g.cur,q.to),step(g.cur,q.to),q.pos-q.pos.normalized()*30.0,q)
@@ -72,6 +72,8 @@ func place():
 	for b in sleepers:
 		if b.p==null or b.kind=="fort" or not Data.is_exit(g.cur,b.p.to): continue
 		var k=mini(Data.gal_of(g.cur),Data.gal_of(b.p.to)); b.final=k; var T=Data.THEMES[Data.GAL[k].theme]
+		if k==0: for s_ in b.parts: if g.valid(s_): s_.maxhp*=.75; s_.hp=s_.maxhp
+		if k==0: b.dps*=.8
 		if T.paint!="": for s_ in b.parts: if g.valid(s_): s_.repaint(T.paint)
 const BL={b_mirror=46,b_cbell=26.0,b_cvoice=10.0,b_post=40,b_fort=36,b_pylon=10.0,nemesis=34.0,b_keeper=44.0,b_lamp=8.0,b_reed=38.0,b_bell=26.0,b_voice=10.0,b_riba=26.0,b_ribs=15.0,b_ribt=20.0,b_manta=38.0,b_cath=78.0,b_throne=70.0}
 func part(b,cls,role,hp,off,vis=1.0,side=4,body=""):

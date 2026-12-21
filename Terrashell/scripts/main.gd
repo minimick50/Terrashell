@@ -1719,7 +1719,7 @@ func look_inside():
 func hull_max():
 	return HULLS+hired/2
 func hire_cost():
-	return {cr=int(1500*pow(1.5,hired)*pace*pow(cost_k(),.5)),hull=int(120*pow(1.35,hired)*pace)}
+	return {cr=int(1500*pow(1.45,hired)*pace*pow(cost_k(),.5))}
 func hire():
 	# credits into crews: one more berth, dearer every time
 	var c=hire_cost()
