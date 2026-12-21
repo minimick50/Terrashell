@@ -1,6 +1,7 @@
+import os
 import numpy as np, soundfile as sf, sys
 from scipy.signal import fftconvolve, butter, sosfilt, sosfiltfilt
-SR=44100; R=np.random.default_rng(5); OUT='/home/claude/game/audio/'
+SR=44100; R=np.random.default_rng(5); OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../audio/')
 F=lambda m:440*2**((m-69)/12)
 def lp(x,f,o=2): return sosfilt(butter(o,min(f,SR*.45),'low',fs=SR,output='sos'),x,axis=0)
 def hp(x,f,o=2): return sosfilt(butter(o,f,'high',fs=SR,output='sos'),x,axis=0)

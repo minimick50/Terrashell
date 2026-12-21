@@ -1,7 +1,7 @@
 # design-pack .glb -> baked game mesh: positions, normals, uvs, vertex colour, baked light; surfaces by material; textures as png
 import sys,json,struct,os,io,hashlib,numpy as np,ctypes
 from PIL import Image
-lib=ctypes.CDLL('./bake_cb.so'); fp=lambda a:a.ctypes.data_as(ctypes.c_void_p)
+from clib import load as clib_; import tweaks; lib=clib_('bake_cb'); fp=lambda a:a.ctypes.data_as(ctypes.c_void_p)
 from forge import dirs,STUDIO
 CT={5126:np.float32,5123:np.uint16,5125:np.uint32,5121:np.uint8}
 NC={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4}
@@ -16,6 +16,8 @@ def load(path):
         im=j['images'][i]; v=j['bufferViews'][im['bufferView']]; o=v.get('byteOffset',0); return bin_[o:o+v['byteLength']]
     return j,acc,img
 SHIP=[-.5,.7,.5, 1.6,1.5,1.45, .34,.35,.40, .10,.10,.13]
+def side(src,name):
+    p=src[:-4]+'.json'; return tweaks.points(name,json.load(open(p)) if os.path.exists(p) else [])
 def main(src,name,outdir,samples=64,env=STUDIO,light_k=1.0,split_len=1.6,tf={}):
     j,acc,img=load(src); P=[];N=[];U=[];C=[];E=[];S=[];V=[]; mats=[]; texout={}
     for mi,m in enumerate(j['materials']):
@@ -77,7 +79,7 @@ def main(src,name,outdir,samples=64,env=STUDIO,light_k=1.0,split_len=1.6,tf={}):
         c=(P.min(0)+P.max(0))/2
         if tf['aim']=='tip': d=P[np.argmax(np.hypot(P[:,0]-c[0],P[:,2]-c[2]))]-c; want=np.arctan2(0,1)
         elif tf['aim']=='glow':
-            G=[np.array(q['p'],np.float32)@Ry.T for q in (json.load(open(src[:-4]+'.json')) if os.path.exists(src[:-4]+'.json') else []) if q['k'] in ('glow','add')]
+            G=[np.array(q['p'],np.float32)@Ry.T for q in (side(src,name)) if q['k'] in ('glow','add')]
             d=(np.mean(G,0)-c) if G else np.array([0,0,-1],np.float32); want=np.arctan2(0,-1)
         else: ext=P.max(0)-P.min(0); d=np.array([1,0,0],np.float32) if ext[0]<ext[2] else np.array([0,0,1],np.float32); d=d if True else d; want=np.arctan2(1,0)
         cur=np.arctan2(d[0],d[2]); a2=want-cur+np.radians(tf.get('post',0))
@@ -91,7 +93,7 @@ def main(src,name,outdir,samples=64,env=STUDIO,light_k=1.0,split_len=1.6,tf={}):
         # turn it so its long side runs along z, nose (head lamps) towards +z, whatever angle the designer showed it at
         xz=P[:,[0,2]]-P[:,[0,2]].mean(0); w_,v_=np.linalg.eigh(xz.T@xz); d=v_[:,1]; a2=np.arctan2(d[0],d[1])
         R2=np.array([[np.cos(-a2),0,np.sin(-a2)],[0,1,0],[-np.sin(-a2),0,np.cos(-a2)]],np.float32); c=P.mean(0)
-        G=[(np.array(xf(q['p']))-c)@R2.T+c for q in (json.load(open(src[:-4]+'.json')) if os.path.exists(src[:-4]+'.json') else []) if q['k'] in ('glow','add')]
+        G=[(np.array(xf(q['p']))-c)@R2.T+c for q in (side(src,name)) if q['k'] in ('glow','add')]
         P=(P-c)@R2.T+c; N=N@R2.T; Ry=R2@Ry
         front=(np.mean([g[2] for g in G])-c[2]) if G else (P[P[:,2]>c[2],1].max()-P[P[:,2]<c[2],1].max())
         if front<0: R3=np.diag([-1,1,-1]).astype(np.float32); P=(P-c)@R3.T+c; N=N@R3.T; Ry=R3@Ry
@@ -126,7 +128,7 @@ def main(src,name,outdir,samples=64,env=STUDIO,light_k=1.0,split_len=1.6,tf={}):
         piv=[float(max(legs)*H+y0) if legs else 0.0,float(max(arms)*H+y0) if arms else 0.0]
         print(name,'rig legs',(part==1).sum()+(part==2).sum(),'arms',(part==3).sum()+(part==4).sum(),'pivot',piv)
         part.tofile(f'{outdir}/{name}.part')
-    pts0=json.load(open(src[:-4]+'.json')) if os.path.exists(src[:-4]+'.json') else []
+    pts0=side(src,name)
     LL=[]
     for q in pts0:
         if q['k']=='light':
@@ -140,7 +142,8 @@ def main(src,name,outdir,samples=64,env=STUDIO,light_k=1.0,split_len=1.6,tf={}):
         np.array([len(surf)],np.int32).tofile(f)
         for mid,ix in surf: np.array([mid,len(ix)],np.int32).tofile(f); ix.reshape(-1,3)[:,[0,2,1]].astype(np.int32).tofile(f)   # glTF winds the other way round from Godot
     for m in mats: m.pop('_avg')
-    pts=json.load(open(src[:-4]+'.json')) if os.path.exists(src[:-4]+'.json') else []
+    tweaks.mats(name,mats)
+    pts=side(src,name)
     for q in pts: q['p']=[float(v) for v in xf(q['p'])]; q['s']=float(q.get('s',0)*k)
     for q in pts:
         if 'w' in q: q['w']=float(q['w']*k)
@@ -167,6 +170,6 @@ if __name__=='__main__':
         else: names.append(n)
     if names==['all']: names=list(TT)
     for nm in names:
-        tf=TT.get(nm,{}); e=SHIP if tf.get('env')=='ship' else STUDIO
+        sr=tweaks.COPY.get(nm,nm); tf=TT.get(sr,{}); e=SHIP if tf.get('env')=='ship' else STUDIO
         sl=(tf['len']/14 if 'like' in tf and False else tf['len']/14 if 'len' in tf else tf['radius']/14 if 'radius' in tf else tf['part']/8 if 'part' in tf else 1.6)
-        main(f'{sys.argv[1]}/{nm}.glb',nm,od,env=e,tf=tf,split_len=sl)
+        main(f'{sys.argv[1]}/{sr}.glb',nm,od,env=e,tf=tf,split_len=sl)

@@ -1,3 +1,0 @@
-#!/bin/bash
-# sheet.sh size cols az el out mesh:dist...
-cd /home/claude/game; xvfb-run -a -s "-screen 0 2400x2000x24" godot --path . --audio-driver Dummy res://sheet.tscn -- "$@" 2>&1 | grep -iE "script error|invalid" | head

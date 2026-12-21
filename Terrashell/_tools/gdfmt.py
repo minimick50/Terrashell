@@ -1,3 +1,5 @@
+# src/*.gd is written in a compact style (several statements to a line); this expands it into ../scripts/*.gd,
+# which is what Godot runs. Usage: python3 gdfmt.py
 import sys,re,glob,os
 def split(s):
     """yield (kind,text): header or stmt, in order"""
@@ -11,8 +13,8 @@ def split(s):
         elif c=='#': s=s[:i].rstrip(); n=len(s); break
         elif c in '([{': d+=1
         elif c in ')]}': d-=1
-        elif d==0 and c==';': 
-            t=s[b:i].strip(); 
+        elif d==0 and c==';':
+            t=s[b:i].strip();
             if t: out.append(('s',t))
             b=i+1
         elif d==0 and c==':' and s[i+1:i+2]!='=':
@@ -35,4 +37,9 @@ def fmt(src):
             if k=='h': h+=1
         if p and p[-1][0]=='h' and h>1: shift.append((ind,h-1))
     return '\n'.join(res)+'\n'
-for f in glob.glob('/home/claude/src/*.gd'): open('/home/claude/game/scripts/'+os.path.basename(f),'w').write(fmt(open(f).read()))
+if __name__=='__main__':
+    here=os.path.dirname(os.path.abspath(__file__)); out=os.path.join(os.path.dirname(here),'scripts')
+    for f in sorted(glob.glob(os.path.join(here,'src','*.gd'))):
+        new=fmt(open(f,encoding='utf-8').read()); to=os.path.join(out,os.path.basename(f))
+        old=open(to,encoding='utf-8').read() if os.path.exists(to) else None
+        if new!=old: open(to,'w',encoding='utf-8',newline='\n').write(new); print('wrote',os.path.basename(f))

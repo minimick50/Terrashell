@@ -1,4 +1,20 @@
 #!/bin/bash
-# tests.sh <runner dir or src> tests...
-for t in $2; do if [ "$1" = src ]; then cd /home/claude/game; R="godot --path ."; else cd $1; R=./ts; fi
-TS_TEST=$t MIN=8 timeout ${3:-170} xvfb-run -a -s "-screen 0 1600x900x24" $R --audio-driver Dummy > /tmp/q_$t.log 2>&1; echo "$t exit $? errors $(grep -cE 'SCRIPT ERROR|SHADER ERROR' /tmp/q_$t.log) done $(grep -c DONE /tmp/q_$t.log)"; done
+# tests.sh "names" [seconds each]             run tests on the project
+# tests.sh --exe PROGRAM "names" [seconds]    run them on an exported build
+# tests.sh --list                             what there is
+# Each test prints what it found to $TS_OUT/q_<name>.log and saves pictures as $TS_OUT/t_<picture>.png.
+# A test passes when its log has DONE and no script or shader errors; read the log to see whether the numbers make sense.
+. "$(dirname "${BASH_SOURCE[0]}")/env.sh"
+ALL="menu early world econ late gal rooms cine bosses foes guide snd annex ending tour held old reskin roads lines review bay domes fly sights mech"
+if [ "$1" = --list ]; then echo "standard run: $ALL"; echo "everything:   $(grep -oE '"[a-z0-9_]+" in want' "$TOOLS/src/test.gd" | sort -u | sed 's/ in want//; s/"//g' | tr '\n' ' ')"; exit; fi
+EXE=""; if [ "$1" = --exe ]; then EXE="$2"; shift 2; else need_godot; fi
+[ "$1" = all ] && set -- "$ALL" "$2"
+cd "$GAME"; bad=0
+for t in $1; do
+  if [ -n "$EXE" ]; then R=("$EXE"); else R=("$GODOT" --path .); fi
+  s=$(date +%s); TS_TEST=$t MIN=${MIN:-8} sandbox windowed timeout "${2:-600}" "${R[@]}" --audio-driver Dummy >"$TS_OUT/q_$t.log" 2>&1; x=$?
+  e=$(grep -cE 'SCRIPT ERROR|SHADER ERROR' "$TS_OUT/q_$t.log"); d=$(grep -c '^DONE' "$TS_OUT/q_$t.log")
+  if [ "$d" -gt 0 ] && [ "$e" = 0 ]; then r=pass; else r=FAIL; bad=1; fi
+  echo "$r  $t  $(( $(date +%s)-s ))s  errors $e  exit $x"
+done
+exit $bad

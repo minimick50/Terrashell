@@ -1,7 +1,7 @@
 extends SceneTree
 # builds game meshes from forge/xout (made by glbx.py): baked light in CUSTOM0, our std shader, shared textures, automatic LODs
-# usage: godot --headless --path . --script scripts/std_in.gd -- name1 name2 ...
-const SRC = "/home/claude/forge/xout/"
+# usage: godot --headless --path . --script scripts/std_in.gd -- name1 name2 ...   (_tools/model.sh does this for you)
+var SRC = ProjectSettings.globalize_path("res://").path_join("_tools/forge/xout/")
 var tc = {}
 func _init():
 	var a = OS.get_cmdline_user_args()

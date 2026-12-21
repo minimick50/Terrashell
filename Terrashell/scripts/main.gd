@@ -1,6 +1,6 @@
 extends Node3D
-const SAVE="user://terrashell_claude.json"
-const PREV="user://terrashell_claude_previous.json"
+static var SAVE="user://test_save.json" if OS.has_environment("TS_TEST") else "user://terrashell_claude.json"
+static var PREV="user://test_save_previous.json" if OS.has_environment("TS_TEST") else "user://terrashell_claude_previous.json"
 func shelve():
 	if started:
 		save()
@@ -150,6 +150,7 @@ var fl=Flight.new()
 var st=Sights.new()
 var dark=1.0
 func _ready():
+	get_tree().auto_accept_quit=false
 	cam=Camera3D.new()
 	cam.fov=38
 	cam.near=.15
@@ -4421,6 +4422,30 @@ func save():
 		a.s=null
 func has_save():
 	return FileAccess.file_exists(SAVE)
+var leaving=false
+func _notification(w):
+	if w==NOTIFICATION_WM_CLOSE_REQUEST:
+		leave()
+func leave():
+	# every way out comes through here: the menu, the window's own cross, the end of a test.
+	# Godot 4.4 can hang for ever if it shuts down with shaders still queued to build. So: save, stop drawing, let that queue run dry, then go
+	if leaving:
+		return
+	leaving=true
+	save()
+	speed=0.0
+	AudioServer.set_bus_mute(0,true)
+	hud.closing()
+	get_viewport().disable_3d=true
+	var t0=Time.get_ticks_msec()
+	for i in 2:
+		var id=WorkerThreadPool.add_task(func(): pass,false)
+		while not WorkerThreadPool.is_task_completed(id):
+			if Time.get_ticks_msec()-t0>20000:
+				OS.kill(OS.get_process_id())
+			await get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(id)
+	get_tree().quit()
 func old_save(d):
 	# games from before version 6 had strongholds and crowds of ships. keep the cities, the land and the best of the fleet
 	var berths=[8]

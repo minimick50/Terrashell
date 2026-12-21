@@ -1,5 +1,5 @@
 # the Dominion's fort, outpost and shield pylon, in the black and red of the design pack's Dominion fleet
-import sys; sys.path.insert(0, '/home/claude/blend')
+import sys
 from bk import *
 
 def dmats():
@@ -45,7 +45,7 @@ def fort():
         a = i * math.pi / 2 + math.pi / 4
         cyl((math.cos(a) * 10.5, math.sin(a) * 10.5, 1.3), 2.0, .2, 'dark', verts=16)
         ring((math.cos(a) * 10.5, math.sin(a) * 10.5, 1.42), 1.7, .07, 'hazard')
-    export('b_fort'); look('/tmp/look_b_fort.png')
+    export('b_fort'); look('look_b_fort.png')
 
 def post():
     reset(); dmats()
@@ -79,7 +79,7 @@ def post():
     cyl((0, 0, 13.0), .2, 2.4, 'dark', verts=8)
     o = cyl((1.4, 0, 10.0), 1.4, .3, 'hull2', verts=20, r2=.2); o.rotation_euler = (0, 1.1, 0)
     tower(-10.0, 0, .6, 5.0, 1.3); tower(9.0, -8.5, .6, 4.0, 1.1); tower(-2, 10.5, .6, 4.5, 1.1)
-    export('b_post'); look('/tmp/look_b_post.png')
+    export('b_post'); look('look_b_post.png')
 
 def pylon():
     reset(); dmats()
@@ -95,7 +95,7 @@ def pylon():
     o = cyl((0, 0, 8.1), 1.5, .5, 'hull2', verts=20, r2=.4)
     ball((0, 0, 8.35), .45, 'glow', seg=14)
     ring((0, 0, 7.95), 1.2, .08, 'lamp')
-    export('b_pylon'); look('/tmp/look_b_pylon.png')
+    export('b_pylon'); look('look_b_pylon.png')
 
 w = sys.argv[1:] or ['fort', 'post', 'pylon']
 for f in w: globals()[f]()

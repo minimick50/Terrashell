@@ -1,5 +1,5 @@
 # the Long Rib's head and tail, in the bone and amber of the design pack's rib segment (b_ribs)
-import sys; sys.path.insert(0, '/home/claude/blend')
+import sys
 from bk import *
 
 def mats():
@@ -37,7 +37,7 @@ def head():
             y = .8 + k * .55
             tube([(sx * .9, y, .2), (sx * 1.9, y, .4), (sx * 2.5, y + .15, -.5), (sx * 2.4, y + .25, -1.5), (sx * 1.7, y + .3, -2.2)], .24, 'bone', r_end=.07)
     cyl((0, 1.0, 1.6), .15, 1.6, 'bone2', r2=.02, verts=10, bevel=0, rot=(-.5, 0, 0))   # dorsal spine
-    export('b_riba'); look('/tmp/look_b_riba.png')
+    export('b_riba'); look('look_b_riba.png')
 
 def tail():
     reset(); mats()
@@ -55,7 +55,7 @@ def tail():
     wedge([(0, 0), (1.3, .9), (.2, 4.2), (0, 4.6), (-.2, 4.2), (-1.3, .9)], .16, 'bone', loc=(0, y, 0), rot=(0, 0, 0), uv=.5)
     wedge([(0, 0), (.25, .6), (0, 4.3), (-.25, .6)], .2, 'glow', loc=(0, y + .1, 0), bevel=0)
     wedge([(0, 0), (.9, .6), (.15, 3.2), (0, 3.5), (-.15, 3.2), (-.9, .6)], .14, 'bone2', loc=(0, y + .3, 0), rot=(0, math.pi / 2, 0), uv=.5)
-    export('b_ribt'); look('/tmp/look_b_ribt.png')
+    export('b_ribt'); look('look_b_ribt.png')
 
 w = sys.argv[1:] or ['head', 'tail']
 if 'head' in w: head()

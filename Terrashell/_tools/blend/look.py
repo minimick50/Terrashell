@@ -26,7 +26,7 @@ for i,(az,el) in enumerate([(35,18),(125,25),(270,70)]):
     cam=bpy.data.cameras.new('c'); cam.lens=50; co=bpy.data.objects.new('c',cam); s.collection.objects.link(co)
     d=mathutils.Vector((math.cos(math.radians(az))*math.cos(math.radians(el)),math.sin(math.radians(az))*math.cos(math.radians(el)),math.sin(math.radians(el))))
     co.location=ctr+d*R*2.3; co.rotation_euler=(-d).to_track_quat('-Z','Y').to_euler(); s.camera=co
-    s.render.resolution_x=500; s.render.resolution_y=500; s.render.filepath=f'/tmp/_look{i}.png'; bpy.ops.render.render(write_still=True); tiles.append(f'/tmp/_look{i}.png')
+    s.render.resolution_x=500; s.render.resolution_y=500; s.render.filepath=f'{out}.{i}.png'; bpy.ops.render.render(write_still=True); tiles.append(f'{out}.{i}.png')
 import numpy as np
 from PIL import Image
 Image.fromarray(np.hstack([np.asarray(Image.open(t).convert('RGB')) for t in tiles])).save(out)

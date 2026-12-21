@@ -1,6 +1,6 @@
 # the Hush fighter, frigate and cruiser, built in the style of the design pack's Hush corvette and flagship:
 # banded armour round a dark core, mandibles at the head, swept fins with violet edges, a glowing engine ring
-import sys; sys.path.insert(0, '/home/claude/blend')
+import sys
 from bk import *
 
 def hush(name, bands, fins, pods=False, arc=False, spikes=0, R=1.0):
@@ -58,7 +58,7 @@ def hush(name, bands, fins, pods=False, arc=False, spikes=0, R=1.0):
         y = y0 + (i + .9) * L / bands
         for sx in (-1, 1): ball((sx * prof((i + .9) / bands) * .7, y, -prof((i + .9) / bands) * .7), .06 * R, 'vio', seg=10)
     export(name)
-    look('/tmp/look_%s.png' % name)
+    look('look_%s.png' % name)
 
 which = sys.argv[1:] if len(sys.argv) > 1 else ['h_fighter', 'h_frigate', 'h_cruiser']
 if 'h_fighter' in which: hush('h_fighter', 3, 1, R=.8)

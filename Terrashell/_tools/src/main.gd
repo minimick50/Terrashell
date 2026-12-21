@@ -1,6 +1,6 @@
 extends Node3D
-const SAVE="user://terrashell_claude.json"
-const PREV="user://terrashell_claude_previous.json"
+static var SAVE="user://test_save.json" if OS.has_environment("TS_TEST") else "user://terrashell_claude.json"   # tests never touch the real save
+static var PREV="user://test_save_previous.json" if OS.has_environment("TS_TEST") else "user://terrashell_claude_previous.json"
 func shelve(): if started: save()
 	;keep_prev()
 func has_prev(): return FileAccess.file_exists(PREV)
@@ -13,7 +13,7 @@ var cam:Camera3D; var ct=Vector3.ZERO; var cd=34.0; var cyaw=0.0; var cpitch=.44
 var sel_city=null; var sel=[]; var drag0=null; var orbit=false; var rmb0=Vector2.ZERO; var rmbm=0.0; var hud; var env:Environment; var skym
 var ax_t=0.0; var ng=0; var routes={}; var gd=Guide.new(); var hired=0; var cine={}; var bl=Builds.new(); var sel_gal=-1; var room; var risen_q=[]; var gal_said={}; var goods_h=1.0; var ws=7; var sel_star=-1; var tram_mi; var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var goods={}; var tram_data=[]; var booms=[]; var snd={}; var link_mat; var dyn=0; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
 func _ready():
-	cam=Camera3D.new(); cam.fov=38; cam.near=.15; cam.far=600000; add_child(cam)
+	get_tree().auto_accept_quit=false; cam=Camera3D.new(); cam.fov=38; cam.near=.15; cam.far=600000; add_child(cam)
 	env=Environment.new(); var sky=Sky.new(); skym=ShaderMaterial.new(); skym.shader=load("res://shaders/sky.gdshader"); sky.sky_material=skym; sky.radiance_size=Sky.RADIANCE_SIZE_32; sky.process_mode=Sky.PROCESS_MODE_QUALITY; env.background_mode=Environment.BG_SKY; env.sky=sky; env.ambient_light_source=Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED; env.tonemap_mode=Environment.TONE_MAPPER_ACES; env.tonemap_exposure=1.05; env.glow_enabled=true; env.glow_intensity=.5; env.glow_bloom=.03; env.glow_hdr_threshold=1.0; env.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
 	var we=WorldEnvironment.new(); we.environment=env; add_child(we)
 	op.g=self; op.load_(); eco.g=self; rv.g=self; gt.g=self; hg.g=self; sv.g=self; rd2.g=self; yd.g=self; fa.g=self; jb.g=self; gr.g=self; bd.g=self; rad.g=self; au=Sound.new(); au.g=self; add_child(au)
@@ -1567,6 +1567,20 @@ func save():
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE+".tmp"),ProjectSettings.globalize_path(SAVE))
 	for a in areas: a.s=null
 func has_save(): return FileAccess.file_exists(SAVE)
+var leaving=false
+func _notification(w): if w==NOTIFICATION_WM_CLOSE_REQUEST: leave()
+func leave():
+	# every way out comes through here: the menu, the window's own cross, the end of a test.
+	# Godot 4.4 can hang for ever if it shuts down with shaders still queued to build. So: save, stop drawing, let that queue run dry, then go
+	if leaving: return
+	leaving=true; save(); speed=0.0; AudioServer.set_bus_mute(0,true); hud.closing(); get_viewport().disable_3d=true; var t0=Time.get_ticks_msec()
+	for i in 2:
+		var id=WorkerThreadPool.add_task(func(): pass,false)
+		while not WorkerThreadPool.is_task_completed(id):
+			if Time.get_ticks_msec()-t0>20000: OS.kill(OS.get_process_id())
+			await get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(id)
+	get_tree().quit()
 func old_save(d):
 	# games from before version 6 had strongholds and crowds of ships. keep the cities, the land and the best of the fleet
 	var berths=[8]; for a in areas:

@@ -1,7 +1,7 @@
 class_name Opts
 extends RefCounted
 # settings that outlive a game
-const PATH="user://settings.json"
+static var PATH="user://test_settings.json" if OS.has_environment("TS_TEST") else "user://settings.json"
 var g
 var v={music=.8,sfx=.8,shake=1.0,ui=1.0,quality=-1,mouse=1.0,flip=false,full=false}
 func load_():

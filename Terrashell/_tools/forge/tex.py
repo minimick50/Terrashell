@@ -26,5 +26,5 @@ split(0,0,N,N,8); h=cv2.GaussianBlur(h,(0,0),.9)
 gx=np.roll(h,-1,1)-np.roll(h,1,1); gy=np.roll(h,-1,0)-np.roll(h,1,0)
 u=lambda a:np.clip(a*255,0,255).astype(np.uint8)
 # B,G,R,A = grunge, normal y, normal x, height/tone
-cv2.imwrite('/home/claude/game/tex/plate.png',cv2.merge([u(.5+g*.14+st*.05+scr*.35),u(.5-gy*.5),u(.5-gx*.5),u(np.clip(h,0,1)*.6+.2+tone*.16)]))
-ic=cv2.imread('/mnt/user-data/uploads/37c00efb-image.png'); cv2.imwrite('/home/claude/game/tex/icon.png',cv2.resize(ic[30:770,30:770],(256,256),interpolation=cv2.INTER_AREA))
+cv2.imwrite(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)),'../../tex/plate.png'),cv2.merge([u(.5+g*.14+st*.05+scr*.35),u(.5-gy*.5),u(.5-gx*.5),u(np.clip(h,0,1)*.6+.2+tone*.16)]))
+# tex/icon.png was cropped from a picture that isn't in this repository, so it isn't made here

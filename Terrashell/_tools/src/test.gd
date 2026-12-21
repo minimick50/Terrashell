@@ -1,9 +1,12 @@
 extends Node
 var g; var n=0
+# pictures go to TS_OUT, old saves come from TS_SAVES; _tools/tests.sh sets both
+func out_(): return OS.get_environment("TS_OUT") if OS.has_environment("TS_OUT") else OS.get_temp_dir()
+func saves_(): return OS.get_environment("TS_SAVES") if OS.has_environment("TS_SAVES") else "res://_tools/saves/"
 func shot(nm,fr=3):
 	if DisplayServer.get_name()=="headless": return
 	for i in fr: await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("/tmp/t_"+nm+".png"); print("shot ",nm," cities ",g.cities.size()," ships ",g.ships.size()," draws ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," tris ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	get_viewport().get_texture().get_image().save_png(out_().path_join("t_"+nm+".png")); print("shot ",nm," cities ",g.cities.size()," ships ",g.ships.size()," draws ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," tris ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 func run(sec,step=.1): for i in int(sec/step): g._process(step)
 const RORDER=["mark2","market_halls","turret_battery","laboratories","capital","greenhouses","salvage_rights","militia","refineries","mark3","orbital_docks","reactor_cores","flagship"]
 func auto_research():
@@ -316,7 +319,13 @@ func _ready():
 		print("end ",int(g.T/60)," min won ",g.won," ",mk)
 		print("DONE")
 	if "old" in want:
-		g.hud.menu(false); g.load_game(); g.hud.refresh(); run(3); await shot("old"); print("old save: bubbles ",g.mine().size()," areas ",g.eco.won_n()," cur ",g.cur," fleet ",g.ships.filter(func(s): return s.side==0).map(func(s): return s.cls.left(3)+str(s.parts.size()))," berths ",g.cap_used(),"/",g.cap_max()," red ",g.nem_cities().size()," gates open ",g.gt.st.size()," here ",g.gt.sleepers.map(func(b): return b.kind)," rival ",int(g.rv.P)," res ",g.RESLINE()); run(90); g.save(); g.load_game(); run(2); print("old save again ",g.mine().size()," ",g.ships.size())
+		# a save from every past version has to load. OLD=v3 tries just that one; OLD=mine leaves whatever is in the save slot
+		g.hud.menu(false)
+		for v in (OS.get_environment("OLD").split(",") if OS.has_environment("OLD") else ["v1","v2","v3","v4","v5","v7"]):
+			if v=="mine": break
+			var to=ProjectSettings.globalize_path(g.SAVE); DirAccess.make_dir_recursive_absolute(to.get_base_dir()); var er=DirAccess.copy_absolute(ProjectSettings.globalize_path(saves_().path_join("oldsave_%s.json"%v)),to)
+			g.load_game(); g.hud.refresh(); run(2); print("OLD ",v," copied ",er==OK," bubbles ",g.mine().size()," places ",g.eco.won_n()," ships ",g.ships.size()," founder ",g.founder.get("name","-"))
+		g.load_game(); g.hud.refresh(); run(3); await shot("old"); print("old save: bubbles ",g.mine().size()," areas ",g.eco.won_n()," cur ",g.cur," fleet ",g.ships.filter(func(s): return s.side==0).map(func(s): return s.cls.left(3)+str(s.parts.size()))," berths ",g.cap_used(),"/",g.cap_max()," red ",g.nem_cities().size()," gates open ",g.gt.st.size()," here ",g.gt.sleepers.map(func(b): return b.kind)," rival ",int(g.rv.P)," res ",g.RESLINE()); run(90); g.save(); g.load_game(); run(2); print("old save again ",g.mine().size()," ",g.ships.size())
 		for i in 14: if g.areas[i].won and i!=g.cur: g.arrive(i,g.fleet_for("all"),false); run(3); print("old save visit ",g.A_().name," bubbles ",g.mine().size()," ships ",g.ships.size()," red ",g.nem_cities().size()," gates ",g.gt.sleepers.size()); break
 	if "founder" in want:
 		for i_ in 4: g.hud.pickf={look=i_,background=0,personality=0,asset=0,contact=0,speciality=0,complication=0,family=0}; g.hud.founder_screen(); await shot("f%d"%i_)
@@ -690,7 +699,7 @@ func _ready():
 		g.wd.look(E[1]); run(2); var foes=g.ships.filter(func(x): return x.side==2); print("foes in gal 1: ",foes.size()," paint ",foes.map(func(x): return x.get_meta("paint","")).slice(0,3))
 		g.save(); var hb=h.blds.duplicate(); var nb=R.built(s).size(); var gs=Data.gseed; g.load_game(); run(1)
 		var h2=g.wd.capital(); print("reload blds ",h2.blds==hb," planet jobs ",g.rl.built(g.rl.site(0,s.i)).size()==nb," seed ",Data.gseed==gs," map ",Data.GAL.map(func(G): return G.theme))
-		for f in ["/tmp/oldsave_v7.json","/tmp/oldsave_v3.json"]:
+		for f in [saves_().path_join("oldsave_v7.json"),saves_().path_join("oldsave_v3.json")]:
 			if FileAccess.file_exists(f): DirAccess.copy_absolute(f,ProjectSettings.globalize_path(g.SAVE)); g.load_game(); run(1); print("old save ",f," areas ",g.wd.W.keys()," gal ",Data.GAL.map(func(G): return G.areas)," planets ",g.rl.owned())
 		print("DONE")
 	if "rooms" in want:
@@ -836,55 +845,12 @@ func _ready():
 		g.save(); var sf=FileAccess.get_file_as_string(g.SAVE); print("NGP saved ng ",sf.contains("\"ng\":1"))
 		for dd in 4: g.diff=dd; var m=g.gt.mark("ball",Vector3.ZERO,2.0,10.0,{}); print("DIFF %d warning %.2fs"%[dd,m.T]); g.gt.marks.erase(m); if m.n: m.n.queue_free()
 		print("DONE")
-	if "q1" in want:
-		g.hud.menu(false); g.late_game(); run(2); var h=g.seat(); h.blds=["workshop"]; g.room.open(h,"workshop"); for i in 30: run(.1)
-		if OS.has_environment("CLOSE"): g.room.close(); run(1)
-		print("DONE")
-	if "q2" in want:
-		g.hud.menu(false); g.late_game(); run(2); print("DONE")
-	if "gallery" in want:
-		# every model on its own, a sheet at a time, each scaled to fit its cell; and the people and vehicles at their real sizes together
-		g.hud.menu(false); g.late_game(); run(1); g.ev_t=9e9; g.hud.visible=false
-		var O=Vector3(0,48000,0); var root=Node3D.new(); g.add_child(root); var mat=City.city_mat()
-		g.cosmos.visible=false; g.glob.visible=false; g.env.glow_intensity=.15; g.env.background_mode=Environment.BG_COLOR; g.env.background_color=Color(.13,.13,.15)
-		var fl_=OmniLight3D.new(); fl_.omni_range=400; fl_.light_energy=1.2; fl_.position=O+Vector3(-30,40,60); g.add_child(fl_)
-		var fams=OS.get_environment("FAMS").split(";")
-		var sheet=0
-		for fam in fams:
-			var names=fam.split(",")
-			for start in range(0,names.size(),8):
-				for c in root.get_children(): c.queue_free()
-				var page=names.slice(start,start+8); var n=0
-				for nm in page:
-					var m=City.mesh(nm+"_0"); if m==null: m=City.mesh(nm+"_1")
-					if m==null: print("GALLERY missing ",nm); n+=1; continue
-					var mi=MeshInstance3D.new(); mi.mesh=m; root.add_child(mi); City.skin(mi,mat)
-					var bb=m.get_aabb(); var k=10.0/maxf(.001,maxf(bb.size.x,maxf(bb.size.y,bb.size.z)))
-					var cx=(n%4-1.5)*13.0; var cy=-(int(n/4)-.5)*12.5
-					mi.scale=Vector3.ONE*k; mi.rotation.y=-.6; mi.position=O+Vector3(cx,cy,0)-(Basis(Vector3.UP,-.6)*(bb.get_center()*k))
-					var lb=Label3D.new(); lb.text="%s  %.1f x %.1f x %.1f"%[nm,bb.size.x,bb.size.y,bb.size.z]; lb.pixel_size=.01; lb.font_size=40; lb.position=O+Vector3(cx,cy-5.9,3); lb.modulate=Color(1,.9,.6); root.add_child(lb)
-					n+=1
-				g.follow=null; g.cinematic=0; g.ct_g=O+Vector3(0,0,0); g.ct=g.ct_g; g.cd_g=44.0; g.cd=44.0; g.cp_g=.12; g.cpitch=.12; g.cy_g=0.0; g.cyaw=0.0
-				for i in 6: g.camera(.1)
-				await shot("gal_%02d"%sheet); sheet+=1
-		print("DONE")
-	if "lineup" in want:
-		# people, vehicles and mechs side by side at the size the cities use them
-		g.hud.menu(false); g.late_game(); run(1); g.ev_t=9e9; g.hud.visible=false
-		var O=Vector3(0,48000,0); var mat=City.city_mat(); var x=-9.0
-		g.cosmos.visible=false; g.glob.visible=false; g.env.glow_intensity=.15; g.env.background_mode=Environment.BG_COLOR; g.env.background_color=Color(.13,.13,.15)
-		var fl_=OmniLight3D.new(); fl_.omni_range=400; fl_.light_energy=1.2; fl_.position=O+Vector3(-10,20,30); g.add_child(fl_)
-		for nm in OS.get_environment("LINE").split(","):
-			var m=City.mesh(nm+"_0"); if m==null: print("LINEUP missing ",nm); continue
-			var bb=m.get_aabb(); var mi=MeshInstance3D.new(); mi.mesh=m; g.add_child(mi); City.skin(mi,mat)
-			mi.position=O+Vector3(x-bb.position.x,-bb.position.y,0); print("LINEUP %s size %.2f x %.2f x %.2f  base y %.2f"%[nm,bb.size.x,bb.size.y,bb.size.z,bb.position.y])
-			var lb=Label3D.new(); lb.text=nm; lb.pixel_size=.0025; lb.font_size=40; lb.position=O+Vector3(x+bb.size.x/2,-.25,.8); lb.modulate=Color(1,.9,.6); g.add_child(lb)
-			x+=bb.size.x+.35
-		var fl=MeshInstance3D.new(); var pm=PlaneMesh.new(); pm.size=Vector2(40,6); fl.mesh=pm; fl.position=O+Vector3(0,-.01,0); g.add_child(fl)
-		g.follow=null; g.cinematic=0; g.ct_g=O+Vector3((x-9.0)/2.0-4.5,.9,0); g.ct=g.ct_g; g.cd_g=(x+9.0)*.95; g.cd=g.cd_g; g.cp_g=.1; g.cpitch=.1; g.cy_g=0.0; g.cyaw=0.0
-		for i in 6: g.camera(.1)
-		await shot("lineup")
-		print("DONE")
+	if "quit" in want:
+		# closes the way a player does, WAIT seconds after a busy late game appears. OLDWAY=1 closes without the care g.leave() takes, to see the engine hang
+		g.hud.menu(false); g.late_game(); run(2); var w_=float(OS.get_environment("WAIT")) if OS.has_environment("WAIT") else 0.0
+		var t_=Time.get_ticks_msec()
+		while Time.get_ticks_msec()-t_<w_*1000.0: await get_tree().process_frame
+		if OS.has_environment("OLDWAY"): print("DONE closing the old way"); get_tree().quit(); return
 	if "saw" in want:
 		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); var L=g.cities.filter(func(c): return c.kind=="ice")
 		var c=L[0]; if c.form!=1: c.reform(1)
@@ -903,4 +869,4 @@ func _ready():
 			g.follow=null; g.cinematic=0; g.ct_g=b.s.position; g.cd_g={rib=130,cathedral=125,throne=150,reed=100}.get(k,110); g.ct=g.ct_g; g.cd=g.cd_g; for i in 50: g.camera(.1)
 			g.hud.toasts=[]
 			await shot("b_"+k)
-	print("DONE"); get_tree().quit()
+	print("DONE"); g.leave()

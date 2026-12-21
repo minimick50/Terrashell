@@ -1,7 +1,7 @@
 # a city's buildings seen from outside, rebuilt with the design pack's materials and more detail.
 # Same places as forge/annex.py: coordinates below are the game's (x out from the bubble, y up, z sideways),
 # before the game lifts each deck 5.1 up and 1.6 out; F() turns them into Blender's axes.
-import sys; sys.path.insert(0, '/home/claude/blend')
+import sys
 from bk import *
 F = lambda x, y, z: (x, -z, y)
 S = lambda a, b, c: (a, c, b)
@@ -166,4 +166,4 @@ for n in (sys.argv[1:] or ALL):
     reset(); mats(); deck()
     if 'x_' + n in globals(): globals()['x_' + n]()
     else: turret(globals()['g_' + n])
-    export('ax_' + n); look('/tmp/look_ax_%s.png' % n, size=(360, 360), views=((20, 25), (300, 30)))
+    export('ax_' + n); look('look_ax_%s.png' % n, size=(360, 360), views=((20, 25), (300, 30)))

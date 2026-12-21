@@ -1,6 +1,6 @@
 import ctypes,numpy as np,json,time,sys,os
 from kit import *
-lib=ctypes.CDLL('./bake.so'); fp=lambda a:a.ctypes.data_as(ctypes.c_void_p)
+from clib import load as clib_; lib=clib_('bake'); fp=lambda a:a.ctypes.data_as(ctypes.c_void_p)
 def dirs(n):
     i=np.arange(n)+.5; r=np.sqrt(i/n); a=i*2.399963; return np.stack([r*np.cos(a),r*np.sin(a),np.sqrt(1-r*r)],1).astype(np.float32)
 STUDIO=[-.45,.72,.53, 1.25,1.18,1.15, .26,.26,.29, .06,.055,.055]

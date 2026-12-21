@@ -1,4 +1,6 @@
-import sys,forge,random
+# python3 mk.py name[,name] 0,1,2   build models with the home-made kit, at those levels of detail, into out/
+import os,sys; os.chdir(os.path.dirname(os.path.abspath(__file__))); os.makedirs('out',exist_ok=True)
+import forge,random
 from kit import Kit
 import home,cities,cities2,ships,parts,place,ships2
 place.install(home,cities,cities2)

@@ -2,8 +2,10 @@
 # Blender is Z up; models face -Y (so they come out nose +Z in the game's glTF space)
 import bpy, bmesh, math, json, os, mathutils
 from mathutils import Vector, Matrix, Euler
-GLB = '/home/claude/rpw/glb/'
-OUT = '/home/claude/blend/out/'
+HERE = os.path.dirname(os.path.abspath(__file__))
+GLB = os.path.join(HERE, '../designs/glb/')
+OUT = os.path.join(HERE, 'out/')
+PICS = os.environ.get('TS_OUT', os.path.join(HERE, 'out'))     # check pictures from look() go here
 os.makedirs(OUT, exist_ok=True)
 M = {}          # materials by short name
 GLOWS = []      # engine / glow points for the sidecar json
@@ -162,10 +164,10 @@ def look(path, size=(500, 500), views=((35, 18), (125, 25), (270, 70)), dist=2.3
         cam = bpy.data.cameras.new('c'); cam.lens = 50; co = bpy.data.objects.new('c', cam); s.collection.objects.link(co)
         d = Vector((math.cos(math.radians(az)) * math.cos(math.radians(el)), math.sin(math.radians(az)) * math.cos(math.radians(el)), math.sin(math.radians(el))))
         co.location = ctr + d * R * dist; co.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); s.camera = co
-        s.render.resolution_x, s.render.resolution_y = size; s.render.filepath = f'/tmp/_lk{i}.png'
-        bpy.ops.render.render(write_still=True); tiles.append(f'/tmp/_lk{i}.png')
+        s.render.resolution_x, s.render.resolution_y = size; s.render.filepath = os.path.join(PICS, f'_lk{i}.png')
+        bpy.ops.render.render(write_still=True); tiles.append(os.path.join(PICS, f'_lk{i}.png'))
     import numpy as np
     from PIL import Image
-    Image.fromarray(np.hstack([np.asarray(Image.open(t).convert('RGB')) for t in tiles])).save(path)
+    Image.fromarray(np.hstack([np.asarray(Image.open(t).convert('RGB')) for t in tiles])).save(os.path.join(PICS, path))
     for o in list(s.objects):
         if o.type in ('CAMERA', 'LIGHT'): bpy.data.objects.remove(o, do_unlink=True)

@@ -1,0 +1,15 @@
+# made by the tools, never committed
+Terrashell/.godot/
+build/
+__pycache__/
+*.so
+Terrashell/_tools/forge/out/
+Terrashell/_tools/forge/xout/
+Terrashell/_tools/blend/out/
+Terrashell/_tools/designs/node_modules/
+# exported design models are big and can be made again; only the four the Blender kit takes materials from are kept
+Terrashell/_tools/designs/glb/*
+!Terrashell/_tools/designs/glb/h_flagship.*
+!Terrashell/_tools/designs/glb/s_frigate.*
+!Terrashell/_tools/designs/glb/n_frigate.*
+!Terrashell/_tools/designs/glb/b_ribs.*

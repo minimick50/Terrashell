@@ -1435,6 +1435,17 @@ func ping(p,c):
 	if g.cur!=g.view:
 		return
 	pings.append({p=p,c=c,l=1.0})
+func closing():
+	var r=ColorRect.new()
+	r.color=Color(.02,.018,.02)
+	r.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	r.z_index=100
+	add_child(r)
+	var l=lab("Saved. Closing." if g.started else "Closing.",INK,24)
+	l.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	r.add_child(l)
 func menu(on):
 	founder_ui=null
 	if menu_n:
@@ -1484,7 +1495,7 @@ func menu(on):
 			L.append(["Load last save",func(): menu(false); g.load_game(); refresh()])
 		L.append(["Late-game sandbox",func(): g.shelve(); menu(false); g.late_game(); help_t=25.0; show_panel("")])
 		L.append(["Settings",settings])
-		L.append(["Quit",func(): g.save(); get_tree().quit()])
+		L.append(["Quit",func(): g.leave()])
 		for q in L:
 			var b=btn(q[0],q[1])
 			b.custom_minimum_size=Vector2(330,44)

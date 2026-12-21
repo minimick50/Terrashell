@@ -1,7 +1,7 @@
 extends SceneTree
 # Build step: forge .bin -> compressed ArrayMesh .res
 func _init():
-	var dir=ProjectSettings.globalize_path("res://").path_join("../forge/out/"); var only=OS.get_cmdline_user_args()
+	var dir=ProjectSettings.globalize_path("res://").path_join("_tools/forge/out/"); var only=OS.get_cmdline_user_args()
 	for f in DirAccess.get_files_at(dir):
 		if not f.ends_with(".bin"): continue
 		var n=f.get_basename()

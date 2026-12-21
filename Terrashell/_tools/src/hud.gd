@@ -499,6 +499,8 @@ func stalk(cam,p,c):
 func ping(p,c):
 	if g.cur!=g.view: return
 	pings.append({p=p,c=c,l=1.0})
+func closing():
+	var r=ColorRect.new(); r.color=Color(.02,.018,.02); r.set_anchors_and_offsets_preset(PRESET_FULL_RECT); r.z_index=100; add_child(r); var l=lab("Saved. Closing." if g.started else "Closing.",INK,24); l.set_anchors_and_offsets_preset(PRESET_FULL_RECT); l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; r.add_child(l)
 func menu(on):
 	founder_ui=null
 	if menu_n: menu_n.queue_free(); menu_n=null
@@ -509,7 +511,7 @@ func menu(on):
 		if g and g.started: L.append(["Resume",func(): menu(false); g.speed=1.0; refresh()]); L.append(["Save",func(): g.save(); toast("Saved.")])
 		L.append(["New game",func(): founder_screen()]); if FileAccess.file_exists(g.SAVE) if g else false: L.append(["Load last save",func(): menu(false); g.load_game(); refresh()])
 		L.append(["Late-game sandbox",func(): g.shelve(); menu(false); g.late_game(); help_t=25.0; show_panel("")])
-		L.append(["Settings",settings]);  L.append(["Quit",func(): g.save(); get_tree().quit()])
+		L.append(["Settings",settings]);  L.append(["Quit",func(): g.leave()])
 		for q in L: var b=btn(q[0],q[1]); b.custom_minimum_size=Vector2(330,44); b.size_flags_horizontal=SIZE_SHRINK_BEGIN; b.alignment=HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size",21); v.add_child(b)
 	refresh()
 func epilogue():

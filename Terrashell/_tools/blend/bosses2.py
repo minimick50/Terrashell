@@ -1,5 +1,5 @@
 # boss and signature bodies still in the old plain style, rebuilt to match the design pack
-import sys; sys.path.insert(0, '/home/claude/blend')
+import sys
 from bk import *
 
 def ancient():
@@ -28,7 +28,7 @@ def manta():
         box((0, y, 1.6 - abs(i - 4) * .1), (.9, .8, .2), 'plate', bevel=.05, uv=.5)
     tube([(0, 9.5, 0), (0, 14, .3), (.6, 19, .8), (0, 24, 1.6), (-.4, 27, 2.6)], .55, 'band', r_end=.08)
     for k in range(6): ball((0, 11 + k * 2.6, .25 + k * .35), .15, 'vio', seg=10)
-    export('b_manta'); look('/tmp/look_b_manta.png')
+    export('b_manta'); look('look_b_manta.png')
 
 def brood():
     """the Brood mother: a swollen carapace hung with egg pods, gold light in every seam"""
@@ -72,7 +72,7 @@ def brood():
     cyl((0, 11.6, 0), 1.1, 1.2, 'hull_chitin', axis='Y', verts=18, r2=.5)
     cyl((0, 12.25, 0), .8, .08, 'lamp_gold', axis='Y', verts=18, bevel=0)
     glow((0, 12.4, 0), 1.6, c='ffd060')
-    export('b_brood'); look('/tmp/look_b_brood.png')
+    export('b_brood'); look('look_b_brood.png')
 
 def lamp():
     """a lamp the Keeper and the Throne hang round themselves: a brass lantern, not a bare light"""
@@ -93,7 +93,7 @@ def lamp():
     cyl((0, 0, 0), 1.1, 3.6, 'glass_pane', verts=6, bevel=0, cap=False)
     cyl((0, 0, -.6), .32, 1.0, 'dark', verts=12)
     ball((0, 0, .2), .55, 'lamp_flame', scale=(1, 1, 1.4), seg=16)
-    export('b_lamp'); look('/tmp/look_b_lamp.png')
+    export('b_lamp'); look('look_b_lamp.png')
 
 def prism():
     """the Prism: a cluster of violet crystal in a brass cradle, a small bright heart"""
@@ -119,7 +119,7 @@ def prism():
     cyl((0, 2.4, 0), .7, 1.2, 'dark', axis='Y', verts=12, r2=.45)
     cyl((0, 3.05, 0), .45, .06, 'lamp_core', axis='Y', verts=12, bevel=0)
     glow((0, 3.2, 0), .9, c='c8a8ff')
-    export('b_prism'); look('/tmp/look_b_prism.png')
+    export('b_prism'); look('look_b_prism.png')
 
 w = sys.argv[1:] or ['manta', 'brood', 'lamp', 'prism']
 for f in w: globals()[f]()
