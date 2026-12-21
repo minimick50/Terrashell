@@ -56,6 +56,9 @@ var rmbm=0.0
 var hud
 var env:Environment
 var skym
+var rc=Reach.new()
+var sel_gal=-1
+var sel_uni=-1
 var goods_h=1.0
 var ws=7
 var sel_star=-1
@@ -3987,7 +3990,7 @@ func save():
 		areas[i].s=snap(ships)
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}
-	d.merge({v=7,ws=ws,gx=cosmos.stars.dump() if cosmos.stars!=null else {},founder=founder,debt=debt,pace=pace,free=free,areas=areas,sites=sites.map(func(s): return [s.o,s.left]),unlocked=unlocked,evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	d.merge({v=7,ws=ws,rc=rc.dump(),gx=cosmos.stars.dump() if cosmos.stars!=null else {},founder=founder,debt=debt,pace=pace,free=free,areas=areas,sites=sites.map(func(s): return [s.o,s.left]),unlocked=unlocked,evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
 	if f==null:
@@ -4099,6 +4102,9 @@ func load_game(path=SAVE):
 			old_save(d)
 	if d.get("v",3)<7:
 		one_world(d,v_)
+	rc.undump(d.get("rc",{}))
+	if not rc.gal.is_empty():
+		cosmos.reach_lanes(rc)
 	ws=int(d.get("ws",7))
 	cosmos.draw_stars(ws)
 	cosmos.stars.undump(d.get("gx",{}))
@@ -4281,6 +4287,20 @@ func need_for(s):
 	return s.guard if s.o!=1 else max(s.guard,2500+int(T/60.0)*25)
 func expedition(s):
 	rl.claim(s,0)
+func star_capital(i):
+	var S_=cosmos.stars
+	if S_==null or S_.why_not_cap(i)!="":
+		return
+	var c=S_.cap_cost()
+	if not can(c):
+		notify("A new sector capital needs more than you have.","ff9a7a")
+		return
+	pay(c)
+	S_.caps[i]={auto=true,t=20.0}
+	cosmos.recolor()
+	play("build")
+	notify("%s is a sector capital. Its governor will raise outposts nearby on their own."%S_.name(i),"ffd9a0")
+	hud.refresh()
 func star_settle():
 	var S_=cosmos.stars
 	if S_==null or S_.why_not_settle()!="":
@@ -4321,6 +4341,12 @@ func stars_tick(dt):
 	var inc=S_.income(total_bubbles())
 	for q in inc:
 		res[q]=res.get(q,0.0)+inc[q]*dt
+	# governors keep the frontier growing while you're busy elsewhere
+	var nd=S_.gov_tick(dt,func(c): return can(c),func(c): pay(c))
+	if nd.size()>0:
+		cosmos.recolor()
+		for j in nd:
+			quiet("A governor has raised an outpost at %s."%S_.name(j),"ffd9a0")
 	if b>=0:
 		var before=S_.seen_n()
 		cosmos.recolor()
@@ -4332,8 +4358,54 @@ func stars_tick(dt):
 		var got={rp=int(6*k),cr=int(25*k)}
 		for q in got:
 			res[q]+=got[q]
+func reach_tick(dt):
+	if rc.gal.is_empty() and cosmos!=null and cosmos.uni_all.size()>0:
+		rc.g=self
+		rc.setup(cosmos)
+		cosmos.reach_lanes(rc)
+	if rc.gal.is_empty():
+		return
+	var got=rc.tick(dt)
+	for b in got:
+		notify("The ark has reached %s. Its governor starts settling it straight away."%rc.name(b),"9fe0a8")
+		cosmos.reach_lanes(rc)
+		play("victory")
+	var inc=rc.income()
+	for q in inc:
+		res[q]=res.get(q,0.0)+inc[q]*dt
+	for u in rc.tick_mul(dt):
+		notify("The rift ship is through. %s is yours: %s"%[rc.uname(u),rc.law(u)],"c9b8ff")
+		play("victory")
+	var im=rc.income_mul()
+	for q in im:
+		res[q]=res.get(q,0.0)+im[q]*dt
+func rift_to(b):
+	if rc.why_not_rift(b)!="":
+		return
+	var c=rc.rift_cost()
+	if not can(c):
+		notify("The rift ship needs more than you have.","ff9a7a")
+		return
+	pay(c)
+	rc.launch_rift(b)
+	play("build")
+	notify("A rift ship tears its way towards %s. It will take about seven minutes."%rc.uname(b),"c9b8ff")
+	hud.refresh()
+func ark_to(b):
+	if rc.why_not_ark(b)!="":
+		return
+	var c=rc.ark_cost()
+	if not can(c):
+		notify("The ark needs more than you have.","ff9a7a")
+		return
+	pay(c)
+	rc.launch(b)
+	play("build")
+	notify("An ark leaves for %s. It will take about four minutes."%rc.name(b),"9fe0a8")
+	hud.refresh()
 func outer(dt):
 	stars_tick(dt)
+	reach_tick(dt)
 	rl.tick(dt)
 func tech_cost(k):
 	return int(Data.TECH[k].cost*pace)
@@ -4432,6 +4504,32 @@ func pick_site(mp):
 		cosmos.mark_star(si)
 		if si>=0:
 			hud.sel_x="star"
+	if t==5 and best==null and not rc.uni.is_empty():
+		var ui=-1
+		var ud=50.0
+		for i in rc.uni.size():
+			var w=cosmos.world(4,rc.uni[i])
+			if not cam.is_position_behind(w):
+				var dd=cam.unproject_position(w).distance_to(mp)
+				if dd<ud:
+					ud=dd
+					ui=i
+		sel_uni=ui
+		if ui>=0:
+			hud.sel_x="uni"
+	if t==4 and best==null and not rc.gal.is_empty():
+		var bi=-1
+		var bdd=40.0
+		for i in rc.gal.size():
+			var w=cosmos.world(3,rc.gal[i])
+			if not cam.is_position_behind(w):
+				var dd=cam.unproject_position(w).distance_to(mp)
+				if dd<bdd:
+					bdd=dd
+					bi=i
+		sel_gal=bi
+		if bi>=0:
+			hud.sel_x="gal"
 	sel_site=best
 	hud.show_panel("site")
 	play("click")

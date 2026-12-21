@@ -2222,6 +2222,114 @@ func _ready():
 		g.load_game()
 		run(1)
 		print("reload same ",g.cosmos.stars.at==at0 and g.cosmos.stars.seen_n()==sn," own ",g.cosmos.stars.own.size())
+		var S2=g.cosmos.stars
+		S2.caps[S2.home].auto=true
+		S2.caps[S2.home].t=0.0
+		g.res.metal+=20000
+		g.res.hull+=8000
+		g.res.cr+=60000
+		g.res.circuits+=2000
+		g.res.rp+=3000
+		for q in 360:
+			g.T+=1.0
+			g.stars_tick(1.0)
+		print("governor grew to ",S2.own.size()," building ",S2.building.size()," routes ",S2.routes().size())
+		var far_=-1
+		for j in S2.own:
+			if j!=S2.home and S2.why_not_cap(j)=="":
+				far_=j
+		if far_<0:
+			for j in S2.own:
+				if j!=S2.home:
+					far_=j
+		print("capital at ",far_," why ",S2.why_not_cap(far_))
+		g.star_capital(far_)
+		for q in 300:
+			g.T+=1.0
+			g.stars_tick(1.0)
+		print("after capital ",S2.own.size()," sectors ",S2.caps.size()," admin ",S2.admin(g.total_bubbles())," income ",S2.income(g.total_bubbles()))
+		g.cosmos.recolor()
+		g.hud.show_panel("site")
+		g.sel_star=-1
+		g.hud.sel_x=""
+		g.follow=null
+		g.cd_g=Cosmos.VIEW[3]*.5
+		g.ct_g=g.cosmos.world(2,S2.P[S2.home])
+		g.cp_g=.9
+		run(4)
+		g.hud.toasts=[]
+		await shot("empire_galaxy")
+		g.cd_g=Cosmos.VIEW[3]*.22
+		g.cp_g=1.1
+		run(4)
+		await shot("empire_close")
+		g.alert_at(g.cities[0].position)
+		g.cd_g=Cosmos.VIEW[3]*.5
+		run(3)
+		await shot("empire_alarm")
+		# the universe: send arks and let the far galaxies grow
+		g.reach_tick(0.1)
+		var R=g.rc
+		var cand=range(1,R.gal.size()).filter(func(b): return R.why_not_ark(b)=="")
+		print("ark candidates ",cand.size()," range ",R.range_())
+		g.res.cr+=90000
+		g.res.metal+=30000
+		g.res.hull+=10000
+		g.res.crystal+=8000
+		g.res.circuits+=4000
+		for b in cand.slice(0,2):
+			g.ark_to(b)
+		for q in 900:
+			g.T+=1.0
+			g.reach_tick(1.0)
+		print("held ",R.held.keys().map(func(k): return [k,R.held[k].n])," income/min ",R.income().get("cr",0)*60)
+		g.hud.show_panel("site")
+		g.sel_gal=R.held.keys()[0] if R.held.size()>0 else 0
+		g.hud.sel_x="gal"
+		g.follow=null
+		g.cd_g=Cosmos.VIEW[4]*.6
+		g.ct_g=Vector3.ZERO
+		g.cp_g=.8
+		run(4)
+		g.hud.refresh()
+		g.hud.toasts=[]
+		await shot("empire_universe")
+		for b in [10,11,12]:
+			R.held[b]={n=5,t=60.0,f="grow"}
+		g.res.cr+=200000
+		g.res.metal+=60000
+		g.res.crystal+=30000
+		g.res.circuits+=20000
+		g.res.rp+=20000
+		print("rift why ",R.why_not_rift(3))
+		g.rift_to(3)
+		for q in 600:
+			g.T+=1.0
+			g.reach_tick(1.0)
+		print("uheld ",R.uheld.keys().map(func(k): return [k,R.uheld[k].n])," mul income/min ",R.income_mul().get("cr",0)*60)
+		g.cosmos.reach_lanes(R)
+		g.hud.show_panel("site")
+		g.sel_uni=3
+		g.hud.sel_x="uni"
+		g.follow=null
+		g.cd_g=Cosmos.VIEW[5]*.55
+		g.cp_g=.7
+		run(4)
+		g.hud.refresh()
+		g.hud.toasts=[]
+		await shot("empire_multiverse")
+		g.sel_gal=R.held.keys()[0]
+		g.hud.sel_x="gal"
+		g.cd_g=Cosmos.VIEW[4]*.6
+		run(4)
+		g.hud.refresh()
+		g.hud.toasts=[]
+		await shot("empire_universe2")
+		g.save()
+		var hk=R.held.size()
+		g.load_game()
+		run(1)
+		print("reload held ",g.rc.held.size()==hk)
 	if "saw" in want:
 		g.hud.menu(false)
 		g.late_game()

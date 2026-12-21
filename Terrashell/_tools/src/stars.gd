@@ -56,6 +56,8 @@ var been={}                    # stars visited
 var trip=null                  # {a,b,t,T}
 var own={}                     # star -> {f=focus}
 var raising=null               # {i,left}
+var caps={}                    # sector capitals: star -> {auto=bool, t=seconds to next}
+var building=[]                # outposts governors are raising: {i,left,cap}
 
 static func seed_of(ws:int,path:String)->int:
 	return hash(str(ws)+"/"+path)
@@ -136,7 +138,7 @@ func nearest(screen_pos:Vector2,cam:Camera3D,to_world:Callable,max_px:=14.0)->in
 # ---------------------------------------------------------------- fog, scouting and jumps
 const SEE=120.0     # how far you see round a star you visit
 func reset():
-	at=home; seen.resize(0); seen.resize(P.size()); been={}; trip=null; own={home:{f="mine"}}; raising=null; visit(home)
+	at=home; seen.resize(0); seen.resize(P.size()); been={}; trip=null; own={home:{f="mine"}}; raising=null; caps={home:{auto=false,t=60.0}}; building=[]; visit(home)
 func visit(i):
 	been[i]=1; reveal(P[i],SEE*see_k)
 func reveal(c:Vector3,r:float):
@@ -177,7 +179,7 @@ func seen_n()->int:
 	var n=0
 	for v in seen: n+=v
 	return n
-func dump(): return {at=at,seen=Marshalls.raw_to_base64(seen),been=been.keys(),trip=trip,own=own.keys().map(func(k): return [k,own[k].f]),raising=raising}
+func dump(): return {at=at,seen=Marshalls.raw_to_base64(seen),been=been.keys(),trip=trip,own=own.keys().map(func(k): return [k,own[k].f]),raising=raising,caps=caps.keys().map(func(k): return [k,caps[k].auto]),bld=building}
 func undump(d):
 	reset()
 	if d.is_empty(): return
@@ -191,13 +193,16 @@ func undump(d):
 	if not own.has(home): own[home]={f="mine"}
 	raising=d.get("raising",null)
 	if raising!=null: raising={i=int(raising.i),left=float(raising.left)}
+	caps={home:{auto=false,t=60.0}}
+	for c in d.get("caps",[]): caps[int(c[0])]={auto=bool(c[1]),t=60.0}
+	building=[]; for q in d.get("bld",[]): building.append({i=int(q.i),left=float(q.left),cap=int(q.cap)})
 
 # ---------------------------------------------------------------- settling and territory
-const CLAIM=45.0     # how far a settled star's claim spreads on the map
+const CLAIM=60.0     # how far a settled star's claim spreads on the map
 const SUPPLY=110.0   # settled stars further apart than this can't pass goods along
 const RICH={"poor":.06,"fair":.12,"rich":.20,"very rich":.30}
 const FOCUS={mine=["Mine","Its bodies are worked for what they hold."],trade=["Trade","It sells what it digs: credits instead, and a little more of them."],guard=["Guard","Watches the space round it: half the goods, and it sees twice as far."]}
-func admin(bubbles:int)->int: return 3+bubbles/4
+func admin(bubbles:int)->int: return 3+bubbles/4+3*(caps.size()-1)
 func outpost_cost()->Dictionary:
 	var k=1.0+.3*maxf(0,own.size()-1); return {metal=int(120*k),hull=int(40*k),cr=int(220*k)}
 func why_not_settle()->String:
@@ -237,3 +242,58 @@ func raise_tick(dt)->int:
 	if raising.left>0: return -1
 	var i=int(raising.i); raising=null; own[i]={f="mine"}; reveal(P[i],SEE*see_k*1.2)
 	return i
+
+# ---------------------------------------------------------------- sectors and governors (as in Stellaris: you run the frontier, governors run the rest)
+const SECTOR=200.0   # how far a capital's sector reaches
+func sector_of(i)->int:
+	var best=home; var bd=1e18
+	for c in caps:
+		var d=P[c].distance_squared_to(P[i])
+		if d<bd and d<SECTOR*SECTOR: bd=d; best=c
+	return best
+func members(c)->Array: return own.keys().filter(func(i): return sector_of(i)==c)
+func cap_cost()->Dictionary: var n=caps.size(); return {cr=500*n,circuits=30*n,rp=60*n}
+func why_not_cap(i)->String:
+	if not own.has(i): return "Only one of your own stars can be a capital."
+	if caps.has(i): return "Already a sector capital."
+	for c in caps: if P[c].distance_to(P[i])<SECTOR*.6: return "Too close to %s. Capitals need room for a sector of their own."%name(c)
+	return ""
+func richness(i)->float:
+	var v=0.0
+	for b in system(i): v+=RICH[b.rich]
+	return v
+func gov_pick(c):
+	# the governor's choice: the richest star they can see within reach of the sector, not already taken
+	var M=members(c); var best=-1; var bv=-1.0; var L_=linked()
+	for j in P.size():
+		if seen[j]==0 or own.has(j) or building.any(func(q): return q.i==j) or (raising!=null and raising.i==j): continue
+		if P[j].distance_to(P[c])>SECTOR: continue
+		var near_=false
+		for m in M: if L_.has(m) and P[m].distance_to(P[j])<=SUPPLY*.95: near_=true; break
+		if not near_: continue
+		var v=richness(j)-P[j].distance_to(P[c])*.002
+		if v>bv: bv=v; best=j
+	return best
+func gov_tick(dt,can_pay:Callable,pay:Callable)->Array:
+	# returns stars settled this tick
+	var done=[]
+	for q in building: q.left-=dt
+	for q in building.filter(func(q): return q.left<=0): own[q.i]={f="mine"}; reveal(P[q.i],SEE*see_k); done.append(q.i)
+	building=building.filter(func(q): return q.left>0)
+	for c in caps:
+		if not caps[c].auto: continue
+		caps[c].t-=dt
+		if caps[c].t>0 or building.any(func(q): return q.cap==c): continue
+		caps[c].t=45.0
+		var j=gov_pick(c); if j<0: continue
+		var cost=outpost_cost(); if not can_pay.call(cost): continue
+		pay.call(cost); building.append({i=j,left=50.0,cap=c})
+	return done
+func routes()->Array:
+	# each linked star sends its goods one hop towards home: pairs [from, to]
+	var L_=linked(); var par={home:-1}; var todo=[home]; var out=[]
+	while not todo.is_empty():
+		var a=todo.pop_front()
+		for b in own:
+			if L_.has(b) and not par.has(b) and dist(a,b)<=SUPPLY: par[b]=a; todo.append(b); out.append([b,a])
+	return out

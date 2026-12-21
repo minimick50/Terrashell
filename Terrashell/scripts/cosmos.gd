@@ -71,6 +71,17 @@ func _ready():
 	flash.material_override.set_shader_parameter("col",Vector3(1.0,.5,.2))
 	flash.material_override.render_priority=20
 # ---- the real galaxy: 2,000 seeded stars, each with a system you can look at
+var mul_all=[]
+var uheld_n=[]
+var rift_n=[]
+var mlane_n
+var mlane_m
+var mul_roads=[]
+var uni_all=[]
+var held_n=[]
+var ark_n=[]
+var lane_n
+var lane_m
 var stars
 var star_pts
 var star_pm
@@ -78,6 +89,12 @@ var star_mark
 var ship_mark
 var ring_n
 var ring_r=-1.0
+var terr_n
+var terr_m
+var route_n
+var route_m
+var alarm_n
+var bld_n=[]
 func draw_stars(ws):
 	stars=Stars.new()
 	stars.build(ws,h0[2] if h0.size()>2 else home[2])
@@ -132,6 +149,70 @@ func recolor():
 		PP.append(stars.P[i])
 		CC.append(c)
 	star_pts=put(2,points(PP,CC),star_pm)
+	territory()
+	draw_routes()
+const TER=256
+const TEXT=1050.0
+func territory():
+	# your space drawn as one coloured region with a border; cut-off stars show in red
+	var img=Image.create(TER,TER,false,Image.FORMAT_RG8)
+	var L_=stars.linked()
+	var px=2.0*TEXT/TER
+	var R=Stars.CLAIM
+	var F=PackedFloat32Array()
+	F.resize(TER*TER*2)
+	for i in stars.own:
+		var p=stars.P[i]
+		var cx=(p.x+TEXT)/px
+		var cz=(p.z+TEXT)/px
+		var rr=int(2.0*R/px)+1
+		var ch=0 if L_.has(i) else 1
+		for y in range(maxi(0,int(cz)-rr),mini(TER,int(cz)+rr+1)):
+			for x in range(maxi(0,int(cx)-rr),mini(TER,int(cx)+rr+1)):
+				var d=Vector2(x+.5-cx,y+.5-cz).length()*px
+				var v=clampf(1.0-.53*d/R,0.0,1.0)
+				var k=(y*TER+x)*2+ch
+				if v>F[k]:
+					F[k]=v
+	for y in TER:
+		for x in TER:
+			img.set_pixel(x,y,Color(F[(y*TER+x)*2],F[(y*TER+x)*2+1],0))
+	if terr_n==null:
+		terr_m=sm("territory")
+		terr_n=put(2,PlaneMesh.new(),terr_m)
+		terr_n.mesh.size=Vector2(2.0*TEXT,2.0*TEXT)
+		mats[2].append(terr_m)
+	terr_m.set_shader_parameter("field",ImageTexture.create_from_image(img))
+	terr_n.position=Vector3(0,stars.P[stars.home].y-2.0,0)
+func draw_routes():
+	# supply lines from every linked star towards home, with goods running along them
+	var V=PackedVector3Array()
+	var UV=PackedVector2Array()
+	var I=PackedInt32Array()
+	var w=1.6
+	for e in stars.routes():
+		var a=stars.P[e[0]]
+		var b=stars.P[e[1]]
+		var d=b-a
+		var L_=d.length()
+		var s_=Vector3(-d.z,0,d.x).normalized()*w
+		var k=V.size()
+		V.append_array([a-s_,a+s_,b+s_,b-s_])
+		UV.append_array([Vector2(0,0),Vector2(0,1),Vector2(L_,1),Vector2(L_,0)])
+		I.append_array([k,k+1,k+2,k,k+2,k+3])
+	if route_n==null:
+		route_m=sm("route")
+		route_n=put(2,ArrayMesh.new(),route_m)
+		mats[2].append(route_m)
+	var m=ArrayMesh.new()
+	if V.size()>0:
+		var arr=[]
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX]=V
+		arr[Mesh.ARRAY_TEX_UV]=UV
+		arr[Mesh.ARRAY_INDEX]=I
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+	route_n.mesh=m
 func ring_mesh(r):
 	var m=ArrayMesh.new()
 	var a=[]
@@ -153,6 +234,27 @@ func stars_tick():
 		ring_r=stars.range_
 		ring_n.mesh=ring_mesh(ring_r)
 	ring_n.position=stars.P[stars.at]
+	# outposts the governors are raising show as small rings, trouble at home as a red pulse
+	while bld_n.size()<stars.building.size():
+		var q=put(2,quad(2),sm("sprite"),Vector3.ZERO,6.0)
+		q.material_override.set_shader_parameter("col",Vector3(.9,.8,.4))
+		q.material_override.set_shader_parameter("core",.04)
+		mats[2].append(q.material_override)
+		bld_n.append(q)
+	for i in bld_n.size():
+		bld_n[i].visible=gal and i<stars.building.size()
+		if bld_n[i].visible:
+			bld_n[i].position=stars.P[stars.building[i].i]
+	if alarm_n==null:
+		alarm_n=put(2,quad(2),sm("sprite"),Vector3.ZERO,14.0)
+		alarm_n.material_override.set_shader_parameter("col",Vector3(1,.25,.15))
+		alarm_n.material_override.set_shader_parameter("rays",1.0)
+		mats[2].append(alarm_n.material_override)
+	var al=g.alert_p!=null and g.T-g.alert_t<40.0
+	alarm_n.visible=gal and al
+	if al:
+		alarm_n.position=stars.P[stars.home]
+		alarm_n.scale=Vector3.ONE*(12.0+5.0*sin(g.T*6.0))
 func mark_star(i):
 	if star_mark==null:
 		return
@@ -373,6 +475,7 @@ func universe():
 	o.sort_custom(func(a,b): return N[a].distance_to(home[3])<N[b].distance_to(home[3]))
 	for i in 14:
 		uni_nodes.append(N[o[i]])
+	uni_all=N
 # ---- multiverse. universes are bubbles, exactly the shape the player began with
 func multiverse():
 	var r=RandomNumberGenerator.new()
@@ -396,6 +499,7 @@ func multiverse():
 	for b in B:
 		b[0]-=mid
 	home[4]=-mid
+	mul_all=B.map(func(b): return b[0])
 	var tints=[Vector3(1,1,1),Vector3(.4,1.2,.8),Vector3(1.4,.5,.4),Vector3(.5,.8,1.6),Vector3(1.5,1.0,.4),Vector3(1.3,.5,1.4)]
 	for i in B.size():
 		var p=B[i][0]
@@ -427,7 +531,7 @@ func multiverse():
 			var A={position=B[par[i]][0],id=par[i],owner_id=0,bs=B[par[i]][1]*1.1}
 			var Z={position=p,id=i,owner_id=0,bs=s}
 			var l=g.link_pts(A,Z)
-			put(4,g.link_mesh(l,false),g.link_mat)
+			mul_roads.append(put(4,g.link_mesh(l,false),g.link_mat))
 func loop_city():
 	var m=City.city_mat()
 	giant=m
@@ -686,9 +790,113 @@ func update(cd,reach):
 		ship_mark.material_override.set_shader_parameter("fade",sf)
 		ring_n.material_override.albedo_color.a=.35*sf
 		stars_tick()
+	if terr_m:
+		terr_m.set_shader_parameter("fade",v2*(1.0-.7*lf(1.5e7,1e8,cd)))
+	for n in mul_roads:
+		n.visible=v4>.6
+	if g!=null and g.get("rc")!=null:
+		reach_draw(g.rc,v3)
+		reach_draw_mul(g.rc,v4)
+	if route_m:
+		route_m.set_shader_parameter("fade",v2*(1.0-.7*lf(1.5e7,1e8,cd)))
 func tier(cd):
 	for i in range(5,0,-1):
 		if cd>=[0,62,9500,8e5,8e7,1.15e9][i]:
 			return i
 	return 0
+
+# ---- your empire seen from the universe: held galaxies glow in your colour, lanes carry the arks' trade home
+func reach_draw(rc,v3):
+	if rc==null or rc.gal.is_empty():
+		return
+	var hs=[0]+rc.held.keys()
+	while held_n.size()<hs.size():
+		var q=put(3,quad(2),sm("sprite"),Vector3.ZERO,30.0)
+		q.material_override.set_shader_parameter("col",Vector3(1,.6,.2))
+		q.material_override.set_shader_parameter("core",.18)
+		q.material_override.set_shader_parameter("rays",1.0)
+		held_n.append(q)
+	for i in held_n.size():
+		held_n[i].visible=i<hs.size() and v3>.05
+		if held_n[i].visible:
+			var gi=hs[i]
+			var n=stars.own.size() if gi==0 and stars!=null else rc.held[gi].n
+			held_n[i].position=rc.gal[gi]
+			held_n[i].scale=Vector3.ONE*(11.0+2.2*sqrt(float(n)))
+			held_n[i].material_override.set_shader_parameter("fade",v3*.45)
+	while ark_n.size()<rc.arks.size():
+		var q=put(3,quad(2),sm("sprite"),Vector3.ZERO,9.0)
+		q.material_override.set_shader_parameter("col",Vector3(.5,1,.8))
+		q.material_override.set_shader_parameter("rays",1.0)
+		ark_n.append(q)
+	for i in ark_n.size():
+		ark_n[i].visible=i<rc.arks.size() and v3>.05
+		if ark_n[i].visible:
+			ark_n[i].position=rc.ark_pos(rc.arks[i])
+			ark_n[i].material_override.set_shader_parameter("fade",v3)
+	if lane_n==null:
+		lane_m=sm("route")
+		lane_m.set_shader_parameter("speed",40.0)
+		lane_n=put(3,ArrayMesh.new(),lane_m)
+	lane_m.set_shader_parameter("fade",v3)
+func reach_draw_mul(rc,v4):
+	if rc==null or rc.uni.is_empty():
+		return
+	var hs=[0]+rc.uheld.keys()
+	while uheld_n.size()<hs.size():
+		var q=put(4,quad(2),sm("sprite"),Vector3.ZERO,12.0)
+		q.material_override.set_shader_parameter("col",Vector3(1,.6,.2))
+		q.material_override.set_shader_parameter("core",.2)
+		q.material_override.set_shader_parameter("rays",1.0)
+		uheld_n.append(q)
+	for i in uheld_n.size():
+		uheld_n[i].visible=i<hs.size() and v4>.05
+		if uheld_n[i].visible:
+			var ui=hs[i]
+			var n=rc.held.size()+1 if ui==0 else rc.uheld[ui].n
+			uheld_n[i].position=rc.uni[ui]
+			uheld_n[i].scale=Vector3.ONE*(9.0+1.5*sqrt(float(n)))
+			uheld_n[i].material_override.set_shader_parameter("fade",v4*.4)
+	while rift_n.size()<rc.rifts.size():
+		var q=put(4,quad(2),sm("sprite"),Vector3.ZERO,4.0)
+		q.material_override.set_shader_parameter("col",Vector3(.8,.5,1))
+		q.material_override.set_shader_parameter("rays",1.0)
+		rift_n.append(q)
+	for i in rift_n.size():
+		rift_n[i].visible=i<rc.rifts.size() and v4>.05
+		if rift_n[i].visible:
+			rift_n[i].position=rc.rift_pos(rc.rifts[i])
+			rift_n[i].material_override.set_shader_parameter("fade",v4)
+func reach_lanes(rc):
+	if rc==null or lane_n==null:
+		return
+	var V=PackedVector3Array()
+	var UV=PackedVector2Array()
+	var I=PackedInt32Array()
+	var w=3.0
+	for b in rc.held:
+		var a=0
+		var bd=1e18
+		for c in [0]+rc.held.keys():
+			if c!=b and rc.gal[c].distance_to(rc.gal[b])<bd:
+				bd=rc.gal[c].distance_to(rc.gal[b])
+				a=c
+		var pa=rc.gal[b]
+		var pb=rc.gal[a]
+		var d=pb-pa
+		var L_=d.length()
+		var s_=d.cross(Vector3.UP).normalized()*w
+		var k=V.size()
+		V.append_array([pa-s_,pa+s_,pb+s_,pb-s_])
+		UV.append_array([Vector2(0,0),Vector2(0,1),Vector2(L_,1),Vector2(L_,0)])
+		I.append_array([k,k+1,k+2,k,k+2,k+3])
+	var m=ArrayMesh.new()
+	if V.size()>0:
+		var arr=[]
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX]=V
+		arr[Mesh.ARRAY_TEX_UV]=UV
+		arr[Mesh.ARRAY_INDEX]=I
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+	lane_n.mesh=m
 

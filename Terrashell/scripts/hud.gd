@@ -1848,6 +1848,57 @@ func path_click(e):
 var sel_x=""
 func tier_now():
 	return clampi(g.cosmos.tier(g.cd_g),2,5) if g.cd_g>9500 else 2
+func p_uni(i):
+	var R=g.rc
+	body.add_child(lab(R.uname(i),INK,22,true))
+	if i==0:
+		body.add_child(lab("Your home galaxy and %d more."%R.held.size(),ACC,16))
+	else:
+		body.add_child(lab(R.law(i),DIM,16))
+		if R.uheld.has(i):
+			body.add_child(lab("Yours: %d galaxies, settled by their governors."%R.uheld[i].n,ACC,16))
+		else:
+			var why=R.why_not_rift(i)
+			if why=="":
+				card("Send a rift ship","Opens a way into this universe. Its governors settle it galaxy by galaxy, paying from your stores.",costs(R.rift_cost()),"Launch",func(): g.rift_to(i))
+			else:
+				body.add_child(lab(why,DIM,15))
+	var inc=R.income_mul()
+	var it=[]
+	for q in inc:
+		it.append("%+.0f %s"%[inc[q]*60.0,Data.RNAME.get(q,q).to_lower()])
+	if R.uheld.size()>0:
+		body.add_child(lab("All your far universes, each minute: "+", ".join(it)+".",ACC,15))
+	body.add_child(btn("Back",func(): sel_x=""; g.sel_uni=-1; refresh()))
+func p_gal(i):
+	var R=g.rc
+	body.add_child(lab(R.name(i),INK,22,true))
+	body.add_child(lab("A %s galaxy."%R.kind(i),DIM,16))
+	if i==0:
+		var S_=g.cosmos.stars
+		body.add_child(lab("Yours: %d stars in %d sector%s."%[S_.own.size(),S_.caps.size(),"" if S_.caps.size()==1 else "s"],ACC,16))
+	elif R.held.has(i):
+		var q=R.held[i]
+		body.add_child(lab("Yours: %d stars, settled by its governor."%q.n,ACC,16))
+		var fr=row([])
+		for f in Reach.FOCUS:
+			var b_=btn(Reach.FOCUS[f][0],func(): q.f=f; refresh())
+			b_.modulate=Color(1.35,1.1,.8) if q.f==f else Color.WHITE
+			fr.add_child(b_)
+		body.add_child(lab(Reach.FOCUS[q.f][1],DIM,15))
+	else:
+		var why=R.why_not_ark(i)
+		if why=="":
+			card("Send an ark","Settles a foothold here. Its governor takes it from there, star by star, paying from your stores. %d away."%roundi(R.gal[R.from_for(i)].distance_to(R.gal[i])),costs(R.ark_cost()),"Launch",func(): g.ark_to(i))
+		else:
+			body.add_child(lab(why,DIM,15))
+	var inc=R.income()
+	var it=[]
+	for q in inc:
+		it.append("%+.0f %s"%[inc[q]*60.0,Data.RNAME.get(q,q).to_lower()])
+	if R.held.size()>0:
+		body.add_child(lab("All your far galaxies, each minute: "+", ".join(it)+".",ACC,15))
+	body.add_child(btn("Back",func(): sel_x=""; g.sel_gal=-1; refresh()))
 func p_star(i):
 	var S_=g.cosmos.stars
 	var k=Stars.KINDS[S_.K[i]]
@@ -1878,6 +1929,18 @@ func p_star(i):
 				b_.modulate=Color(1.35,1.1,.8) if S_.own[i].f==f else Color.WHITE
 				fr.add_child(b_)
 			body.add_child(lab(Stars.FOCUS[S_.own[i].f][1],DIM,15))
+		# sectors: a capital and its governor look after the stars round it
+		var sc=S_.sector_of(i)
+		if S_.caps.has(i):
+			var M=S_.members(i)
+			body.add_child(lab("Sector capital: %d star%s in its sector."%[M.size(),"" if M.size()==1 else "s"],Color(1,.85,.55),16))
+			var on=S_.caps[i].auto
+			card("Governor","Raises outposts on the richest stars in reach, one at a time, whenever you can pay. Stops when you can't.","","Stop" if on else "Let them",func(): S_.caps[i].auto=not S_.caps[i].auto; refresh(),false,"Working" if on else "Waiting for your word")
+		else:
+			body.add_child(lab("In the sector of %s."%S_.name(sc),DIM,15))
+			var wc=S_.why_not_cap(i)
+			if wc=="":
+				card("Make it a sector capital","A governor here runs the stars round it and raises new outposts on their own. You can manage 3 more outposts at full strength.",costs(S_.cap_cost()),"Appoint",func(): g.star_capital(i))
 	elif S_.raising!=null and S_.raising.i==i:
 		body.add_child(lab("Outpost going up: %d seconds."%ceili(S_.raising.left),ACC,16))
 	elif i==S_.at and S_.trip==null:
@@ -1914,6 +1977,10 @@ func p_site():
 		return p_node(s)
 	if t==3 and sel_x=="star" and g.sel_star>=0:
 		return p_star(g.sel_star)
+	if t==4 and sel_x=="gal" and g.sel_gal>=0:
+		return p_gal(g.sel_gal)
+	if t==5 and sel_x=="uni" and g.sel_uni>=0:
+		return p_uni(g.sel_uni)
 	summary(t)
 	match t:
 		2:
@@ -1930,6 +1997,8 @@ func p_site():
 				head("The Wayfarer's drive")
 				body.add_child(lab(("Jumping to %s, %d seconds left."%[S_.name(int(S_.trip.b)),ceili(S_.trip.T-S_.trip.t)]) if S_.trip!=null else "At %s. It can jump %d. %d of %d stars seen, %d visited."%[S_.name(S_.at),roundi(S_.range_),S_.seen_n(),S_.P.size(),S_.been.size()],INK,16))
 				body.add_child(lab("Click any star to see it. The green ring is how far one jump reaches.",DIM,15))
+				for c in S_.caps:
+					body.add_child(lab("%s sector: %d stars%s"%[S_.name(c),S_.members(c).size(),", governor raising one" if S_.building.any(func(q): return q.cap==c) else ", governor working" if S_.caps[c].auto else ""],Color(1,.85,.55),15))
 				var inc=S_.income(g.total_bubbles())
 				var it=[]
 				for q in inc:

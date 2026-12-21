@@ -24,6 +24,13 @@ Roads. Lane lines, pylons with beacons hanging under the road, signs at each end
   under the road so they never meet the trams. Arches are higher so trams pass cleanly underneath.
 Strange places open as soon as a ship gets there and pay out something you can see. Signals whose report
   runs out can be looked at again instead of getting stuck. Boss fights say what to break first.
+YOUR EMPIRE, ZOOMED OUT. Zoom out past your network and your empire is still there and still working.
+  Galaxy: your space is a coloured region with a border; supply lines run from every outpost home with
+  goods moving along them; red shows outposts that are cut off. Make an outpost a sector capital and its
+  governor raises new outposts round it on their own, paying from your stores. Trouble at home pulses red
+  on the map. Universe: once you hold 10 stars, send an ark to another galaxy; its governor settles it
+  star by star and sends goods home. Multiverse: hold 4 other galaxies and a rift ship can open another
+  universe, which its governors settle galaxy by galaxy.
 Bosses. The Choir is a bell with five singers again. The Bell and its Cantor are now their own boss,
   the Cantor, guarding a gate of its own.
 More guns and engines. Phasers, rail drivers and siege guns join the ladder, with twin and torch engines.
