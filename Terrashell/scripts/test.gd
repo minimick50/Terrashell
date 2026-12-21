@@ -132,6 +132,66 @@ func _ready():
 				g.claim(s,"recover")
 		run(5)
 		print("after claims ",g.mine().size()," kills ",g.stats_)
+	if "reskin" in want:
+		g.hud.menu(false)
+		g.late_game()
+		g.ev_t=9e9
+		run(2)
+		var h=g.cities.filter(func(c): return c.kind=="home")[0]
+		for v in [[30,.45,0.6,"wide"],[16,.4,1.4,"a"],[16,.4,3.0,"b"],[16,.4,4.6,"c"],[10,.32,2.2,"d"],[10,.32,5.2,"e"]]:
+			g.focus(h,v[0])
+			g.cp_g=v[1]
+			g.cy_g=v[2]
+			run(3)
+			g.hud.toasts=[]
+			await shot("rs_home_"+v[3])
+		print("home statues ",h.statues.size()," movers ",h.movers.size())
+		for kd in ["mining","farm","ice","research","foundry","energy","shipyard","garden","military"]:
+			var L=g.cities.filter(func(c): return c.kind==kd)
+			if L.is_empty():
+				continue
+			g.focus(L[0],12)
+			g.cp_g=.42
+			g.cy_g=1.0
+			run(3)
+			g.hud.toasts=[]
+			print("city ",kd," statues ",L[0].statues.size()," movers ",L[0].movers.size())
+			await shot("rs_"+kd)
+		# a tram on a line, close, from the side
+		run(2)
+		var tf_=g.trams.get_instance_transform(0) if g.trams.visible_instance_count>0 else Transform3D()
+		print("trams visible ",g.trams.visible_instance_count," at ",tf_.origin)
+		for k in 3:
+			g.follow=null
+			g.ct_g=g.tram_mi.global_transform*g.trams.get_instance_transform(0).origin
+			g.cd_g=3.2
+			g.cd=3.2
+			g.cp_g=.12+.12*k
+			g.cy_g=1.57+k*.6
+			run(.05)
+			g.hud.toasts=[]
+			await shot("rs_tram%d"%k)
+		# someone walking, seen from the side, three frames
+		var c2=g.cities.filter(func(c): return c.kind=="research")[0]
+		g.focus(c2,12)
+		run(2)
+		var mv=c2.movers.filter(func(m): return m.ty==2)
+		if mv.size()>0:
+			for k in 3:
+				g.follow=null
+				var nd=mv[0].node
+				g.ct_g=nd.global_position+Vector3(0,.15,0)
+				g.cd_g=1.3
+				g.cd=1.3
+				g.cp_g=.08
+				var sx=nd.global_basis.x
+				g.cy_g=atan2(sx.x,sx.z)
+				run(.13)
+				g.hud.toasts=[]
+				await shot("rs_walk%d"%k)
+		var c3=g.cities.filter(func(c): return c.kind=="research")[0]
+		var mm=c3.movers.filter(func(m): return m.ty==1)
+		print("mech movers ",mm.size())
 	if "late" in want:
 		g.hud.menu(false)
 		g.late_game()

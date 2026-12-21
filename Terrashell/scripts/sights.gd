@@ -68,7 +68,8 @@ func put():
 		m.set_shader_parameter("tscale",.16)
 		m.set_shader_parameter("gain",.95)
 		m.set_shader_parameter("glow",1.1)
-		n.material_override=m
+		City.skin(n,m)
+		City.figures(n,n.mesh.get_meta("info",{}),at_*31+j)
 		n.position=spot(at_,j)
 		n.scale=Vector3.ONE*SCALE[k]
 		n.rotation.y=randf()*TAU

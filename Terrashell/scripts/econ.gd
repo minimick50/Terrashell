@@ -304,7 +304,7 @@ func show_works():
 			m.set_shader_parameter("tscale",.1)
 			m.set_shader_parameter("gain",.35+.15*st)
 			m.set_shader_parameter("glow",.25*st)
-			mi.material_override=m
+			City.skin(mi,m)
 			mi.scale=Vector3.ONE*w.s*(.46+.135*st)
 			mi.rotation=Vector3(.12,.6,.05)
 			n.add_child(mi)

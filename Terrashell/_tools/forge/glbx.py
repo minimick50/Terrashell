@@ -87,6 +87,19 @@ def main(src,name,outdir,samples=64,env=STUDIO,light_k=1.0,split_len=1.6,tf={}):
     elif 'like' in tf: _l=json.load(open(f"{outdir}/{tf['like']}.json")); k=_l['k']; off=np.array(_l['off'],np.float32)
     elif not any(x in tf for x in ('len','radius','size','part')): k=tf.get('scale',1.0); off=np.zeros(3,np.float32)
     P=(P+off)*k; xf=lambda q:((np.array(q,np.float32)@Ry.T)+off)*k;U=np.concatenate(U).astype(np.float32);C=np.concatenate(C).astype(np.float32);E=np.concatenate(E).astype(np.float32);V=np.concatenate(V).astype(np.float32)
+    if tf.get('align')=='pca':
+        # turn it so its long side runs along z, nose (head lamps) towards +z, whatever angle the designer showed it at
+        xz=P[:,[0,2]]-P[:,[0,2]].mean(0); w_,v_=np.linalg.eigh(xz.T@xz); d=v_[:,1]; a2=np.arctan2(d[0],d[1])
+        R2=np.array([[np.cos(-a2),0,np.sin(-a2)],[0,1,0],[-np.sin(-a2),0,np.cos(-a2)]],np.float32); c=P.mean(0)
+        G=[(np.array(xf(q['p']))-c)@R2.T+c for q in (json.load(open(src[:-4]+'.json')) if os.path.exists(src[:-4]+'.json') else []) if q['k'] in ('glow','add')]
+        P=(P-c)@R2.T+c; N=N@R2.T; Ry=R2@Ry
+        front=(np.mean([g[2] for g in G])-c[2]) if G else (P[P[:,2]>c[2],1].max()-P[P[:,2]<c[2],1].max())
+        if front<0: R3=np.diag([-1,1,-1]).astype(np.float32); P=(P-c)@R3.T+c; N=N@R3.T; Ry=R3@Ry
+        print(name,'align',round(float(np.degrees(a2)),1),'glows',len(G),'flip',front<0)
+    if 'match' in tf:
+        # reskin: same size and ground height as the model it replaces, centred the same way
+        mt=tf['match']; lo,hi=P.min(0),P.max(0); ax={'x':0,'y':1,'z':2}[mt.get('axis','y')]
+        s_=mt['size']/max(1e-6,hi[ax]-lo[ax]); P=(P-np.array([(lo[0]+hi[0])/2,lo[1],(lo[2]+hi[2])/2],np.float32))*s_+np.array([0,mt.get('base',0.0),0],np.float32); k*=s_
     # weld identical vertices so the bake sees one surface
     key=np.round(np.concatenate([P*500,N*50,U*2000,C*200,V*200],1)).astype(np.int64)
     _,first,inv=np.unique(key,axis=0,return_index=True,return_inverse=True); inv=inv.reshape(-1)
@@ -95,6 +108,24 @@ def main(src,name,outdir,samples=64,env=STUDIO,light_k=1.0,split_len=1.6,tf={}):
     # glass and glow sheets do not block light
     I=np.concatenate([s[1] for s in surf if mats[s[0]]['blend']=='OPAQUE' and not mats[s[0]]['name'].lower().startswith(('glow','glass'))]).astype(np.int32)
     out=np.zeros((len(P),3),np.float32)
+    part=None; piv=None
+    if tf.get('rig'):
+        # which pieces are legs and arms, so the game's own walk animation can swing them, as it does the current models
+        T_=np.concatenate([s_[1] for s_ in surf]).reshape(-1,3); par=np.arange(len(P))
+        def fnd(x):
+            while par[x]!=x: par[x]=par[par[x]]; x=par[x]
+            return x
+        for a_,b_,c_ in T_:
+            ra,rb,rc=fnd(a_),fnd(b_),fnd(c_); par[rb]=ra; par[fnd(rc)]=ra
+        root=np.array([fnd(i) for i in range(len(P))]); H=P[:,1].max()-P[:,1].min(); y0=P[:,1].min()
+        part=np.zeros(len(P),np.uint8); R_=tf['rig']; legs=[];arms=[]
+        for r in np.unique(root):
+            sel=root==r; q=P[sel]; c=q.mean(0); ymax=(q[:,1].max()-y0)/H; cy=(c[1]-y0)/H; cx=c[0]/H
+            if ymax<=R_['leg'] and R_['lx'][0]<abs(cx)<R_['lx'][1]: part[sel]=1 if cx<0 else 2; legs.append(ymax)
+            elif abs(cx)>=R_['ax'] and R_['ay'][0]<cy<R_['ay'][1] and ymax<R_['atop']: part[sel]=3 if cx<0 else 4; arms.append(ymax)
+        piv=[float(max(legs)*H+y0) if legs else 0.0,float(max(arms)*H+y0) if arms else 0.0]
+        print(name,'rig legs',(part==1).sum()+(part==2).sum(),'arms',(part==3).sum()+(part==4).sum(),'pivot',piv)
+        part.tofile(f'{outdir}/{name}.part')
     pts0=json.load(open(src[:-4]+'.json')) if os.path.exists(src[:-4]+'.json') else []
     LL=[]
     for q in pts0:
@@ -112,6 +143,9 @@ def main(src,name,outdir,samples=64,env=STUDIO,light_k=1.0,split_len=1.6,tf={}):
     pts=json.load(open(src[:-4]+'.json')) if os.path.exists(src[:-4]+'.json') else []
     for q in pts: q['p']=[float(v) for v in xf(q['p'])]; q['s']=float(q.get('s',0)*k)
     for q in pts:
+        if 'w' in q: q['w']=float(q['w']*k)
+        if 'bb' in q: q['bb']=[float(v*k) for v in q['bb']]
+    for q in pts:
         if 'ax' in q: q['ax']=[float(v) for v in np.array(q['ax'],np.float32)@Ry.T]
     paths=[]
     if tf.get('env')=='ship':
@@ -122,7 +156,7 @@ def main(src,name,outdir,samples=64,env=STUDIO,light_k=1.0,split_len=1.6,tf={}):
             grp=[j for j,o in enumerate(G) if not used[j] and abs(o['p'][0]-q['p'][0])<.35*max(.3,q['s']) and abs(o['p'][1]-q['p'][1])<.35*max(.3,q['s'])]
             for j in grp: used[j]=True
             best=max((G[j] for j in grp),key=lambda o:o['p'][2]); paths.append(dict(name='engine',closed=False,pts=[best['p'],[float(max(.08,best['s']*.45))]]))
-    json.dump(dict(mats=mats,pts=pts,paths=paths,k=float(k),off=[float(v) for v in off]),open(f'{outdir}/{name}.json','w'))
+    json.dump(dict(pivot=piv,mats=mats,pts=pts,paths=paths,k=float(k),off=[float(v) for v in off]),open(f'{outdir}/{name}.json','w'))
     print(name,'v',len(P),'t',sum(len(s[1]) for s in surf)//3,flush=True)
 if __name__=='__main__':
     od=sys.argv[2]; os.makedirs(od+'/tex',exist_ok=True)

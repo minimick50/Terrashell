@@ -419,7 +419,7 @@ export function person({ hat = null, hi = false } = {}) {
   else if (h === 'flat') { g.add(cyl(0.11, 0.12, 0.05, M.cloth(0x4a3a2a), 10, 0, 1.12, 0)); }
   else { const hm = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 6, 0, 7, 0, 1.4), M.cloth(pick([0x2a1a10, 0x5a3a1a, 0x9a6a3a, 0x1a1a1a, 0x888078]))); hm.position.y = 1.06; hm.rotation.x = -0.25; g.add(hm); }
   g.scale.setScalar(s * 0.85);
-  return shadowAll(g);
+  g.name = 'spot_folk'; return shadowAll(g);
 }
 
 // work mech (digger/lifter style)
@@ -445,7 +445,7 @@ export function mech({ tool = 'claw', tint = 0x3a3836 } = {}) {
     if (tool === 'claw' || s < 0) { g.add(box(0.18, 0.12, 0.22, cop, s * 0.62, 0.95, 0.32)); g.add(box(0.04, 0.18, 0.04, M.darkMetal(), s * 0.62 - 0.06, 0.85, 0.4)); g.add(box(0.04, 0.18, 0.04, M.darkMetal(), s * 0.62 + 0.06, 0.85, 0.4)); }
     else if (tool === 'drill') { const d = cyl(0.0, 0.12, 0.45, M.metal(), 8, s * 0.62, 0.95, 0.5); d.rotation.x = Math.PI / 2 + 0.3; g.add(d); }
   }
-  return shadowAll(g);
+  g.name = 'spot_mech'; return shadowAll(g);
 }
 
 // small truck
@@ -466,7 +466,7 @@ export function truck({ cargo = 'ore', tint = 0x8a5a30 } = {}) {
   } else if (cargo === 'tank') {
     const t = cyl(0.38, 0.38, 1.25, M.metal(), 16, 0, 0.75, -0.3); t.rotation.x = Math.PI / 2; g.add(t);
   }
-  return shadowAll(g);
+  g.name = 'spot_truck'; return shadowAll(g);
 }
 
 export function lampPost(h = 1.6) {
@@ -490,7 +490,7 @@ export function ringRoad(r, width, y = 0) {
   const m = new THREE.MeshStandardMaterial({ map: tex.road([Math.round(r * 2), 1]).clone(), roughness: 0.9 });
   m.map.repeat.set(Math.round(r * 1.2), 1); m.map.needsUpdate = true;
   const me = new THREE.Mesh(geo, m); me.rotation.x = -Math.PI / 2; me.position.y = y; me.receiveShadow = true;
-  return me;
+  me.name = 'spot_road'; me.userData.r = r; me.userData.w = width; return me;
 }
 
 // base disc: layered platform with lit underside ring

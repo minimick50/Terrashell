@@ -13,6 +13,9 @@ New looks from the redesign pack. Most ships, the Wayfarer's three hulls, Domini
   the Mining, Ice, Agri, Reactor and Dominion bubbles, landmarks, deposits, bosses, people, trucks,
   mechs, the airship, trams and fitted parts now use the new designs. Ice World's second design has
   a turning ice saw. Tram lines enter each bubble through a brass arch with glass doors.
+Reskin. Every person, truck, mech and tram wears its new design, in the same places as before: the crowds
+  round the campfires, the mechs at work and the traffic on the roads all stay, and people walk and swing
+  their arms as they always did.
 Bosses. The Choir is a bell with five singers again. The Bell and its Cantor are now their own boss,
   the Cantor, guarding a gate of its own.
 More guns and engines. Phasers, rail drivers and siege guns join the ladder, with twin and torch engines.

@@ -163,7 +163,7 @@ func show_works():
 	for id in works:
 		var w=work(id); var st=works[id].st; var n=Node3D.new(); g.net.add_child(n); n.position=Vector3(w.at[0],w.at[1],w.at[2]); nodes[id]=n
 		if st>0 or works[id].left>0:
-			var mi=MeshInstance3D.new(); mi.mesh=City.mesh(w.mesh); var m=City.city_mat(); m.set_shader_parameter("tscale",.1); m.set_shader_parameter("gain",.35+.15*st); m.set_shader_parameter("glow",.25*st); mi.material_override=m; mi.scale=Vector3.ONE*w.s*(.46+.135*st); mi.rotation=Vector3(.12,.6,.05); n.add_child(mi)
+			var mi=MeshInstance3D.new(); mi.mesh=City.mesh(w.mesh); var m=City.city_mat(); m.set_shader_parameter("tscale",.1); m.set_shader_parameter("gain",.35+.15*st); m.set_shader_parameter("glow",.25*st); City.skin(mi,m); mi.scale=Vector3.ONE*w.s*(.46+.135*st); mi.rotation=Vector3(.12,.6,.05); n.add_child(mi)
 		if st<4:
 			var f=MeshInstance3D.new(); f.mesh=City.mesh("scaffold_1"); var fm=City.city_mat(); fm.set_shader_parameter("tscale",.1); fm.set_shader_parameter("gain",.6); f.material_override=fm; f.scale=Vector3.ONE*.45; f.position=Vector3(0,-6,0); n.add_child(f)
 func spin(dt): for id in nodes: if works.has(id) and works[id].st>=4 and id!="spire": nodes[id].rotate_y(dt*.03)

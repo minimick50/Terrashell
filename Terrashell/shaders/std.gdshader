@@ -19,7 +19,21 @@ instance uniform float glow = 1.0;
 instance uniform float gain = 1.0;
 instance uniform vec3 tint = vec3(1.0);
 varying vec4 bk; varying vec3 wn; varying vec3 wp;
-void vertex() { bk = CUSTOM0; wn = normalize(MODEL_NORMAL_MATRIX * NORMAL); wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+// the same leg and arm swing the old figures use: x leg hinge, y arm hinge, z stride, w rate. Arms and legs are marked in CUSTOM1.a
+instance uniform vec4 limb = vec4(0.0);
+instance uniform float phase = 0.0;
+void swing(inout vec3 v, inout vec3 nr, vec4 m) {
+	if (limb.z <= 0.0) return;
+	float part = floor(m.a * 8.0 + 0.5);
+	float ph = TIME * limb.w + phase * 6.283;
+	if (part > 0.5) {
+		float sg = (mod(part, 2.0) < 0.5) ? -1.0 : 1.0; float arm = step(2.5, part);
+		float a = sin(ph) * sg * limb.z * mix(1.0, -0.7, arm); float py = mix(limb.x, limb.y, arm); float c = cos(a), s = sin(a);
+		vec3 q = v - vec3(0.0, py, 0.0); v = vec3(q.x, q.y * c - q.z * s, q.y * s + q.z * c) + vec3(0.0, py, 0.0); nr = vec3(nr.x, nr.y * c - nr.z * s, nr.y * s + nr.z * c);
+	}
+	v.y += abs(sin(ph)) * 0.04;
+}
+void vertex() { swing(VERTEX, NORMAL, CUSTOM1); bk = CUSTOM0; wn = normalize(MODEL_NORMAL_MATRIX * NORMAL); wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec4 t = has_tex ? texture(albedo_tex, UV) : vec4(1.0);
 	vec3 alb = COLOR.rgb * COLOR.rgb * albedo.rgb * t.rgb;

@@ -1,0 +1,1 @@
+{"mining": {"mode": "scene", "scene": "b12", "spots": true}, "ice": {"mode": "scene", "scene": "b18", "spots": true}, "farm": {"mode": "scene", "scene": "b3", "spots": true}, "energy2": {"mode": "scene", "scene": "b7v", "spots": true}, "nemesis": {"mode": "scene", "scene": "b20", "spots": true}, "ice2": {"mode": "scene", "scene": "b19", "hideNamed": ["saw_spin"], "spots": true}}

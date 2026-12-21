@@ -628,7 +628,8 @@ func scenery():
 			m.set_shader_parameter("gain",L[4])
 			m.set_shader_parameter("glow",.8)
 			m.set_shader_parameter("tscale",.1)
-			n.material_override=m
+			City.skin(n,m)
+			City.figures(n,n.mesh.get_meta("info",{}),i*13+cur)
 			n.position=p
 			n.scale=Vector3.ONE*s
 			if L[0]=="isle":

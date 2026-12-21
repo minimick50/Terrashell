@@ -234,10 +234,13 @@ func move_props(dt):
 	for p in smoke:
 		if p.has_meta("flick"):
 			p.emitting=sin(pt*1.3+p.get_meta("flick"))>-.1
+# old models with no design of their own wear the nearest new one, so old and new never stand side by side
+const RESKIN={tram3="tram2",mech0="w_mining",mech1="w_foundry",mech2="w_farm",w_energy="w_foundry",w_garden="w_farm",w_research="w_ice",w_military="w_mining",w_shipyard="w_foundry"}
 static func mesh(n):
 	if not cache.has(n):
 		# a design from the redesign pack replaces every distance of the old model
 		var b=n.substr(0,n.length()-2) if n.length()>2 and n[n.length()-2]=="_" else n
+		b=RESKIN.get(b,b)
 		var sp="res://meshes/x_std/"+b+".res"
 		cache[n]=load(sp) if ResourceLoader.exists(sp) else load("res://meshes/"+n+".res")
 	return cache[n]
@@ -250,6 +253,12 @@ static func skin(mi:GeometryInstance3D,m:Material):
 		mi.set_meta("om",m)
 		var t=m.get_shader_parameter("tint") if m is ShaderMaterial and m.get_shader_parameter("tint")!=null else Color(1,1,1)
 		mi.set_instance_shader_parameter("tint",Vector3(t.r,t.g,t.b) if t is Color else t)
+		# people and mechs keep the walk the old models had: same stride and pace, hinges at the new model's hips and shoulders
+		var st_=m.get_shader_parameter("stride") if m is ShaderMaterial else null
+		if st_!=null and float(st_)>0.0 and mi.mesh.has_meta("pivot"):
+			var pv:Vector2=mi.mesh.get_meta("pivot")
+			mi.set_instance_shader_parameter("limb",Vector4(pv.x,pv.y,float(st_),float(m.get_shader_parameter("rate"))))
+			mi.set_instance_shader_parameter("phase",randf())
 	else:
 		mi.material_override=m
 static func city_mat()->ShaderMaterial:
@@ -355,6 +364,7 @@ var rep=false
 var hit_at=-99.0
 var mute=-1.0
 var tone=Color.WHITE
+var statues=[]
 var saw=null
 var saw_a=0.0
 func vary():
@@ -432,9 +442,13 @@ func set_near(b):
 			s.queue_free()
 		for q in props:
 			q.n.queue_free()
+		for q in statues:
+			if is_instance_valid(q):
+				q.queue_free()
 		props.clear()
 		movers.clear()
 		smoke.clear()
+		statues.clear()
 		return
 	var info=mesh(shape()+"_0").get_meta("info")
 	var r=RandomNumberGenerator.new()
@@ -503,6 +517,25 @@ func set_near(b):
 				for i in 1+int(fill()>.55):
 					add_mover("person%d"%r.randi_range(1,8),pts,loop,clampf(fposmod(o+i*L*.5,float(L)),L*.14,L*.86) if not loop else fposmod(o+i*L*.5,float(L)),v,lane[1],-.22,2)
 	add_mechs()
+	add_statues(info)
+func add_statues(info):
+	# the people, mechs and trucks that were part of the city's own model stand exactly where they stood, wearing the current models
+	statues=City.figures(self,info,hash(kind)+id*7)
+static func figures(parent,info,seed_)->Array:
+	var r=RandomNumberGenerator.new()
+	r.seed=seed_
+	var out=[]
+	for q in info.get("spots",[]):
+		var k=str(q[0])
+		var nm="person%d"%r.randi_range(1,11) if k=="person" else "truck%d"%(int(q[6])%6) if k=="truck" else "mech%d"%clampi(int(q[6])%3,0,2)
+		var n=MeshInstance3D.new()
+		n.mesh=mesh(nm+"_0")
+		n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		skin(n,mvm(0))
+		parent.add_child(n)
+		n.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(q[4]))).scaled(Vector3.ONE*float(q[5])),Vector3(q[1],q[2],q[3]))
+		out.append(n)
+	return out
 func add_mechs():
 	if mechs<=0 or not Data.MECHS.has(kind):
 		return

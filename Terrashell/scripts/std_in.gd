@@ -47,22 +47,35 @@ func one(nm):
 	var C = f.get_buffer(nv * 16).to_float32_array(); var B = f.get_buffer(nv * 16).to_float32_array()
 	var aabb = AABB(Vector3(P[0], P[1], P[2]), Vector3.ZERO)
 	var ns = f.get_32(); var im = ImporterMesh.new(); var tris = 0
+	var PT = FileAccess.get_file_as_bytes(SRC + nm + ".part") if FileAccess.file_exists(SRC + nm + ".part") else PackedByteArray()
 	for s in ns:
 		var mid = f.get_32(); var cnt = f.get_32(); var ix = f.get_buffer(cnt * 4).to_int32_array()
-		var remap = {}; var sv = PackedVector3Array(); var sn = PackedVector3Array(); var su = PackedVector2Array(); var sc = PackedColorArray(); var sb = PackedByteArray(); var si = PackedInt32Array(); si.resize(cnt)
+		var remap = {}; var sv = PackedVector3Array(); var sn = PackedVector3Array(); var su = PackedVector2Array(); var sc = PackedColorArray(); var sb = PackedByteArray(); var sp = PackedByteArray(); var si = PackedInt32Array(); si.resize(cnt)
 		for k in cnt:
 			var o = ix[k]
 			if not remap.has(o):
 				remap[o] = sv.size(); var v = Vector3(P[o*3], P[o*3+1], P[o*3+2]); sv.append(v); aabb = aabb.expand(v)
 				sn.append(Vector3(N[o*3], N[o*3+1], N[o*3+2])); su.append(Vector2(U[o*2], U[o*2+1])); sc.append(Color(C[o*4], C[o*4+1], C[o*4+2], 1.0))
+				if PT.size() > 0: sp.append_array([0, 0, 0, int(round(PT[o] * 255.0 / 8.0))])
 				var bo = sb.size(); sb.resize(bo + 8); sb.encode_half(bo, B[o*4]); sb.encode_half(bo + 2, B[o*4+1]); sb.encode_half(bo + 4, B[o*4+2]); sb.encode_half(bo + 6, B[o*4+3])
 			si[k] = remap[o]
 		var arr = []; arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = sv; arr[Mesh.ARRAY_NORMAL] = sn; arr[Mesh.ARRAY_TEX_UV] = su; arr[Mesh.ARRAY_COLOR] = sc; arr[Mesh.ARRAY_CUSTOM0] = sb; arr[Mesh.ARRAY_INDEX] = si
 		var fmt = Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		if PT.size() > 0: arr[Mesh.ARRAY_CUSTOM1] = sp; fmt |= Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, mat(info.mats[mid]), String(info.mats[mid].name), fmt); tris += cnt / 3
 	if not OS.has_environment("NOLOD"): im.generate_lods(25.0, 60.0, [])
 	var mesh = im.get_mesh(); mesh.set_meta("std", true); mesh.set_meta("pts", info.pts); mesh.set_meta("aabb", aabb)
 	mesh.set_meta("info", {paths = info.get("paths", []), vents = [], lod = 0})
+	# figures the designer placed are taken out of the model; they become spots the game fills with the current people, mechs and trucks
+	var spots = []
+	for q in info.pts:
+		if not (String(q.k) in ["folk", "mech", "truck"]) or not q.has("bb"): continue
+		var yaw = rad_to_deg(atan2(-float(q.ax[2]), float(q.ax[0])))
+		var bb = q.bb; var kd = {folk = "person", mech = "mech", truck = "truck"}[String(q.k)]
+		var sc = float(bb[1]) / 0.81 if kd == "person" else float(bb[1]) / 1.86 if kd == "mech" else maxf(float(bb[0]), float(bb[2])) / 1.02
+		spots.append([kd, q.p[0], q.p[1], q.p[2], yaw, sc, spots.size(), ""])
+	var inf = mesh.get_meta("info"); inf["spots"] = spots; mesh.set_meta("info", inf)
+	if info.get("pivot") != null: mesh.set_meta("pivot", Vector2(info.pivot[0], info.pivot[1]))
 	ResourceSaver.save(mesh, "res://meshes/x_std/%s.res" % nm, ResourceSaver.FLAG_COMPRESS)
 	print("ok ", nm, " tris ", tris, " surfaces ", ns, " size ", aabb.size)

@@ -1,3 +1,4 @@
+import os
 from kit import *
 import random
 R=10.
@@ -391,3 +392,28 @@ def biomech(k,kind):
         k.box(0,1.5,-.45,.5,.25,.3,'orange',.04); k.beam((.3,1.65,-.5),(.3,2.2,.2),.04,'yellow'); k.box(.3,2.1,.25,.14,.12,.14,'dark',.01)
     elif kind=='foundry':
         k.cyl(0,1.4,-.5,.2,.5,'copper',10); k.ball(0,1.68,-.5,.12,'hot',8)
+
+
+# reskin: with NOFOLK set, baked people, mechs and trucks are drawn as usual (the layout solver moves or drops them as usual),
+# but every vertex is tagged so the export can take them out and leave a spot the game fills with the current model
+def _spotted(kind,fn):
+    def w(k,x,y,z,ry=0,*a,**kw):
+        if not os.environ.get('NOFOLK') or k.lod>0 and kind=='person': return fn(k,x,y,z,ry,*a,**kw)
+        import numpy as _np
+        c0=len(k.A); r=fn(k,x,y,z,ry,*a,**kw)
+        if len(k.A)==c0: return r
+        if not hasattr(k,'spots'): k.spots=[]
+        fid=len(k.spots)+1
+        for j in range(c0,len(k.A)):
+            if k.A[j][:,3].max()<9.9: k.A[j]=k.A[j].copy(); k.A[j][:,3]+=10.0*fid
+        sc=kw.get('sc',a[1] if kind=='mech' and len(a)>1 else 1.0)
+        p=k.T@_np.array([x,y,z,1.0]); ax=k.T[:3,0]; yaw=ry+_np.degrees(_np.arctan2(-ax[2],ax[0]))
+        m0=_np.concatenate(k.P[c0:]).mean(0)
+        v=(a[0] if len(a)>0 else kw.get('v',0)) if kind!='person' else 0
+        pose=kw.get('pose') or (a[1] if kind=='person' and len(a)>1 and isinstance(a[1],str) else '')
+        k.spots.append(dict(k=kind,p=p[:3].tolist(),m0=m0.tolist(),yaw=float(yaw),sc=float(sc*k.scale()),v=int(v) if isinstance(v,(int,float)) else 0,pose=pose))
+        return r
+    return w
+person=_spotted('person',person)
+mech=_spotted('mech',mech)
+truck=_spotted('truck',truck)
