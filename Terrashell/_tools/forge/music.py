@@ -207,4 +207,74 @@ def feel():
     q=np.arange(int(.05*SR))/SR; one('hover',np.sin(2*np.pi*1500*q)*np.exp(-q*110)+.25*np.sin(2*np.pi*2900*q)*np.exp(-q*150),.4)
     q=np.arange(int(.3*SR))/SR; one('hit',bp(R.standard_normal(len(q)),500,3400)*np.exp(-q*34)+np.sin(2*np.pi*210*q*np.exp(-q*3))*np.exp(-q*20)*.8+.3*np.sin(2*np.pi*1370*q)*np.exp(-q*26),.6)
     q=np.arange(int(.42*SR))/SR; e=lambda o,f:(q>=o)*np.sin(2*np.pi*f*(q-o))*np.exp(-np.clip(q-o,0,9)*22); one('attack',e(0,330)+e(0,495)*.6+e(.11,440)+e(.11,660)*.6,.6)
+def amb2():
+    # each galaxy's own air, a sound for every building room, a voice for every turret, and a sting when each enemy arrives
+    D_=17.2; n=int(D_*SR); t=np.arange(n)/SR; N=lambda:R.standard_normal(n)
+    def slow(f,d=.5): k=np.arange(0,D_+1/f,1/f); return 1-d+d*np.interp(t,k,R.random(len(k)))
+    def hits(fn,k,g=1.,lo=.3):
+        x=np.zeros(n)
+        for q in R.uniform(0,D_-2,k): h=fn(); i=int(q*SR); m=min(len(h),n-i); x[i:i+m]+=h[:m]*R.uniform(lo,1)*g
+        return x
+    rv=lambda x,r=1.2:fftconvolve(x,R.standard_normal(int(r*SR))*np.exp(-np.arange(int(r*SR))/SR*6/r))[:n]*.03+x
+    hum=lambda f,w=.2:sum(np.sin(2*np.pi*f*k*t+k)*a for k,a in ((1,1),(2,.6),(3,.3),(5,.12)))*slow(1,w)
+    def groan(): m=int(R.uniform(1.5,3.2)*SR); q=np.arange(m)/SR; f=R.uniform(55,90)*(1-.25*q/q[-1]); return lp(osc_(f,m),400)*np.sin(np.pi*q/q[-1])**2*.6
+    def osc_(f,m): return np.sign(np.sin(2*np.pi*np.cumsum(f*np.ones(m))/SR))*.5+np.sin(2*np.pi*np.cumsum(f*np.ones(m))/SR)
+    def tick_(): q=np.arange(int(.03*SR))/SR; return hp(R.standard_normal(len(q)),4000)*np.exp(-q*160)*.7
+    def servo(): m=int(R.uniform(.25,.7)*SR); q=np.arange(m)/SR; f=R.uniform(300,700)*(1+.6*q/q[-1]); return np.sin(2*np.pi*np.cumsum(f)/SR)*np.sin(np.pi*q/q[-1])*.25+bp(R.standard_normal(m),900,2400)*np.sin(np.pi*q/q[-1])*.15
+    def skitter(): m=int(R.uniform(.4,1.)*SR); x=bp(R.standard_normal(m),1800,4500)*(np.sin(2*np.pi*R.uniform(25,45)*np.arange(m)/SR)>.6); return x*np.sin(np.pi*np.arange(m)/m)*.5
+    def chime(): return bell(R.choice([86,90,93,98,102]),3.5)
+    def drip(): q=np.arange(int(.1*SR))/SR; return np.sin(2*np.pi*(500*q+4000*q*q))*np.exp(-q*40)*.4
+    def ping(): q=np.arange(int(2.5*SR))/SR; f=R.uniform(420,700); return np.sin(2*np.pi*f*q)*np.exp(-q*2.4)*.35*np.minimum(1,q/.01)
+    def toll(): return bell(R.choice([43,45,48]),5)*.9
+    loop('g_raiders',rv(lp(N(),110,3)*2.5*slow(.3,.6)+hum(38)*.16+hits(lambda:bp(R.standard_normal(int(.4*SR)),900,2600)*np.exp(-np.arange(int(.4*SR))/SR*9)*.4,6,.6),3))
+    loop('g_undead',rv(lp(N(),90,3)*2.2*slow(.2,.7)+hits(groan,7,1.)+hits(toll,2,.6)+hum(33,.5)*.2+bp(N(),2000,3000)*.03*slow(3,.9),3.5))
+    loop('g_machines',rv(hum(50)*.3+hum(100.5)*.12+(np.sin(2*np.pi*2*t)>.9)*lp(N(),600)*.5+hits(servo,14,.8)+hits(tick_,18,.22)+lp(N(),150)*.6,2))
+    loop('g_swarm',rv(bp(N(),180,420)*1.1*slow(6,.7)+hits(skitter,18,.4)+sum(bp(N(),f,f*1.2)*slow(R.uniform(4,9),.9)*.25 for f in (700,1100,1600)),1.6))
+    loop('g_shard',rv(hits(chime,12,.7)+sum(np.sin(2*np.pi*f*t)*.06*slow(.5,.8) for f in (880,1320,1760,2217))+lp(N(),120)*.5+bp(N(),3000,6000)*.04*slow(2,.9),3.5))
+    loop('g_abyss',rv(lp(N(),70,3)*3*slow(.15,.7)+hits(ping,4,.7)+hits(drip,10,.5)+hum(29,.6)*.22+hits(groan,2,.5),4))
+    loop('g_dominion',rv(hum(41)*.45+hum(61.7)*.2+hits(lambda:np.concatenate([tom(70)[:int(.25*SR)]*.6]*3),6,.8,.6)+hits(lambda:brass(R.choice([33,36]),2.)*.6,3,.7)+lp(N(),140)*1.2*slow(.5,.6),3))
+    # rooms
+    def lathe(): m=int(R.uniform(1,2.5)*SR); q=np.arange(m)/SR; return (np.sin(2*np.pi*R.uniform(180,260)*q)*.3+bp(R.standard_normal(m),1500,4000)*.3)*np.sin(np.pi*q/q[-1])**.5
+    def hammer(): return clang(R.uniform(700,1300))*.8
+    def talk(): d=R.uniform(.5,1.2); m=int(d*SR); q=np.arange(m)/SR; f=R.uniform(110,230)*(1+.12*np.sin(q*R.uniform(8,16))); x=np.sign(np.sin(2*np.pi*np.cumsum(f)/SR)); v=R.uniform(350,800); return (bp(x,v,v*1.5)+.5*bp(x,v*2.6,v*3.4))*np.abs(np.sin(q*R.uniform(5,9)))*np.sin(np.pi*q/d)*.35
+    murm=sum(bp(N(),f,f*1.5)*slow(R.uniform(3,6),.95)*a for f,a in ((220,1),(400,.8),(650,.5),(900,.35)))
+    def coin(): q=np.arange(int(.25*SR))/SR; return sum(np.sin(2*np.pi*f*q)*np.exp(-q*18) for f in (3100,4400,5300))*.15
+    def beep(): q=np.arange(int(.1*SR))/SR; return np.sin(2*np.pi*R.choice([880,1175,1320,1760])*q)*np.sin(np.pi*q/.1)*.25
+    def bubble(): q=np.arange(int(.06*SR))/SR; return np.sin(2*np.pi*R.uniform(600,1400)*(1+q*6)*q)*np.sin(np.pi*q/.06)*.3
+    def chirp(): k=R.integers(2,5); f=R.uniform(2400,4300); return np.concatenate([np.sin(2*np.pi*(f*q+R.uniform(-9000,9000)*q*q))*np.sin(np.pi*q/.09)*.3 for q in [np.arange(int(.09*SR))/SR]*k])
+    def pour(): m=int(R.uniform(1.5,3)*SR); return lp(R.standard_normal(m),700)*np.sin(np.pi*np.arange(m)/m)*.9+hp(R.standard_normal(m),5000)*(R.random(m)>.995)*.6
+    def page(): m=int(.35*SR); return bp(R.standard_normal(m),2000,7000)*np.sin(np.pi*np.arange(m)/m)**3*.35
+    def clock(): x=np.zeros(n); q=np.arange(int(.03*SR))/SR; k=hp(R.standard_normal(len(q)),3000)*np.exp(-q*200)*.4; [x.__setitem__(slice(i,i+len(k)),x[i:i+len(k)]+k*(1 if j%2 else .7)) for j,i in enumerate(range(0,n-len(k),SR))]; return x
+    def load(): m=int(.8*SR); q=np.arange(m)/SR; return clang(R.uniform(140,220))[:m]*.9+lp(R.standard_normal(m),300)*np.exp(-q*8)*.8
+    loop('r_workshop',rv(hits(lathe,6,.8)+hits(hammer,10,.7)+murm*.3+hits(talk,6,.5)+lp(N(),200)*.4,1.4))
+    loop('r_market',rv(murm*1.0+hits(talk,30,.8)+hits(coin,10,.6)+hits(lambda:bell(R.choice([79,84]),1.5),3,.3)+lp(N(),220)*.3,1.6))
+    loop('r_lab',rv(hits(beep,26,.7)+hits(bubble,30,.5)+hum(120,.3)*.12+np.sin(2*np.pi*7000*t)*.006+hits(talk,4,.35)+lp(N(),200)*.25,1.2))
+    loop('r_greenhouse',rv(bp(N(),400,4000)*.35*slow(.4,.4)+hits(chirp,16,.6)+hits(drip,16,.4)+lp(N(),400)*.4,1.8))
+    loop('r_refinery',rv(hits(pour,5,1.)+hits(lambda:clang(R.uniform(160,320)),9,1.2)+lp(N(),200)*1.3*slow(1,.4)+hum(45)*.15+hits(talk,4,.4),2.2))
+    loop('r_reactor',rv(hum(60)*.55+hum(90.3)*.25+np.sin(2*np.pi*3*t)**8*bp(N(),300,900)*.3+bp(N(),2000,5000)*.05*slow(8,.8)+hits(beep,6,.4),2))
+    loop('r_chapel',rv(hits(lambda:bell(R.choice([55,60,62,67]),6)*.5,3,.6)+choir(55,D_-1,3)[:n]*.25*slow(.2,.5)+choir(62,D_-1,3)[:n]*.18+lp(N(),300)*.15+hits(page,3,.4),4))
+    loop('r_archive',rv(clock()*.5+hits(page,10,.35)+lp(N(),250)*.3+hits(lambda:talk()*.4,3,.4)+hum(70,.3)*.05,2.2))
+    loop('r_battery',rv(hits(load,6,1.)+hits(servo,10,.8)+hits(talk,8,.6)+lp(N(),180)*.8+hum(52)*.1+hits(lambda:brass(45,.4)*.4,2,.6),1.8))
+    # turrets
+    v=lambda x,r=.9,g=.05:np.pad(x,(0,int(r*SR)))+g*np.pad(fftconvolve(x,R.standard_normal(int(r*SR))*np.exp(-np.arange(int(r*SR))/SR*6/r)),(0,1))[:len(x)+int(r*SR)]
+    q=np.arange(int(.7*SR))/SR
+    one('t_battery',v(lp(R.standard_normal(len(q)),1200)*np.exp(-q*12)*2+np.sin(2*np.pi*(70*q+5*(1-np.exp(-q*20))))*np.exp(-q*6)),.8)
+    one('t_lantern',v(np.sin(2*np.pi*np.cumsum(900*(1-.5*q/q[-1]))/SR)*np.exp(-q*7)*.6+bp(R.standard_normal(len(q)),600,2400)*np.exp(-q*14)+np.pad(bell(79,.7),(0,len(q)))[:len(q)]*.5),.7)
+    one('t_arc',v(hp(R.standard_normal(len(q)),1800)*(R.random(len(q))>.5)*np.repeat(R.random(len(q)//300+1)>.4,300)[:len(q)]*np.exp(-q*6)+np.sin(2*np.pi*120*q)*np.exp(-q*8)*.4),.7)
+    one('t_flak',v(sum(np.pad(lp(R.standard_normal(int(.18*SR)),2000)*np.exp(-np.arange(int(.18*SR))/SR*30),(int(o*SR),len(q)))[:len(q)] for o in (0,.06,.12,.17))),.75)
+    one('t_prism',v(np.sin(2*np.pi*np.cumsum(2400+1600*np.exp(-q*9))/SR)*np.exp(-q*5)*.6+np.sin(2*np.pi*3600*q)*np.exp(-q*10)*.3,1.2,.08),.6)
+    q2=np.arange(int(1.2*SR))/SR; one('t_depth',v(np.sin(2*np.pi*(38*q2+6*(1-np.exp(-q2*10))))*np.exp(-q2*3)*1.3+lp(R.standard_normal(len(q2)),500)*np.exp(-q2*6)+bp(R.standard_normal(len(q2)),1500,3000)*np.exp(-((q2-.5)/.2)**2)*.2,1.4),.85)
+    one('t_spire',v(lp(R.standard_normal(len(q2)),700)*np.exp(-q2*5)*2.2+np.sin(2*np.pi*(44*q2+9*(1-np.exp(-q2*14))))*np.exp(-q2*3)*1.2+np.pad(brass(40,.5),(0,len(q2)))[:len(q2)]*.6,1.6),.9)
+    # stings: the first warning that each enemy has come
+    def sting(name,parts,r=2.):
+        L=int(3.5*SR); x=np.zeros(L)
+        for o,h in parts: i=int(o*SR); m=min(len(h),L-i); x[i:i+m]+=h[:m]
+        one(name,v(x,r,.06),.8)
+    sting('s_raiders',[(0,brass(45,.3)),(.32,brass(45,.3)),(.64,brass(52,1.))])
+    sting('s_undead',[(0,bell(38,3.5)),(.05,choir(50,2.,1.)*.6),(1.2,bell(37,3.))])
+    sting('s_machines',[(i*.12,clang(300+80*(i%3))[:int(.2*SR)]) for i in range(8)]+[(1.,brass(36,1.))])
+    sting('s_swarm',[(0,hp(R.standard_normal(int(2.5*SR)),1500)*(np.sin(2*np.pi*38*np.arange(int(2.5*SR))/SR)>.3)*np.sin(np.pi*np.arange(int(2.5*SR))/int(2.5*SR))**2*.8)])
+    sting('s_shard',[(o,bell(m,2.5)) for o,m in ((0,96),(.15,101),(.3,103),(.45,108))])
+    sting('s_abyss',[(0,np.sin(2*np.pi*600*np.arange(int(3*SR))/SR)*np.exp(-np.arange(int(3*SR))/SR*1.6)*.5),(1.4,np.sin(2*np.pi*600*np.arange(int(2*SR))/SR)*np.exp(-np.arange(int(2*SR))/SR*2.2)*.3)],3.)
+    sting('s_dominion',[(0,brass(36,1.6)+brass(43,1.6)+brass(48,1.6)),(0,tom(50)),(.8,tom(50))])
 for f in (sys.argv[1].split(',') if len(sys.argv)>1 else 'emberhold drift vast battle theme deep amb sfx'.split()): globals()[f]()

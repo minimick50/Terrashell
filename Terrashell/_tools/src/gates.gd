@@ -17,7 +17,7 @@ const INFO={
 const KD={rib=2.4,reed=.70,choir=.72,cantor=.72,cathedral=.88,throne=.85,lock=.9,mirror=.85}   # how hard each one hits, so they all feel fair at the strength we say
 const HP=[0,4000,10000,20000,34000,52000,78000]
 const DPS=[0,15,35,65,105,150,210]
-const REC=[0,1500,4200,8500,15000,24000,36000]
+const REC=[0,1500,4200,8500,15000,24000,33000]
 var g
 static var st={}           # "a-b" -> {dead,by}
 var f=null          # the fight in this area, if one is awake: {kind,key,s,parts,...}
@@ -75,6 +75,10 @@ func place():
 		if k==0: for s_ in b.parts: if g.valid(s_): s_.maxhp*=.75; s_.hp=s_.maxhp
 		if k==0: b.dps*=.8
 		if T.paint!="": for s_ in b.parts: if g.valid(s_): s_.repaint(T.paint)
+		if g.valid(b.s):
+			# a halo in the galaxy's colour, so you know this one is the door out
+			var m=ShaderMaterial.new(); m.shader=load("res://shaders/sprite.gdshader"); m.set_shader_parameter("col",Vector3(T.glow[0],T.glow[1],T.glow[2])); m.set_shader_parameter("core",.06); m.set_shader_parameter("rays",.6); m.set_shader_parameter("fade",.55)
+			var q=QuadMesh.new(); q.size=Vector2(2,2); var n=MeshInstance3D.new(); n.mesh=q; n.material_override=m; n.scale=Vector3.ONE*b.s.size()*2.2; n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.s.add_child(n)
 const BL={b_mirror=46,b_cbell=26.0,b_cvoice=10.0,b_post=40,b_fort=36,b_pylon=10.0,nemesis=34.0,b_keeper=44.0,b_lamp=8.0,b_reed=38.0,b_bell=26.0,b_voice=10.0,b_riba=26.0,b_ribs=15.0,b_ribt=20.0,b_manta=38.0,b_cath=78.0,b_throne=70.0}
 func part(b,cls,role,hp,off,vis=1.0,side=4,body=""):
 	var s=g.add_ship(cls,side,b.c+off,true)
@@ -86,7 +90,7 @@ static var _red
 static func red(): if _red==null: _red=City.city_mat(); _red.set_shader_parameter("tscale",.3); _red.set_shader_parameter("gain",1.1); _red.set_shader_parameter("tint",Color(1.25,.42,.36))
 	;return _red
 func wake_body(k,key_,n,c,portal):
-	var D=[.8,1.0,1.15,1.35][g.diff]; var H=HP[n]*D*(.9 if k=="throne" else 1.0); var b={kind=k,key=key_,n=n,c=c,parts=[],on=false,t=0.0,p=portal,dps=DPS[n]*D*KD.get(k,1.0),quiet=0.0,hid=false,adds=0,cnt=0,H=H,ph=0,open=0.0,ang=randf()*TAU,n2=0,say=""}
+	var D=[.8,1.0,1.15,1.35][g.diff]*g.ng_k(); var H=HP[n]*D*(.9 if k=="throne" else 1.0); var b={kind=k,key=key_,n=n,c=c,parts=[],on=false,t=0.0,p=portal,dps=DPS[n]*D*KD.get(k,1.0),quiet=0.0,hid=false,adds=0,cnt=0,H=H,ph=0,open=0.0,ang=randf()*TAU,n2=0,say=""}
 	match k:
 		"lock":
 			b.s=part(b,"core","core",H*.42,Vector3.ZERO,1.7,4,"b_keeper")
@@ -148,7 +152,11 @@ func key_parts(b):
 func hint(b)->String:
 	if b.get("open",0.0)>0.0: return ""
 	var n=key_parts(b).size(); var weak=g.valid(b.s) and b.s.res<.6
-	if not weak or n==0: return "Break its ribs: %d left. Each one opens the head a little more."%(alive(b,"rib").size()+alive(b,"tail").size()) if b.kind=="rib" and alive(b,"rib").size()>0 else ""
+	if not weak or n==0:
+		if b.kind=="rib" and alive(b,"rib").size()>0: return "Break its ribs: %d left. Each one opens the head a little more."%(alive(b,"rib").size()+alive(b,"tail").size())
+		if b.kind=="reed": return "It charges along the line it draws: get off the line, and hit it while it turns."
+		if b.kind=="unheard": return "Only one shape is real. The others burst when you hit them." if b.get("hid",false) else "Hit whatever it has hold of until it lets go."
+		return ""
 	match b.kind:
 		"post","fort": return "Shielded: put out the %d generator%s first."%[n,"" if n==1 else "s"]
 		"lock": return "Put out all the lamps together: %d still lit."%n
@@ -206,6 +214,13 @@ func tick(dt):
 		b.t+=dt; b.open=maxf(0.0,b.get("open",0.0)-dt); marks_tick(dt); var N=foes(b.s.position,230.0); if b.kind!="rib": N=N.filter(func(s): return s.position.distance_to(b.c)<185.0)
 		 b.quiet=0.0 if N.size()>0 else b.quiet+dt
 		if b.quiet>14.0 and b.kind!="rib": rest(b); continue
+		if b.has("final") and not b.get("called",false) and g.valid(b.s) and b.s.hp<b.s.maxhp*[.4,.5,.6,.65][g.diff]:
+			# half beaten, a galaxy's guardian calls its own people
+			b.called=true; var T_=Data.THEMES[Data.GAL[int(b.final)].theme]; say(b,"%s calls for help: %s are coming."%[INFO[b.kind][0],T_.who.to_lower()],T_.col)
+			for i in [2,3,3,4][g.diff]:
+				var p_=b.s.position+Vector3(randf_range(-1,1),.2,randf_range(-1,1)).normalized()*60.0; var q=g.spawn_sig(p_,null)
+				if q==null: q=g.add_ship(["corvette","frigate","dart","frigate"][i],2,p_)
+				q.order="idle"; q.home=p_; q.tgt=N.pick_random() if N.size()>0 else null
 		shut(b); steer(b); call("do_"+{post="fort"}.get(b.kind,b.kind),b,dt,N); affix_tick(b,dt,N); blink_tick(b,dt)
 		for q in alive(b,"add"): if g.valid(q.tgt) and q.tgt.hp>0: go(q,q.tgt.position,dt,22.0,2.0); if q.cd<=0.0 and q.position.distance_to(q.tgt.position)<30.0: q.cd=1.2; g.fire(q,q.tgt,b.dps*.04,0)
 			else: q.tgt=N.pick_random() if N.size()>0 else null
@@ -232,6 +247,7 @@ func wipe():
 		if m.n!=null and is_instance_valid(m.n): m.n.queue_free()
 	marks=[]
 func mark(k,p,t,dmg,o={}):
+	t*=[1.4,1.0,.85,.75][g.diff]   # how long you get to see it coming depends on the danger setting
 	var m={k=k,p=p,t=t,T=t,dmg=dmg,d=o.get("d",Vector3.FORWARD),r=o.get("r",10.0),w=o.get("w",4.0),n=null,fx=o.get("fx",""),hit={},stay=o.get("stay",0.0),b=o.get("b",f)}
 	if g.cur==g.view:
 		var n=MeshInstance3D.new()

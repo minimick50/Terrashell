@@ -9,6 +9,7 @@ def one(n,l):
     if n=='home' or n in cities.ALL: k=place.build(lambda q:Kit(q,seed=7),home.home if n=='home' else getattr(cities,n),n,l)
     if n=='home': return forge.export(k,f'{n}_{l}',[160,96,64][l])
     if n in cities.ALL: return forge.export(k,f'{n}_{l}',[128,96,64][l])
+    if n.startswith('ax_'): import annex; annex.build(k,n[3:]); return forge.export(k,f'{n}_{l}',64,SP)
     if n[:2]=='up' and n[2:].isdigit(): import ups; ups.up(k,int(n[2:])); return forge.export(k,f'{n}_{l}',64,SP)
     if n=='jelly': import ups; ups.jelly(k); return forge.export(k,f'{n}_{l}',64,SP)
     if n in('h_core','h_node','h_gun'): s=n[2:]; k.cell=[.7,2.4,7][l]; getattr(ships,'battery' if s=='gun' else s)(k); return forge.export(k,f'{n}_{l}',96,SP,meta=dict(len=ships.LEN[s]))

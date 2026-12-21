@@ -280,6 +280,16 @@ func _ready():
 						g.order_ship(k); break
 			g.wd.enter(o_)
 			if g.res.cr>g.hire_cost().cr*3 and g.can(g.hire_cost()): g.hire()
+			# the late sinks: great works and each galaxy's great project, once there's plenty to spare
+			if tick%60==0:
+				for w in Econ.WORKS: var c_=g.eco.stage_cost(w); if g.res.cr>c_.get("cr",0)*2.0 and g.can(c_): g.eco.start(w)
+				for k in 5: if g.route_why(k)=="" and g.res.cr>g.route_cost(k).cr*3 and g.can(g.route_cost(k)): g.route_open(k); print("%5.1f min  trade route %d"%[g.T/60,k])
+				for k in 5:
+					var gc=g.rl.gp_cost(k)
+					if g.rl.gp_why(k)!="" or g.res.cr<gc.cr*2.0: continue
+					for rk in ["metal","crystal","circuits"]: if g.res.get(rk,0.0)<gc[rk]: g.trade(rk,int(gc[rk]-g.res[rk])+1)
+					if g.can(gc): g.rl.gp_build(k)
+					if g.rl.gp_t.has(k): print("%5.1f min  great project %d stage %d"%[g.T/60,k,int(g.rl.gp.get(k,0))+1])
 			var H=g.hg; var FL=g.wd.fleet().filter(func(x): return Hangar.SLOTS.has(x.cls) and x.drone==null)
 			if H.queue.is_empty() and g.res.metal>700 and g.res.cr>3000 and g.wd.bubbles().any(func(c): return c.kind=="shipyard"): var sl=Hangar.SNAME.keys().pick_random(); var kk=Hangar.KIND[sl].keys().pick_random(); if g.can(H.cost(sl,H.top_tier())): H.craft(sl,kk,H.top_tier())
 			if tick%60==0: for x in FL: if Hangar.NEXT.has(x.cls) and H.grow_why(x,Hangar.NEXT[x.cls][0])=="" and g.can(H.grow_cost(x,Hangar.NEXT[x.cls][0])) and g.res.cr>H.grow_cost(x,Hangar.NEXT[x.cls][0]).get("cr",0)*2: H.grow(x,Hangar.NEXT[x.cls][0]); break
@@ -701,6 +711,134 @@ func _ready():
 		g.hud.show_panel("build"); g.wd.look(0); g.focus(g.cities[0],90); run(2); settle(); await shot("buildmenu")
 		g.hud.show_panel("fleet"); settle(); await shot("fleetpanel")
 		print("DONE")
+	if "bfight" in want:
+		# every boss fought for real by the late-game fleet, sized so the fleet is at its recommended strength
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(1); g.rv.next=9e9; g.nest_t=9e9; g.party=9e9
+		var kinds=OS.get_environment("BOSSES").split(",") if OS.has_environment("BOSSES") else ["lock","mirror","reed","choir","cantor","rib","unheard","cathedral","throne","post"]
+		var F0=g.fleet_for("all"); var st0=g.hud.strength(F0)
+		for k in kinds:
+			g.gt.wipe(); g.gt.clear(); for s in g.ships.duplicate(): if s.side!=0 and s.side!=3: g.ships.erase(s); s.queue_free()
+			var F=g.fleet_for("all"); for s in F: s.hp=s.maxhp; s.sh=s.maxsh; s.position=Vector3(80,10,60)+Vector3(randf_range(-20,20),randf_range(-5,5),randf_range(-20,20)); s.order="idle"; s.tgt=null
+			var st=g.hud.strength(F); var n=1; for q in range(1,7): if Gates.REC[q]<=st*1.05: n=q
+			var b=g.gt.wake_body(k,"0-1",n,Vector3(-160,15,-80),g.portals[0] if k!="throne" else null); g.gt.wake(b)
+			for s in F: s.order="attack"; s.tgt=b.s
+			var t=0.0; var log_=[]; var lastres=-1.0; var stuck=0.0; var ph=0
+			while t<300.0:
+				g._process(.1); t+=.1
+				if not g.valid(b.s) or g.gt.f==null: break
+				for s in g.fleet_for("all"): if s.order=="idle" and g.valid(b.s): s.order="attack"; s.tgt=b.s
+				if b.s.res<=0.0: stuck+=.1
+				if int(b.get("ph",0))!=ph: ph=int(b.ph); log_.append("ph%d@%ds"%[ph,t])
+				if g.fleet_for("all").is_empty(): log_.append("FLEET LOST"); break
+			var alive_=g.fleet_for("all").size(); var hpf=0.0; for s in g.fleet_for("all"): hpf+=s.hp/s.maxhp
+			print("BOSS %-10s step %d str %d rec %d  %s in %3ds  fleet %d/%d hp %d%%  untouchable %ds  %s  hint '%s'"%[k,n,st,Gates.REC[n],"KILLED" if not g.valid(b.s) or g.gt.f==null else "ALIVE %d%%"%(100*b.s.hp/b.s.maxhp),t,alive_,F.size(),100*hpf/maxf(1,alive_),stuck," ".join(log_),g.gt.hint(b) if g.valid(b.s) else ""])
+			# put the fleet back for the next one
+			for s in g.fleet_for("all"): s.hp=s.maxhp
+			if g.fleet_for("all").size()<F0.size(): for q in F0: if not g.valid(q): pass
+		print("DONE")
+	if "foes" in want:
+		# each galaxy's enemy, raiding a small colony: their ships, their signature ship and their habits
+		g.hud.menu(false); g.new_game({name="Elias Vale",look="elias",mods={}},777); run(1)
+		var A=Data.GAL[1].areas[0]; g.wd.open_area(A); g.wd.settle(A); g.wd.look(A); run(1)
+		var h=g.wd.hub(A); for k in ["mining","foundry","farm"]: g.raw(k,h,40.0)
+		for f in g.fleet_for("all"): f.position=Vector3(400,0,400)
+		for th in ["undead","machines","swarm","shard","abyss"]:
+			Data.GAL[1].theme=th; for x in g.ships.duplicate(): if x.side==2: g.gone(x); g.ships.erase(x); x.queue_free()
+			g.risen_q=[]; g.party=0.0; run(.5); var sg=g.spawn_sig(Vector3(120,10,60),g.mine()[1]); for i in 40: g._process(.25)
+			var S=g.ships.filter(func(x): return x.side==2)
+			print("FOES %-9s ships %d  classes %s  sig %s  risen %d  fighters %d  cloaked %d  plume %s"%[th,S.size(),S.map(func(x): return x.cls.left(3)),sg.title if g.valid(sg) else "gone",S.filter(func(x): return x.has_meta("risen")).size(),S.filter(func(x): return x.cls=="fighter").size(),S.filter(func(x): return x.cloak).size(),g.foe_col()])
+			g.follow=null; if g.valid(sg): g.ct_g=sg.position; g.cd_g=60.0
+			else: g.ct_g=h.position; g.cd_g=120.0
+			g.cp_g=.35; for i in 20: g.camera(.1)
+			await shot("foe_"+th)
+		print("DONE")
+	if "guide" in want:
+		# the tutorial, step by step, then the Next card, goals, great projects, flare-ups and vaults
+		g.hud.menu(false); g.new_game({name="Elias Vale",look="elias",mods={}},4242); run(2); g.ev_t=9e9
+		print("GUIDE start ",g.gd.step," ",g.gd.next()[0]); await shot("guide_0")
+		for k in ["cr","ore","metal","crystal","circuits","food","water","energy"]: g.res[k]=g.res.get(k,0.0)+60000.0
+		for k in ["mining","foundry","farm","ice"]: g.build(k); run(1.5); print("GUIDE step ",g.gd.step," next ",g.gd.next()[0])
+		var h=g.seat(); var ids=Builds.T.keys().filter(func(id): return g.bl.why(h,id)=="")
+		print("GUIDE can build ",ids)
+		if ids.size()>0: g.bl.build(h,ids[0])
+		run(1.5); print("GUIDE step ",g.gd.step," next ",g.gd.next()[0]); await shot("guide_1")
+		g.stats_.room_seen=1; run(1); g.rp_target=Data.TECH.keys()[0]; run(1); g.stats_.saw_system=1; run(1); print("GUIDE step ",g.gd.step," ",g.gd.next()[0])
+		g.stats_.found=1; run(1); g.build("shipyard"); run(1); g.add_ship("frigate",0,h.position+Vector3(30,0,0)); run(1); print("GUIDE step ",g.gd.step," ",g.gd.next()[0])
+		for w in g.gd.STEPS.size(): print("GUIDE check ",w," ",g.gd.done(w))
+		g.gd.off=true; run(1); print("GUIDE after skip: ",g.gd.next()); await shot("guide_2")
+		# save and load keeps the step
+		g.save(); var sf=FileAccess.get_file_as_string(g.SAVE); print("GUIDE save has gd ",sf.contains("\"gd\""))
+		# late systems: goals, great projects, themed events, flare-ups and vaults
+		g.late_game(); run(2); g.ev_t=9e9
+		for k in 5: print("GOALS g%d %s"%[k,str(g.gal_goals(k).map(func(q): return "%s %d/%d"%[q.id,q.n,q.of]))])
+		for k in ["cr","metal","crystal","circuits"]: g.res[k]=9e6
+		for k in 5: var w=g.rl.gp_why(k); print("GPROJ g%d why '%s' cost %s"%[k,w,g.rl.gp_cost(k)]); if w=="": g.rl.gp_build(k)
+		for i in 3000: g.outer(1.0)
+		print("GPROJ stages ",g.rl.gp," calm ",g.gr.v("calm") if g.gr.has_method("v") else "?")
+		var th={}; for i in 60: g.rl.comet={}; g.rl.happen(); for it in g.bd.items: if str(it.e.get("id","")).begins_with("rl_"): th[it.e.h]=1
+		g.rl.comet=null
+		print("THEV sample ",th.keys().slice(0,8))
+		var v0=0; var vn=0; for i in 12: g.res_t=0.5; var b4=g.areas.map(func(a): return 0); g.old_tick(1.0); vn+=int(g.stats_.get("vaults",0)); run(.2)
+		g.routes={}; g.res.hull=9e5; g.route_open(0); var r0=g.rate.get(g.route_pay(0)[0],0.0); g.economy(1.0); print("ROUTE open ",g.routes.keys()," pays ",g.route_pay(0)," next card: ",g.gd.next()[0])
+		g.res_t=0.5; g.old_tick(1.0); print("ROUTE after flare cut ",g.routes[0].cut)
+		for i in 400: g.routes_tick(1.0)
+		print("ROUTE after 400s cut ",g.routes[0].cut)
+		print("FLARE raiders ",g.ships.filter(func(x): return x.side==2).size()," vaults over 12 flare-ups ",g.stats_.get("vaults",0))
+		g.gd.go("galaxy_1"); for i in 80: g.camera(.1)
+		g.hud.refresh(); run(1); g.hud.toasts=[]; await shot("guide_gal")
+		print("DONE")
+	if "snd" in want:
+		# the new sounds: each galaxy's air, the room sounds, turret fire and the enemy stings all load and get picked
+		g.hud.menu(false); g.late_game(); run(2); g.ev_t=9e9
+		var miss=[]; for n in g.au.SFX: if g.au.snd[n].stream==null: miss.append(n)
+		print("SND sfx loaded ",g.au.SFX.size()-miss.size()," missing ",miss)
+		for th in ["raiders","undead","machines","swarm","shard","abyss","dominion"]: print("SND loop g_%s %s"%[th,g.au.stream("g_"+th)!=null])
+		g.cd_g=Cosmos.VIEW[2]; for i in 60: g.camera(.1); g.au.tick(.2)
+		print("SND far: galaxy air ",g.au.gal_k," vol ",snappedf(g.au.gal_p.volume_db,.1))
+		var h=g.seat(); g.focus(h,60); for i in 60: g.camera(.1); g.au.tick(.2)
+		for id in ["workshop","market","chapel","battery"]:
+			if not h.blds.has(id): h.blds.append(id)
+			g.room.open(h,id); for i in 60: g.au.tick(.2); run(.05)
+			print("SND room %s plays %s vol %.1f, city %.1f"%[id,g.au.room_k,g.au.room_p.volume_db,g.au.city_p.volume_db]); g.room.close() if g.room.has_method("close") else null; for i in 40: g.au.tick(.2); run(.05)
+		h.blds=["battery","lantern","flak"]; var p=h.position+Vector3(h.radius()+15,0,0); g.add_ship("corvette",2,p); g.focus(h,60); for i in 30: g.camera(.1)
+		var c0=g.au.last.duplicate(); run(4); print("SND turrets heard ",g.au.last.keys().filter(func(k): return k.begins_with("t_") and g.au.last[k]!=c0.get(k,-1)))
+		Data.GAL[Data.gal_of(g.view)].theme="swarm"; var c1=g.au.last.duplicate(); g.spawn_sig(h.position+Vector3(80,0,0),h); print("SND sting ",g.au.last.keys().filter(func(k): return k.begins_with("s_") and g.au.last[k]!=c1.get(k,-1)))
+		print("DONE")
+	if "annex" in want:
+		# buildings seen from outside: decks low on the glass, away from the roads
+		g.hud.menu(false); g.late_game(); run(2); g.ev_t=9e9; g.hud.show_panel(""); g.hud.toasts=[]
+		var sets=[["workshop","market","lab"],["greenhouse","refinery","reactor"],["chapel","archive","battery"],["lantern","arc","flak"],["prism","depth","spire"]]
+		var L=g.mine().filter(func(c): return c.kind!="home").slice(0,4); L.push_front(g.seat())
+		for i in L.size(): L[i].blds=sets[i]
+		run(2)
+		for i in L.size():
+			var c=L[i]; print("ANNEX %s blds %s decks %d roads %d"%[c.title,c.blds,c.ax.size(),g.links.filter(func(l): return l.a==c or l.b==c).size()])
+			g.focus(c,c.radius()*3.4); g.follow=null; g.ct_g=c.position; g.cp_g=.1; g.hud.bigt.l=0.0; g.cy_g=.7+i*.9; settle(); run(.3); g.hud.toasts=[]; await shot("annex_%d"%i)
+		# a closer look at one deck
+		var c=L[0]; var dk=c.ax[0]; g.ct_g=dk.global_transform*Vector3(10.3,-5.0,0); g.hud.bigt.l=0.0; g.cd_g=c.radius()*.9; g.cp_g=.2; g.cy_g=-dk.rotation.y-c.rotation.y+PI/2; settle(); run(.3); await shot("annex_close")
+		print("DONE")
+	if "ending" in want:
+		# the throne: extra choices for how you played, the score, and New game+
+		g.hud.menu(false); g.diff=2; g.late_game(); run(2); g.ev_t=9e9
+		g.stats_.kills=500; g.hired=5; g.rl.gp={0:3,1:3,2:2}
+		var e=g.throne_choice(); print("END options ",e.o.map(func(o): return o.fx.ending))
+		g.won=true; run(1); print("END event up ",g.ev!=null and g.ev.e.id=="throne")
+		g.choose(3); print("END ending ",g.eco.ending," raid mult check ",Econ.ENDS[g.eco.ending][0])
+		g.close_event(); run(.5); var sc=g.score(); print("END score ",sc.total," rank ",sc.rank," mult ",sc.mult)
+		await shot("ending")
+		var cr0=g.crew.duplicate(); var te0=g.tech.size(); var f0=g.founder.get("name",""); var gs0=Data.gseed
+		g.hud.menu(false); g.new_game_plus(); run(3)
+		print("NGP ng ",g.ng," founder kept ",g.founder.get("name","")==f0," crew kept ",g.crew==cr0," tech ",te0,"->",g.tech.size()," hired ",g.hired," new map ",Data.gseed!=gs0," diff ",g.diff," ending reset '",g.eco.ending,"'")
+		var p=g.seat().position+Vector3(200,0,0); var q=g.add_ship("frigate",2,p); var q2=g.add_ship("frigate",0,p+Vector3(9,0,0)); print("NGP enemy hp ",snappedf(q.maxhp,1)," vs own ",snappedf(q2.maxhp,1)," ng_k ",g.ng_k())
+		g.save(); var sf=FileAccess.get_file_as_string(g.SAVE); print("NGP saved ng ",sf.contains("\"ng\":1"))
+		for dd in 4: g.diff=dd; var m=g.gt.mark("ball",Vector3.ZERO,2.0,10.0,{}); print("DIFF %d warning %.2fs"%[dd,m.T]); g.gt.marks.erase(m); if m.n: m.n.queue_free()
+		print("DONE")
+	if "q1" in want:
+		g.hud.menu(false); g.late_game(); run(2); var h=g.seat(); h.blds=["workshop"]; g.room.open(h,"workshop"); for i in 30: run(.1)
+		if OS.has_environment("CLOSE"): g.room.close(); run(1)
+		print("DONE")
+	if "q2" in want:
+		g.hud.menu(false); g.late_game(); run(2); print("DONE")
 	if "saw" in want:
 		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); var L=g.cities.filter(func(c): return c.kind=="ice")
 		var c=L[0]; if c.form!=1: c.reform(1)

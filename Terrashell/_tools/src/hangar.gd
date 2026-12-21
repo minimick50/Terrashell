@@ -60,7 +60,7 @@ const CK=[0.0,1.0,2.3,5.2,11.5,25.0,54.0]
 const CREW={scout=3,dart=6,lancer=12,destroyer=34,tender=26,monitor=48,carrier=110,barge=8,surveyor=6,corvette=10,frigate=24,cruiser=60,flagship=150,miner=4,freighter=4,salvager=6,fighter=0}
 const NEXT={freighter=["hauler"],hauler=["bulk"],miner=["quarry"],quarry=["barge"],dart=["corvette","destroyer"],corvette=["frigate","destroyer"],lancer=["frigate","monitor"],frigate=["cruiser","carrier"],destroyer=["cruiser","carrier"],monitor=["cruiser"],cruiser=["flagship"],carrier=["flagship"]}
 static func slots(h): return SLOTS["scout%d"%(h.stage+1)] if h.cls=="scout" and h.stage>0 else SLOTS.get(h.cls,[])
-const DIFF=[["Easy","Lost ships are towed home. The rival grows slowly."],["Normal","Lost ships must be rebuilt and may lose a part or two."],["Hard","Lost ships are gone. You can fetch parts from the wreck if you're quick."],["Brutal","Lost ships are gone, with everyone and everything aboard."]]
+const DIFF=[["Easy","Lost ships are towed home. Boss attacks give you longer warning, raids are smaller and rarely bring a signature ship, and guardians call less help."],["Normal","Lost ships must be rebuilt and may lose a part or two."],["Hard","Lost ships are gone, but you can fetch parts from the wreck if you're quick. Less warning before boss attacks, more signature ships, and guardians call for help sooner."],["Brutal","Lost ships are gone, with everyone aboard. The least warning, the dead rise in bigger waves, most raids bring a signature ship, and guardians call four."]]
 var g
 var stash=[]         # spare parts
 var stock=[]         # for sale

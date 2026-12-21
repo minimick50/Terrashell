@@ -42,6 +42,13 @@ var wtier=1
 var rtab=false
 var logo
 var room_b
+var gbox
+var gtitle
+var gtext
+var gstep
+var gshow
+var gwhat=""
+var gmin=false
 var spd_b
 var shop=""
 var drop=false
@@ -301,6 +308,61 @@ func flow(c):
 	for k in d.use:
 		s+="-%.2f %s  "%[d.use[k]*m*c.eff,Data.RNAME[k].to_lower()]
 	return s+"per second"
+func guide_box():
+	gbox=PanelContainer.new()
+	gbox.add_theme_stylebox_override("panel",sb(Color(.06,.052,.05,.9),Color(ACC,.6),4,10))
+	add_child(gbox)
+	var v=VBoxContainer.new()
+	v.add_theme_constant_override("separation",3)
+	gbox.add_child(v)
+	var h=HBoxContainer.new()
+	v.add_child(h)
+	var nl=lab("NEXT",ACC,14,true)
+	h.add_child(nl)
+	gstep=lab("",DIM,13)
+	gstep.size_flags_horizontal=SIZE_EXPAND_FILL
+	gstep.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(gstep)
+	var mb=Button.new()
+	mb.text="–"
+	mb.flat=true
+	mb.tooltip_text="Fold this card away, or open it again"
+	mb.custom_minimum_size=Vector2(26,22)
+	mb.pressed.connect(func(): gmin=not gmin; mb.text="+" if gmin else "–"; guide_upd())
+	h.add_child(mb)
+	gtitle=lab("",INK,19,true)
+	v.add_child(gtitle)
+	gtext=lab("",DIM,15)
+	gtext.custom_minimum_size.x=330
+	v.add_child(gtext)
+	var r=HBoxContainer.new()
+	v.add_child(r)
+	gshow=btn("Show me",func(): g.gd.go(gwhat))
+	r.add_child(gshow)
+	r.add_child(btn("Skip the tutorial",func(): g.gd.off=true; guide_upd()))
+	r.get_child(1).name="skip"
+func guide_upd():
+	if gbox==null:
+		return
+	var on=g.started and g.pilot==null and menu_n==null and not g.room.on and not g.bay.on and g.gt.f==null and not card_ev.visible
+	gbox.visible=on
+	if not on:
+		return
+	var n=g.gd.next()
+	gtitle.text=n[0]
+	gtext.text=n[1]
+	gwhat=n[2]
+	gstep.text=n[3]
+	gshow.visible=n[2]!="" and not gmin
+	gtext.visible=not gmin
+	var sk=gbox.get_child(0).get_child(3).get_node_or_null("skip")
+	if sk:
+		sk.visible=n[3]!="" and not gmin
+	gbox.get_child(0).get_child(3).visible=not gmin
+	gbox.size=Vector2.ZERO
+	var vs=get_viewport_rect().size
+	gbox.reset_size()
+	gbox.position=Vector2(vs.x-gbox.size.x-18,vs.y-gbox.size.y-226)
 func refresh():
 	if g==null or body==null:
 		return
@@ -1448,21 +1510,50 @@ func epilogue():
 	if Econ.ENDS.has(E.ending):
 		v.add_child(lab(Econ.ENDS[E.ending][1]+".",Color("8fc8e8"),19))
 	v.add_child(lab("%s began with one bubble and a lamp. %d hours and %d minutes later there are %d bubbles across %d areas."%[nm,int(g.T)/3600,(int(g.T)/60)%60,g.total_bubbles(),E.won_n()],INK,20))
-	for q in [["Ships destroyed",S.kills],["Ships lost",S.lost],["Signals searched",S.found],["Crews rescued",S.get("saved",0)],["Contracts filled",E.done_n],["Great works standing",Econ.WORKS.filter(func(w): return E.has(w.id)).size()],["Areas with every job done",range(14).filter(func(i): return g.jb.done(i)).size()],["Gatekeepers beaten",S.get("gates",0)],["Dominion fleets broken",g.rv.beaten]]:
+	for q in [["Ships destroyed",S.kills],["Ships lost",S.lost],["Signals searched",S.found],["Crews rescued",S.get("saved",0)],["Contracts filled",E.done_n],["Great works standing",Econ.WORKS.filter(func(w): return E.has(w.id)).size()],["Areas with every job done",range(14).filter(func(i): return g.jb.done(i)).size()],["Gatekeepers beaten",g.gt.beaten()],["Dominion fleets broken",g.rv.beaten]]:
 		var h=HBoxContainer.new()
 		v.add_child(h)
 		var a=lab(q[0],DIM,18)
 		a.custom_minimum_size.x=300
 		h.add_child(a)
 		h.add_child(lab(str(q[1]),INK,20,true))
+	# the score: each line, what it's worth, then the danger setting and New game+ round as a multiplier
+	var pn=PanelContainer.new()
+	pn.add_theme_stylebox_override("panel",sb(Color(.035,.03,.03,.88),Color(ACC,.45),6,18))
+	menu_n.add_child(pn)
+	pn.position=Vector2(690,160)
+	var v2=VBoxContainer.new()
+	pn.add_child(v2)
+	v2.custom_minimum_size=Vector2(460,0)
+	v2.add_theme_constant_override("separation",7)
+	var sc=g.score()
+	v2.add_child(lab("Score",ACC,26,true))
+	for r in sc.rows:
+		var h2=HBoxContainer.new()
+		v2.add_child(h2)
+		var a2=lab(r[0],DIM,17)
+		a2.custom_minimum_size.x=300
+		h2.add_child(a2)
+		var b2=lab(str(r[1]),INK,17)
+		b2.custom_minimum_size.x=80
+		h2.add_child(b2)
+		h2.add_child(lab("+%d"%int(r[2]),Color("8fd07a"),17))
+	v2.add_child(lab("%d, times %.2f for %s%s"%[sc.base,sc.mult,Hangar.DIFF[g.diff][0],", New game+ round %d"%g.ng if g.ng>0 else ""],DIM,17))
+	v2.add_child(lab("%d  —  %s"%[sc.total,sc.rank],Color("f2c46d"),30,true))
 	var vs=g.yd.best()
 	if vs.size():
 		v.add_child(lab("Most decorated: %s, with %d kills."%["the "+vs[0].nm.trim_prefix("The ") if vs[0].nm!="" else "a "+vs[0].title.to_lower(),vs[0].kl],Color("f2c46d"),18))
 	v.add_child(lab("The network is still yours to run. There are gates nobody has opened, and there is always another job.",DIM,17))
+	var hb=HBoxContainer.new()
+	hb.add_theme_constant_override("separation",12)
+	v.add_child(hb)
 	var b=btn("Carry on",func(): menu(false); g.speed=1.0; refresh())
 	b.custom_minimum_size=Vector2(180,44)
-	b.size_flags_horizontal=SIZE_SHRINK_BEGIN
-	v.add_child(b)
+	hb.add_child(b)
+	var b2=btn("New game+",func(): menu(false); g.new_game_plus(); g.speed=1.0; refresh(); show_panel("build"))
+	b2.custom_minimum_size=Vector2(180,44)
+	b2.tooltip_text="A new map. Your founder, crews and research come with you; every enemy is 25% tougher each round."
+	hb.add_child(b2)
 func settings():
 	if menu_n:
 		menu_n.queue_free()
@@ -1552,6 +1643,9 @@ func _process(dt):
 		tick=.25
 		if g.ev!=null and g.ev.done=="" and card_ev.visible and Engine.get_process_frames()%40==0:
 			show_event()
+		if gbox==null:
+			guide_box()
+		guide_upd()
 		for k in top:
 			var r=g.rate.get(k,0.0)
 			top[k].text=("%s  %s%s" if fitx>=100 else "%s %s%s")%[short(g.res[k]),"+" if r>=0 else "",("%.1f"%r if absf(r)<100 and fitx>=80 else "%d"%r)]
@@ -2023,7 +2117,7 @@ func p_galaxy(k):
 	head("Places %d of %d"%[g.gal_held(k),G.areas.size()])
 	for a in G.areas:
 		var st_=g.areas[a]
-		var w="yours, %d bubbles"%st_.n if st_.won else "held by the Dominion" if g.rv.held.has(a) and g.rv.stage>=2 else "open to settle" if g.wd.has(a) else "behind a gate"
+		var w=("yours, %d bubble"+("" if st_.n==1 else "s"))%st_.n if st_.won else "held by the Dominion" if g.rv.held.has(a) and g.rv.stage>=2 else "open to settle" if g.wd.has(a) else "behind a gate"
 		var b=btn("%s  —  %s"%[Data.AREAS[a].name,w],func(): sel_area=a; show_panel("paths"))
 		b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		body.add_child(b)
@@ -2035,6 +2129,31 @@ func p_galaxy(k):
 		var stt=g.gal_state(k)
 		body.add_child(lab("%s keeps the gate from %s to %s."%[I[0],Data.AREAS[e[0]].name,Data.GAL[k+1].name],INK,17))
 		body.add_child(lab(["It sleeps until every place in %s is yours."%G.name,"It's awake. Strength about %d. %s"%[g.gt.rec(e[0],e[1]),I[3]],"Beaten. The road is open."][stt],[DIM,Color("ffb08a"),Color("8fd07a")][stt],16))
+	head("Goals")
+	for q in g.gal_goals(k):
+		var dn=q.n>=q.of
+		body.add_child(lab("%s  %s  (%d of %d)"%["✓" if dn else "·",q.t,mini(q.n,q.of),q.of],Color("8fd07a") if dn else INK,16))
+		body.add_child(lab("   "+q.r.left(1).to_upper()+q.r.substr(1)+("" if dn else ""),DIM,14))
+	var GP=Realm.GPROJ[G.theme]
+	var gn=int(g.rl.gp.get(k,0))
+	head("Great project: %s"%GP[0])
+	body.add_child(lab(GP[1],DIM,15))
+	if g.rl.gp_t.has(k):
+		body.add_child(lab("Stage %d going up: %s left."%[gn+1,mmss(g.rl.gp_t[k])],ACC,16))
+	elif gn<5:
+		var gc=g.rl.gp_cost(k)
+		var gw=g.rl.gp_why(k)
+		card("Stage %d of 5"%(gn+1),"",costs(gc),"Build",func(): g.rl.gp_build(k),gw!="" or not g.can(gc),gw if gw!="" else short_of(gc))
+	else:
+		body.add_child(lab("All five stages stand.",Color("f0d09a"),16))
+	var rr=g.route_pay(k)
+	head("Trade route")
+	if g.routes.has(k):
+		body.add_child(lab(("Running: %s +%.1f a second."%[Data.RNAME[rr[0]],rr[1]]) if float(g.routes[k].cut)<=0 else "Cut by raiders. Clear them out, or it reopens in %s."%mmss(g.routes[k].cut),Color("8fd07a") if float(g.routes[k].cut)<=0 else Color("ffb08a"),16))
+	else:
+		var rc_=g.route_cost(k)
+		var rw=g.route_why(k)
+		card("Open a trade route","Sends home %s, %.1f a second. When this galaxy flares up, the raid cuts it until you clear it."%[Data.RNAME[rr[0]].to_lower(),rr[1]],costs(rc_),"Open",func(): g.route_open(k); refresh(),rw!="" or not g.can(rc_),rw if rw!="" else short_of(rc_))
 	head("What it can teach")
 	for id in Data.TECH:
 		var t=Data.TECH[id]
@@ -2397,7 +2516,7 @@ func _draw():
 		var a=clampf(min(bigt.l,7.0-bigt.l)*1.4,0,1)
 		var bt=bigt.t.to_upper()
 		var bw=FB.get_string_size(bt,0,-1,86).x
-		var bp=Vector2(vs.x/2-bw/2,vs.y*.30)
+		var bp=Vector2(vs.x/2-bw/2,vs.y*(.66 if g.gt.f!=null else .30))
 		draw_rect(Rect2(Vector2(0,bp.y-86),Vector2(vs.x,118)),Color(0,0,0,.42*a))
 		draw_string_outline(FB,bp,bt,0,-1,86,14,Color(0,0,0,.9*a))
 		draw_string(FB,bp,bt,0,-1,86,Color(1.0,.80,.48,a))
@@ -2456,7 +2575,7 @@ func _draw():
 	if not far and menu_n==null and g.started:
 		var q=g.jb.job()
 		var yb=vs.y-92.0
-		if q and g.pilot==null and not side.visible:
+		if q and g.pilot==null and not side.visible and (g.gd.off or g.gd.step>=Guide.STEPS.size()):
 			var p=g.jb.progress()
 			var f=clampf(float(p[0])/max(1,p[1]),0,1)
 			draw_rect(Rect2(14,yb-22,330,50),Color(.03,.028,.03,.72))
@@ -2566,6 +2685,7 @@ func boss_bar(vs,cam):
 	if b.s.maxsh>0 and b.s.sh>0:
 		draw_rect(Rect2(o+Vector2(0,33),Vector2(w*b.s.sh/b.s.maxsh,4)),Color(.5,.7,1))
 	txt(Vector2(vs.x/2,o.y+48),"OPEN  %.0f"%ceil(b.open) if op else g.gt.hint(b) if g.gt.hint(b)!="" else "It can't be hurt yet" if b.s.res<=0.0 else "Hardly a scratch" if b.s.res<.6 else "",Color("f2c46d") if op else Color("ffd27a") if g.gt.hint(b)!="" else Color("9a9288"),17 if g.gt.hint(b)!="" else 15,true,FB)
+	var K_=g.gt.key_parts(b) if g.gt.hint(b)!="" else []
 	for s in b.parts:
 		if not g.valid(s) or s.role in ["core","ghost"] or cam.is_position_behind(s.position):
 			continue
@@ -2584,6 +2704,23 @@ func boss_bar(vs,cam):
 			bar(p+Vector2(0,18),38,s.hp/s.maxhp,c)
 			if s.role!="rib":
 				txt(p+Vector2(0,38),s.title,c,14)
+		if not out_ and s in K_:
+			var pu=3.0*absf(sin(g.T*5.0))
+			draw_arc(p,19+pu,0,TAU,32,Color("ffd27a"),2.6,true)
+			txt(p+Vector2(0,-26),"BREAK FIRST",Color("ffd27a"),14,true,FB)
+	# phase, and what is coming at you right now
+	var NP={lock=3,throne=3,reed=3,rib=3}.get(b.kind,2)
+	txt(Vector2(o.x+40,o.y+48),"Phase %d of %d"%[mini(NP,int(b.get("ph",0))+1),NP],Color("9a9288"),14,true)
+	var inc=""
+	var soon=99.0
+	for m in g.gt.marks:
+		if m.t>0.0 and m.t<soon:
+			soon=m.t
+			inc={ball="Something is landing: get out of the circle",line="A beam is coming: get off the line",cone="A blast is coming: get out of the cone",wave="A wave is coming: get behind a rock or out of reach"}.get(m.k,"")
+	if inc!="":
+		var fl=.6+.4*absf(sin(g.T*8.0))
+		draw_rect(Rect2(Vector2(vs.x/2-250,o.y+60),Vector2(500,26)),Color(.25,.04,.02,.75*fl))
+		txt(Vector2(vs.x/2,o.y+79),"%s  %.1f"%[inc,soon],Color(1,.7,.55,fl),17,true,FB)
 
 func draw_talk(cam,vs):
 	if g.cd>70 or g.pilot:
@@ -2607,7 +2744,7 @@ func draw_talk(cam,vs):
 		draw_style_box(sb(Color(.93,.89,.81,.95*a),Color(0,0,0,0),7,0),r)
 		draw_colored_polygon(PackedVector2Array([Vector2(p.x-5,p.y),Vector2(p.x+5,p.y),Vector2(p.x,p.y+8)]),Color(.93,.89,.81,.95*a))
 		draw_string(F,Vector2(p.x-w/2,p.y-6),q.t,0,-1,16,Color(.13,.10,.08,a))
-func place_mark(p,i,f=1.0):
+func place_mark(p,i,f=1.0,off=Vector2(0,28),show=true):
 	# one of your places, seen from far off
 	var st=g.areas[i]
 	var c=Color("f0d09a") if st.won else Color("9fd8ff")
@@ -2618,9 +2755,11 @@ func place_mark(p,i,f=1.0):
 	draw_circle(p,13,Color(c,.10*f))
 	draw_arc(p,9.0+(3.0*absf(sin(g.T*4.0)) if trouble else 0.0),0,TAU,36,Color(c,.95*f),2,true)
 	draw_circle(p,2.6,Color(c,f))
-	txt(p+Vector2(0,28),Data.AREAS[i].name,Color(c,f),17,true,FB)
+	if not show:
+		return
+	txt(p+off,Data.AREAS[i].name,Color(c,f),17,true,FB)
 	var sub="under attack" if trouble else "cut off" if st.won and not g.wd.supplied(i) else "%d bubbles"%st.n if st.n>0 else "not settled"
-	txt(p+Vector2(0,45),sub,Color(INK,.8*f),14)
+	txt(p+off+Vector2(0,17),sub,Color(INK,.8*f),14)
 func lane_line(a,b,ok,red=false):
 	var c=Color(1,.4,.3) if red else Color(ACC) if ok else Color(.6,.5,.45)
 	draw_line(a,b,Color(c,.35),1.6,true)
@@ -2659,20 +2798,38 @@ func draw_far(cam,vs):
 		if P.has(e[0]) and P.has(e[1]) and g.gt.opened(e[0],e[1]):
 			var red=g.rv.stage>=2 and (g.rv.held.has(e[0]) or g.rv.held.has(e[1]))
 			lane_line(P[e[0]],P[e[1]],g.gt.open(e[0],e[1]) or red,red)
-	for i in P:
+	# places that sit close together on screen move their names out of each other's way
+	var LB=[]
+	var order=P.keys()
+	order.sort_custom(func(a,b): return int(g.wd.has(a))>int(g.wd.has(b)) if g.wd.has(a)!=g.wd.has(b) else P[a].y<P[b].y)
+	for i in order:
+		var q=P[i]
+		var nm=Data.AREAS[i].name
+		var w_=F.get_string_size(nm,0,-1,17).x+10
+		var off=Vector2(0,26)
+		var ok=false
+		for o in [Vector2(0,26),Vector2(0,-34),Vector2(w_/2+16,-8),Vector2(-w_/2-16,-8),Vector2(0,62)]:
+			var rc=Rect2(q.x+o.x-w_/2,q.y+o.y-15,w_,36)
+			if not LB.any(func(u): return u.intersects(rc)):
+				LB.append(rc)
+				off=o
+				ok=true
+				break
 		if g.wd.has(i):
-			place_mark(P[i],i)
+			place_mark(q,i,1.0,off,ok)
 		elif not (g.rv.held.has(i) and g.rv.stage>=2):
 			var c_=Color(.66,.63,.58)
-			draw_arc(P[i],8,0,TAU,30,Color(c_,.75),1.4,true)
-			draw_circle(P[i],2.0,Color(c_,.8))
-			txt(P[i]+Vector2(0,26),Data.AREAS[i].name,Color(c_,.95),16,true,FB)
-			txt(P[i]+Vector2(0,43),"behind a gate" if not g.wd.has(i) else "open to settle",Color(c_,.7),13)
+			draw_arc(q,8,0,TAU,30,Color(c_,.75),1.4,true)
+			draw_circle(q,2.0,Color(c_,.8))
+			if ok:
+				txt(q+off,nm,Color(c_,.95),16,true,FB)
+				txt(q+off+Vector2(0,17),"behind a gate" if not g.wd.has(i) else "open to settle",Color(c_,.7),13)
 		elif g.rv.held.has(i) and g.rv.stage>=2:
-			draw_circle(P[i],24,Color(1,.15,.08,.08))
-			draw_arc(P[i],9,0,TAU,36,Color(1,.4,.3,.9),2,true)
-			txt(P[i]+Vector2(0,28),Data.AREAS[i].name,Color("ff7a5c"),16,true,FB)
-			txt(P[i]+Vector2(0,45),"the Dominion",Color("ff9a7a"),14)
+			draw_circle(q,24,Color(1,.15,.08,.08))
+			draw_arc(q,9,0,TAU,36,Color(1,.4,.3,.9),2,true)
+			if ok:
+				txt(q+off+Vector2(0,2),nm,Color("ff7a5c"),16,true,FB)
+				txt(q+off+Vector2(0,19),"the Dominion",Color("ff9a7a"),14)
 func draw_far_(cam,vs):
 	var co=g.cosmos
 	var t=co.tier(g.cd)
@@ -2736,16 +2893,39 @@ func draw_far_(cam,vs):
 			for k in Realm.SLOTS:
 				var q=p+Vector2.from_angle(-PI/2+(k-1)*.34)*(r+8)
 				if k<B.size():
-					draw_circle(q,3.0,Color(Realm.FAC[B[k].id].c[0],Realm.FAC[B[k].id].c[1],Realm.FAC[B[k].id].c[2],f))
+					var fc=Realm.FAC[B[k].id].c
+					draw_circle(q,5.0,Color(fc[0],fc[1],fc[2],f))
+					draw_arc(q,6.5,0,TAU,16,Color(0,0,0,.6*f),1.4,true)
 				else:
-					draw_arc(q,2.6,0,TAU,12,Color(c,.6*f),1.0,true)
+					draw_arc(q,4.6,0,TAU,14,Color(c,.7*f),1.2,true)
 		var tw=F.get_string_size(s.name,0,-1,15).x
 		var rc=Rect2(p.x-tw/2-3,p.y+r+3,tw+6,18)
 		if used.any(func(u): return u.intersects(rc)):
 			continue
 		used.append(rc)
 		txt(p+Vector2(0,r+17),s.name,Color(c,f),15)
-		txt(p+Vector2(0,r+33),R.line(s),Color(INK,.65*f),13)
+		if own and s.left<=0:
+			# one chip per job: its name in its colour, and a dim chip for each one still free
+			var B2=R.built(s)
+			var ch=[]
+			for k in Realm.SLOTS:
+				ch.append([Realm.FAC[B2[k].id].name+(" %d"%B2[k].lv if B2[k].lv>1 else ""),Color(Realm.FAC[B2[k].id].c[0],Realm.FAC[B2[k].id].c[1],Realm.FAC[B2[k].id].c[2])] if k<B2.size() else ["free",Color(.6,.58,.55)])
+			var W_=0.0
+			for q in ch:
+				q.append(F.get_string_size(q[0],0,-1,12).x+12)
+				W_+=q[2]+4
+			var x_=p.x-W_/2
+			var y_=p.y+r+24
+			var rc2=Rect2(x_,y_,W_,17)
+			if not used.any(func(u): return u.intersects(rc2)):
+				used.append(rc2)
+				for q in ch:
+					draw_rect(Rect2(x_,y_,q[2],17),Color(q[1].darkened(.75),.85*f))
+					draw_rect(Rect2(x_,y_,q[2],17),Color(q[1],.9*f),false,1.0)
+					txt(Vector2(x_+q[2]/2,y_+13),q[0],Color(q[1].lightened(.25),f),12)
+					x_+=q[2]+4
+		else:
+			txt(p+Vector2(0,r+33),R.line(s),Color(INK,.65*f),13)
 	if hv!=null and not over_ui():
 		var L_=[[hv.name,INK,18],[Realm.TYPES[hv.ty]+(", yours" if hv.o==0 else ""),ACC if hv.o==0 else DIM,15],[R.line(hv),Color("8fc8e8"),14],["Click for more",ACC,14]]
 		var wd_=0.0

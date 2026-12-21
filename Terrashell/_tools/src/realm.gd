@@ -38,9 +38,33 @@ const FAC={
 	dock={name="Orbital dock",d="A berth in the sky, and crews to mend what comes in. One more berth, repairs 8% faster.",ty=-1,fx={cap=1,repair=.08},x={},mesh="o_yard_0",c=[1,.8,.5],need="orbital_docks"},
 	guns={name="Planet guns",d="Batteries dug into the rock, pointing out. Bubble guns hit 6% harder everywhere.",ty=-1,fx={cityguns=.06},x={ammo=.15},mesh="o_ring_0",c=[1,.45,.35],need="planet_guns"},
 	trade={name="Trade station",d="A market in orbit that never closes.",ty=-1,fx={trade=.01},x={cr=.9},mesh="o_yard_0",c=[1,.85,.4],need="trade_stations"}}
+# one great project for each galaxy you finish: five stages, each dearer than the last. built from that galaxy's spoils
+const GPROJ={
+	raiders=["Emberhold's Charter","Trade charters for every lane in the galaxy. Credits +6% for each stage.",{r_cr=.06}],
+	undead=["The Ossuary Lamps","A lamp on every grave, so nothing gets up again. Raids everywhere come 8% less often for each stage.",{calm=.08}],
+	machines=["The Great Assembly","Their factories, running for you. Everything is made 5% faster for each stage.",{out=.05}],
+	swarm=["The Hive Granary","Their hives, full of your harvest. Food +12%, water +8% and mood +2 for each stage.",{r_food=.12,r_water=.08,mood=2}],
+	shard=["The Prism Array","Their lenses, pointed at the sky. Research +8% and ship shields +3% for each stage.",{r_rp=.08,shield=.03}],
+	abyss=["The Deep Harbour","Docks in the dark for a bigger navy. Two berths and ship hulls +3% for each stage.",{cap=2,hull=.03}],
+	dominion=["The Red Throne Room","Their seat of power, now yours. Everything +4% and ship damage +4% for each stage.",{out=.04,dmg=.04}]}
+var gp={}            # galaxy -> stages built
+var gp_t={}          # galaxy -> seconds left on the stage being built
+func gp_cost(k):
+	var n=int(gp.get(k,0)); var c=Data.COST[Data.GAL[k].t]*g.pace*pow(1.7,n)
+	return {cr=int(36000*c),metal=int(900*c),crystal=int(200*c),circuits=int(100*c)}
+func gp_why(k):
+	if int(gp.get(k,0))>=5: return "All five stages are built."
+	if gp_t.has(k): return "A stage is being built."
+	if not g.gal_done(k): return "Hold every place in %s first."%Data.GAL[k].name
+	return ""
+func gp_build(k):
+	var c=gp_cost(k)
+	if gp_why(k)!="" or not g.can(c): return
+	g.pay(c); gp_t[k]=(120.0+60.0*int(gp.get(k,0)))*g.pace; g.play("build")
+	g.notify("%s: stage %d has begun."%[GPROJ[Data.GAL[k].theme][0],int(gp.get(k,0))+1],"f2c46d"); g.hud.refresh()
 const SUN=[["The first mirrors","Four hundred panels, and the first free light."],["The inner ring","You can see it from Emberhold now, as a thin bright line."],["The lattice","Children draw the sun with a net round it."],["The great weave","It's dimmer outside and much brighter inside."],["The lantern","A star with a shade on it. You can turn it down at night."]]
 func reset():
-	S={}; sun=0; sun_t=0.0; belt=0; comet=null; next_=320.0; sum={}; flat={}
+	S={}; sun=0; sun_t=0.0; belt=0; comet=null; next_=320.0; sum={}; flat={}; gp={}; gp_t={}
 	make_sites()
 	recount()
 func make_sites():
@@ -63,7 +87,7 @@ func st(s):
 	if not S.has(k): S[k]={f=[]}
 	return S[k]
 func built(s): return st(s).f
-func dump(): return {s=S,sun=sun,st=sun_t,belt=belt,nx=next_,ow=sites.map(func(q): return [q.o,q.left])}
+func dump(): return {s=S,sun=sun,st=sun_t,belt=belt,nx=next_,ow=sites.map(func(q): return [q.o,q.left]),gp=gp,gpt=gp_t}
 func undump(d):
 	make_sites()
 	S={}
@@ -85,6 +109,8 @@ func undump(d):
 			for x in q.get("f",[]): f.append({id=str(x.id),lv=int(x.lv)})
 			S[k]={f=f}
 	sun=int(d.get("sun",0)); sun_t=float(d.get("st",0.0)) if typeof(d.get("st",0.0)) in [TYPE_FLOAT,TYPE_INT] else 0.0; belt=int(d.get("belt",0)); next_=float(d.nx) if typeof(d.get("nx")) in [TYPE_FLOAT,TYPE_INT] else 320.0
+	gp={}; gp_t={}; for k in d.get("gp",{}): gp[int(k)]=int(d.gp[k])
+	for k in d.get("gpt",{}): gp_t[int(k)]=float(d.gpt[k])
 	var ow=d.get("ow",[])
 	if ow.size()==sites.size() and ow.size()>0 and ow[0] is Array:
 		for i in sites.size(): sites[i].o=int(ow[i][0]); sites[i].left=float(ow[i][1])
@@ -105,6 +131,7 @@ func recount():
 		for f in built(s):
 			var F=FAC[f.id]; put(F.fx,f.lv)
 			for x in F.x: flat[x]=flat.get(x,0.0)+F.x[x]*f.lv*pay
+	for k in gp: put(GPROJ[Data.GAL[int(k)].theme][2],int(gp[k]))
 	if sun>0: put({r_energy=.09},sun)
 	if sun>=5: put({out=.05})
 	if belt>0:
@@ -202,6 +229,11 @@ func tick(dt):
 		sun_t-=dt
 		if sun_t<=0.0:
 			sun+=1; recount(); deco(); g.hud.big(SUN[sun-1][0]); g.notify("%s. %s"%SUN[sun-1],"f2c46d"); g.play("work")
+	for k in gp_t.keys():
+		gp_t[k]-=dt
+		if gp_t[k]<=0.0:
+			gp_t.erase(k); gp[k]=int(gp.get(k,0))+1; recount(); g.gr.changed(); g.play("victory"); g.hud.big(GPROJ[Data.GAL[k].theme][0])
+			g.notify("%s, stage %d of 5, is finished. %s"%[GPROJ[Data.GAL[k].theme][0],gp[k],GPROJ[Data.GAL[k].theme][1]],"f2c46d")
 	if comet!=null:
 		comet.t+=dt
 		if comet.t>comet.T: comet=null
@@ -210,6 +242,27 @@ func tick(dt):
 		next_=randf_range(300,480)*lerpf(1.0,g.pace,.5)
 		happen()
 # things that happen out there, for you to deal with when you like
+# each galaxy's own troubles. %s is the galaxy's name
+const THEV={
+	undead=[["The bell in the wreck","A wreck near %s is ringing its own bell. Nobody has been aboard for two hundred years.",[["Send the chaplain",{mood=8,raid=180},"He rings back. It stops. Nobody asks what he said."],["Tow it into the sun",{energy=-160,rp=220},"It rang all the way down. The instruments learned something."]]],
+		["Candles on the hulls","Somebody keeps lighting candles on the dead ships round %s. The crews say it helps.",[["Let them",{mood=10},"The candles are still burning. So far, nothing has got up."],["Stop it, it's wasting wax",{cr=320},"The wax sells. The crews are very quiet for a week."]]],
+		["The volunteer","A man walked out of a wreck in %s and asked for work. He's very pale and very good at it.",[["Hire him",{hands=12,part=1},"He brought friends, and a crate of parts nobody can date."],["Send him back",{rp=180},"He went. He left his notes, written very small."]]]],
+	machines=[["The surrendering factory","A whole machine foundry in %s has stopped and is flashing a white light.",[["Take it over",{metal=900,circuits=-120},"It works for you now. It still flashes white sometimes."],["Take it apart",{circuits=260,rp=120},"Inside, someone had built a smaller factory, and inside that, a smaller one."]]],
+		["Clockwork pilgrims","Small machines are walking in a line through %s, one after another, towards nothing in particular.",[["Follow them",{rp=300,raid=-120},"They lead you to a cache, and to a lot of their friends."],["Let them pass",{mood=4},"It takes eleven days. Everybody watches."]]],
+		["A spare part","One of their ships has docked by mistake and is waiting to be fixed.",[["Fix it, and keep it",{part=2},"It didn't mind. It seems pleased to be useful."],["Melt it",{metal=600},"It was mostly very good steel."]]]],
+	swarm=[["Eggs in the grain","Something has laid eggs in the stores at %s. They're warm.",[["Burn the stores",{food=-300,raid=200},"Nothing hatched. The raids slacken for a while."],["Keep them warm",{hands=8,rp=160},"They hatched into something that likes people. Several crews adopted one."]]],
+		["The humming moon","A moon in %s has started humming. It's full of them.",[["Seal it",{metal=-400,raid=240},"Quiet again. For now."],["Study it",{rp=320,mood=-5},"Fascinating, and very loud."]]],
+		["Honey","The swarm leaves something sweet wherever it goes. It's edible. Probably.",[["Sell it",{cr=700},"It goes for a fortune at the night markets."],["Eat it",{food=500,mood=6},"Everybody feels wonderful and nobody can explain why."]]]],
+	shard=[["A singing lens","A lens the size of a town has drifted into %s. It hums one note.",[["Mount it",{rp=360,crystal=-120},"It points at the sky now. The sky answers, sometimes."],["Cut it up",{crystal=700},"Every piece still hums, a little higher."]]],
+		["The mirror trader","Someone who looks exactly like your trader wants to trade with your trader.",[["Let them trade",{cr=600,rel=4},"Both of them claim they got the better deal."],["Refuse",{mood=3},"They leave politely, and look back the whole way."]]],
+		["Light storm","The stars over %s are bending. Shields are flickering everywhere.",[["Ride it out",{all=[.9,120.0]},"Two slow minutes. Then it's beautiful."],["Bottle some",{crystal=360,energy=-200},"It's in a jar now. Nobody can look at it."]]]],
+	abyss=[["The thing under the lane","The freighters crossing %s say something big follows them, underneath.",[["Arm the freighters",{ammo=-200,raid=200},"Something big hit a mine and went away."],["Change the route",{cr=-250,mood=4},"Longer trips. Nobody complains."]]],
+		["The drowned beacon","A beacon is calling from deep in %s, on a frequency you stopped using years ago.",[["Answer it",{rp=280,part=1},"It was one of yours, from a fleet nobody remembers sending."],["Jam it",{raid=160},"Whatever was listening for it stopped looking."]]],
+		["Pressure","Hulls in %s keep creaking at night, as if something leaned on them.",[["Reinforce them",{hull=-180,metal=-200,mood=8},"Quiet nights again."],["Ignore it",{mood=-6,rp=120},"The engineers keep notes. The notes get stranger."]]]],
+	dominion=[["A deserter","A Dominion captain wants to come over, with her ship and her crew.",[["Take her in",{hands=16,part=1},"She knows things. Some of them are useful."],["Send her back",{rel=6},"The Dominion noticed. They were almost polite about it."]]],
+		["Red banners","Someone has hung Dominion banners all over a city in %s.",[["Take them down",{mood=6},"Kindling, for the winter."],["Leave them, and listen",{rp=260,mood=-4},"Somebody always talks, under a banner."]]]],
+	raiders=[["Ransom note","Raiders say they have one of your freighters. They want a payment.",[["Pay",{cr=-260,hands=4},"The crew came back hungry and grateful."],["Go and get it",{ammo=-80,metal=260},"You got the freighter back, and theirs as well."]]],
+		["The old raider","An old raider captain wants to retire somewhere quiet in %s.",[["Let her",{rp=120,raid=200},"She tells everybody else where not to raid."],["Turn her away",{cr=200},"She paid you to go away. It was odd."]]]]}
 func happen():
 	var own=sites.filter(func(s): return s.o==0)
 	if comet==null and randf()<.45:
@@ -217,6 +270,11 @@ func happen():
 		comet={a=Vector3(cos(a),.05,sin(a))*1150.0,b=Vector3(cos(a+2.3),-.04,sin(a+2.3))*1150.0,t=0.0,T=150.0,got=false}
 		g.notify("A comet is crossing the system. Zoom out and catch it before it leaves.","9fd8ff")
 		return
+	var gk=Data.gal_of(g.view); var th=Data.GAL[gk].theme
+	if THEV.has(th) and randf()<.65:
+		var e=THEV[th].pick_random(); var kk=Data.PAY[Data.GAL[gk].t]
+		if g.bd.has("rl_"+e[0]): return
+		return post_ev(e,Data.GAL[gk].name,kk)
 	if own.is_empty(): return
 	var P=own.pick_random().name; var k=Data.PAY[2]
 	var E=[["Letters from %s"%P,"They've sent a map with their own name on it. They'd like you to use it.",[["Use their name",{mood=6,rel=2},"It's a better name. It takes a week to learn to spell it."],["Keep yours, and send a band",{mood=3,cr=int(-60*k)},"They keep the band. They use both names."]]],
@@ -224,16 +282,20 @@ func happen():
 		["The argument over the moon","Two towns on %s both say the small moon is theirs. It's a very small moon."%P,[["Give it to the children",{mood=9},"There's a playground on it now. Nobody argues with a playground."],["Sell it",{cr=int(150*k)},"The buyer wants to paint it."]]]]
 	var e=E.pick_random()
 	if g.bd.has("rl_"+e[0]): return
+	post_ev(e,P,1.0)
+func post_ev(e,P,kk):
 	var o=[]
 	for q in e[2]:
 		var c={}; var fx={}
 		for x in q[1]:
-			if g.res.has(x) and q[1][x] is int and q[1][x]<0: c[x]=-q[1][x]
-			else: fx[x]=q[1][x]
+			var v=q[1][x]; if v is int and g.res.has(x): v=int(v*kk)
+			if g.res.has(x) and v is int and v<0: c[x]=-v
+			else: fx[x]=v
 		var it={l=q[0],fx=fx,r=q[2]}
 		if c.size()>0: it.c=c
 		o.append(it)
-	g.bd.add("event",{id="rl_"+e[0],who="stranger",h=e[0],t=e[1],o=o},g.seat(),600.0)
+	var tx=e[1]%P if "%s" in e[1] else e[1]
+	g.bd.add("event",{id="rl_"+e[0],who="stranger",h=e[0],t=tx,o=o},g.seat(),600.0)
 	g.quiet("%s. See Missions."%e[0],"9fd8ff",true)
 func catch_():
 	var c={energy=int(60*Data.PAY[2])}

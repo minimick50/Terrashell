@@ -27,7 +27,7 @@ func open(c,id):
 	if c==null or not is_instance_valid(c): return
 	if g.bay.on: g.bay.close()
 	if g.pilot: g.leave_pilot()
-	city=c; kind=id
+	city=c; kind=id; g.stats_.room_seen=1
 	build(Builds.T[id].room)
 	on=true; visible=true; t=0.0; free=false; fade=1.0
 	g.cosmos.visible=false; g.glob.visible=false

@@ -1,0 +1,74 @@
+class_name Guide
+extends RefCounted
+# the first twenty minutes, one step at a time, and after that: the one thing most worth doing next
+var g
+var step=0          # tutorial step; past the end means it's finished
+var off=false       # the player turned the tutorial off
+var hide_t=0.0
+# text, what "Show me" opens, and when it counts as done
+const STEPS=[
+	["Build a Mining World","Everything is built from ore. Open Build and choose Mining World.","build"],
+	["Build a Foundry","A Foundry turns ore into metal, which almost everything costs.","build"],
+	["Feed your people","Build an Agri World and an Ice World, for food and water.","build"],
+	["Put a building in Emberhold","Click Emberhold, then choose a Workshop under Buildings. Every city has room for three.","city"],
+	["Look inside it","On Emberhold's panel, choose Look inside on the Workshop. Esc brings you out.","city"],
+	["Choose a research project","Open Research and pick a project. The laboratories save up for it.","research"],
+	["Look at your star system","Scroll out, or press System on the ladder at the top. Click a planet to see what it could be for.","system"],
+	["Explore a signal","Signals are marked in the dark round your bubbles. Send the Wayfarer: select her, then right click a signal.","missions"],
+	["Build a Shipyard and a warship","Raiders will come. A Shipyard builds warships, under Fleet.","build"],
+	["Beat a gate guardian","Something old holds each gate. Open Empire to see what it is and how strong your fleet needs to be.","paths"],
+	["Settle the place behind it","Once a gate is open, open Empire, pick the place behind it and send a colony ship."]]
+func reset(): step=0; off=false; hide_t=0.0
+func dump(): return {s=step,o=off}
+func undump(d): step=int(d.get("s",99)); off=d.get("o",false)
+func done(i)->bool:
+	var m=g.mine(); var h=g.seat()
+	match i:
+		0: return m.any(func(c): return c.kind=="mining")
+		1: return m.any(func(c): return c.kind=="foundry")
+		2: return m.any(func(c): return c.kind=="farm") and m.any(func(c): return c.kind=="ice")
+		3: return g.wd.bubbles().any(func(c): return c.blds.size()>0)
+		4: return g.stats_.get("room_seen",0)>0
+		5: return g.rp_target!="" or g.tech.size()>0
+		6: return g.stats_.get("saw_system",0)>0
+		7: return g.stats_.found>=1
+		8: return g.hulls()>=1
+		9: return g.gt.beaten()>=1
+		10: return g.areas.filter(func(a): return a.won).size()>=2
+	return true
+func tick(dt):
+	if g.cd>9500: g.stats_.saw_system=1
+	if step>=STEPS.size(): return
+	while step<STEPS.size() and done(step):
+		step+=1; g.play("good")
+		if step>=STEPS.size(): g.notify("That's the start done. From here the Next card says what's most worth doing.","f2c46d")
+func show_me(what):
+	match what:
+		"build","research","missions","paths","fleet": g.hud.show_panel(what)
+		"city": var h=g.seat(); if h: g.select(h); g.focus(h)
+		"system": g.hud.show_panel(""); g.follow=null; g.cd_g=Cosmos.VIEW[2]; g.cinematic=2.5
+# ---- after the tutorial: what most wants doing now. [title, why, show]
+func next():
+	if step<STEPS.size() and not off: return [STEPS[step][0],STEPS[step][1],STEPS[step][2] if STEPS[step].size()>2 else "", "Step %d of %d"%[step+1,STEPS.size()]]
+	if g.gt.f!=null and g.valid(g.gt.f.s):
+		var b=g.gt.f; var h=g.gt.hint(b); return ["Fight %s"%Gates.INFO[b.kind][0],h if h!="" else Gates.INFO[b.kind][3],"",""]
+	for c in g.mine(): if c.dead and c.fix<=0: return ["Rebuild %s"%c.title,"It has gone dark. Open it and choose Rebuild.","city_"+str(c.id),""]
+	var need=[]; for k in ["food","water","energy","ore","metal"]: if g.rate.get(k,0.0)<-.02 and g.res.get(k,0.0)<g.rate.get(k,0.0)*-180.0: need.append(k)
+	if need.size()>0: var fix={food="an Agri World",water="an Ice World",energy="a Reactor World",ore="a Mining World",metal="a Foundry"}; return ["Running short of %s"%Data.RNAME[need[0]].to_lower(),"Build %s, or buy some at the Market."%fix[need[0]],"build",""]
+	if g.gr.waiting()>0: return ["Choose what your people learned","Somebody has earned a new skill. Open People or a city to choose.","crew",""]
+	if g.rp_target=="" and Data.TECH.keys().any(func(k): return not g.tech.has(k) and g.why_locked(k)==""): return ["Pick a research project","The laboratories have nothing to save up for.","research",""]
+	for c in g.mine():
+		if c.blds.size()<Builds.SLOTS and Builds.T.keys().any(func(id): return g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id))): return ["Put a building in %s"%c.title,"It has room for %d more, and you can afford one."%(Builds.SLOTS-c.blds.size()),"city_"+str(c.id),""]
+	var k=Data.gal_of(g.view)
+	if g.gal_state(k)==1 and Data.GAL[k].exit!=null: var e=Data.GAL[k].exit; return ["Beat %s"%Gates.INFO[Gates.kind(e[0],e[1])][0],"It keeps the way out of %s. Strength about %d."%[Data.GAL[k].name,g.gt.rec(e[0],e[1])],"paths",""]
+	for q in g.gal_goals(k): if q.n<q.of and not g.goal_done(k,q.id): return [q.t,"%d of %d. Pays: %s."%[mini(q.n,q.of),q.of,q.r],"galaxy",""]
+	for kk in 5: if g.rl.gp_why(kk)=="" and g.can(g.rl.gp_cost(kk)): return ["Build %s"%Realm.GPROJ[Data.GAL[kk].theme][0],"Stage %d of 5 is ready to go up."%(int(g.rl.gp.get(kk,0))+1),"galaxy_"+str(kk),""]
+	for kk in 5: if g.route_why(kk)=="" and g.can(g.route_cost(kk)): var rr=g.route_pay(kk); return ["Open a trade route from %s"%Data.GAL[kk].name,"It would send home %s, %.1f a second."%[Data.RNAME[rr[0]].to_lower(),rr[1]],"galaxy_"+str(kk),""]
+	for kk in g.routes: if float(g.routes[kk].cut)>0: return ["Clear the raid in %s"%Data.GAL[kk].name,"Raiders have cut the trade route. Send the fleet, or wait %d seconds."%int(g.routes[kk].cut),"galaxy_"+str(kk),""]
+	return ["Grow","Upgrade your cities, claim a planet, or hire another crew under Fleet.","build",""]
+func go(what):
+	if what.begins_with("city_"): var c=g.wd.city(int(what.substr(5))); if c: g.select(c); g.focus(c)
+	elif what.begins_with("galaxy_"): g.sel_gal=int(what.substr(7)); g.hud.sel_x="gal"; g.cd_g=Cosmos.VIEW[3]*1.15; g.hud.show_panel("site")
+	elif what=="galaxy": g.sel_gal=Data.gal_of(g.view); g.hud.sel_x="gal"; g.cd_g=Cosmos.VIEW[3]*1.15; g.hud.show_panel("site")
+	elif what=="crew": g.hud.show_panel("crew")
+	elif what!="": show_me(what)

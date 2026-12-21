@@ -1,6 +1,6 @@
 class_name Sound extends Node
 # music that follows the situation, one soundscape for the nearest city, and loops for engines, mining and wormholes
-const SFX={laser=-27,boom=-17,click=-18,build=-13,alert=-12,cannon=-19,bigboom=-10,shield=-22,warp=-8,salvage=-14,event=-13,good=-14,research=-11,victory=-7,radio=-24,hush=-9,sonar=-15,trade=-15,hover=-31,hit=-24,attack=-19,work=-8,select=-20,order=-19}
+const SFX={t_battery=-21,t_lantern=-21,t_arc=-23,t_flak=-22,t_prism=-22,t_depth=-19,t_spire=-17,s_raiders=-12,s_undead=-11,s_machines=-12,s_swarm=-12,s_shard=-13,s_abyss=-11,s_dominion=-10,laser=-27,boom=-17,click=-18,build=-13,alert=-12,cannon=-19,bigboom=-10,shield=-22,warp=-8,salvage=-14,event=-13,good=-14,research=-11,victory=-7,radio=-24,hush=-9,sonar=-15,trade=-15,hover=-31,hit=-24,attack=-19,work=-8,select=-20,order=-19}
 var g
 var snd={}
 var mus=[]
@@ -18,6 +18,10 @@ var music_on=true
 var sfx_on=true
 var last={}
 var calm=0
+var gal_p
+var gal_k=""
+var room_p
+var room_k=""
 func stream(n):
 	var p="res://audio/"+n+(".ogg" if ResourceLoader.exists("res://audio/"+n+".ogg") else ".wav")
 	return load(p)
@@ -41,6 +45,8 @@ func _ready():
 	space=pl("a_space",-26,true)
 	space.play()
 	city_p=pl("",-60)
+	gal_p=pl("",-60)
+	room_p=pl("",-60)
 	eng=pl("l_engine",-60,true)
 	mine=pl("l_mine",-60,true)
 	gate=pl("l_gate",-60,true)
@@ -50,10 +56,10 @@ func play(n):
 	if not sfx_on or not snd.has(n):
 		return
 	var t=Time.get_ticks_msec()
-	if t-last.get(n,-999)<({"hit":110,"hover":40,"laser":45,"shield":90,"cannon":80}.get(n,30)):
+	if t-last.get(n,-999)<({"hit":110,"hover":40,"laser":45,"shield":90,"cannon":80}.get(n,160 if n.begins_with("t_") else 30)):
 		return
 	last[n]=t
-	snd[n].pitch_scale=randf_range(.92,1.08) if n in ["hit","laser","boom","cannon","shield","bigboom","salvage"] else 1.0
+	snd[n].pitch_scale=randf_range(.92,1.08) if (n in ["hit","laser","boom","cannon","shield","bigboom","salvage"] or n.begins_with("t_")) else 1.0
 	snd[n].play()
 func want():
 	if not g.started:
@@ -112,8 +118,29 @@ func tick(dt):
 			city_p.stream=stream(k)
 			city_p.stream.loop=true
 			city_p.play()
-	fade(city_p,lerpf(-34,-15,lv) if on and k==city_k and k!="" else -60.0,dt)
-	fade(space,-25.0 if sfx_on else -60.0,dt)
+	# each galaxy has its own air, louder the further out you are; a building's room has its own sound and hushes the rest
+	var rm=g.room.on
+	var gk="g_"+(Data.GAL[Data.gal_of(g.view)].theme if g.view>=0 and g.view<Data.AREAS.size() else "raiders")
+	if not ResourceLoader.exists("res://audio/"+gk+".ogg"):
+		gk="g_raiders"
+	if gk!=gal_k and gal_p.volume_db<-48:
+		gal_k=gk
+		gal_p.stream=stream(gk)
+		gal_p.stream.loop=true
+		gal_p.play()
+	fade(gal_p,(lerpf(-30,-17,clampf((g.cd-200.0)/9000.0,0,1)) if gk==gal_k else -60.0) if on and not rm else -60.0,dt)
+	var rk=""
+	if rm and Builds.T.has(g.room.kind):
+		rk="r_"+str(Builds.T[g.room.kind].get("room","workshop"))
+	if rk!=room_k and room_p.volume_db<-48:
+		room_k=rk
+		if rk!="":
+			room_p.stream=stream(rk)
+			room_p.stream.loop=true
+			room_p.play()
+	fade(room_p,-13.0 if on and rm and rk==room_k and rk!="" else -60.0,dt)
+	fade(city_p,lerpf(-34,-15,lv) if on and not rm and k==city_k and k!="" else -60.0,dt)
+	fade(space,(-25.0 if not rm else -40.0) if sfx_on else -60.0,dt)
 	var p=g.pilot
 	var th=p.thrust if p and is_instance_valid(p) else 0.0
 	fade(eng,lerpf(-32,-19,clampf(th,0,1)) if on and p else -60.0,dt*2)

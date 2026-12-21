@@ -4,9 +4,55 @@ Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
 
 START HERE
-New game            One home city and the Wayfarer. The first jobs, under Missions, teach you as you go.
+New game            One home city and the Wayfarer. The Next card (bottom right) walks you through the first
+                    twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN THIS UPDATE
+Next card. Bottom right, always: during the tutorial it shows the step you're on; after that it shows the one
+  thing most worth doing (a guardian to fight, a city gone dark, a shortage, skills to choose, research to
+  pick, a building slot you can afford, the way out of this galaxy, a galaxy goal, a great project).
+  Show me takes you there. The - button folds it down to one line.
+Bosses. Each one now has a "break first" ring on the parts to hit, "Phase 1 of 3", and a box warning
+  you what's coming next and how many seconds you have. Attack markers are softer to look at. A galaxy's
+  last guardian has its own colour and halo, and calls in that galaxy's signature ships when it's
+  half beaten.
+Every enemy is different now. Its own ship colours and its own signature ship:
+  The Dead: the Lantern hulk raises wrecks as risen ships, and a second risen wave follows each raid.
+  The Machines: the Siege engine stops out of reach and shells your bubbles. They go for roads.
+  The Swarm: the Brood mother releases fighters. They go for your quiet worlds first.
+  The Shardborn: the Prism recharges its friends' shields. Their ships back off when their shields drop.
+  The Deep: the Lurker stays hidden until it's close, and its first shot hits three times as hard.
+  Their raids attack from close in.
+Galaxy goals. Each galaxy has five: settle it, claim two of its planets, clear two raider nests, kill three
+  of its signature ships, and put a turret in one of its cities. Each pays something real (credits,
+  research, cheaper research for that galaxy, a free crew). They show in that galaxy's panel.
+Great projects. Once a galaxy is all yours, it has a great project of five stages, each a permanent bonus
+  (fewer raids, more berths, tougher hulls and so on). They cost a lot of credits: that's where the late
+  game's money goes.
+Going back. Finished galaxies flare up now and then: a raid with a signature ship, and sometimes a vault
+  to open for a relic, credits and research.
+Trade routes. A finished galaxy can open a trade route home (in its panel, Galaxies view): a steady
+  stream of what it's good at (hull plates from the Dead, circuits from the Machines, crystal from the
+  Shardborn and so on). A flare-up cuts the route until you clear the raid or six minutes pass.
+Events. Each galaxy has its own set of events, as well as the general ones.
+Buildings from outside. The buildings in a city now sit on small decks round the bubble's waist, so you
+  can see what a city has without opening it. The decks keep out of the way of the roads.
+Planet jobs show as coloured chips under each of your planets in the star system view, one per job,
+  with a dim chip for each free slot. Place names in the system and galaxy views no longer pile up.
+Sound. Each galaxy has its own background sound, each building room has its own, each turret has its
+  own firing sound, and each enemy has a short sting when its raid or signature ship arrives.
+Endings. Three more choices at the throne, depending on how you played: take the Dominion's fleet
+  (if you fought hard), hand the chair to your crews (if you hired four or more) or light every lamp
+  (if you built eight great project stages). Each has its own lasting effect.
+Score. The epilogue adds a score: bubbles, galaxies finished, goals met, great project stages, gates,
+  kills, signals and time, multiplied by the danger setting and the New game+ round, with a rank.
+New game+. From the epilogue: a new map, keeping your founder, crews and research. Every enemy and
+  guardian is 25% tougher each round.
+Danger now changes how fights go, not just the numbers: how long boss attacks are telegraphed
+  (40% longer on Easy, 25% shorter on Brutal), how often raids bring a signature ship, whether the Dead
+  rise in a second wave, and when guardians call for help and how many come.
 
 WHAT'S NEW: FIVE GALAXIES
 The zoom now goes Building, City, Network, Star system, Galaxies. Universe and multiverse are gone.

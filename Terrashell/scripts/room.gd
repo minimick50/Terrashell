@@ -32,6 +32,7 @@ func open(c,id):
 		g.leave_pilot()
 	city=c
 	kind=id
+	g.stats_.room_seen=1
 	build(Builds.T[id].room)
 	on=true
 	visible=true

@@ -127,6 +127,31 @@ func set_lod(l):
 		if std(sm): var pv=sm.get_meta("pts")[0]; saw=MeshInstance3D.new(); saw.mesh=sm; saw.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; skin(saw,mat); saw.set_meta("p",Vector3(pv.p[0],pv.p[1],pv.p[2])); saw.set_meta("ax",Vector3(pv.ax[0],pv.ax[1],pv.ax[2]).normalized()); add_child(saw)
 	if saw!=null: saw.visible=want
 var gu=null
+var ax=[]; var ax_sig=""
+func annex(ways):
+	# the buildings, seen from outside: each on its own deck low on the glass, away from where the roads come in
+	var want_=blds if owner_id==0 and kind!="nemesis" and not dead else []
+	var lv=0 if lod<=0 else 1
+	var sig_="%s|%d|%s"%[",".join(want_),lv,str(ways.map(func(w): return snappedf(w,.1)))]
+	if sig_==ax_sig: return
+	ax_sig=sig_
+	for q in ax: q.queue_free()
+	ax=[]
+	if want_.is_empty(): return
+	# eight places round the bubble, between its ribs; take the three furthest from any road
+	var free=[]
+	for i in 8:
+		var a=i*PI/4.0-rotation.y; var far_=PI
+		for w in ways: far_=minf(far_,absf(wrapf(a-w,-PI,PI)))
+		free.append([far_,i])
+	free.sort_custom(func(x,y): return x[0]>y[0] if absf(x[0]-y[0])>.01 else x[1]<y[1])
+	var pick=free.slice(0,3).map(func(x): return x[1]); pick.sort()
+	for j in want_.size():
+		if j>=pick.size(): break
+		var id=str(want_[j]); var nm=str(Builds.T[id].get("gun",id)) if Builds.T.has(id) else id
+		var m=mesh("ax_%s_%d"%[nm,lv]); if m==null: continue
+		var n=MeshInstance3D.new(); n.mesh=m; n.material_override=mat; n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var be=pick[j]*PI/4.0; n.rotation.y=-be; n.position=Vector3(cos(be)*1.6,5.1,sin(be)*1.6); n.set_meta("b",id); add_child(n); ax.append(n)
 var dist=[]
 var blds=[]
 var mechs=0

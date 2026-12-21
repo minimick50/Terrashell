@@ -17,5 +17,5 @@ void fragment(){
 	float blink=charge>.72 ? .65+.35*sin(TIME*34.0) : 1.0;
 	float a=(rim*(.26+.40*charge)+band*(.03+.07*charge)+fill+front+.008)*blink;
 	if(kind>1.5) a=rim*.9+.015;
-	ALBEDO=col*a*1.5; ALPHA=1.0;
+	ALBEDO=col*a*0.95; ALPHA=1.0;
 }
