@@ -71,7 +71,9 @@ func build(area,st={}):
 			mm.instance_count=l.size()
 			var mi=MultiMeshInstance3D.new()
 			mi.multimesh=mm
-			mi.material_override=mat_(k)
+			# the designed rocks keep their own colours, washed toward the kind of rock
+			if City.std(mm.mesh): var c=TINT[k]; mi.set_instance_shader_parameter("tint",Vector3.ONE.lerp(Vector3(c.r,c.g,c.b),.65))
+			else: mi.material_override=mat_(k)
 			mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.custom_aabb=AABB(Vector3.ONE*-700,Vector3.ONE*1400)
 			g.net.add_child(mi)
