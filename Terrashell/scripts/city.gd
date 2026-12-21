@@ -242,7 +242,14 @@ static func mesh(n):
 		var b=n.substr(0,n.length()-2) if n.length()>2 and n[n.length()-2]=="_" else n
 		b=RESKIN.get(b,b)
 		var sp="res://meshes/x_std/"+b+".res"
-		cache[n]=load(sp) if ResourceLoader.exists(sp) else load("res://meshes/"+n+".res")
+		var op="res://meshes/"+n+".res"
+		if not ResourceLoader.exists(sp) and not ResourceLoader.exists(op):
+			# a missing distance falls back to the nearest one that exists
+			for l in ["_1","_0"]:
+				if ResourceLoader.exists("res://meshes/"+b+l+".res"):
+					op="res://meshes/"+b+l+".res"
+					break
+		cache[n]=load(sp) if ResourceLoader.exists(sp) else load(op)
 	return cache[n]
 static func std(m):
 	return m!=null and m.has_meta("std")
@@ -358,6 +365,7 @@ func set_lod(l):
 		saw.visible=want
 var gu=null
 var dist=[]
+var blds=[]
 var mechs=0
 var fix=0.0
 var rep=false

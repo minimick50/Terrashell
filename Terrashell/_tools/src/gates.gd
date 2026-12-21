@@ -15,9 +15,9 @@ const INFO={
 	fort=["A Dominion gatehouse","They beat what was here, and moved in.","Two generators keep its shield up. Put them out, then the core.","The same ships that beat a gatekeeper."],
 	post=["Dominion outpost","A foot in your door.","Two generators keep its shield up.","Warships, before it's finished."]}
 const KD={rib=2.4,reed=.70,choir=.72,cantor=.72,cathedral=.88,throne=.85,lock=.9,mirror=.85}   # how hard each one hits, so they all feel fair at the strength we say
-const HP=[0,4000,10000,22500,49000,94000,136000]
-const DPS=[0,15,35,75,157,268,360]
-const REC=[0,1500,4200,9000,21000,38000,76000]
+const HP=[0,4000,10000,20000,36000,60000,90000]
+const DPS=[0,15,35,65,110,170,240]
+const REC=[0,1500,4200,8500,16000,27000,42000]
 var g
 static var st={}           # "a-b" -> {dead,by}
 var f=null          # the fight in this area, if one is awake: {kind,key,s,parts,...}
@@ -26,8 +26,12 @@ static func key(a,b): return "%d-%d"%[mini(a,b),maxi(a,b)]
 static func edges(): var o=[]; for i in Data.AREAS.size(): for k in Data.AREAS[i].to: o.append([i,k])
 	;return o
 const AT={"0-1":"lock","0-2":"mirror","0-3":"choir","1-4":"unheard","1-5":"cantor","2-5":"cathedral","2-6":"lock","3-6":"mirror","3-7":"rib","4-8":"cathedral","5-8":"mirror","5-9":"rib","6-9":"unheard","6-10":"cathedral","7-10":"lock","8-11":"choir","9-11":"lock","9-12":"unheard","10-12":"choir","11-13":"rib","12-13":"mirror"}
-static func kind(a,b): return AT.get(key(a,b),"lock")
-static func step(a,b): return mini(Data.AREAS[a].t,Data.AREAS[b].t)
+static func kind(a,b): return Data.GATE.get(key(a,b),"lock")
+static func step(a,b):
+	# how hard a gate is: one step up for each galaxy, and the door out of a galaxy one step harder again. the Throne is the last
+	var k=mini(Data.gal_of(a),Data.gal_of(b))
+	if a==13 or b==13: return 6
+	return mini(6,k+2) if Data.is_exit(a,b) else mini(6,k+1)
 func reset(): st={}; f=null; sleepers=[]
 func clear(): f=null; sleepers=[]
 func dump(): return {st=st,og=og}
@@ -63,7 +67,12 @@ func strength(a,b): var s=step(a,b); return HP[s]
 func rec(a,b): return int(REC[step(a,b)]*[.85,1.0,1.1,1.22][g.diff])
 # ---- putting them at their gates
 func place():
-	clear(); for q in g.portals: if not open(g.cur,q.to): wake_body(holder(g.cur,q.to),key(g.cur,q.to),step(g.cur,q.to),q.pos-q.pos.normalized()*30.0,q)
+	clear(); for q in g.portals: if not open(g.cur,q.to) and (g.exit_ready(g.cur,q.to) or opened(g.cur,q.to)): wake_body(holder(g.cur,q.to),key(g.cur,q.to),step(g.cur,q.to),q.pos-q.pos.normalized()*30.0,q)
+	# the thing at the door out of a galaxy wears that galaxy's colours
+	for b in sleepers:
+		if b.p==null or b.kind=="fort" or not Data.is_exit(g.cur,b.p.to): continue
+		var k=mini(Data.gal_of(g.cur),Data.gal_of(b.p.to)); b.final=k; var T=Data.THEMES[Data.GAL[k].theme]
+		if T.paint!="": for s_ in b.parts: if g.valid(s_): s_.repaint(T.paint)
 const BL={b_mirror=46,b_cbell=26.0,b_cvoice=10.0,b_post=40,b_fort=36,b_pylon=10.0,nemesis=34.0,b_keeper=44.0,b_lamp=8.0,b_reed=38.0,b_bell=26.0,b_voice=10.0,b_riba=26.0,b_ribs=15.0,b_ribt=20.0,b_manta=38.0,b_cath=78.0,b_throne=70.0}
 func part(b,cls,role,hp,off,vis=1.0,side=4,body=""):
 	var s=g.add_ship(cls,side,b.c+off,true)
@@ -961,4 +970,5 @@ func won(b,p):
 	g.notify("%s is beaten. The gate to %s is yours to use. +%d credits, +%d research, and something in the wreck."%[INFO[b.kind][0],Data.AREAS[b.p.to].name,cr,rp],"f2c46d"); for s in g.ships: if s.side==0 and s.hp>0 and s.position.distance_to(p)<200: g.yd.earn(s,1.2)
 	if fresh: g.wd.open_area(to_); g.hud.unveil(to_)
 	else: g.wd.quiet_gate(to_,g.cur,to_)
+	if Data.is_exit(g.cur,to_) and b.kind!="fort": g.gal_won(mini(Data.gal_of(g.cur),Data.gal_of(to_)))
 	g.hud.refresh(); g.save()

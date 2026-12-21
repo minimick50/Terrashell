@@ -27,6 +27,7 @@ def one(n,l):
     if n.startswith('rock'): import rocks; rocks.rock(k,int(n[4:])); return forge.export(k,f'{n}_{l}',64,SP)
     if n.startswith('o_'): import orbit; k.cell=[.8,2.4,7][l]; getattr(orbit,n)(k); return forge.export(k,f'{n}_{l}',64,SP)
     if n.startswith('v_'): import sights; k.cell=[.8,2.0,6][l]; getattr(sights,n)(k); return forge.export(k,f'{n}_{l}',80,SP)
+    if n.startswith('room_'): import rooms; getattr(rooms,n[5:])(k); return forge.export(k,f'{n}_{l}',128,[-.2,.9,.3, .30,.27,.24, .10,.095,.09, .05,.04,.035])
     if n=='hall': import hall; hall.hall(k); return forge.export(k,f'{n}_{l}',160,[-.2,.9,.3, .30,.27,.24, .10,.095,.09, .05,.04,.035])
     if n=='tdoor': # where a line meets the glass: a brass arch with glass doors slid open
         w,h=2.0,1.9

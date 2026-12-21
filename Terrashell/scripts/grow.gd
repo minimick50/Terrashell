@@ -115,6 +115,9 @@ func recount():
 			if float(a.get("uq",0.0))>=1.0:
 				add(Data.PLACE[i].fx)
 		add(g.rl.sum)
+		for k in g.tech:
+			if Data.TECH.has(k) and Data.TECH[k].has("fx"):
+				add(Data.TECH[k].fx)
 		if g.cities.any(func(c): return c.owner_id==0 and c.kind=="home" and c.level>=3):
 			add({r_rp=.05,build=-.04})
 		if g.eco.has("muster"):
@@ -135,6 +138,8 @@ func city_fx(c):
 	var gp=c.gov.get("pk",[])
 	for i in gp.size():
 		o.append(GOVX[i][int(gp[i])][2])
+	if g!=null and not c.dead:
+		o.append_array(g.bl.fx_of(c))
 	return o
 func area_fx():
 	var o={}
@@ -182,8 +187,8 @@ func locked(t):
 		var p=t[0].substr(0,t[0].length()-1)+str(t[1]-1)
 		if not pick.has(p):
 			return "Needs the choice above it first"
-	if t[1]>g.unlocked+1:
-		return "Opens when you can see further"
+	if t[1]>g.gals_reached()+1:
+		return "Opens when you reach the %s galaxy"%["","","","second","third","fourth","fifth"][t[1]]
 	return ""
 func learn(id,i):
 	var t=node(id)

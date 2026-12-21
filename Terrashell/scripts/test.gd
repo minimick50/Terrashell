@@ -11,6 +11,39 @@ func shot(nm,fr=3):
 func run(sec,step=.1):
 	for i in int(sec/step):
 		g._process(step)
+const RORDER=["mark2","market_halls","turret_battery","laboratories","capital","greenhouses","salvage_rights","militia","refineries","mark3","orbital_docks","reactor_cores","flagship"]
+func auto_research():
+	if g.rp_target!="":
+		return
+	for k in RORDER+Data.TECH.keys():
+		if not g.tech.has(k) and g.why_locked(k)=="":
+			g.rp_target=k
+			return
+func auto_planets(did):
+	if did:
+		return true
+	var R=g.rl
+	for s in R.sites:
+		if s.o!=0 and R.why(s)=="" and g.can(R.cost(s)):
+			R.claim(s)
+			return true
+		if s.o==0 and R.built(s).size()<Realm.SLOTS:
+			for id in R.options(s):
+				if R.fac_why(s,id)=="" and g.can(R.fac_cost(s,id)):
+					R.build(s,id)
+					return true
+	return false
+func auto_blds(did):
+	if did:
+		return true
+	for c in g.wd.bubbles():
+		if g.bl.list(c).size()>=Builds.SLOTS:
+			continue
+		for id in ["workshop","market","lab","greenhouse","refinery","reactor","battery","archive","chapel","lantern","arc","flak","prism","depth","spire"]:
+			if g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id)):
+				g.bl.build(c,id)
+				return true
+	return false
 func study(B):
 	for t in Grow.TREE:
 		if not t[0].begins_with(B) or g.gr.pick.has(t[0]):
@@ -798,16 +831,10 @@ func _ready():
 				continue
 			var did=false
 			var m=g.mine()
-			if g.rp_target=="":
-				for k in ["array1","logistics","array2","automation","array3","array4","plating","weapons","capital","engines","shields","sensors","flagship"]:
-					if g.rp_target=="" and not g.tech.has(k) and g.why_locked(k)=="":
-						g.rp_target=k
-			for tr in [5,4,3,2]:
-				for s in g.sites:
-					if not did and s.tier==tr and tr<=g.unlocked and s.o==-1 and s.left<=0 and s.guard==0 and g.trips()<g.trip_max() and g.can(g.site_cost(s)):
-						g.expedition(s)
-						did=true
-			var saving=g.unlocked>=2 and g.sites.any(func(s): return s.tier==g.unlocked and s.o==-1 and s.guard==0) and g.trips()<g.trip_max() and int(g.T)%40!=0
+			auto_research()
+			did=auto_planets(did)
+			did=auto_blds(did)
+			var saving=false
 			if not did and not saving:
 				var homes=m.filter(func(c): return c.kind=="home")
 				for h in homes:
@@ -831,10 +858,10 @@ func _ready():
 				if gap>biggap[0]:
 					biggap=[gap,g.T]
 				gap=0.0
-			for q in [["3 bubbles",m.size()>=3],["7 bubbles",m.size()>=7],["star system",g.unlocked>=2],["10 bubbles",m.size()>=10],["galaxy",g.unlocked>=3],["20 bubbles",m.size()>=20],["universe",g.unlocked>=4],["40 bubbles",m.size()>=40],["multiverse",g.unlocked>=5],["all multiverse",g.owned(5)>=10]]:
+			for q in [["3 bubbles",m.size()>=3],["7 bubbles",m.size()>=7],["a planet",g.rl.owned()>=1],["10 bubbles",m.size()>=10],["2nd galaxy",g.gals_reached()>=2],["20 bubbles",m.size()>=20],["3rd galaxy",g.gals_reached()>=3],["40 bubbles",m.size()>=40],["4th galaxy",g.gals_reached()>=4],["5th galaxy",g.gals_reached()>=5]]:
 				if q[1] and not mk.has(q[0]):
 					mk[q[0]]=g.T
-					print("%-15s %5.1f min   bubbles %d  cr %d +%.1f  metal %d +%.1f  rp +%.2f  sites %d/%d/%d/%d  longest wait %ds at %d min"%[q[0],g.T/60,m.size(),g.res.cr,g.rate.cr,g.res.metal,g.rate.metal,g.rate.rp,g.owned(2),g.owned(3),g.owned(4),g.owned(5),biggap[0],biggap[1]/60])
+					print("%-15s %5.1f min   bubbles %d  cr %d +%.1f  metal %d +%.1f  rp +%.2f  planets %d  longest wait %ds at %d min"%[q[0],g.T/60,m.size(),g.res.cr,g.rate.cr,g.res.metal,g.rate.metal,g.rate.rp,g.rl.owned(),biggap[0],biggap[1]/60])
 					biggap=[0.0,0.0]
 		for j in g.journal.slice(0,6):
 			print("  J ",j.s)
@@ -844,6 +871,156 @@ func _ready():
 				if "Dominion" in j.s or "dark" in j.s or "sacked" in j.s:
 					print("  R %d:%02d %s"%[int(j.t)/60,int(j.t)%60,j.s])
 		print("events ",evs," actions ",act," at ",int(g.T/60)," res ",g.res)
+	if "long" in want:
+		# the whole game as an economy: build, research, claim planets, settle every place, beat each gate once the fleet is strong enough
+		g.hud.menu(false)
+		seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 3)
+		g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"},int(OS.get_environment("GSEED")) if OS.has_environment("GSEED") else 31)
+		g.set_process(false)
+		g.hud.set_process(false)
+		for s in g.ships.duplicate():
+			if s.side!=0 and s.boss==null:
+				g.ships.erase(s)
+				s.queue_free()
+		var ord=["mining","foundry","energy","ice","farm","research","shipyard","garden","military"]
+		var mk={}
+		var nlog=0.0
+		var tick=0
+		var colon={}
+		var gates_t=[]
+		print("map ",Data.GAL.map(func(G): return "%s:%s"%[G.theme,G.areas]))
+		while g.T<float(OS.get_environment("MINS") if OS.has_environment("MINS") else "420")*60.0 and not g.won:
+			g.T+=1.0
+			g.economy(1.0)
+			g.outer(1.0)
+			g.event_tick(1.0)
+			g.hg.tick(1.0)
+			tick+=1
+			if g.ev and g.ev.done=="":
+				for i in g.ev.e.o.size():
+					var o=g.ev.e.o[i]
+					if g.ev.done=="" and not (o.has("crew") and not g.crew.has(o.crew)) and not (o.has("c") and not g.can(o.c)):
+						g.choose(i)
+				g.close_event()
+			if tick%5:
+				continue
+			if tick%60==0:
+				for B in ["ind","civic","fleet","science","trade"]:
+					study(B)
+			auto_research()
+			var did=false
+			if g.res.cr>2500 and g.res.metal>400:
+				did=auto_planets(false)
+				did=auto_blds(did)
+			if g.res.cr>4000:
+				g.eco.auto.metal=["buy",900.0*g.cost_k()]
+				g.eco.auto.circuits=["buy",120.0*g.cost_k()]
+				g.eco.auto.hull=["buy",200.0*g.cost_k()]
+			else:
+				g.eco.auto.erase("metal")
+				g.eco.auto.erase("circuits")
+				g.eco.auto.erase("hull")
+			var o_=g.cur
+			for a in g.wd.W.keys():
+				g.wd.enter(a)
+				var m=g.mine()
+				var homes=m.filter(func(c): return c.kind=="home")
+				for h in homes:
+					var have=g.specialists(h).map(func(c): return c.kind)
+					var allow=ord if a==0 else ord.filter(func(k): return k in Data.PLACE[a].kinds)
+					var miss_=allow.filter(func(k): return not k in have)
+					if miss_.size()>0:
+						if not did and g.can(g.build_cost(miss_[0])):
+							g.build(miss_[0],h)
+							did=true
+						continue
+					h.set_meta("full_kinds",1)
+				if a==0 and not did and homes.size()<8 and homes.all(func(h): return g.slots(h)>=g.slot_max(h)) and g.can(g.build_cost("home")):
+					g.build("home",homes[-1])
+					did=true
+				if not did:
+					var short_=[]
+					for rk in [["metal","foundry"],["ore","mining"],["energy","energy"],["food","farm"],["water","ice"],["rp","research"],["hull","shipyard"]]:
+						if g.rate.get(rk[0],0.0)<[2.0,1.5,1.0,.6,.6,1.5,.5][short_.size()]*Data.PAY[g.tier_()]*(1.0+g.total_bubbles()/12.0):
+							short_.append(rk[1])
+					for h in homes:
+						if not did and h.has_meta("full_kinds") and g.slots(h)<g.slot_max(h):
+							for k in short_:
+								if not did and (a==0 or k in Data.PLACE[a].kinds) and g.can(g.build_cost(k)):
+									g.build(k,h)
+									did=true
+				var low=m.filter(func(c): return c.level<6)
+				low.sort_custom(func(x,y): return x.level<y.level)
+				if not did and low.size() and m.size()>=6 and g.can(g.up_cost(low[0])) and randf()<.5:
+					g.upgrade(low[0])
+					did=true
+				if g.mine().any(func(c): return c.kind=="shipyard") and m.all(func(c): return c.queue.is_empty()):
+					for k in ["flagship","cruiser","frigate","corvette"]:
+						var d=Data.SHIP[k]
+						if (d.has("tech") and not g.tech.has(d.tech)) or g.cap_used()+d.cap>g.cap_max() or not g.can(d.cost) or g.res.cr<d.cost.cr*2.5:
+							continue
+						g.order_ship(k)
+						break
+			g.wd.enter(o_)
+			if g.res.cr>g.hire_cost().cr*3 and g.can(g.hire_cost()):
+				g.hire()
+			var H=g.hg
+			var FL=g.wd.fleet().filter(func(x): return Hangar.SLOTS.has(x.cls) and x.drone==null)
+			if H.queue.is_empty() and g.res.metal>700 and g.res.cr>3000 and g.wd.bubbles().any(func(c): return c.kind=="shipyard"):
+				var sl=Hangar.SNAME.keys().pick_random()
+				var kk=Hangar.KIND[sl].keys().pick_random()
+				if g.can(H.cost(sl,H.top_tier())):
+					H.craft(sl,kk,H.top_tier())
+			if tick%60==0:
+				for x in FL:
+					if Hangar.NEXT.has(x.cls) and H.grow_why(x,Hangar.NEXT[x.cls][0])=="" and g.can(H.grow_cost(x,Hangar.NEXT[x.cls][0])) and g.res.cr>H.grow_cost(x,Hangar.NEXT[x.cls][0]).get("cr",0)*2:
+						H.grow(x,Hangar.NEXT[x.cls][0])
+						break
+			if tick%60==0:
+				for x in FL:
+					for i in x.parts.size():
+						var bp=H.best_for(x,i)
+						if bp.size()>0 and not bp[0].get("dm",false) and (x.parts[i]==null or H.score(bp[0])>H.score(x.parts[i])+.02):
+							H.fit(x,i,bp[0])
+			# settle what's open: the colony ship is assumed to arrive a minute later
+			for a in g.wd.W.keys():
+				if g.wd.hub(a)==null and not colon.has(a) and g.wd.found_why(a)=="" and g.can(g.wd.found_cost(a)):
+					g.pay(g.wd.found_cost(a))
+					colon[a]=g.T+60.0
+			for a in colon.keys():
+				if g.T>=colon[a] and g.wd.hub(a)==null:
+					g.wd.settle(a)
+					colon.erase(a)
+					print("%5.1f min  settled %s (galaxy %d)"%[g.T/60,Data.AREAS[a].name,Data.gal_of(a)])
+			# a gate falls once the fleet is clearly stronger than what holds it
+			if tick%30==0:
+				var st=g.hud.strength(g.wd.fleet())
+				for a in g.wd.W.keys():
+					g.wd.enter(a)
+					for q in g.portals:
+						if g.gt.open(a,q.to) or not g.exit_ready(a,q.to):
+							continue
+						var rec=g.gt.rec(a,q.to)
+						var b=g.gt.for_gate(q.to)
+						if st>=rec*1.1 and b!=null:
+							print("%5.1f min  GATE %s -> %s (%s) strength %d rec %d  bubbles %d cr +%.1f rp +%.1f"%[g.T/60,Data.AREAS[a].name,Data.AREAS[q.to].name,b.kind,st,rec,g.total_bubbles(),g.rate.cr,g.rate.rp])
+							g.gt.won(b,b.c)
+							g.sv.clear()
+							break
+				g.wd.enter(o_)
+				if g.wd.has(13) and g.wd.hub(13)!=null and st>=Gates.REC[6]*1.05:
+					print("%5.1f min  THRONE strength %d"%[g.T/60,st])
+					g.rv.fallen()
+			for q in [["2nd galaxy",g.gals_reached()>=2],["3rd galaxy",g.gals_reached()>=3],["4th galaxy",g.gals_reached()>=4],["5th galaxy",g.gals_reached()>=5]]+[0,1,2,3].map(func(k): return ["galaxy %d held"%k,g.gal_done(k)]):
+				if q[1] and not mk.has(q[0]):
+					mk[q[0]]=g.T
+					print("%5.1f min  ** %s  bubbles %d planets %d jobs %d research %d" %[g.T/60,q[0],g.total_bubbles(),g.rl.owned(),g.rl.sites.reduce(func(x,y): return x+g.rl.built(y).size(),0),g.tech.size()])
+			if g.T>nlog:
+				nlog=g.T+1200
+				var st2=g.hud.strength(g.wd.fleet())
+				print("%5.1f min  bubbles %d  str %d cap %d/%d  cr %d %+.1f  metal %d %+.1f  rp %d %+.1f  hull %+.2f  blds %d  tech %s  picks %d"%[g.T/60,g.total_bubbles(),st2,g.cap_used(),g.cap_max(),g.res.cr,g.rate.cr,g.res.metal,g.rate.metal,g.res.rp,g.rate.rp,g.rate.hull,g.wd.bubbles().reduce(func(x,c): return x+c.blds.size(),0),g.tech.size(),g.gr.pick.size()])
+		print("end ",int(g.T/60)," min won ",g.won," ",mk)
+		print("DONE")
 	if "old" in want:
 		g.hud.menu(false)
 		g.load_game()
@@ -926,16 +1103,13 @@ func _ready():
 			g.cpitch=.62
 			g._process(.01)
 			await shot(q[0],2)
-		g.jump(3)
+		g.jump(2)
 		settle()
 		run(.1)
-		var s=g.sites.filter(func(x): return x.tier==3 and x.o==-1 and not x.has("area") and g.rl.why(x)=="")[0]
-		var w=g.cam.unproject_position(g.cosmos.world(2,s.p))
+		var s=g.rl.nodes(0)[0]
+		var w=g.cam.unproject_position(g.cosmos.world(1,s.p))
 		g.pick_site(w)
 		print("picked ",g.sel_site.name if g.sel_site else null)
-		g.expedition(g.sel_site)
-		run(90)
-		print("claimed ",s.o)
 		g.cd_g=5e11
 		g.cd=4.2e11
 		run(1)
@@ -1019,10 +1193,7 @@ func _ready():
 						g.choose(i)
 			if g.ev:
 				g.close_event()
-			if g.rp_target=="":
-				for k in ["mark2","array1","mark3","capital","array2","mark4"]:
-					if g.rp_target=="" and not g.tech.has(k) and g.why_locked(k)=="":
-						g.rp_target=k
+			auto_research()
 			var have=g.specialists(hh).map(func(c): return c.kind)
 			var miss=ord.filter(func(k): return not k in have)
 			if miss.size()>0 and g.can(g.build_cost(miss[0])):
@@ -1111,35 +1282,21 @@ func _ready():
 					elif g.gt.f.kind=="unheard":
 						s.order="move"
 						s.goal=g.gt.f.c+Vector3(randf_range(-70,70),0,randf_range(-70,70))
-			if g.unlocked>=2 and int(g.T/4)%4==0:
+			if int(g.T/4)%4==0:
 				var R=g.rl
-				for q in g.sites:
-					if q.has("area") or q.tier>g.unlocked:
-						continue
-					if q.o!=0 and R.why(q)=="" and g.can(R.cost(q)):
-						R.claim(q,randi()%3 if q.tier==2 else 0)
-						print("%d claim T%d %s"%[g.T/60,q.tier,q.name])
-						break
-					elif q.o==0 and q.tier<4 and R.st(q).lv<(5 if q.tier==2 else 3) and g.can(R.cost(q,true)) and randf()<.3:
-						R.raise(q)
-						break
+				auto_planets(false)
+				pass
+				pass
+				pass
 				if R.sun<5 and R.sun_t<=0 and g.can(R.sun_cost()) and randf()<.2:
 					R.build_sun()
 				if R.belt<5 and g.can(R.belt_cost()) and randf()<.2:
 					R.build_belt()
-				if R.br_t==null:
-					for e in R.lanes[4]:
-						if R.mine(4,e[0]) and R.mine(4,e[1]) and not R.has_bridge(e[0],e[1]) and g.can(R.bridge_cost()):
-							R.build_bridge(e[0],e[1])
-							break
-				for k in R.nodes(5):
-					if k.o==0 and not k.has("area") and R.laws.size()<R.slots() and not (k.i%10 in R.laws):
-						R.toggle(k.i%10)
 			if g.T>nl:
 				nl=g.T+300
 				var t0=Time.get_ticks_usec()
 				run(1)
-				print("   beyond ",[2,3,4,5].map(func(t): return g.rl.nodes(t).filter(func(q): return q.o==0).size())," lvls ",g.rl.nodes(2).map(func(q): return g.rl.st(q).lv)," sun ",g.rl.sun," belt ",g.rl.belt," br ",g.rl.bridges.size()," foes ",g.rl.nodes(3).filter(func(q): return q.o==1).size())
+				print("   planets ",g.rl.owned()," jobs ",g.rl.sites.reduce(func(a,q): return a+g.rl.built(q).size(),0)," sun ",g.rl.sun," belt ",g.rl.belt," galaxies ",g.gals_reached())
 				print("%3d min A%d bub %d ships %s str %d cap %d/%d kills %d lost %d wr %d stash %d hands %d jobs %d dead %d cut %d rival %d/%d %s ms %.2f"%[g.T/60,g.cur,m.size(),W.map(func(s): return s.cls.left(3)),st,g.cap_used(),g.cap_max(),g.stats_.kills,g.stats_.lost,g.sv.wrecks.size(),H.stash.size(),H.hands,g.jb.step(),m.filter(func(c): return c.dead).size(),g.rd2.broken().size(),g.rv.P,g.rv.held.size(),g.crew.keys(),(Time.get_ticks_usec()-t0)/10000.0])
 		if OS.has_environment("ORPH"):
 			print_orphan_nodes()
@@ -1525,20 +1682,14 @@ func _ready():
 					for k in E.refs:
 						E.refine(k)
 			choose_all()
-			if g.rp_target=="":
-				for k in ["mark2","array1","capital","mark3","array2","mark4","flagship","array3","mark5","array4"]:
-					if g.rp_target=="" and not g.tech.has(k) and g.why_locked(k)=="" and g.gr.pick.size()>={mark2=1,array1=4,capital=5,mark3=6,array2=9,mark4=11,flagship=13,array3=15,mark5=16,array4=19}[k]:
-						g.rp_target=k
+			auto_research()
 			if g.T-float(g.get_meta("dt"))>9000.0*maxf(1.0,g.pace) and not g.has_meta("dx"):
 				g.set_meta("dx",1)
 				print("STALL at ",int(g.T/60)," area ",g.cur," have ",m.map(func(c): return "%s%d q%d%s"%[c.kind,c.level,c.queue.size()," DEAD" if c.dead else ""])," cap ",g.cap_used(),"/",g.cap_max()," str ",g.hud.strength(g.fleet_for("all"))," res ",g.RESLINE())
 				return
 			var did=false
-			for tr in [2,3,4,5]:
-				for s in g.sites:
-					if not did and s.tier==tr and tr<=g.unlocked and s.o==-1 and s.left<=0 and s.guard==0 and not s.has("area") and g.trips()<g.trip_max() and g.can(g.site_cost(s)):
-						g.expedition(s)
-						did=true
+			did=auto_planets(did)
+			did=auto_blds(did)
 			var h=m.filter(func(c): return c.kind=="home")[0]
 			var have=g.specialists(h).map(func(c): return c.kind)
 			for k in ord:
@@ -1790,7 +1941,6 @@ func _ready():
 		await shot("w3")
 		g.hud.show_panel("")
 		g.cd_g=60000
-		g.unlocked=5
 		for i in 80:
 			g._process(.05)
 		await shot("w4")
@@ -2151,185 +2301,212 @@ func _ready():
 		var f0=g.cities.map(func(c): return c.form)
 		g.load_game()
 		print("same ",f0==g.cities.map(func(c): return c.form)," found ",g.st.found.size())
-	if "stars" in want:
+	if "stars" in want or "gal" in want:
+		# the galaxies: a new game makes five, each with its own enemy; planets, buildings, rooms and the road between them
+		g.hud.menu(false)
+		g.new_game({name="Elias Vale",look="elias",mods={}},777)
+		run(1)
+		print("galaxies ",Data.GAL.map(func(G): return "%s %s %s exit %s"%[G.name,G.theme,G.areas,G.exit]))
+		print("gates ",Data.GATE)
+		var seen={}
+		for sd in [1,2,3,4,5,6]:
+			Data.make(sd)
+			seen[str(Data.GAL.map(func(G): return G.theme))+str(Data.GAL.map(func(G): return G.areas))]=1
+		print("different maps from six seeds: ",seen.size())
+		g.new_game({name="Elias Vale",look="elias",mods={}},777)
+		run(1)
+		g.res.merge({cr=90000.0,metal=40000.0,crystal=6000.0,circuits=4000.0,energy=9000.0,food=5000.0,water=5000.0,ammo=3000.0,hull=3000.0,rp=20000.0},true)
+		for k in ["foundry","garden","ice","farm","energy","mining"]:
+			g.build(k)
+		run(2)
+		var h=g.cities[0]
+		for k in ["market_halls","laboratories","turret_battery","greenhouses"]:
+			g.tech[k]=true
+		print("build why ",g.bl.why(h,"market")," cost ",g.bl.cost(h,"market"))
+		g.bl.build(h,"market")
+		g.bl.build(h,"lab")
+		g.bl.build(h,"battery")
+		print("blds ",h.blds," fx ",g.gr.city_fx(h))
+		print("why full ",g.bl.why(h,"greenhouse"))
+		g.select(h)
+		g.sel_city=h
+		g.hud.show_panel("city")
+		settle()
+		await shot("gal_city")
+		g.room.open(h,"market")
+		for i in 50:
+			g._process(.1)
+		await shot("room_market")
+		for i in 60:
+			g._process(.1)
+		await shot("room_market2")
+		g.room.close()
+		g.room.open(h,"battery")
+		for i in 30:
+			g._process(.1)
+		await shot("room_battery")
+		g.room.close()
+		g.room.open(h,"lab")
+		for i in 30:
+			g._process(.1)
+		await shot("room_lab")
+		g.room.close()
+		# planets
+		g.hud.show_panel("")
+		g.follow=null
+		g.cd_g=Cosmos.VIEW[2]*.9
+		g.cp_g=.6
+		run(3)
+		settle()
+		await shot("gal_system")
+		var R=g.rl
+		var s=R.nodes(0)[1]
+		print("planet why ",R.why(s)," (needs a place) ")
+		g.areas[0].won=true
+		print("planet why now ",R.why(s))
+		R.claim(s)
+		for i in 120:
+			g.T+=1.0
+			R.tick(1.0)
+		print("planet o ",s.o)
+		R.build(s,R.options_native(s)[0])
+		R.build(s,R.options_native(s)[1])
+		R.upgrade(s,0)
+		print("built ",R.built(s)," sum ",R.sum," flat ",R.flat)
+		g.sel_site=s
+		g.hud.show_panel("site")
+		g.pick_site(g.cam.unproject_position(g.cosmos.world(1,s.p)))
+		run(1)
+		settle()
+		await shot("gal_planet")
+		# the galaxies
+		g.hud.show_panel("")
+		g.sel_site=null
+		g.follow=null
+		g.cd_g=Cosmos.VIEW[3]*1.6
+		g.cp_g=.75
+		run(5)
+		settle()
+		await shot("gal_all")
+		g.pick_site(g.cam.unproject_position(g.cosmos.gal_centre(1)))
+		run(1)
+		print("picked galaxy ",g.sel_gal," ",g.hud.sel_x)
+		settle()
+		await shot("gal_one")
+		g.hud.show_panel("research")
+		settle()
+		await shot("gal_research")
+		# finishing a galaxy: every place, then the door
+		var E=Data.GAL[0].exit
+		print("exit ready before ",g.exit_ready(E[0],E[1])," why ",g.why_sealed(E[1]) if g.cur==E[0] else "")
+		for a in Data.GAL[0].areas:
+			if not g.wd.has(a):
+				g.wd.open_area(a)
+		for a in Data.GAL[0].areas:
+			if g.wd.hub(a)==null:
+				g.wd.settle(a)
+		run(1)
+		print("held ",g.gal_held(0)," done ",g.gal_done(0)," ready ",g.exit_ready(E[0],E[1])," state ",g.gal_state(0))
+		g.wd.look(E[0])
+		run(1)
+		print("sleepers here ",g.gt.sleepers.map(func(b): return b.kind))
+		var B_=g.gt.for_gate(E[1])
+		print("exit boss ",B_.kind if B_ else null," step ",Gates.step(E[0],E[1]))
+		if B_:
+			g.gt.won(B_,B_.c)
+			run(1)
+		print("gal 1 known ",g.gal_known(1)," reached ",g.gals_reached()," state ",g.gal_state(0))
+		var th=Data.GAL[1].theme
+		print("theme research open ",Data.TECH.keys().filter(func(k): return Data.TECH[k].get("theme","")==th).map(func(k): return [k,g.why_locked(k),g.tech_cost(k)]))
+		g.hud.show_panel("research")
+		settle()
+		await shot("gal_research2")
+		g.wd.look(E[1])
+		run(2)
+		var foes=g.ships.filter(func(x): return x.side==2)
+		print("foes in gal 1: ",foes.size()," paint ",foes.map(func(x): return x.get_meta("paint","")).slice(0,3))
+		g.save()
+		var hb=h.blds.duplicate()
+		var nb=R.built(s).size()
+		var gs=Data.gseed
+		g.load_game()
+		run(1)
+		var h2=g.wd.capital()
+		print("reload blds ",h2.blds==hb," planet jobs ",g.rl.built(g.rl.site(0,s.i)).size()==nb," seed ",Data.gseed==gs," map ",Data.GAL.map(func(G): return G.theme))
+		for f in ["/tmp/oldsave_v7.json","/tmp/oldsave_v3.json"]:
+			if FileAccess.file_exists(f):
+				DirAccess.copy_absolute(f,ProjectSettings.globalize_path(g.SAVE))
+				g.load_game()
+				run(1)
+				print("old save ",f," areas ",g.wd.W.keys()," gal ",Data.GAL.map(func(G): return G.areas)," planets ",g.rl.owned())
+		print("DONE")
+	if "rooms" in want:
+		g.hud.menu(false)
+		g.new_game({name="Elias Vale",look="elias",mods={}},777)
+		run(1)
+		var h=g.cities[0]
+		var only=OS.get_environment("ROOMS").split(",") if OS.has_environment("ROOMS") else ["workshop","market","lab","greenhouse","refinery","reactor","chapel","archive","battery","lantern"]
+		for id in only:
+			g.room.open(h,id)
+			for i in 25:
+				g._process(.1)
+			await shot("rm_%s_a"%id)
+			for i in 90:
+				g._process(.1)
+			await shot("rm_%s_b"%id)
+			for i in 90:
+				g._process(.1)
+			await shot("rm_%s_c"%id)
+			g.room.close()
+		print("DONE")
+	if "cine" in want:
 		g.hud.menu(false)
 		g.late_game()
 		g.ev_t=9e9
 		run(2)
-		var S_=g.cosmos.stars
-		var T2=Stars.new()
-		T2.build(g.ws,g.cosmos.h0[2])
-		print("stars ",S_.P.size()," same ",T2.P==S_.P and T2.K==S_.K," sys same ",str(T2.system(55))==str(S_.system(55)))
-		var kinds={}
-		for k in S_.K:
-			kinds[k]=kinds.get(k,0)+1
-		print("kinds ",kinds," home ",S_.home," ",S_.name(S_.home))
-		for i in [1,2,3]:
-			print(S_.name(i)," ",Stars.KINDS[S_.K[i]][0]," ",S_.system(i).size())
-		g.hud.show_panel("site")
-		g.sel_site=null
-		g.follow=null
-		g.cd_g=Cosmos.VIEW[3]*.55
-		g.ct_g=g.cosmos.world(2,S_.P[S_.home])
-		run(4)
-		var bi=-1
-		var bd=1e9
-		for i in S_.P.size():
-			var w=g.cosmos.world(2,S_.P[i])
-			if not g.cam.is_position_behind(w):
-				var sp=g.cam.unproject_position(w)
-				var d=sp.distance_to(Vector2(1000,450))
-				if d<bd:
-					bd=d
-					bi=i
-		g.pick_site(g.cam.unproject_position(g.cosmos.world(2,S_.P[bi])))
-		run(1)
-		print("picked ",g.sel_star," want ",bi," x ",g.hud.sel_x)
-		await shot("stars")
-		var tgt=-1
-		for i in S_.P.size():
-			if S_.why_not(i)=="" and S_.dist(S_.at,i)>40:
-				tgt=i
-				break
-		g.res.energy+=500
-		var n0=S_.seen_n()
-		print("range ",S_.range_," target ",tgt," why ",S_.why_not(tgt))
-		g.sel_star=tgt
-		g.cosmos.mark_star(tgt)
-		g.hud.refresh()
-		await shot("stars_jump")
-		g.star_jump(tgt)
-		for q in 30:
-			run(1)
-		print("jumped at ",S_.at," seen ",n0," -> ",S_.seen_n()," been ",S_.been.size())
-		await shot("stars_after")
-		g.res.metal+=2000
-		g.res.hull+=500
-		g.res.cr+=3000
-		g.star_settle()
-		for q in 45:
-			run(1)
-		var inc=S_.income(g.total_bubbles())
-		print("outposts ",S_.own.size()," linked ",S_.linked().size()," income ",inc)
-		g.sel_star=S_.at
-		g.hud.sel_x="star"
-		g.cosmos.mark_star(S_.at)
-		g.hud.refresh()
-		await shot("stars_outpost")
-		g.save()
-		var at0=S_.at
-		var sn=S_.seen_n()
-		g.load_game()
-		run(1)
-		print("reload same ",g.cosmos.stars.at==at0 and g.cosmos.stars.seen_n()==sn," own ",g.cosmos.stars.own.size())
-		var S2=g.cosmos.stars
-		S2.caps[S2.home].auto=true
-		S2.caps[S2.home].t=0.0
-		g.res.metal+=20000
-		g.res.hull+=8000
-		g.res.cr+=60000
-		g.res.circuits+=2000
-		g.res.rp+=3000
-		for q in 360:
-			g.T+=1.0
-			g.stars_tick(1.0)
-		print("governor grew to ",S2.own.size()," building ",S2.building.size()," routes ",S2.routes().size())
-		var far_=-1
-		for j in S2.own:
-			if j!=S2.home and S2.why_not_cap(j)=="":
-				far_=j
-		if far_<0:
-			for j in S2.own:
-				if j!=S2.home:
-					far_=j
-		print("capital at ",far_," why ",S2.why_not_cap(far_))
-		g.star_capital(far_)
-		for q in 300:
-			g.T+=1.0
-			g.stars_tick(1.0)
-		print("after capital ",S2.own.size()," sectors ",S2.caps.size()," admin ",S2.admin(g.total_bubbles())," income ",S2.income(g.total_bubbles()))
-		g.cosmos.recolor()
-		g.hud.show_panel("site")
-		g.sel_star=-1
-		g.hud.sel_x=""
-		g.follow=null
-		g.cd_g=Cosmos.VIEW[3]*.5
-		g.ct_g=g.cosmos.world(2,S2.P[S2.home])
-		g.cp_g=.9
-		run(4)
-		g.hud.toasts=[]
-		await shot("empire_galaxy")
-		g.cd_g=Cosmos.VIEW[3]*.22
-		g.cp_g=1.1
-		run(4)
-		await shot("empire_close")
-		g.alert_at(g.cities[0].position)
-		g.cd_g=Cosmos.VIEW[3]*.5
+		var c=g.cities.filter(func(x): return x.kind=="garden")[0]
+		g.focus(g.cities[0],120)
 		run(3)
-		await shot("empire_alarm")
-		# the universe: send arks and let the far galaxies grow
-		g.reach_tick(0.1)
-		var R=g.rc
-		var cand=range(1,R.gal.size()).filter(func(b): return R.why_not_ark(b)=="")
-		print("ark candidates ",cand.size()," range ",R.range_())
-		g.res.cr+=90000
-		g.res.metal+=30000
-		g.res.hull+=10000
-		g.res.crystal+=8000
-		g.res.circuits+=4000
-		for b in cand.slice(0,2):
-			g.ark_to(b)
-		for q in 900:
-			g.T+=1.0
-			g.reach_tick(1.0)
-		print("held ",R.held.keys().map(func(k): return [k,R.held[k].n])," income/min ",R.income().get("cr",0)*60)
-		g.hud.show_panel("site")
-		g.sel_gal=R.held.keys()[0] if R.held.size()>0 else 0
-		g.hud.sel_x="gal"
+		g.sel_city=null
+		g.select(c)
+		for i in 14:
+			g._process(.1)
+		await shot("cine_a")
+		for i in 22:
+			g._process(.1)
+		await shot("cine_b")
+		for i in 30:
+			g._process(.1)
+		await shot("cine_c")
+		g.hud.show_panel("")
 		g.follow=null
-		g.cd_g=Cosmos.VIEW[4]*.6
-		g.ct_g=Vector3.ZERO
-		g.cp_g=.8
+		g.cd_g=Cosmos.VIEW[2]*1.1
+		g.cp_g=.75
+		g.cy_g=.4
 		run(4)
-		g.hud.refresh()
-		g.hud.toasts=[]
-		await shot("empire_universe")
-		for b in [10,11,12]:
-			R.held[b]={n=5,t=60.0,f="grow"}
-		g.res.cr+=200000
-		g.res.metal+=60000
-		g.res.crystal+=30000
-		g.res.circuits+=20000
-		g.res.rp+=20000
-		print("rift why ",R.why_not_rift(3))
-		g.rift_to(3)
-		for q in 600:
-			g.T+=1.0
-			g.reach_tick(1.0)
-		print("uheld ",R.uheld.keys().map(func(k): return [k,R.uheld[k].n])," mul income/min ",R.income_mul().get("cr",0)*60)
-		g.cosmos.reach_lanes(R)
-		g.hud.show_panel("site")
-		g.sel_uni=3
-		g.hud.sel_x="uni"
-		g.follow=null
-		g.cd_g=Cosmos.VIEW[5]*.55
-		g.cp_g=.7
-		run(4)
-		g.hud.refresh()
-		g.hud.toasts=[]
-		await shot("empire_multiverse")
-		g.sel_gal=R.held.keys()[0]
-		g.hud.sel_x="gal"
-		g.cd_g=Cosmos.VIEW[4]*.6
-		run(4)
-		g.hud.refresh()
-		g.hud.toasts=[]
-		await shot("empire_universe2")
-		g.save()
-		var hk=R.held.size()
-		g.load_game()
+		settle()
+		await shot("sys_places")
+		g.wd.look(Data.GAL[1].areas[0])
 		run(1)
-		print("reload held ",g.rc.held.size()==hk)
+		g.cd_g=Cosmos.VIEW[2]*1.1
+		run(4)
+		settle()
+		await shot("sys_gal1")
+		g.cd_g=Cosmos.VIEW[3]*1.4
+		g.cp_g=.8
+		run(5)
+		settle()
+		await shot("gal_from1")
+		g.hud.show_panel("build")
+		g.wd.look(0)
+		g.focus(g.cities[0],90)
+		run(2)
+		settle()
+		await shot("buildmenu")
+		g.hud.show_panel("fleet")
+		settle()
+		await shot("fleetpanel")
+		print("DONE")
 	if "saw" in want:
 		g.hud.menu(false)
 		g.late_game()
@@ -2350,113 +2527,6 @@ func _ready():
 		run(.3)
 		print("turned ",absf(c.saw_a-a0)>.1)
 		await shot("saw_b")
-	if "realm" in want:
-		g.hud.menu(false)
-		g.late_game()
-		g.ev_t=9e9
-		run(2)
-		var R=g.rl
-		for k in Data.RES:
-			g.res[k]=9e7
-		print("lanes ",R.lanes[3].size()," ",R.lanes[4].size()," owners ",R.nodes(3).map(func(q): return q.o)," sum ",R.sum," flat ",R.flat)
-		for q in R.nodes(2):
-			if q.o!=0:
-				R.claim(q,1)
-		run(90)
-		for q in R.nodes(2):
-			for k in 3:
-				R.raise(q)
-		R.build_sun()
-		R.build_belt()
-		run(200)
-		g.hud.show_panel("site")
-		g.sel_site=null
-		g.cd_g=1.1e5
-		R.comet={a=Vector3(900,40,300),b=Vector3(-500,-30,-900),t=30.0,T=150.0,got=false}
-		for i in 90:
-			g._process(.05)
-		g.hud.toasts=[]
-		g.hud.refresh()
-		await shot("r2")
-		g.cinematic=0
-		var pl=g.cosmos.planets[4]
-		g.sel_site=R.nodes(2)[3]
-		g.hud.refresh()
-		var w=g.cosmos.world(1,pl.p)
-		g.ct_g=Vector3.ZERO
-		g.hud.show_panel("site")
-		var far=R.nodes(3).filter(func(q): return R.why(q)=="")
-		print("claimable stars ",far.size())
-		for q in far.slice(0,3):
-			R.claim(q)
-		run(200)
-		for k in 3:
-			var f2=R.nodes(3).filter(func(q): return R.why(q)=="" and q.o==-1)
-			if f2.size():
-				R.claim(f2[0])
-				run(150)
-		R.siege={i=R.nodes(3).filter(func(q): return q.o==0)[0].i,left=90.0,v=3000}
-		g.sel_site=null
-		g.cd_g=6.0e6
-		for i in 90:
-			g._process(.05)
-		g.hud.toasts=[]
-		g.hud.refresh()
-		await shot("r3")
-		R.relieve()
-		print("siege ",R.siege)
-		for q in R.nodes(4):
-			if not q.has("area") and count_(R.link(4,q.i),R)>0:
-				q.o=0
-		R.recount()
-		print("mine4 ",R.nodes(4).map(func(q): return q.o)," lanes4 ",R.lanes[4])
-		for e in R.lanes[4]:
-			if R.mine(4,e[0]) and R.mine(4,e[1]) and R.bridges.size()<3:
-				for k in Data.RES:
-					g.res[k]=9e7
-			R.build_bridge(e[0],e[1])
-			run(150)
-		print("bridges ",R.bridges," joined ",R.nodes(4).filter(func(q): return q.o==0 and R.joined(q.i)).size())
-		g.cd_g=7e8
-		for i in 90:
-			g._process(.05)
-		g.hud.toasts=[]
-		g.hud.refresh()
-		await shot("r4")
-		for q in R.nodes(5).slice(3,7):
-			R.arrive(q)
-		R.toggle(R.nodes(5)[3].i%10)
-		R.toggle(R.nodes(5)[4].i%10)
-		R.toggle(R.nodes(5)[5].i%10)
-		print("laws ",R.laws," of ",R.slots())
-		g.cd_g=8e9
-		for i in 90:
-			g._process(.05)
-		g.hud.toasts=[]
-		g.hud.refresh()
-		await shot("r5")
-		g.cd_g=2.2e4
-		for i in 90:
-			g._process(.05)
-		g.hud.toasts=[]
-		g.hud.show_panel("")
-		await shot("r1")
-		for t in [2,3,4,5]:
-			for k in 5:
-				R.happen(t)
-		print("events ",g.bd.items.map(func(q): return q.e.h))
-		for q in g.bd.items.duplicate():
-			if q.e.id.begins_with("rl_"):
-				g.bd.open(q.id)
-				g.choose(randi()%2)
-				g.close_event()
-		var a0=[R.S.size(),R.sun,R.belt,R.laws,R.bridges,R.sum.size()]
-		g.save()
-		g.load_game()
-		R=g.rl
-		print("save ",a0," load ",[R.S.size(),R.sun,R.belt,R.laws,R.bridges,R.sum.size()])
-		run(400)
-		print("owners ",R.nodes(3).map(func(q): return q.o))
 	if "bosses" in want:
 		g.hud.menu(false)
 		g.late_game()

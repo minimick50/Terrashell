@@ -1,12 +1,47 @@
-TERRASHELL - version 8: the redesign (Claude build)
+TERRASHELL - version 8: five galaxies (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
 
 START HERE
 New game            One home city and the Wayfarer. The first jobs, under Missions, teach you as you go.
-Late-game sandbox   A grown network over four areas, a good fleet, and the outer levels already started.
+Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW: FIVE GALAXIES
+The zoom now goes Building, City, Network, Star system, Galaxies. Universe and multiverse are gone.
+Five galaxies a game, and the map is different every new game. The first is your own, the Ember Reach,
+  with its raiders. The next three each belong to one enemy, chosen at random from the Dead, the Machines,
+  the Swarm, the Shardborn and the Deep. The last is the Crimson Dominion's, with the Throne at the end.
+  Each galaxy is harder than the one before.
+Each enemy fights its own way. The Dead: a wrecked ship can rise again at half strength.
+  The Machines: 40% tougher, but slow. The Swarm: twice as many ships, each half as strong.
+  The Shardborn: heavy shields that grow back. The Deep: they hit 25% harder. Their ships wear their colours.
+Finishing a galaxy: settle every place in it. Then the thing guarding the gate out of it wakes up.
+  Beat it and the next galaxy opens, along with its turret, upgrades and research. Everything you built
+  before keeps working, and you can go back to any galaxy you've reached.
+Star system: every galaxy has its own system and planets. All the places in the galaxy show on the
+  system map, including the ones still behind gates. Click a planet to claim it, then give it up to
+  three jobs. Each kind of planet has three jobs of its own, and research adds docks, guns and trade
+  stations for any planet. Jobs can be upgraded twice.
+Galaxies view: all five galaxies, which enemy lives in each, how much of each is yours, and the road
+  through them. Click one to see its places, its guardian and what it can teach.
+Buildings: every city has room for three. Research unlocks the kinds (workshop, market hall, laboratory,
+  greenhouse, refinery, reactor core, chapel, archive) and each galaxy teaches its own turret (gun battery,
+  lantern battery, arc lance, flak bloom, prism array, depth gun, spire battery). Open a city and choose
+  Look inside on any building to walk into it: the camera drifts through while people get on with their
+  work. Drag to look round, Space to let the camera drift again, Esc or Leave to come out.
+Clicking a city gives it a short cinematic: the camera swings low round it while its name comes up.
+  Any click or key skips it.
+Build menu: grouped into Make things, Wealth and ideas, War and A new capital. Each card says what it
+  makes and uses a second, and anything you can't afford says exactly what you're short of. If the
+  empire is running short of food, water, energy, ore or metal, the menu says what to build.
+Research: two tabs. Projects is grouped into buildings, planet jobs, ships and one section for each
+  galaxy you've reached. Choices is the old pick-one-of-two tree, now opened a tier at a time as you reach
+  new galaxies.
+Economy: buildings and planet jobs cost mostly credits. Hiring crews (Fleet) turns credits into berths,
+  and every second crew lets you man one more warship. Gate guardians are one step harder for each
+  galaxy, and the door out of a galaxy one step harder again.
 
 WHAT'S NEW IN 8
 New looks from the redesign pack. Most ships, the Wayfarer's three hulls, Dominion ships, the Hush,
@@ -24,13 +59,6 @@ Roads. Lane lines, pylons with beacons hanging under the road, signs at each end
   under the road so they never meet the trams. Arches are higher so trams pass cleanly underneath.
 Strange places open as soon as a ship gets there and pay out something you can see. Signals whose report
   runs out can be looked at again instead of getting stuck. Boss fights say what to break first.
-YOUR EMPIRE, ZOOMED OUT. Zoom out past your network and your empire is still there and still working.
-  Galaxy: your space is a coloured region with a border; supply lines run from every outpost home with
-  goods moving along them; red shows outposts that are cut off. Make an outpost a sector capital and its
-  governor raises new outposts round it on their own, paying from your stores. Trouble at home pulses red
-  on the map. Universe: once you hold 10 stars, send an ark to another galaxy; its governor settles it
-  star by star and sends goods home. Multiverse: hold 4 other galaxies and a rift ship can open another
-  universe, which its governors settle galaxy by galaxy.
 Bosses. The Choir is a bell with five singers again. The Bell and its Cantor are now their own boss,
   the Cantor, guarding a gate of its own.
 More guns and engines. Phasers, rail drivers and siege guns join the ladder, with twin and torch engines.
@@ -41,12 +69,6 @@ Lines. Each kind of line looks like its area, goods trains carry what the line m
   bigger as roads improve.
 Gates you hold can charge a toll or keep watch. The Old Gate in the first area can be opened again,
   for a price, and pays while it's open.
-A real galaxy, first steps. The galaxy now holds 2,000 stars made from your world seed, each with its own
-  system of 3 to 12 bodies. Click any star at the Galaxy level to see it. Most of the galaxy starts dark:
-  the Wayfarer jumps star to star (the green ring is one jump; a better engine reaches further) and
-  reveals what's round each star it visits. Where it stops you can raise an outpost: it claims the space
-  round it and sends goods home while it is near enough to your other stars. Too far and it is cut off.
-  Each outpost can mine, trade or guard. Past the number you can manage, extra outposts give half.
 Founders' specialities now change real numbers: upgrades, hauling, guns and raids, trips and surveys.
 Great works cost less and say exactly what they give. Reaching level 3 at home adds a clock tower
   and a small lasting bonus.

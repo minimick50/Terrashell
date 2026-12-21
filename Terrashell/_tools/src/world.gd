@@ -84,8 +84,8 @@ func apply_all():
 		for s in g.ships: g.apply_ship(s)
 	enter(o)
 # ---- where things are
-func off(i): return Data.OFF.get(i,Vector3.ZERO)
-func near(a,b): return a==b or (Data.OFF.has(a) and Data.OFF.has(b))
+func off(i): return Data.off_of(i)
+func near(a,b): return Data.same(a,b)
 func nets():
 	for j in W:
 		var nd=W[j].net
@@ -135,7 +135,7 @@ func go_look(i,d=170.0):
 		g.cd_g=d
 		g.cinematic=2.5
 		return
-	var t=maxi(int(Data.AREAS[i].at[0]),int(Data.AREAS[g.view].at[0]))
+	var t=1 if Data.same(i,g.view) else 2
 	trip={to=i,ph=0,cd=Cosmos.VIEW[t+1]*.5,d=d}
 	g.unlocked=maxi(g.unlocked,t+1)
 	g.cinematic=9.0
@@ -377,8 +377,6 @@ func settle(i,lv=1):
 	g.areas[i].won=true
 	g.areas[i].sup=g.T+420.0
 	g.stats_.areas=g.stats_.get("areas",0)+1
-	for s in g.sites:
-		if s.get("area",-1)==i: s.o=0
 	g.rebonus()
 	for s in g.ships:
 		if s.side==2: s.home=s.position
@@ -388,6 +386,7 @@ func settle(i,lv=1):
 	g.notify("%s stands. %s is part of your empire."%[g.HOMES[i],Data.AREAS[i].name],"f2c46d")
 	g.play("work")
 	g.gr.changed()
+	g.gal_check()
 func duty(s):
 	match s.duty.k:
 		"colony":

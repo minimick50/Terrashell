@@ -75,17 +75,32 @@ const SP=2.6    # how far apart everything in an area is
 const BS=2.4    # how far apart bubbles are
 const SPV=1.7   # ships move this much quicker to cover it
 const FORMS=["farm","garden","energy","research","military","mining","shipyard","foundry","ice"]   # kinds with a second design
-const TECH={
- mark2={name="Mark II works",desc="Your Shipyards can make Mark II parts.",cost=110},
- mark3={name="Mark III works",desc="Your Shipyards can make Mark III parts.",cost=800,need="mark2"},
- mark4={name="Mark IV works",desc="Your Shipyards can make Mark IV parts.",cost=3200,need="mark3"},
- mark5={name="Mark V works",desc="Your Shipyards can make Mark V parts. Anything better has to be found.",cost=8500,need="mark4"},
- capital={name="Capital hulls",desc="Your yards can lay down cruisers.",cost=150,when=[0,8]},
- flagship={name="Flagship doctrine",desc="Your yards can lay down flagships, and the fleet gets two more berths.",cost=380,need="capital"},
- array1={name="Long-range array",desc="See your whole star system, and send expeditions to its planets.",cost=200,tier=2,when=[0,5]},
- array2={name="Stellar cartography",desc="See the galaxy.",cost=1700,need="array1",tier=3,when=[2,4]},
- array3={name="Deep field mirror",desc="See the universe.",cost=11000,need="array2",tier=4,when=[3,10]},
- array4={name="The far lens",desc="See past the edge of everything.",cost=17000,need="array3",tier=5,when=[4,3]}}
+# research projects. "reach" is how many galaxies in you must be; "theme" ties it to one galaxy's enemy, and opens when you get there
+static var TECH=_tech()
+static func _tech()->Dictionary:
+	var T={
+	 mark2={name="Mark II works",desc="Your Shipyards can make Mark II parts.",cost=110},
+	 mark3={name="Mark III works",desc="Your Shipyards can make Mark III parts.",cost=800,need="mark2"},
+	 mark4={name="Mark IV works",desc="Your Shipyards can make Mark IV parts.",cost=3200,need="mark3",reach=1},
+	 mark5={name="Mark V works",desc="Your Shipyards can make Mark V parts. Anything better has to be found.",cost=8500,need="mark4",reach=2},
+	 capital={name="Capital hulls",desc="Your yards can lay down cruisers.",cost=150,when=[0,8]},
+	 flagship={name="Flagship doctrine",desc="Your yards can lay down flagships, and the fleet gets two more berths.",cost=380,need="capital"},
+	 market_halls={name="Market halls",desc="Cities can build a Market hall: credits, and a happier street.",cost=90,when=[0,3],bld="market"},
+	 laboratories={name="Laboratories",desc="Cities can build a Laboratory: research from any bubble.",cost=160,when=[0,4],bld="lab"},
+	 greenhouses={name="Greenhouses",desc="Cities can build a Greenhouse: food, water and somewhere green to sit.",cost=220,when=[0,5],bld="greenhouse"},
+	 refineries={name="Refineries",desc="Cities can build a Refinery: metal and circuits from scrap.",cost=420,reach=1,bld="refinery"},
+	 reactor_cores={name="Reactor cores",desc="Cities can build a Reactor core: energy, and the city runs on less.",cost=650,reach=1,bld="reactor"},
+	 chapels={name="Chapels",desc="Cities can build a Chapel: much happier people, and glass that holds.",cost=900,reach=2,bld="chapel"},
+	 archives={name="Archives",desc="Cities can build an Archive: research, and crews who learn faster.",cost=1400,reach=2,bld="archive"},
+	 orbital_docks={name="Orbital docks",desc="Any planet you hold can take an Orbital dock: a berth, and faster repairs.",cost=600,reach=1,fac="dock"},
+	 planet_guns={name="Planet guns",desc="Any planet you hold can take Planet guns: harder-hitting bubbles everywhere.",cost=1200,reach=2,fac="guns"},
+	 trade_stations={name="Trade stations",desc="Any planet you hold can take a Trade station: credits, all day.",cost=2200,reach=3,fac="trade"}}
+	const TUR={battery=["Gun batteries","A second gun under the glass, heavier than the first.",80],lantern=["Lantern batteries","Burning lamps the dead won't come near. Double damage on the dead, and what it kills stays down.",1800],arc=["Arc lances","Lightning that jumps from ship to ship and goes straight through shields.",1800],flak=["Flak blooms","Bursts that hit four ships at once. Made for crowds.",1800],prism=["Prism arrays","A thin beam that reaches twice as far as any other bubble gun, and hits hard.",1800],depth=["Depth guns","Slow, heavy shells. Raids on a place with one come less often.",1800],spire=["Spire batteries","Dominion guns, turned round. Long reach, and they hit like a hammer.",5000]}
+	for th in THEMES:
+		var tu=THEMES[th].turret
+		T["turret_"+tu]={name=TUR[tu][0],desc="Cities can build a %s. %s"%[TUR[tu][0].trim_suffix("s").to_lower().capitalize() if tu!="battery" else "Gun battery",TUR[tu][1]],cost=TUR[tu][2],theme=th,bld=tu}
+		for q in THEMES[th].learn: T[q[0]]={name=q[1],desc=q[2],cost=q[4],theme=th,fx=q[3]}
+	return T
 const SITE_WORD={2:"planets",3:"star systems",4:"galaxies",5:"universes"}
 const CREW={
  iona={name="Iona",role="Adventurous, impulsive pilot",fx="The ship you fly is 4% quicker for each rank."},
@@ -108,7 +123,7 @@ const RAID=[0,2,4,6,9,12,16]
 const REC=[0,2600,8000,20000,32000,65000,110000]
 const PAY=[0.0,1.0,1.2,1.4,1.7,2.1,2.6]
 const COST=[0.0,1.0,1.65,2.6,4.2,7.2,11.0]
-const AREAS=[
+const BASE=[
  {name="Emberhold Reach",t=1,x=1.5,to=[1,2,3],foe="Ashjaw Raiders",rule="Home. A quiet corner with a raider problem.",mul={},planet=2,at=[1,-1],sun=[1.0,.28,.05,1.0,.78,.42],neb=[.016,.024,.045],hot=[.42,.055,.045]},
  {name="The Frost Shelf",t=2,x=0,to=[4,5],foe="Palewind Corsairs",rule="Ice everywhere. Water and crystal +60%, food -30%.",mul={water=1.6,crystal=1.6,food=.7},planet=6,at=[1,-1],sun=[.25,.5,1.0,.8,.93,1.0],neb=[.012,.040,.062],hot=[.05,.22,.34]},
  {name="The Rust Belt",t=2,x=1.5,to=[5,6],foe="Scrap Barons",rule="A graveyard of ships. Ore and metal +50%, and far more wrecks to salvage.",mul={ore=1.5,metal=1.5},wreck=5,planet=3,at=[1,-1],sun=[.9,.16,.03,1.0,.5,.22],neb=[.040,.022,.012],hot=[.42,.15,.04]},
@@ -129,7 +144,7 @@ const DEP={ore="Ore asteroid",metal="Metal-rich asteroid",crystal="Crystal clust
 const LAND=[[],[["berg",11,.8,3.2,.75]],[["hulk",6,1.0,1.9,.45]],[["isle",10,.9,2.8,.8]],[["shard",11,.8,2.6,.7]],[["shard",5,.9,2.4,.7]],[["scaffold",1,1.2,1.2,.5],["hulk",2,.8,1.1,.5]],[["halo",4,.7,2.0,.8],["isle",4,.8,1.6,.7]],[["hulk",4,.8,1.6,.5],["halo",1,2.4,2.4,.4]],[["hulk",14,.6,2.4,.5]],[["shard",3,.8,1.4,.7],["isle",3,.8,1.6,.8]],[["berg",6,.8,2.4,.8],["halo",2,1.0,1.9,.7]],[["scaffold",3,.8,1.6,.6],["hulk",2,.8,1.2,.5]],[["monolith",9,.8,2.8,.5],["hulk",4,.9,1.5,.45]]]
 
 # the first four places share one star, so you can see one from another
-const OFF={0:Vector3(0,0,0),1:Vector3(2990,180,-1820),2:Vector3(-650,-260,3510),3:Vector3(-3330,180,-940)}
+const SLOT=[Vector3(0,0,0),Vector3(2990,180,-1820),Vector3(-650,-260,3510),Vector3(-3330,180,-940)]
 # what each place is for. kinds: what can be built there. the great work is one of a kind and felt everywhere
 const PLACE={
 	1:{kinds=["ice","research","energy","mining"],nm="The Deep Well",d="Water and crystal +30% everywhere, and shields hold 8% more.",fx={r_water=.30,r_crystal=.30,shield=.08},cost={cr=500,metal=420,energy=160},mesh="p_bigring_0",sc=2.2},
@@ -148,3 +163,105 @@ const PLACE={
 
 # what each raider band flies. the more often it is written, the more often you see it
 const BAND=[["fighter","fighter","corvette"],["fighter","dart","corvette"],["fighter","lancer","corvette","corvette"],["dart","dart","fighter","corvette"],["dart","lancer","corvette"],["lancer","corvette","destroyer"],["fighter","corvette","lancer","frigate"],["dart","corvette","destroyer"],["corvette","frigate","destroyer","dart"],["lancer","frigate","corvette","destroyer"],["dart","dart","frigate","lancer"],["frigate","destroyer","corvette","monitor"],["monitor","frigate","lancer","destroyer"],["destroyer","frigate","dart","cruiser"]]
+
+# ---- galaxies. one game crosses five of them, each with its own enemy, look and things to learn.
+# finish one by holding every place in it, then beat what guards the way out.
+const THEMES={
+	raiders={who="Raiders",names=["The Ember Reach"],foes=["Ashjaw Raiders","Palewind Corsairs","Scrap Barons","Thornwake Clans"],col="e8a050",paint="",glow=[1.0,.45,.15],
+		quirk="Ordinary raiders. They want what you have, and they're not clever about it.",boss="cantor",turret="battery",
+		planets=["Cinder","Verdance","Rustmoor","Colossus","Halo","Lull"],sky=[0,0,0],
+		learn=[["salvage_rights","Salvage rights","Every wreck in your space is yours by law. Salvage +12%.",{salvage=.12},90],["militia","The militia","Every bubble keeps a few guns. Bubble guns +12%.",{cityguns=.12},140]]},
+	undead={who="The Dead",names=["The Ossuary","Gravelight","The Pale Choir"],foes=["The Hollow Host","The Unburied","The Lantern Dead","The Long Watch"],col="9fe8b0",paint="c9d4b4",glow=[.4,1.0,.55],
+		quirk="Their dead don't stay dead. A wrecked ship of theirs can rise again at half strength.",boss="cathedral",turret="lantern",
+		planets=["Pyre","Mourning","Gravemoor","The Shroud","Bonering","Stillwater"],sky=[.01,.03,.015],
+		learn=[["grave_salt","Grave salt","Rounds packed with salt. What you shoot stays down. Ship damage +5%, salvage +8%.",{dmg=.05,salvage=.08},2600],["bone_yards","Bone yards","Their hulls make good plate once you've burned them clean. Hull plates +10%.",{r_hull=.10},3400]]},
+	machines={who="The Machines",names=["The Clockwork Deep","Iron Meridian","The Assembly"],foes=["The Engine Legion","The Rustbound","The Calculators","The Iron Choir"],col="ff7a5a",paint="8f969e",glow=[1.0,.2,.12],
+		quirk="Heavy armour. Their ships take 40% more to bring down, but they're slow to turn and slow to fly.",boss="rib",turret="arc",
+		planets=["Crucible","Copse Seven","Ironfield","Dynamo","Gearwheel","Coldstore"],sky=[.03,.012,.008],
+		learn=[["servos","Captured servos","Their joints, in your machines. Everything is made 5% faster.",{out=.05},2600],["reactive_plate","Reactive plating","Plate that hits back when it's hit. Ship hulls +6%.",{hull=.06},3400]]},
+	swarm={who="The Swarm",names=["The Hive Tide","The Brood Drift","Chitin Reach"],foes=["The Brood","The Hungry","The Mother's Own","The Chittering"],col="e8c040",paint="b08f40",glow=[1.0,.8,.15],
+		quirk="Twice as many of them, each about half as strong. Crowds, not fleets.",boss="choir",turret="flak",
+		planets=["Kiln","Mothergreen","Husk","Broodheart","The Comb","Frostnest"],sky=[.025,.02,.004],
+		learn=[["brood_harvest","Brood harvest","What they grow, you can eat. Food +10%, water +5%.",{r_food=.10,r_water=.05},2600],["swarm_drill","Swarm drill","Fly like they do. Ship speed +6%, and small ships hit 8% harder.",{speed=.06,d_small=.08},3400]]},
+	shard={who="The Shardborn",names=["The Shattered Lens","Glass Deep","The Refraction"],foes=["The Shardborn","The Prism Court","The Lensmen","The Bright Ones"],col="b48cff",paint="a596e0",glow=[.7,.5,1.0],
+		quirk="Crystal shields. Every one of them carries a heavy shield that grows back.",boss="mirror",turret="prism",
+		planets=["Glassfire","Prismwood","Facet","Lumen","The Lens","Rime"],sky=[.02,.012,.035],
+		learn=[["lens_grinding","Lens grinding","Their glass, ground the right way. Research +8%, crystal +6%.",{r_rp=.08,r_crystal=.06},2600],["refraction","Refractive shields","Shields that bend a hit round the hull. Ship shields +8%.",{shield=.08},3400]]},
+	abyss={who="The Deep",names=["The Deep Black","Fathom","The Undertow Reach"],foes=["The Undertow","The Drowned Fleet","The Deep Ones","The Lightless"],col="4ad8e0",paint="2f5468",glow=[.2,.9,1.0],
+		quirk="They come out of the dark. Their ships hit 25% harder, and you see them later.",boss="unheard",turret="depth",
+		planets=["Vent","Kelpworld","Wreckbed","Leviathan","Maelstrom","The Trench"],sky=[.004,.02,.035],
+		learn=[["pressure_hulls","Pressure hulls","Built for the deep. Ship hulls +5%, bubbles 10% stronger.",{hull=.05,cityhp=.10},2600],["sonar","Sonar nets","Listen instead of look. Sensors +25%, surveys 15% faster.",{sensor=.25,survey=.15},3400]]},
+	dominion={who="The Crimson Dominion",names=["The Crimson Dominion"],foes=["The Red Deserters","The Crimson Guard","The Throne's Own"],col="ff4a3a",paint="",glow=[1.0,.15,.1],
+		quirk="Their home ground. Everything they have, and the Throne at the end of it.",boss="throne",turret="spire",
+		planets=["Brand","Redfield","Forge Rex","The Crimson Eye","The Crown","Exile"],sky=[.04,.004,.006],
+		learn=[["turncoats","Turncoat crews","Some of them would rather fly for you. Two more berths.",{cap=2},6000],["red_forges","The red forges","Their furnaces, your plate. Hull plates +10%, ship damage +4%.",{r_hull=.10,dmg=.04},7500]]}}
+const POOL=["undead","machines","swarm","shard","abyss"]
+const GKINDS=["lock","mirror","choir","rib","unheard","cathedral","cantor"]
+static var GAL=[]
+static var GATE={}
+static var gseed=-1
+static var AREAS=make(-1)
+static func make(seed_:int)->Array:
+	# seed -1 is the old fixed map, for games saved before galaxies
+	gseed=seed_
+	var r=RandomNumberGenerator.new()
+	r.seed=seed_ if seed_>=0 else 12345
+	var A=[]
+	for a in BASE: A.append(a.duplicate(true))
+	var mid=[4,5,6,7,8,9,10,11,12]
+	if seed_>=0:
+		for i in range(mid.size()-1,0,-1):
+			var j=r.randi_range(0,i)
+			var t_=mid[i]; mid[i]=mid[j]; mid[j]=t_
+	var groups=[[0,1,2,3],mid.slice(0,3),mid.slice(3,6),mid.slice(6,8),[mid[8],13]]
+	var th=POOL.duplicate()
+	if seed_>=0:
+		for i in range(th.size()-1,0,-1):
+			var j=r.randi_range(0,i)
+			var t_=th[i]; th[i]=th[j]; th[j]=t_
+	else: th=["shard","undead","machines"]
+	var themes=["raiders",th[0],th[1],th[2],"dominion"]
+	GAL=[]
+	GATE={}
+	for k in 5:
+		var T=THEMES[themes[k]]
+		var G={i=k,theme=themes[k],name=T.names[r.randi()%T.names.size()] if k>0 else "The Ember Reach",areas=groups[k],t=[1,3,4,5,6][k],exit=null,col=T.col}
+		GAL.append(G)
+		for x in groups[k].size():
+			var i=groups[k][x]; var a=A[i]
+			a.gal=k; a.xi=x; a.o=SLOT[x]; a.at=[1,-1]
+			a.t=G.t if not (k==0 and x>0) else 2
+			a.to=[]
+			if k>0: a.foe=T.foes[(x+r.randi())%T.foes.size()] if i!=13 else "The Throne's Own"
+			if k>0 and k<4:
+				# the place keeps its nature, but its sky takes on the galaxy's colours
+				var c=Color(T.col)
+				for f in ["neb","hot"]: a[f]=[lerpf(a[f][0],c.r*(.05 if f=="neb" else .42),.45),lerpf(a[f][1],c.g*(.05 if f=="neb" else .42),.45),lerpf(a[f][2],c.b*(.05 if f=="neb" else .42),.45)]
+		var L=groups[k]
+		for x in range(1,L.size()): A[L[0]].to.append(L[x])
+	# the way out of each galaxy: from its last place to the next galaxy's first
+	for k in 4:
+		var a=GAL[k].areas[-1]; var b=GAL[k+1].areas[0]
+		A[a].to.append(b); GAL[k].exit=[a,b]
+		GATE[gkey(a,b)]=THEMES[GAL[k].theme].boss
+	# the gates inside a galaxy: the home ones are always the same three
+	var left=GKINDS.duplicate()
+	for k in 5:
+		var L=GAL[k].areas
+		for x in range(1,L.size()):
+			var e=gkey(L[0],L[x])
+			if k==0: GATE[e]=["lock","mirror","choir"][x-1]
+			else: GATE[e]=GKINDS[(r.randi()+x)%GKINDS.size()] if GATE.get(e,"")=="" else GATE[e]
+			if L[x]==13: GATE[e]="rib"
+	AREAS=A
+	return A
+static func gkey(a,b): return "%d-%d"%[mini(a,b),maxi(a,b)]
+static func gal_of(i): return int(AREAS[i].get("gal",0))
+static func same(a,b): return a==b or gal_of(a)==gal_of(b)
+static func off_of(i): return AREAS[i].get("o",Vector3.ZERO)
+static func theme_of(i): return THEMES[GAL[gal_of(i)].theme]
+static func exit_of(k)->Variant: return GAL[k].exit
+static func is_exit(a,b):
+	for G in GAL:
+		if G.exit!=null and ((G.exit[0]==a and G.exit[1]==b) or (G.exit[0]==b and G.exit[1]==a)): return true
+	return false

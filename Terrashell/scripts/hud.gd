@@ -41,11 +41,12 @@ var wslot="guns"
 var wtier=1
 var rtab=false
 var logo
+var room_b
 var spd_b
 var shop=""
 var drop=false
 var droppan
-const LADN=["City","Network","System","Galaxy","Universe","Multiverse"]
+const LADN=["City","Network","System","Galaxies"]
 const ACC=Color("d9a25c")
 const INK=Color("ece3d4")
 const DIM=Color("9a9288")
@@ -122,7 +123,12 @@ func _ready():
 	ladder=HBoxContainer.new()
 	ladder.add_theme_constant_override("separation",2)
 	h.add_child(ladder)
-	for i in 6:
+	var bb=btn("Building",func(): g.look_inside())
+	bb.custom_minimum_size=Vector2(0,30)
+	bb.add_theme_font_size_override("font_size",14)
+	bb.add_theme_stylebox_override("normal",sb(Color(.13,.11,.10,.95),Color(.36,.28,.2),3,5))
+	ladder.add_child(bb)
+	for i in 4:
 		var b=btn(LADN[i],func(): g.jump(i))
 		b.custom_minimum_size=Vector2(0,30)
 		b.add_theme_font_size_override("font_size",14)
@@ -244,6 +250,13 @@ func tab(t,f,on):
 		b.add_theme_stylebox_override("normal",sb(Color(.30,.21,.11,.98),ACC,3,7))
 		b.add_theme_color_override("font_color",Color("ffdca0"))
 	return b
+func short_of(c):
+	# what's missing, in so many words, so a greyed-out button always says why
+	var a=[]
+	for k in c:
+		if g.res.get(k,0.0)<c[k]:
+			a.append("%d %s"%[ceili(c[k]-g.res.get(k,0.0)),Data.RNAME[k].to_lower()])
+	return "" if a.is_empty() else "Short of "+" and ".join([", ".join(a.slice(0,a.size()-1)),a[-1]] if a.size()>1 else a)+"."
 func costs(c):
 	var a=[]
 	for k in c:
@@ -304,7 +317,13 @@ func refresh():
 		tabs[k].modulate=Color(1.35,1.1,.8) if k==panel else Color.WHITE
 	if g.started:
 		badges()
-	var on=g.started and g.pilot==null and menu_n==null
+	var on=g.started and g.pilot==null and menu_n==null and not g.room.on
+	topbar.visible=g.started and not g.room.on
+	if room_b==null:
+		room_b=btn("Leave",func(): g.room.close())
+		add_child(room_b)
+		room_b.position=Vector2(24,20)
+	room_b.visible=g.room.on
 	droppan.visible=on and drop
 	if droppan.visible:
 		droppan.move_to_front()
@@ -319,7 +338,7 @@ func refresh():
 	side.visible=on and panel!=""
 	ladder.visible=on and not g.bay.on
 	card_ev.visible=on and g.ev!=null
-	topbar.visible=g.started
+	topbar.visible=g.started and not g.room.on
 	for c in body.get_children():
 		body.remove_child(c)
 		c.queue_free()
@@ -345,6 +364,7 @@ func refresh():
 			order_row.add_child(btn("Explore nearest",func(): open_.sort_custom(func(a,b): return a.pos.distance_to(g.sel[0].position)<b.pos.distance_to(g.sel[0].position)); g.survey(g.sel,open_[0])))
 		order_row.add_child(btn("Return home",do_return))
 		order_row.add_child(btn("Find",func(): g.focus(g.sel[0])))
+const BGROUP=[["Make things",["mining","foundry","ice","farm","energy"]],["Wealth, people and ideas",["garden","research"]],["War",["shipyard","military"]]]
 func p_build():
 	if g.mine().is_empty():
 		return p_found(g.view)
@@ -353,21 +373,47 @@ func p_build():
 		par=g.seat()
 	ptitle.text="Build"
 	var sp=g.specialists(par)
-	body.add_child(lab("New specialists attach to %s (%d of %d). Each different kind there adds 2%% to its output."%[par.title,g.slots(par),g.slot_max(par)],DIM,16))
+	body.add_child(lab("New bubbles join %s. It has room for %d more."%[par.title,g.slot_max(par)-g.slots(par)],INK,17))
+	body.add_child(lab("Every different kind beside it adds 2% to its output.",DIM,15))
 	if g.cur!=0 and not g.wd.supplied(g.cur):
 		body.add_child(lab("Supplies aren't getting through. Nothing can be built here until a convoy arrives.",Color("ff9a7a"),17))
+	# what the empire is running short of, so the right card is obvious
+	var need=[]
+	for k in ["food","water","energy","ore","metal"]:
+		if g.rate.get(k,0.0)<-.02 and g.res.get(k,0.0)<g.rate.get(k,0.0)*-240.0:
+			need.append(k)
+	if need.size()>0:
+		var fix={food="an Agri World",water="an Ice World",energy="a Reactor World",ore="a Mining World",metal="a Foundry"}
+		body.add_child(lab("Running short of %s. Build %s."%[" and ".join(need.map(func(k): return Data.RNAME[k].to_lower())),", ".join(need.map(func(k): return fix[k]))],Color("ffb08a"),16))
 	if g.cur!=0:
 		great_work(g.cur)
-	for k in Data.SPECIAL if g.cur==0 else Data.PLACE[g.cur].kinds:
-		var c=g.build_cost(k)
-		var d=Data.CITY[k]
-		var has=sp.filter(func(q): return q.kind==k).size()
-		card(d.name+("  x%d"%has if has else ""),d.desc,costs(c),"Build",func(): g.build(k,par); refresh(),not g.can(c))
-	if g.cur!=0:
-		return
-	var hc=g.build_cost("home")
-	card("Home City","Founds a second capital that can anchor nine more specialists.",costs(hc),"Build",func(): g.build("home",par); refresh(),not g.can(hc))
-	body.add_child(lab("%d of 150 bubbles here, %d in all"%[g.mine().size(),g.total_bubbles()],DIM,16))
+	var allowed=Data.SPECIAL if g.cur==0 else Data.PLACE[g.cur].kinds
+	for G in BGROUP:
+		var ks=G[1].filter(func(k): return k in allowed)
+		if ks.is_empty():
+			continue
+		head(G[0])
+		for k in ks:
+			build_card(k,par,sp)
+	if g.cur==0:
+		head("A new capital")
+		var hc=g.build_cost("home")
+		card("Home City","A second capital. Nine more bubbles can join it.",costs(hc),"Build",func(): g.build("home",par); refresh(),not g.can(hc),short_of(hc))
+	body.add_child(lab("%d of 150 bubbles here, %d in all"%[g.mine().size(),g.total_bubbles()],DIM,15))
+func build_card(k,par,sp):
+	var c=g.build_cost(k)
+	var d=Data.CITY[k]
+	var has=sp.filter(func(q): return q.kind==k).size()
+	var pay=Data.PAY[g.tier_()]*(1.0+g.gr.v("out"))
+	var mk=[]
+	for q in d.out:
+		mk.append("+%.2f %s"%[d.out[q]*pay,Data.RNAME[q].to_lower()])
+	var us=[]
+	for q in d.use:
+		us.append("%.2f %s"%[d.use[q],Data.RNAME[q].to_lower()])
+	var line_="Makes "+", ".join(mk)+" a second"+(". Uses "+", ".join(us) if us.size()>0 else "")+"."
+	var full=g.slots(par)>=g.slot_max(par)
+	card(d.name+("   %d here"%has if has else ""),d.desc,costs(c),"Build",func(): g.build(k,par); refresh(),full or not g.can(c),line_+(" "+short_of(c) if not g.can(c) else "")+(" %s is full."%par.title if full else ""))
 func p_found(i):
 	ptitle.text="Build"
 	body.add_child(lab(Data.AREAS[i].name,INK,24,true))
@@ -435,6 +481,7 @@ func p_city():
 		var pc=g.patch_cost(c)
 		card("Cracked glass","Damage slows everything inside, and it won't mend by itself.%s"%(" Output is at %d%%."%(100*g.health(c))),"" if c.rep else costs(pc),"Crews at work" if c.rep else "Repair",func(): g.patch(c); refresh(),c.rep or not g.can(pc),"Waiting for the shooting to stop." if c.rep and g.T-c.hit_at<8 else "")
 	body.add_child(lab(flow(c)))
+	blds_section(c)
 	if c.eff<.95:
 		body.add_child(lab("Running at %d%%. It is short of %s."%[c.eff*100," or ".join(d.use.keys().map(func(k): return Data.RNAME[k].to_lower()))],Color("ff9a7a")))
 	if g.gr.dist_open(c):
@@ -476,6 +523,26 @@ func p_city():
 		body.add_child(btn("Go to "+h.title,func(): g.select(h); g.focus(h)))
 	if c.kind=="shipyard":
 		body.add_child(btn("Build ships and parts",func(): ftab="yard"; hship=null; show_panel("fleet")))
+func blds_section(c):
+	var B=g.bl
+	var L=B.list(c)
+	head("Buildings  %d of %d"%[L.size(),Builds.SLOTS])
+	for i in L.size():
+		var id=L[i]
+		var T_=Builds.T[id]
+		var p=card(T_.name,T_.d,"","Look inside",func(): g.room.open(c,id),false,B.text(id))
+		p.get_child(0).get_child(0).add_child(btn("Pull down",func(): B.pull(c,i)))
+	if L.size()>=Builds.SLOTS:
+		body.add_child(lab("Every place is taken. Pull one down to build something else.",DIM,15))
+		return
+	var opts=Builds.T.keys().filter(func(k): return B.known(k) and not k in L)
+	for id in opts:
+		var T_=Builds.T[id]
+		var k_=B.cost(c,id)
+		card(T_.name,T_.d,costs(k_),"Build",func(): B.build(c,id),not g.can(k_),B.text(id)+(". "+short_of(k_) if not g.can(k_) else ""))
+	var lk=Builds.T.keys().filter(func(k): return not B.known(k) and (not Data.TECH[Builds.T[k].need].has("theme") or g.theme_known(Data.TECH[Builds.T[k].need].theme)))
+	if lk.size()>0:
+		body.add_child(lab("Still to research: "+", ".join(lk.map(func(k): return Builds.T[k].name))+".",Color(.55,.52,.48),15))
 func p_roads(c):
 	var R=g.rd2
 	var L=R.of(c)
@@ -522,7 +589,9 @@ func p_fleet():
 		if bs_.size()>0:
 			bs_.sort_custom(func(a,b): return int(a.title=="Wayfarer")>int(b.title=="Wayfarer"))
 			body.add_child(btn("Visit the hangar",func(): g.bay.open(bs_[0])))
-	body.add_child(lab("Warships %d, up to 8 built.  Berths %d of %d.  %d people would sign on.  Wages and fuel %.1f a second."%[g.hulls(),g.cap_used(),g.cap_max(),H.hands,g.eco.upkeep()*max(.4,1.0+g.gr.v("upkeep"))],ACC,17))
+	body.add_child(lab("Warships %d of %d.  Berths %d of %d.  %d people would sign on.  Wages and fuel %.1f a second."%[g.hulls(),g.hull_max(),g.cap_used(),g.cap_max(),H.hands,g.eco.upkeep()*max(.4,1.0+g.gr.v("upkeep"))],ACC,17))
+	var hc=g.hire_cost()
+	card("Raise another crew","Credits put to work: one more berth for the fleet, and every second crew can man one more warship. Each crew costs more than the last.",costs(hc),"Hire",func(): g.hire(),not g.can(hc),short_of(hc) if not g.can(hc) else "%d hired so far"%g.hired)
 	var r=row([])
 	for q in [["ships","Ships"],["shop","Workshop"],["yard","Build"]]:
 		r.add_child(tab(q[1],func(): ftab=q[0]; refresh(),ftab==q[0]))
@@ -803,36 +872,70 @@ func p_yard():
 		var full_=g.cap_used()+d.cap>g.cap_max()
 		card(d.name+("  x%d"%own if own else ""),d.get("desc",DE_.get(k,"")),costs(d.cost) if lock=="" else lock,"Build",func(): g.order_ship(k); refresh(),lock!="" or full_ or (d.cap>0 and g.hulls()>=g.HULLS) or not g.can(d.cost),("%d berth%s, crew of %d"%[d.cap,"" if d.cap==1 else "s",Hangar.CREW[k]] if d.cap>0 else "crew of %d"%Hangar.CREW[k])+(". No berth free" if full_ and d.cap>0 else ""))
 	body.add_child(lab("Berths come from Citadels, and a little from Shipyards. You can build up to eight warships. Any you rescue come on top of that. One good ship beats three new ones, and you can give any ship a bigger hull later.",DIM,16))
+var rtab_="projects"
 func p_research():
 	ptitle.text="Research"
-	body.add_child(lab("You have %d research, %+.1f a second. Each step is a choice between two, and choosing one closes the other."%[g.res.rp,g.rate.get("rp",0.0)],DIM,16))
-	for B in Grow.BRANCH:
-		var L=Grow.TREE.filter(func(t): return t[0].begins_with(B[0]))
-		var done=L.filter(func(t): return g.gr.pick.has(t[0]))
-		head("%s  %d of 5"%[B[1],done.size()])
-		for t in done:
-			var q=t[3+g.gr.pick[t[0]]]
-			body.add_child(lab("%s: %s"%[q[0],g.gr.fx_text(q[2])],Color("8fc8e8"),16))
-		for t in L:
-			if not g.gr.pick.has(t[0]):
-				var why=g.gr.locked(t)
-				if why!="":
-					body.add_child(lab("Next step: "+why.to_lower()+".",Color(.5,.47,.43),16))
+	body.add_child(lab("%d research, %+.1f a second."%[g.res.rp,g.rate.get("rp",0.0)],INK,18,true))
+	var tb=row([])
+	for q in [["projects","Projects"],["choices","Choices"]]:
+		tb.add_child(tab(q[1],func(): rtab_=q[0]; refresh(),rtab_==q[0]))
+	if rtab_=="choices":
+		body.add_child(lab("Small steps. Each one is a choice between two, and choosing one closes the other.",DIM,16))
+		for B in Grow.BRANCH:
+			var L=Grow.TREE.filter(func(t): return t[0].begins_with(B[0]))
+			var done=L.filter(func(t): return g.gr.pick.has(t[0]))
+			head("%s  %d of 5"%[B[1],done.size()])
+			for t in done:
+				var q=t[3+g.gr.pick[t[0]]]
+				body.add_child(lab("%s: %s"%[q[0],g.gr.fx_text(q[2])],Color("8fc8e8"),16))
+			for t in L:
+				if not g.gr.pick.has(t[0]):
+					var why=g.gr.locked(t)
+					if why!="":
+						body.add_child(lab("Next step: "+why.to_lower()+".",Color(.5,.47,.43),16))
+						break
+					var c=g.gr.tcost(t)
+					pick_card("%d research"%c,[t[3],t[4]],func(i): g.gr.learn(t[0],i); refresh(),g.res.rp<c)
 					break
-				var c=g.gr.tcost(t)
-				pick_card("%d research"%c,[t[3],t[4]],func(i): g.gr.learn(t[0],i); refresh(),g.res.rp<c)
-				break
-	head("Seeing further")
-	body.add_child(lab("Big projects. The laboratories save up for the one you pick.",DIM,16))
-	for k in Data.TECH:
-		if g.tech.has(k):
-			body.add_child(lab(Data.TECH[k].name+"  done",Color("8fd07a"),16))
+		p_refine()
+		return
+	body.add_child(lab("Pick a project and the laboratories save up for it. Every galaxy you reach has its own to learn: its turret, and what its enemy does better than you.",DIM,15))
+	if g.rp_target!="":
+		var t=Data.TECH[g.rp_target]
+		var c=g.tech_cost(g.rp_target)
+		head("Saving up for")
+		body.add_child(lab(t.name,ACC,18,true))
+		body.add_child(hbar(minf(1.0,g.res.rp/maxf(1.0,c)),"%d of %d"%[mini(int(g.res.rp),c),c]))
+	var sec=[["Buildings for your cities",func(t): return t.has("bld") and not t.has("theme")],["Planet jobs",func(t): return t.has("fac")],["Ships",func(t): return not t.has("bld") and not t.has("fac") and not t.has("theme")]]
+	for q in sec:
+		proj_section(q[0],Data.TECH.keys().filter(func(k): return q[1].call(Data.TECH[k])))
+	var unk=0
+	for k in 5:
+		var G=Data.GAL[k]
+		if not g.gal_known(k):
+			unk+=1
 			continue
+		proj_section("From %s: %s"%[G.name,Data.THEMES[G.theme].who.to_lower()],Data.TECH.keys().filter(func(id): return Data.TECH[id].get("theme","")==G.theme),Color(Data.THEMES[G.theme].col))
+	if unk>0:
+		body.add_child(lab("%d galaxies you haven't reached have their own to teach."%unk if unk>1 else "One galaxy you haven't reached has its own to teach.",DIM,15))
+func proj_section(title,ids,col=INK):
+	var open_=ids.filter(func(k): return not g.tech.has(k))
+	var done=ids.filter(func(k): return g.tech.has(k))
+	var l_=lab("%s  %d of %d"%[title,done.size(),ids.size()],col,20,true)
+	body.add_child(l_)
+	if done.size()>0:
+		body.add_child(lab("Done: "+", ".join(done.map(func(k): return Data.TECH[k].name))+".",Color("8fd07a"),15))
+	var later=[]
+	for k in open_:
 		var t=Data.TECH[k]
 		var why=g.why_locked(k)
-		var lock=why!=""
-		card(t.name,t.desc,"%d research"%g.tech_cost(k),"Saving up" if g.rp_target==k else "Choose",func(): g.rp_target=k; refresh(),lock or g.rp_target==k,why if lock else "%d%%"%min(100,100*g.res.rp/g.tech_cost(k)) if g.rp_target==k else "")
-	p_refine()
+		if why!="":
+			later.append("%s (%s)"%[t.name,why.to_lower().trim_suffix(".")])
+			continue
+		var c=g.tech_cost(k)
+		card(t.name,t.desc,"%d research"%c,"Saving up" if g.rp_target==k else "Choose",func(): g.rp_target=k; refresh(),g.rp_target==k,"%d%%"%mini(100,int(100*g.res.rp/maxf(1.0,c))) if g.rp_target==k else "")
+	if later.size()>0:
+		body.add_child(lab("Later: "+"; ".join(later)+".",Color(.55,.52,.48),14))
 func pick_card(title,two,f,dis=false):
 	# two or three ways to go, side by side in plain words
 	var p=PanelContainer.new()
@@ -1317,7 +1420,7 @@ func menu(on):
 		L.append(["New game",func(): founder_screen()])
 		if FileAccess.file_exists(g.SAVE) if g else false:
 			L.append(["Load last save",func(): menu(false); g.load_game(); refresh()])
-		L.append(["Late-game sandbox, everything open",func(): g.shelve(); menu(false); g.late_game(); help_t=25.0; show_panel("")])
+		L.append(["Late-game sandbox",func(): g.shelve(); menu(false); g.late_game(); help_t=25.0; show_panel("")])
 		L.append(["Settings",settings])
 		L.append(["Quit",func(): g.save(); get_tree().quit()])
 		for q in L:
@@ -1474,6 +1577,7 @@ func _process(dt):
 			if n==1 and g.sel[0].rk>0:
 				a[0]+=", %s, %d kills"%[Yard.RANK[g.sel[0].rk].to_lower(),g.sel[0].kl]
 			sellab.text="[b]%s[/b]   strength %d%%   %s"%[", ".join(a),100*hp/max(1,mh),{"idle":"mining" if g.sel[0].cls=="miner" else "holding","move":"moving","attack":"attacking","guard":"guarding","survey":"exploring","repair":"in dock" if g.sel[0].docked else "heading for repairs"}.get(g.sel[0].order,"")]
+		hint.visible=not g.room.on
 		hint.text=("W S throttle   A D slide   Shift boost   Q dodge   E special   T target   G autopilot   V view   F leave" if g.pilot else "Click a marked world to see it   wheel zoom   right drag orbit   Page Up and Page Down change level   H home" if g.cd>9500 else "Left click select   right click order   right drag turn   wheel zoom   WASD move   F fly   J missions   G warships   Space trouble" if help_t>0 else "") if menu_n==null and not g.bay.on else ""
 	var vr=get_viewport_rect().size
 	if size!=vr:
@@ -1505,10 +1609,10 @@ func _process(dt):
 		card_ev.position=Vector2(vr.x-card_ev.size.x-146,vr.y-card_ev.size.y-64)
 	if g.started:
 		var ti=g.cosmos.tier(g.cd_g)
-		for i in 6:
-			lad[i].disabled=i>g.unlocked
-			lad[i].text=LADN[i] if i<=g.unlocked+1 else "?"
-			lad[i].visible=i<=g.unlocked+1
+		for i in 4:
+			lad[i].disabled=false
+			lad[i].text=LADN[i]
+			lad[i].visible=true
 			lad[i].modulate=Color(1.45,1.15,.75) if i==ti else Color.WHITE
 	queue_redraw()
 var rf=0.0
@@ -1714,10 +1818,15 @@ func show_event():
 	card_ev.reset_size.call_deferred()
 func node_at(i):
 	var a=Data.AREAS[i]
-	return Vector2(40+a.x/3.0*278,318-(a.t-1)*57)
+	var n=Data.GAL[Data.gal_of(i)].areas.size()
+	return Vector2(180+(a.xi-(n-1)/2.0)*92,318-Data.gal_of(i)*68)
 func draw_paths(c):
 	var RV=g.rv
 	var seen_=RV.stage>=2
+	for k in 5:
+		var G=Data.GAL[k]
+		var kn=g.gal_known(k)
+		c.draw_string(F,Vector2(4,318-k*68-20),G.name if kn else "Unknown galaxy",HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color(Data.THEMES[G.theme].col,.85) if kn else Color(.5,.48,.45))
 	for i in Data.AREAS.size():
 		for k in Data.AREAS[i].to:
 			var on=g.gt.opened(i,k)
@@ -1821,6 +1930,10 @@ func p_paths():
 		var fl_=g.all_ships().filter(func(s): return s.ar==o and not s.cls in Data.CIV and s.drone==null)
 		var me=str_of(fl_)
 		body.add_child(lab("Strength about %d. Your fleet there is %d."%[nd,me],Color("8fd07a") if me>=nd else Color("ffb08a"),17))
+		if not g.exit_ready(o,i) and not g.gt.opened(o,i):
+			var k_=Data.gal_of(o)
+			body.add_child(lab("It sleeps until every place in %s is yours: %d of %d so far."%[Data.GAL[k_].name,g.gal_held(k_),Data.GAL[k_].areas.size()],Color("ffb08a"),17))
+			continue
 		if o==g.view:
 			var bo=g.gt.for_gate(i)
 			if bo!=null:
@@ -1847,196 +1960,102 @@ func path_click(e):
 				refresh()
 var sel_x=""
 func tier_now():
-	return clampi(g.cosmos.tier(g.cd_g),2,5) if g.cd_g>9500 else 2
-func p_uni(i):
-	var R=g.rc
-	body.add_child(lab(R.uname(i),INK,22,true))
-	if i==0:
-		body.add_child(lab("Your home galaxy and %d more."%R.held.size(),ACC,16))
-	else:
-		body.add_child(lab(R.law(i),DIM,16))
-		if R.uheld.has(i):
-			body.add_child(lab("Yours: %d galaxies, settled by their governors."%R.uheld[i].n,ACC,16))
-		else:
-			var why=R.why_not_rift(i)
-			if why=="":
-				card("Send a rift ship","Opens a way into this universe. Its governors settle it galaxy by galaxy, paying from your stores.",costs(R.rift_cost()),"Launch",func(): g.rift_to(i))
-			else:
-				body.add_child(lab(why,DIM,15))
-	var inc=R.income_mul()
-	var it=[]
-	for q in inc:
-		it.append("%+.0f %s"%[inc[q]*60.0,Data.RNAME.get(q,q).to_lower()])
-	if R.uheld.size()>0:
-		body.add_child(lab("All your far universes, each minute: "+", ".join(it)+".",ACC,15))
-	body.add_child(btn("Back",func(): sel_x=""; g.sel_uni=-1; refresh()))
-func p_gal(i):
-	var R=g.rc
-	body.add_child(lab(R.name(i),INK,22,true))
-	body.add_child(lab("A %s galaxy."%R.kind(i),DIM,16))
-	if i==0:
-		var S_=g.cosmos.stars
-		body.add_child(lab("Yours: %d stars in %d sector%s."%[S_.own.size(),S_.caps.size(),"" if S_.caps.size()==1 else "s"],ACC,16))
-	elif R.held.has(i):
-		var q=R.held[i]
-		body.add_child(lab("Yours: %d stars, settled by its governor."%q.n,ACC,16))
-		var fr=row([])
-		for f in Reach.FOCUS:
-			var b_=btn(Reach.FOCUS[f][0],func(): q.f=f; refresh())
-			b_.modulate=Color(1.35,1.1,.8) if q.f==f else Color.WHITE
-			fr.add_child(b_)
-		body.add_child(lab(Reach.FOCUS[q.f][1],DIM,15))
-	else:
-		var why=R.why_not_ark(i)
-		if why=="":
-			card("Send an ark","Settles a foothold here. Its governor takes it from there, star by star, paying from your stores. %d away."%roundi(R.gal[R.from_for(i)].distance_to(R.gal[i])),costs(R.ark_cost()),"Launch",func(): g.ark_to(i))
-		else:
-			body.add_child(lab(why,DIM,15))
-	var inc=R.income()
-	var it=[]
-	for q in inc:
-		it.append("%+.0f %s"%[inc[q]*60.0,Data.RNAME.get(q,q).to_lower()])
-	if R.held.size()>0:
-		body.add_child(lab("All your far galaxies, each minute: "+", ".join(it)+".",ACC,15))
-	body.add_child(btn("Back",func(): sel_x=""; g.sel_gal=-1; refresh()))
-func p_star(i):
-	var S_=g.cosmos.stars
-	var k=Stars.KINDS[S_.K[i]]
-	var rc=Stars.REACH[S_.reach(i)]
-	var sys=S_.system(i)
-	if S_.seen[i]==0:
-		body.add_child(lab("An unknown star",INK,22,true))
-		body.add_child(lab("Too far to make out. Jump the Wayfarer closer and it will show what's here.",DIM,16))
-		body.add_child(lab(S_.why_not(i),DIM,15))
-		body.add_child(btn("Back",func(): sel_x=""; g.sel_star=-1; g.cosmos.mark_star(-1); refresh()))
-		return
-	body.add_child(lab(S_.name(i),INK,22,true))
-	body.add_child(lab("%s in %s, %s."%[k[0],rc[0],rc[1]],DIM,16))
-	var rg=S_.ring(i)
-	body.add_child(lab("Home" if i==S_.home else "%d ring%s out from home"%[rg,"" if rg==1 else "s"] if rg>0 else "Close to home",ACC,16))
-	head("%d bodies"%sys.size())
-	for b in sys:
-		body.add_child(lab("%s  —  %s, %s %s"%[b.name,b.kind.to_lower(),b.rich,Data.RNAME.get(b.res,b.res).to_lower()],INK,16))
-	if i==S_.at and S_.trip==null:
-		body.add_child(lab("The Wayfarer is here.",Color(.55,1,.8),16))
-	if S_.own.has(i):
-		var lk=S_.linked().has(i)
-		body.add_child(lab(("Yours. " if i!=S_.home else "Home. ")+("" if lk else "Cut off: it is too far from your other stars to send anything home."),Color(1,.7,.35) if lk else Color(1,.4,.35),16))
-		if i!=S_.home:
-			var fr=row([])
-			for f in Stars.FOCUS:
-				var b_=btn(Stars.FOCUS[f][0],func(): S_.own[i].f=f; refresh())
-				b_.modulate=Color(1.35,1.1,.8) if S_.own[i].f==f else Color.WHITE
-				fr.add_child(b_)
-			body.add_child(lab(Stars.FOCUS[S_.own[i].f][1],DIM,15))
-		# sectors: a capital and its governor look after the stars round it
-		var sc=S_.sector_of(i)
-		if S_.caps.has(i):
-			var M=S_.members(i)
-			body.add_child(lab("Sector capital: %d star%s in its sector."%[M.size(),"" if M.size()==1 else "s"],Color(1,.85,.55),16))
-			var on=S_.caps[i].auto
-			card("Governor","Raises outposts on the richest stars in reach, one at a time, whenever you can pay. Stops when you can't.","","Stop" if on else "Let them",func(): S_.caps[i].auto=not S_.caps[i].auto; refresh(),false,"Working" if on else "Waiting for your word")
-		else:
-			body.add_child(lab("In the sector of %s."%S_.name(sc),DIM,15))
-			var wc=S_.why_not_cap(i)
-			if wc=="":
-				card("Make it a sector capital","A governor here runs the stars round it and raises new outposts on their own. You can manage 3 more outposts at full strength.",costs(S_.cap_cost()),"Appoint",func(): g.star_capital(i))
-	elif S_.raising!=null and S_.raising.i==i:
-		body.add_child(lab("Outpost going up: %d seconds."%ceili(S_.raising.left),ACC,16))
-	elif i==S_.at and S_.trip==null:
-		var wn=S_.why_not_settle()
-		var ab=S_.own.size()-1>=S_.admin(g.total_bubbles())
-		if wn=="":
-			card("Raise an outpost","Claims the space round it and works its bodies. It sends goods home while it's within %d of another of your stars.%s"%[roundi(Stars.SUPPLY)," You already run as many outposts as you can manage, so this one gives half." if ab else ""],costs(S_.outpost_cost()),"Raise",func(): g.star_settle())
-		else:
-			body.add_child(lab(wn,DIM,15))
-	var why=S_.why_not(i)
-	if why=="":
-		card("Jump here","%d away. The drive reaches %d."%[roundi(S_.dist(S_.at,i)),roundi(S_.range_)],costs({energy=S_.cost(i)}),"Jump",func(): g.star_jump(i))
-	elif i!=S_.at:
-		body.add_child(lab(why,DIM,15))
-	var bb=btn("Back",func(): sel_x=""; g.sel_star=-1; g.cosmos.mark_star(-1); refresh())
-	body.add_child(bb)
+	return clampi(g.cosmos.tier(g.cd_g),2,3) if g.cd_g>9500 else 2
 func p_site():
 	var t=tier_now()
 	var R=g.rl
 	var far_=g.cd_g>9500
 	var tb=row([])
-	for i in range(2,mini(5,g.unlocked)+1):
-		tb.add_child(tab(["","","System","Galaxy","Universe","Multiverse"][i],func(): g.sel_site=null; sel_x=""; g.cinematic=2.5; g.follow=null; g.cd_g=Cosmos.VIEW[i]; refresh(),far_ and i==t))
+	for i in [2,3]:
+		tb.add_child(tab(["","","Star system","Galaxies"][i],func(): g.sel_site=null; sel_x=""; g.sel_gal=-1; g.cinematic=2.5; g.follow=null; g.cd_g=Cosmos.VIEW[i]*(1.0 if i==2 else 1.15); refresh(),far_ and i==t))
 	ptitle.text=Cosmos.NAMES[t]
 	if not far_:
-		body.add_child(lab("Everything past your bubbles. Choose a level and go and look at it.",DIM,17))
-		summary(2)
+		body.add_child(lab("Everything past your bubbles: the planets of this star system, and the galaxies beyond it. Choose one and go and look.",DIM,17))
+		summary()
 		return
 	var s=g.sel_site
+	var k=g.cosmos.gal_k
 	if t==2 and sel_x=="comet" and R.comet!=null:
 		card("The comet","It leaves the system in %s. There's enough ice in the tail for a city."%mmss(R.comet.T-R.comet.t),costs({energy=int(60*Data.PAY[2])}),"Catch it" if not R.comet.got else "Caught",func(): R.catch_(),R.comet.got or not g.can({energy=int(60*Data.PAY[2])}))
 		return
-	if s!=null and s.tier==t:
-		return p_node(s)
-	if t==3 and sel_x=="star" and g.sel_star>=0:
-		return p_star(g.sel_star)
-	if t==4 and sel_x=="gal" and g.sel_gal>=0:
-		return p_gal(g.sel_gal)
-	if t==5 and sel_x=="uni" and g.sel_uni>=0:
-		return p_uni(g.sel_uni)
-	summary(t)
-	match t:
-		2:
+	if t==2 and s!=null:
+		return p_planet(s)
+	if t==3 and sel_x=="gal" and g.sel_gal>=0:
+		return p_galaxy(g.sel_gal)
+	if t==2:
+		var G=Data.GAL[k]
+		body.add_child(lab(G.name,Color(Data.THEMES[G.theme].col),22,true))
+		body.add_child(lab("%d of %d places here are yours. Click a planet to claim it or give it work."%[g.gal_held(k),G.areas.size()],DIM,16))
+		summary()
+		if k==0:
 			p_sun()
 			p_belt()
-			if R.comet!=null:
-				card("A comet","It leaves in %s."%mmss(R.comet.T-R.comet.t),"","Look",func(): sel_x="comet"; refresh())
-			head("Planets")
-			for n in R.nodes(2):
-				card(n.name,R.line(n),"","Open",func(): g.sel_site=n; refresh(),false,"%d seconds"%n.left if n.left>0 else "")
-		3:
-			var S_=g.cosmos.stars
-			if S_!=null:
-				head("The Wayfarer's drive")
-				body.add_child(lab(("Jumping to %s, %d seconds left."%[S_.name(int(S_.trip.b)),ceili(S_.trip.T-S_.trip.t)]) if S_.trip!=null else "At %s. It can jump %d. %d of %d stars seen, %d visited."%[S_.name(S_.at),roundi(S_.range_),S_.seen_n(),S_.P.size(),S_.been.size()],INK,16))
-				body.add_child(lab("Click any star to see it. The green ring is how far one jump reaches.",DIM,15))
-				for c in S_.caps:
-					body.add_child(lab("%s sector: %d stars%s"%[S_.name(c),S_.members(c).size(),", governor raising one" if S_.building.any(func(q): return q.cap==c) else ", governor working" if S_.caps[c].auto else ""],Color(1,.85,.55),15))
-				var inc=S_.income(g.total_bubbles())
-				var it=[]
-				for q in inc:
-					it.append("%+.1f %s"%[inc[q]*60.0,Data.RNAME.get(q,q).to_lower()])
-				body.add_child(lab("Outposts: %d (you can manage %d). %s"%[S_.own.size()-1,S_.admin(g.total_bubbles()),("Each minute: "+", ".join(it)+".") if it.size()>0 else "Raise one where the Wayfarer stops."],ACC,16))
-				body.add_child(btn("Show the Wayfarer",func(): g.sel_star=S_.at; sel_x="star"; g.cosmos.mark_star(S_.at); g.follow=null; g.ct_g=g.cosmos.world(2,S_.P[S_.at]); refresh()))
-			if R.siege!=null:
-				p_siege()
-			head("Who holds what")
-			for w in [0,1,2,3]:
-				body.add_child(lab("%s: %d stars"%[Realm.WHO[w],R.nodes(3).filter(func(x): return x.o==w and not x.has("area")).size()],Realm.WCOL[w],17))
-			body.add_child(lab("You can only claim a star that's one lane from one of yours. Borders move by themselves, so fortify the ones facing the Dominion.",DIM,16))
-			head("Within reach")
-			var c=R.nodes(3).filter(func(x): return x.o!=0 and not x.has("area") and R.link(3,x.i).any(func(o): return R.mine(3,o)))
-			for n in c.slice(0,8):
-				card(n.name,R.line(n)+". "+Realm.STAR[R.star(n)][1],"","Open",func(): g.sel_site=n; refresh(),false,g.gr.fx_text(Realm.STAR[R.star(n)][2]))
-		4:
-			body.add_child(lab("Send arks, light beacons, then build bridges. A galaxy joined to home by bridges is worth twice as much.",DIM,16))
-			if R.br_t!=null:
-				body.add_child(lab("A bridge is being spun. %s left."%mmss(R.br_t.left),Color("c79bff"),17))
-			head("Bridges: %d"%R.joins())
-			for m in Realm.MILE:
-				card(m[1],m[2],"","",Callable(),false,"Done" if R.joins()>=m[0] else "At %d bridges"%m[0])
-			head("Galaxies")
-			for n in R.nodes(4):
-				if not n.has("area"):
-					card(n.name,R.line(n),"","Open",func(): g.sel_site=n; refresh(),false,"%d seconds"%n.left if n.left>0 else "")
-		5:
-			p_laws()
-func summary(t):
+		if R.comet!=null:
+			card("A comet","It leaves in %s."%mmss(R.comet.T-R.comet.t),"","Look",func(): sel_x="comet"; refresh())
+		head("Planets")
+		for n in R.nodes(k):
+			card(n.name,R.line(n),"","Open",func(): g.sel_site=n; refresh(),false,"Claim ship arriving in %s"%mmss(n.left) if n.left>0 else "")
+		return
+	body.add_child(lab("Five galaxies, each with its own enemy and its own things to learn. Hold every place in one, beat what guards its door, and the next one opens.",DIM,16))
+	for q in 5:
+		gal_card(q)
+func gal_card(k):
+	var G=Data.GAL[k]
+	var T_=Data.THEMES[G.theme]
+	var kn=g.gal_known(k)
+	var st_="You are here. " if k==Data.gal_of(g.view) else ""
+	st_+=("All %d places are yours."%G.areas.size() if g.gal_done(k) else "%d of %d places are yours."%[g.gal_held(k),G.areas.size()]) if kn else "Nobody has been."
+	var p=card(G.name if kn else "An unknown galaxy",T_.who+". "+st_,"","Open",func(): g.sel_gal=k; sel_x="gal"; refresh())
+	p.modulate=Color.WHITE if kn else Color(.75,.72,.7)
+func p_galaxy(k):
+	var G=Data.GAL[k]
+	var T_=Data.THEMES[G.theme]
+	var kn=g.gal_known(k)
+	row([btn("Back",func(): sel_x=""; g.sel_gal=-1; refresh())])
+	body.add_child(lab(G.name if kn else "An unknown galaxy",Color(T_.col) if kn else INK,24,true))
+	body.add_child(lab(T_.who,Color(T_.col),18,true))
+	body.add_child(lab(T_.quirk,DIM,16))
+	if not kn:
+		var e=Data.GAL[k-1].exit if k>0 else null
+		if e!=null:
+			body.add_child(lab("The way in is the gate from %s, in %s. %s keeps it."%[Data.AREAS[e[0]].name,Data.GAL[k-1].name,Gates.INFO[Gates.kind(e[0],e[1])][0]],INK,16))
+		return
+	head("Places %d of %d"%[g.gal_held(k),G.areas.size()])
+	for a in G.areas:
+		var st_=g.areas[a]
+		var w="yours, %d bubbles"%st_.n if st_.won else "held by the Dominion" if g.rv.held.has(a) and g.rv.stage>=2 else "open to settle" if g.wd.has(a) else "behind a gate"
+		var b=btn("%s  —  %s"%[Data.AREAS[a].name,w],func(): sel_area=a; show_panel("paths"))
+		b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		body.add_child(b)
+	var e=G.exit
+	if e!=null:
+		head("The way on")
+		var kd=Gates.kind(e[0],e[1])
+		var I=Gates.INFO[kd]
+		var stt=g.gal_state(k)
+		body.add_child(lab("%s keeps the gate from %s to %s."%[I[0],Data.AREAS[e[0]].name,Data.GAL[k+1].name],INK,17))
+		body.add_child(lab(["It sleeps until every place in %s is yours."%G.name,"It's awake. Strength about %d. %s"%[g.gt.rec(e[0],e[1]),I[3]],"Beaten. The road is open."][stt],[DIM,Color("ffb08a"),Color("8fd07a")][stt],16))
+	head("What it can teach")
+	for id in Data.TECH:
+		var t=Data.TECH[id]
+		if t.get("theme","")!=G.theme:
+			continue
+		body.add_child(lab("%s%s: %s"%[t.name,"  (done)" if g.tech.has(id) else "",t.desc],Color("8fd07a") if g.tech.has(id) else INK,15))
+	body.add_child(btn("Research",func(): show_panel("research")))
+	var here=G.areas.filter(func(a): return g.wd.has(a))
+	if here.size()>0 and k!=Data.gal_of(g.view):
+		body.add_child(btn("Go there",func(): g.sel_gal=-1; sel_x=""; g.wd.go_look(here[0])))
+func summary():
 	var R=g.rl
 	if R.sum.size()>0:
-		body.add_child(lab("All of it together: "+g.gr.fx_text(R.sum)+".",Color("8fc8e8"),16))
+		body.add_child(lab("From your planets, together: "+g.gr.fx_text(R.sum)+".",Color("8fc8e8"),16))
 	if R.flat.size()>0:
 		var b=[]
 		for k in R.flat:
-			b.append("+%.1f %s"%[R.flat[k],Data.RNAME[k].to_lower()])
-		body.add_child(lab(", ".join(b)+" a second.",Color("8fc8e8"),16))
+			if R.flat[k]>.01:
+				b.append("+%.1f %s"%[R.flat[k],Data.RNAME[k].to_lower()])
+		if b.size()>0:
+			body.add_child(lab(", ".join(b)+" a second.",Color("8fc8e8"),16))
 func p_sun():
 	var R=g.rl
 	var n=R.sun
@@ -2049,104 +2068,46 @@ func p_belt():
 	var R=g.rl
 	var c=R.belt_cost()
 	card("The belt works","Robots in the asteroid belt, sending home ore, metal and a little crystal.",costs(c) if R.belt<5 else "","Add a line" if R.belt<5 else "",func(): R.build_belt(); refresh(),not g.can(c),"%d of 5 lines running"%R.belt)
-func p_siege():
+func p_planet(s):
 	var R=g.rl
-	var n=R.node(3,int(R.siege.i))
-	var c={ammo=int(R.siege.v*.10),energy=int(R.siege.v*.06)}
-	var me=g.power(0)
-	card("The siege of %s"%n.name,"It falls in %s unless you send help. Needs a fleet strength of %d. Yours is %d."%[mmss(R.siege.left),R.siege.v,me],costs(c),"Send help",func(): R.relieve(); refresh(),me<R.siege.v or not g.can(c))
-func p_node(s):
-	var R=g.rl
-	var q=R.st(s)
 	ptitle.text=s.name
 	row([btn("Back",func(): g.sel_site=null; refresh())])
-	body.add_child(lab(R.line(s),Realm.WCOL[s.o] if s.o>=0 else ACC,19))
-	var w=R.why(s)
-	var c=R.cost(s)
+	body.add_child(lab(s.name,INK,24,true))
+	body.add_child(lab("%s in %s. %s"%[Realm.TYPES[s.ty],Data.GAL[s.k].name,Realm.TYPED[s.ty]],DIM,16))
 	if s.left>0:
-		body.add_child(lab("Arriving in %s."%mmss(s.left),Color("7fd0ff"),18))
+		body.add_child(lab("The claim ship arrives in %s."%mmss(s.left),Color("7fd0ff"),18))
 		return
-	match s.tier:
-		2:
-			if s.o==0:
-				var U=Realm.USE[s.name][q.use]
-				body.add_child(lab(U[1],DIM,17))
-				body.add_child(lab("Now: "+g.gr.fx_text(mul_fx(U[2],q.lv)),Color("8fc8e8"),17))
-				if q.lv<5:
-					var u=R.cost(s,true)
-					card("Raise it to a %s"%Realm.LV[q.lv+1].to_lower(),"More people, more lights on the night side, and another station in orbit.",costs(u),"Raise",func(): R.raise(s),not g.can(u),g.gr.fx_text(mul_fx(U[2],q.lv+1)))
-				else:
-					body.add_child(lab("There's nothing left to add. People move here to retire.",Color("f0d09a"),17))
-			else:
-				body.add_child(lab("What should it be for? You choose once, and it grows into it.",DIM,17))
-				for i in 3:
-					var U=Realm.USE[s.name][i]
-					card(U[0],U[1],costs(c),"Settle",func(): R.claim(s,i),w!="" or not g.can(c),g.gr.fx_text(U[2])+" for each level"+("" if w=="" else ". "+w))
-		3:
-			var T_=Realm.STAR[R.star(s)]
-			body.add_child(lab(T_[1],DIM,17))
-			body.add_child(lab(g.gr.fx_text(T_[2])+", +%.1f credits a second"%T_[3].cr,Color("8fc8e8"),17))
-			if R.siege!=null and int(R.siege.i)==s.i:
-				p_siege()
-			if s.o==0:
-				if q.lv<3:
-					var u=R.cost(s,true)
-					card("Fortify it","Walls, guns and a garrison. It's worth more, and it's harder to take.",costs(u),"Fortify",func(): R.raise(s),not g.can(u),"Level %d of 3"%q.lv)
-				else:
-					body.add_child(lab("As strong as walls can make it.",Color("f0d09a"),17))
-			else:
-				if s.o in [2,3]:
-					for k in c:
-						c[k]=int(c[k]*2.2)
-				card({-1:"Claim it",1:"Take it",2:"Buy it",3:"Buy it"}[s.o],{-1:"A survey fleet, a lamp, and a flag nobody can agree on.",1:"Drive the Dominion off it. Needs a fleet strength of %d."%R.guard(s),2:"They'd want rather a lot.",3:"They'd want rather a lot."}[s.o],costs(c),"Go",func(): R.claim(s),w!="" or not g.can(c),w)
-		4:
-			var N_=Realm.NATURE[R.nat(s)]
-			body.add_child(lab(N_[1],DIM,17))
-			body.add_child(lab(g.gr.fx_text(N_[2])+", +%.0f credits a second. Twice that once it's joined to home."%N_[3].cr,Color("8fc8e8"),17))
-			if s.o!=0:
-				card("Send an ark","Ten thousand people, seeds, and a beacon to light when they get there.",costs(c),"Send",func(): R.claim(s),w!="" or not g.can(c),w)
-			else:
-				var bc=R.bridge_cost()
-				head("Bridges from here")
-				for o in R.link(4,s.i):
-					var nm="Home" if o<0 else R.node(4,o).name
-					if R.has_bridge(s.i,o):
-						card(nm,"Joined.","","",Callable())
-					else:
-						card(nm,"" if R.mine(4,o) else "Light its beacon first.",costs(bc),"Build",func(): R.build_bridge(s.i,o); refresh(),R.br_t!=null or not R.mine(4,o) or not g.can(bc),"Another is being built" if R.br_t!=null else "")
-		5:
-			var L_=Realm.LAWS[s.i%Realm.LAWS.size()]
-			if s.o!=0:
-				body.add_child(lab("Nobody knows what's different until you've been.",DIM,17))
-				card("Open the door","Slowly. With somebody holding the other side.",costs(c),"Open",func(): R.claim(s),w!="" or not g.can(c),w)
-			else:
-				body.add_child(lab(L_[0]+". "+L_[1],INK,18))
-				p_law(s.i%Realm.LAWS.size())
-func mul_fx(fx,k):
-	var o={}
-	for x in fx:
-		o[x]=fx[x]*k
-	return o
-func p_law(i):
-	var R=g.rl
-	var on=i in R.laws
-	card(Realm.LAWS[i][0],Realm.LAWS[i][1],"","Let it go" if on else "Bring it home",func(): R.toggle(i),not on and R.laws.size()>=R.slots(),"It's true at home, for now" if on else "")
-func p_laws():
-	var R=g.rl
-	body.add_child(lab("Every universe has a rule of its own. Visit one and you can make its rule true at home. You can live under %d at a time, and one more for every three universes you open."%R.slots(),DIM,17))
-	if R.leak!=null:
-		body.add_child(lab("Leaking through for %s: %s."%[mmss(R.leak.t),Realm.LAWS[int(R.leak.i)][0]],Color("c79bff"),17))
-	var any=false
-	for s in R.nodes(5):
-		if s.o==0 and not s.has("area"):
-			any=true
-			p_law(s.i%Realm.LAWS.size())
-	if not any:
-		body.add_child(lab("You haven't opened any yet.",Color("ffb08a"),17))
-	head("Universes")
-	for n in R.nodes(5):
-		if not n.has("area"):
-			card(n.name,R.line(n),"","Open",func(): g.sel_site=n; refresh(),false,"%d seconds"%n.left if n.left>0 else "")
+	if s.o!=0:
+		var c=R.cost(s)
+		var w=R.why(s)
+		card("Claim it","A claim ship, a beacon and a flag. Once it's yours it has room for three jobs.",costs(c),"Claim",func(): R.claim(s),w!="" or not g.can(c),w if w!="" else short_of(c))
+		head("What it could be for")
+		for id in R.options_native(s):
+			body.add_child(lab("%s: %s"%[Realm.FAC[id].name,R.fac_text(id)],Color("8fc8e8"),15))
+		return
+	var B=R.built(s)
+	head("Jobs  %d of %d"%[B.size(),Realm.SLOTS])
+	for j in B.size():
+		var f=B[j]
+		var F_=Realm.FAC[f.id]
+		if int(f.lv)<3:
+			var u=R.up_cost(s,j)
+			card("%s, level %d"%[F_.name,f.lv],F_.d,costs(u),"Upgrade",func(): R.upgrade(s,j),not g.can(u),"Now: %s. Next: %s."%[R.fac_text(f.id,f.lv),R.fac_text(f.id,f.lv+1)])
+		else:
+			card("%s, level 3"%F_.name,F_.d,"","",Callable(),false,"Now: %s. As good as it gets."%R.fac_text(f.id,3))
+	if B.size()>=Realm.SLOTS:
+		return
+	head("Give it a job")
+	for id in R.options(s):
+		if B.any(func(f): return f.id==id):
+			continue
+		var c=R.fac_cost(s,id)
+		var w=R.fac_why(s,id)
+		var F_=Realm.FAC[id]
+		if w.begins_with("Research"):
+			body.add_child(lab("%s: %s"%[F_.name,w],Color(.55,.52,.48),15))
+			continue
+		card(F_.name,F_.d,costs(c),"Build",func(): R.build(s,id),w!="" or not g.can(c),R.fac_text(id)+(". "+w if w!="" else ". "+short_of(c) if not g.can(c) else ""))
 func big(t):
 	bigt={t=t,l=7.0}
 # ---- founder creation
@@ -2298,6 +2259,12 @@ func bar(p,w,f,c):
 func _draw():
 	if g==null or not g.started or menu_n!=null:
 		return
+	if g.room.on:
+		g.room.draw(self,F,FB)
+		draw_toasts(size)
+		return
+	if not g.cine.is_empty():
+		cine_draw(size)
 	if g.bay.on:
 		g.bay.draw(self,F,FB)
 		draw_toasts(size)
@@ -2551,6 +2518,25 @@ func _draw():
 		txt(Vector2(vs.x/2,112),"PAUSED",ACC,28,true,FB)
 	if g.pilot or (g.cd<9500 and not card_ev.visible):
 		radar(vs)
+func cine_draw(vs):
+	# letterbox bars and the city's name, while the camera swings round it
+	var q=g.cine
+	var u=q.t/q.T
+	var a=clampf(minf(q.t*1.8,(q.T-q.t)*1.5),0.0,1.0)
+	var bar=vs.y*.075*a
+	draw_rect(Rect2(0,0,vs.x,bar),Color(0,0,0,.9))
+	draw_rect(Rect2(0,vs.y-bar,vs.x,bar),Color(0,0,0,.9))
+	var c=q.c
+	if not is_instance_valid(c):
+		return
+	var d=Data.CITY[c.kind]
+	var at=g.wd.area_of(c)
+	var tc=clampf((q.t-.5)*1.4,0.0,1.0)*a
+	txt(Vector2(vs.x/2,vs.y-bar-74),c.title,Color(Color("d9a25c"),tc),40,true,FB)
+	txt(Vector2(vs.x/2,vs.y-bar-44),"%s, level %d  ·  %s"%[d.name,c.level,Data.AREAS[at].name],Color(INK,tc*.9),18)
+	var B=g.bl.list(c)
+	if B.size()>0:
+		txt(Vector2(vs.x/2,vs.y-bar-20),"  ·  ".join(B.map(func(b): return Builds.T[b].name)),Color(Color("8fc8e8"),tc*.85),16)
 func draw_toasts(vs):
 	var y=84.0+24
 	for i in range(toasts.size()-1,-1,-1):
@@ -2570,6 +2556,8 @@ func boss_bar(vs,cam):
 	var cc=Color("f2c46d") if op else Color("ff6a50") if red_ else Color("a58cff")
 	draw_rect(Rect2(o-Vector2(12,10),Vector2(w+24,62)),Color(.03,.028,.035,.82))
 	txt(Vector2(vs.x/2,o.y+10),Gates.INFO[b.kind][0],Color("e8deff") if not red_ else Color("ffc4b8"),26,true,FB)
+	if b.has("final"):
+		txt(Vector2(vs.x/2,o.y-14),"Keeper of the way out of %s"%Data.GAL[int(b.final)].name,Color(Data.THEMES[Data.GAL[int(b.final)].theme].col),15)
 	txt(Vector2(o.x+w-60,o.y+48),"%d / %d"%[b.s.hp,b.s.maxhp],INK,15,true)
 	draw_rect(Rect2(o+Vector2(0,20),Vector2(w,11)),Color(.16,.14,.18))
 	draw_rect(Rect2(o+Vector2(0,20),Vector2(w*clampf(b.s.hp/b.s.maxhp,0,1),11)),cc)
@@ -2674,6 +2662,12 @@ func draw_far(cam,vs):
 	for i in P:
 		if g.wd.has(i):
 			place_mark(P[i],i)
+		elif not (g.rv.held.has(i) and g.rv.stage>=2):
+			var c_=Color(.66,.63,.58)
+			draw_arc(P[i],8,0,TAU,30,Color(c_,.75),1.4,true)
+			draw_circle(P[i],2.0,Color(c_,.8))
+			txt(P[i]+Vector2(0,26),Data.AREAS[i].name,Color(c_,.95),16,true,FB)
+			txt(P[i]+Vector2(0,43),"behind a gate" if not g.wd.has(i) else "open to settle",Color(c_,.7),13)
 		elif g.rv.held.has(i) and g.rv.stage>=2:
 			draw_circle(P[i],24,Color(1,.15,.08,.08))
 			draw_arc(P[i],9,0,TAU,36,Color(1,.4,.3,.9),2,true)
@@ -2683,79 +2677,51 @@ func draw_far_(cam,vs):
 	var co=g.cosmos
 	var t=co.tier(g.cd)
 	var R=g.rl
-	if t<2 or t>5 or g.cd>2.6e10:
+	if t<2:
 		return
-	var f=clampf(.5+(log(Cosmos.VIEW[t]*2.6)-log(g.cd))*1.2,0,1)
-	var P={}
-	var N=R.nodes(t)
 	var mp=get_local_mouse_position()
+	if t==3:
+		draw_gals(cam,vs,mp)
+		return
+	var f=clampf(.5+(log(Cosmos.VIEW[2]*2.6)-log(g.cd))*1.2,0,1)
+	var P={}
+	var N=R.nodes(co.gal_k)
 	var hv=null
 	var hd=26.0
-	var w0=co.world(t-1,co.h0[t-1])
+	var w0=co.world(1,co.h0[1])
 	if not cam.is_position_behind(w0):
 		P[-1]=cam.unproject_position(w0)
 	for s in N:
-		var w=co.world(t-1,s.p)
+		var w=co.world(1,s.p)
 		if not cam.is_position_behind(w):
 			P[s.i]=cam.unproject_position(w)
-	if t in [3,4]:
-		# borders first, then lanes, then names
-		if t==3:
-			for s in N:
-				if P.has(s.i) and s.o>=0:
-					for k in 3:
-						draw_circle(P[s.i],(58.0-k*15.0)*clampf(8.6e6/g.cd,.5,1.6),Color(Realm.WCOL[s.o],.035*f))
-		for e in R.lanes[t]:
-			if not P.has(e[0]) or not P.has(e[1]):
-				continue
-			var a_=R.node(t,e[0]).o if e[0]>=0 else 0
-			var b_=R.node(t,e[1]).o if e[1]>=0 else 0
-			var same=a_==b_ and a_>=0
-			var c=Realm.WCOL[a_] if same else Color(.5,.47,.43)
-			if t==4:
-				var br=R.has_bridge(e[0],e[1])
-				if br:
-					draw_line(P[e[0]],P[e[1]],Color(1,.7,.95,.5*f),3.0,true)
-					lane_line(P[e[0]],P[e[1]],true)
-				else:
-					draw_dashed_line(P[e[0]],P[e[1]],Color(.7,.6,.8,.22*f),1.0,6)
-			elif same:
-				draw_line(P[e[0]],P[e[1]],Color(c,.55*f),2.0,true)
-				if a_==0:
-					var q=fmod(g.T*.05+e[0]*.13,1.0)
-					draw_circle(P[e[0]].lerp(P[e[1]],q),2.4,Color(1,.9,.7,f))
-					draw_circle(P[e[1]].lerp(P[e[0]],fmod(q+.4,1.0)),1.8,Color(1,.8,.5,f))
-			else:
-				draw_line(P[e[0]],P[e[1]],Color(c,.22*f),1.1,true)
-	if t==2:
-		# trade between home and everything you've settled
-		for s in N:
-			if s.o==0 and P.has(s.i) and P.has(-1):
-				lane_line(P[-1],P[s.i],true)
-		if R.comet!=null:
-			var w=co.world(1,R.comet_p())
-			if not cam.is_position_behind(w):
-				var p=cam.unproject_position(w)
-				var w2=co.world(1,R.comet_p()*1.10)
-				var q=cam.unproject_position(w2)
-				for k in 9:
-					draw_line(p,p.lerp(q,1.0-k*.06)+Vector2(k-4,4-k)*2.2,Color(.6,.85,1,.10),3.0,true)
-				draw_circle(p,5,Color(.85,.96,1))
-				draw_arc(p,13+3*sin(g.T*4),0,TAU,30,Color(.7,.9,1,.8),1.6,true)
-				txt(p+Vector2(0,34),"A comet, %s left"%mmss(R.comet.T-R.comet.t),Color("bfe8ff"),16)
-		var sw=co.world(1,Vector3.ZERO)
-		if R.sun_t>0 and not cam.is_position_behind(sw):
-			txt(cam.unproject_position(sw)+Vector2(0,90),"%s  %s"%[Realm.SUN[mini(4,R.sun)][0],mmss(R.sun_t)],Color("ffd9a0"),16)
+	for s in N:
+		if s.o==0 and P.has(s.i) and P.has(-1):
+			lane_line(P[-1],P[s.i],true)
+	if R.comet!=null:
+		var w=co.world(1,R.comet_p())
+		if not cam.is_position_behind(w):
+			var p=cam.unproject_position(w)
+			var w2=co.world(1,R.comet_p()*1.10)
+			var q=cam.unproject_position(w2)
+			for k in 9:
+				draw_line(p,p.lerp(q,1.0-k*.06)+Vector2(k-4,4-k)*2.2,Color(.6,.85,1,.10),3.0,true)
+			draw_circle(p,5,Color(.85,.96,1))
+			draw_arc(p,13+3*sin(g.T*4),0,TAU,30,Color(.7,.9,1,.8),1.6,true)
+			txt(p+Vector2(0,34),"A comet, %s left"%mmss(R.comet.T-R.comet.t),Color("bfe8ff"),16)
+	var sw=co.world(1,Vector3.ZERO)
+	if R.sun_t>0 and co.gal_k==0 and not cam.is_position_behind(sw):
+		txt(cam.unproject_position(sw)+Vector2(0,90),"%s  %s"%[Realm.SUN[mini(4,R.sun)][0],mmss(R.sun_t)],Color("ffd9a0"),16)
 	var used=[]
 	for s in N:
-		if s.has("area") or not P.has(s.i):
+		if not P.has(s.i):
 			continue
 		var p=P[s.i]
 		if not Rect2(Vector2.ZERO,vs).has_point(p):
 			continue
-		var own=s.o>=0
-		var c=Realm.WCOL[s.o] if own else Color(.74,.71,.66)
-		var r=9.0 if t!=2 else maxf(14.0,cam.unproject_position(co.world(1,s.p)+cam.global_basis.x*s.r*40.0*co.P/g.cd).distance_to(p)+6)
+		var own=s.o==0
+		var c=Color(ACC) if own else Color(.74,.71,.66)
+		var r=maxf(14.0,cam.unproject_position(co.world(1,s.p)+cam.global_basis.x*s.r*40.0*co.P/g.cd).distance_to(p)+6)
 		var d=p.distance_to(mp)-(r-9.0)
 		if d<hd:
 			hd=d
@@ -2764,36 +2730,24 @@ func draw_far_(cam,vs):
 		if s==g.sel_site:
 			draw_arc(p,r+6,0,TAU,44,Color(1,1,1,.9),1.6,true)
 		if s.left>0:
-			draw_arc(p,r+4,-PI/2,-PI/2+TAU*(1.0-s.left/maxf(1.0,g.site_time(s))),40,Color("7fd0ff"),3,true)
-		if s.o==0 and t<=3:
-			var lv=int(R.st(s).lv)
-			for k in lv:
-				var a_=-PI/2+(k-(lv-1)/2.0)*.34
-				draw_circle(p+Vector2.from_angle(a_)*(r+8),2.3,Color(c,f))
-		if R.siege!=null and t==3 and int(R.siege.i)==s.i:
-			draw_arc(p,r+9+3*sin(g.T*6),0,TAU,40,Color(1,.35,.25),2.4,true)
-			txt(p-Vector2(0,r+16),"Under siege, %s"%mmss(R.siege.left),Color("ff7a5c"),16)
-		if t==3 and not own and s!=hv and g.cd>6e6 and s.left<=0:
-			continue
+			draw_arc(p,r+4,-PI/2,-PI/2+TAU*(1.0-s.left/maxf(1.0,R.time(s))),40,Color("7fd0ff"),3,true)
+		if own:
+			var B=R.built(s)
+			for k in Realm.SLOTS:
+				var q=p+Vector2.from_angle(-PI/2+(k-1)*.34)*(r+8)
+				if k<B.size():
+					draw_circle(q,3.0,Color(Realm.FAC[B[k].id].c[0],Realm.FAC[B[k].id].c[1],Realm.FAC[B[k].id].c[2],f))
+				else:
+					draw_arc(q,2.6,0,TAU,12,Color(c,.6*f),1.0,true)
 		var tw=F.get_string_size(s.name,0,-1,15).x
 		var rc=Rect2(p.x-tw/2-3,p.y+r+3,tw+6,18)
 		if used.any(func(u): return u.intersects(rc)):
 			continue
 		used.append(rc)
 		txt(p+Vector2(0,r+17),s.name,Color(c,f),15)
-		if t==2 or t==5 and s.o==0:
-			txt(p+Vector2(0,r+33),R.line(s),Color(INK,.65*f),13)
-	if P.has(-1) and (t!=2 or g.cd>6e4):
-		var p=P[-1]
-		draw_arc(p,15+sin(Time.get_ticks_msec()*.003)*2,0,TAU,40,Color(ACC,.95),2,true)
-		if t>2:
-			txt(p+Vector2(0,36),["","","","Home star","Home galaxy","Your universe"][t],Color("ffdca0"),17,true,FB)
+		txt(p+Vector2(0,r+33),R.line(s),Color(INK,.65*f),13)
 	if hv!=null and not over_ui():
-		var L_=[[hv.name,INK,18],[R.line(hv),Realm.WCOL[hv.o] if hv.o>=0 else DIM,15],["Click for more",ACC,14]]
-		if t==3:
-			L_.insert(2,[g.gr.fx_text(Realm.STAR[R.star(hv)][2]),Color("8fc8e8"),15])
-		if t==4:
-			L_.insert(2,[g.gr.fx_text(Realm.NATURE[R.nat(hv)][2]),Color("8fc8e8"),15])
+		var L_=[[hv.name,INK,18],[Realm.TYPES[hv.ty]+(", yours" if hv.o==0 else ""),ACC if hv.o==0 else DIM,15],[R.line(hv),Color("8fc8e8"),14],["Click for more",ACC,14]]
 		var wd_=0.0
 		for q in L_:
 			wd_=maxf(wd_,F.get_string_size(q[0],0,-1,q[2]).x)
@@ -2803,8 +2757,58 @@ func draw_far_(cam,vs):
 		draw_rect(Rect2(o,Vector2(wd_+18,20.0*L_.size()+10)),Color(.03,.028,.03,.86))
 		for k in L_.size():
 			txt(o+Vector2(9,20+20*k),L_[k][0],L_[k][1],L_[k][2],false)
-	var cn=N.filter(func(s): return s.o==0).size()
-	txt(Vector2(vs.x/2,vs.y-58),{2:"%d of 6 planets settled. The sun: stage %d of 5. The belt: %d lines"%[cn,R.sun,R.belt],3:"%d stars are yours. The Dominion has %d"%[N.filter(func(s): return s.o==0 and not s.has("area")).size(),N.filter(func(s): return s.o==1).size()],4:"%d galaxies reached, %d bridges"%[N.filter(func(s): return s.o==0 and not s.has("area")).size(),R.joins()],5:"%d universes opened, living under %d of %d rules"%[N.filter(func(s): return s.o==0 and not s.has("area")).size(),R.laws.size(),R.slots()]}[t],Color("e8d5b0"),18,true)
+	var G=Data.GAL[co.gal_k]
+	txt(Vector2(vs.x/2,vs.y-58),"%s: %d of %d places, %d of 6 planets yours"%[G.name,g.gal_held(co.gal_k),G.areas.size(),R.owned_in(co.gal_k)]+(". The sun: stage %d of 5. The belt: %d lines"%[R.sun,R.belt] if co.gal_k==0 else ""),Color("e8d5b0"),18,true)
+func draw_gals(cam,vs,mp):
+	# the five galaxies, what lives in each, and how far you've got
+	var co=g.cosmos
+	var hv=-1
+	var hd=80.0
+	var me=Data.gal_of(g.view)
+	for k in 5:
+		var w=co.gal_centre(k)
+		if cam.is_position_behind(w):
+			continue
+		var p=cam.unproject_position(w)
+		var G=Data.GAL[k]
+		var T_=Data.THEMES[G.theme]
+		var kn=g.gal_known(k)
+		var r=clampf(cam.unproject_position(co.world(2,Cosmos.GPOS[k]+cam.global_basis.x*Cosmos.GR*.7)).distance_to(p),26.0,260.0)
+		var c=Color(T_.col) if kn else Color(.6,.57,.54)
+		if p.distance_to(mp)<maxf(r,40.0) and p.distance_to(mp)<hd:
+			hd=p.distance_to(mp)
+			hv=k
+		draw_arc(p,r,0,TAU,64,Color(c,.18 if kn else .08),1.2,true)
+		if k==g.sel_gal:
+			draw_arc(p,r+6,0,TAU,64,Color(1,1,1,.7),1.6,true)
+		txt(p+Vector2(0,r+22),G.name if kn else "An unknown galaxy",c,20 if kn else 17,true,FB)
+		var sub=T_.who+(", all %d places yours"%G.areas.size() if g.gal_done(k) else ", %d of %d places yours"%[g.gal_held(k),G.areas.size()] if kn else "")
+		txt(p+Vector2(0,r+42),sub,Color(INK,.8),15)
+		if k==me:
+			var sp=cam.unproject_position(co.gal_spot(k))
+			draw_arc(sp,11+2*sin(g.T*4),0,TAU,30,Color(.55,1,.8,.9),2,true)
+			txt(sp+Vector2(0,-18),"You are here",Color(.6,1,.8),14)
+		if G.exit!=null and g.gal_state(k)==1:
+			txt(p+Vector2(0,r+60),"%s waits at the gate"%Gates.INFO[Gates.kind(G.exit[0],G.exit[1])][0],Color("ffb08a"),14)
+	if hv>=0 and not over_ui():
+		var G=Data.GAL[hv]
+		var T_=Data.THEMES[G.theme]
+		var kn=g.gal_known(hv)
+		var L_=[[G.name if kn else "An unknown galaxy",INK,18],[T_.who,Color(T_.col),15],[T_.quirk if kn else "Nobody has been.",DIM,14],["Click for more",ACC,14]]
+		var wd_=0.0
+		for q in L_:
+			wd_=maxf(wd_,F.get_string_size(q[0],0,-1,q[2]).x)
+		var o=mp+Vector2(20,14)
+		o.x=minf(o.x,vs.x-wd_-24)
+		o.y=minf(o.y,vs.y-22.0*L_.size()-14)
+		draw_rect(Rect2(o,Vector2(wd_+18,20.0*L_.size()+10)),Color(.03,.028,.03,.86))
+		for k in L_.size():
+			txt(o+Vector2(9,20+20*k),L_[k][0],L_[k][1],L_[k][2],false)
+	var n=0
+	for k in 5:
+		if g.gal_known(k):
+			n+=1
+	txt(Vector2(vs.x/2,86),"%d of 5 galaxies reached. Hold every place in one and beat what keeps its door"%n,Color("e8d5b0"),18,true)
 
 func radar(vs):
 	var c=Vector2(vs.x-112,vs.y-112)
