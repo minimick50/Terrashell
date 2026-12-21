@@ -59,6 +59,7 @@ var skym
 var bolts=[]
 var bmm:MultiMesh
 var trams:MultiMesh
+var goods={}
 var tram_data=[]
 var booms=[]
 var snd={}
@@ -264,6 +265,19 @@ func build_space():
 	ti.material_override=City.mvm(0)
 	ti.custom_aabb=AABB(Vector3.ONE*-5000,Vector3.ONE*10000)
 	net.add_child(ti)
+	goods={}
+	for k_ in GOODS:
+		var gm=MultiMesh.new()
+		gm.transform_format=MultiMesh.TRANSFORM_3D
+		gm.mesh=load("res://meshes/goods_%s_0.res"%k_)
+		gm.instance_count=120
+		gm.visible_instance_count=0
+		var gi=MultiMeshInstance3D.new()
+		gi.multimesh=gm
+		gi.material_override=City.mvm(0)
+		gi.custom_aabb=ti.custom_aabb
+		net.add_child(gi)
+		goods[k_]=gm
 func link_mat_ready():
 	link_mat=City.city_mat()
 	link_mat.set_shader_parameter("tscale",.5)
@@ -1107,7 +1121,7 @@ func road_tier():
 func remake_roads():
 	for l in links:
 		if is_instance_valid(l.node):
-			l.node.mesh=link_mesh(l.pts,l.a.owner_id==1)
+			l.node.mesh=link_mesh(l.pts,l.a.owner_id==1,link_kind(l.a,l.b))
 func mine():
 	return cities.filter(func(c): return c.owner_id==0)
 func nem_cities():
@@ -1141,16 +1155,25 @@ func add_link(a,b):
 	var n=pts.size()-1
 	var red=a.owner_id==1
 	var node=MeshInstance3D.new()
-	node.mesh=link_mesh(pts,red)
+	node.mesh=link_mesh(pts,red,link_kind(a,b))
 	node.material_override=link_mat
 	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	net.add_child(node)
 	var l={a=a,b=b,pts=pts,node=node}
 	links.append(l)
 	for i in max(1,int(n/13)):
-		tram_data.append({l=l,t=randf()*n,v=(1 if i%2 else -1)*randf_range(2.6,3.8)})
+		tram_data.append({l=l,t=randf()*n,v=(1 if i%2 else -1)*randf_range(2.6,3.8),gd=false})
+	if GOODS.has(link_kind(a,b)):
+		tram_data.append({l=l,t=randf()*n,v=randf_range(1.6,2.1)*(1 if randf()<.5 else -1),gd=true,k=link_kind(a,b)})
 	return l
-func link_mesh(pts,red):
+var TRAM_M=["tram","tram","tram","tram2","tram3"].map(func(x): return load("res://meshes/%s_0.res"%x))
+const GOODS=["mining","foundry","farm","ice","energy","shipyard"]
+func link_kind(a,b):
+	for c in [a,b]:
+		if c is City and c.kind!="home" and c.kind!="relay":
+			return c.kind
+	return ""
+func link_mesh(pts,red,lk=""):
 	var rt=road_tier() if not red else 1
 	var V=PackedVector3Array()
 	var N=PackedVector3Array()
@@ -1212,6 +1235,30 @@ func link_mesh(pts,red):
 		if i%3==0:
 			box.call(a[0]-up*.5,a[1],up,a[2],.36,.2,.08,rail,.22,0.0)
 			box.call(a[0]-up*.2,a[1],up,a[2],.82,.05,.05,lampc,.3,.35 if i%6==0 else 0.0)
+		# each line takes something from the biome it serves
+		if lk in ["farm","garden"] and i%3==1:
+			for sd in [-1,1]:
+				box.call(a[0]+a[1]*.9*sd+up*.05,a[1],up,a[2],.12,.08,.2,Color(.45,.3,.18),.5,0.0)
+				box.call(a[0]+a[1]*.9*sd+up*.17,a[1],up,a[2],.1,.06,.18,Color(.3,.62,.25) if lk=="farm" else Color(.5,.75,.35),.7,0.0)
+		elif lk=="ice" and i%2==0:
+			box.call(a[0]-up*.38,a[1],up,a[2],.05,.16,.05,Color(.75,.9,1.0),.9,.25)
+			box.call(a[0]+a[1]*.72+up*.2,a[1],up,a[2],.05,.05,.25,Color(.85,.95,1.0),.9,0.0)
+		elif lk=="energy":
+			box.call((a[0]+b[0])/2-up*.42+a[1]*.3,a[1],up,a[2],.04,.04,a[0].distance_to(b[0])*.5,Color(.25,.25,.28),.4,0.0)
+			if i%4==0:
+				box.call(a[0]-up*.42+a[1]*.3,a[1],up,a[2],.08,.08,.08,Color(.5,.85,1.0),.9,2.2)
+		elif lk in ["mining","foundry"] and i%2==0:
+			box.call(a[0]+a[1]*1.0+up*.05,a[1],up,a[2],.16,.06,.3,Color(.3,.28,.26),.4,0.0)
+			box.call(a[0]+a[1]*1.0+up*.13,a[1],up,a[2],.1,.04,.2,Color(.55,.38,.22) if lk=="mining" else Color(1,.5,.15),.7,1.2 if lk=="foundry" else 0.0)
+		elif lk=="research" and i%3==0:
+			for sd in [-1,1]:
+				box.call(a[0]+a[1]*.78*sd+up*.2,a[1],up,a[2],.02,.02,.2,Color(.75,.5,1.0),.9,2.0)
+		elif lk=="military" and i%2==0:
+			for sd in [-1,1]:
+				box.call(a[0]+a[1]*.84*sd,a[1],up,a[2],.04,.2,.3,Color(.32,.3,.3),.5,0.0)
+				box.call(a[0]+a[1]*.86*sd+up*.05,a[1],up,a[2],.02,.04,.3,Color(.7,.15,.12),.6,0.0)
+		elif lk=="shipyard" and i%2==1:
+			box.call(a[0]-up*.36,a[1],up,a[2],.7,.035,.05,Color(.95,.6,.15),.8,0.0)
 		# the roads grow with the home city: rails, then a truss underneath, then lit arches
 		if rt>=2:
 			for sd in [-1,1]:
@@ -1403,10 +1450,12 @@ func mult(c):
 			m+=.03
 	if c.kind=="research":
 		m*=(1.0+cf("orin",.03))*fm("rp")
+	if c.mechs>0 and c.kind in ["mining","farm","ice","research","foundry"]:
+		m*=1.0+.10*c.mechs
 	m*=fm("out")*(.85+.3*c.mood/100.0)*(1.0+bon.get("all",0.0))*{tireless=1.04,grumbler=1.06}.get(c.gov.get("t",""),1.0)
 	for b in boosts:
 		m*=b[0]
-	return m*eco.out_k(c)*health(c)*rd2.k(c)*rv.tax(cur)*(1.0 if areas[cur].get("fed",true) else .5)
+	return m*eco.out_k(c)*health(c)*maxf(rd2.k(c),fm0("roadfloor"))*rv.tax(cur)*(1.0 if areas[cur].get("fed",true) else .5)
 func economy(dt):
 	var tot={}
 	for k in Data.RES:
@@ -1447,7 +1496,7 @@ func area_econ(dt):
 		gr.gov_tick(c,dt)
 		if c.gov.get("t","")=="tinkerer":
 			r.rp+=.02*c.level
-		var mt=60.0+eco.mood()+gr.v("mood")+gr.cv(c,"mood")-(18.0 if c.hp<c.maxhp*.5 else 0.0)+A_().get("mood",0)+fm0("mood")+({beloved=14,grumbler=-10}.get(c.gov.get("t",""),0))-(22 if c.eff<.8 else 0)
+		var mt=60.0+eco.mood()+gr.v("mood")+gr.cv(c,"mood")-(18.0 if c.hp<c.maxhp*.5 else 0.0)+A_().get("mood",0)+fm0("mood")+{farm=3.0,garden=6.0}.get(c.kind,0.0)*c.mechs+({beloved=14,grumbler=-10}.get(c.gov.get("t",""),0))-(22 if c.eff<.8 else 0)
 		c.mood=move_toward(c.mood,clampf(mt,5,95),dt*.06)
 	local_rate=r
 	areas[cur].rate=r.duplicate()
@@ -1469,7 +1518,7 @@ func empire_econ(dt,r):
 	for f in factions:
 		if f.pact:
 			r.cr+=(1.5+f.rel*.03)*tk
-	r.cr+=wd.fleet().filter(func(s): return s.cls in Data.FREIGHT and s.duty.is_empty()).reduce(func(a,s): return a+Data.FREIGHT[s.cls],0)*.8*tk
+	r.cr+=wd.fleet().filter(func(s): return s.cls in Data.FREIGHT and s.duty.is_empty()).reduce(func(a,s): return a+Data.FREIGHT[s.cls],0)*.8*tk*fm("haul")
 	for k in r:
 		res[k]=max(0.0,res[k]+r[k]*dt)
 		rate[k]=r[k]
@@ -1492,7 +1541,7 @@ func area_work(dt):
 	for c in mine():
 		if c.queue.size()>0 and c.hp>0:
 			var q=c.queue[0]
-			q.t-=dt*(1.0+.12*(c.level-1)+gr.v("yard")+gr.cv(c,"l_yard"))
+			q.t-=dt*(1.0+.12*(c.level-1)+.15*c.mechs+gr.v("yard")+gr.cv(c,"l_yard"))
 			if q.t<=0:
 				c.queue.pop_front()
 				var n=1
@@ -1686,12 +1735,30 @@ func mend_city(c,dt):
 		return
 	if c.hp<=0:
 		return
+	if c.mechs>0 and c.kind=="energy" and not c.rep and T-c.hit_at>8.0:
+		c.hp=min(c.maxhp,c.hp+c.maxhp*.006*c.mechs*dt)
 	if c.rep:
 		if T-c.hit_at>8.0:
 			c.hp=min(c.maxhp,c.hp+c.maxhp*.016*mend_rate()*dt)
 		if c.hp>=c.maxhp:
 			c.rep=false
 			quiet(c.title+" is whole again.","8fd07a")
+func mech_room(c):
+	return (1 if c.level>=3 else 0)+(1 if c.level>=5 else 0)
+func mech_cost(c):
+	return {cr=int((400+500*c.mechs)*pace),metal=int((220+260*c.mechs)*pace),circuits=int((40+60*c.mechs)*pace)}
+func add_mech(c):
+	var q=mech_cost(c)
+	if c.mechs>=mech_room(c) or not can(q):
+		return
+	pay(q)
+	c.mechs+=1
+	play("build")
+	gr.changed()
+	if c.near:
+		c.set_near(false)
+		c.set_near(true)
+	notify("A %s walks out of the workshop in %s."%[Data.MECHS[c.kind][0],c.title],"f2c46d")
 func near_home(h):
 	return mine().any(func(c): return not c.dead and c.position.distance_to(h.position)<c.radius()+55.0)
 func docked_near(h):
@@ -1768,7 +1835,7 @@ func explore():
 		if s.seen and T>2:
 			quiet("New signal on the scope.","9fd8ff")
 func survey_time(s):
-	return {"world":10.0,"derelict":14.0,"anomaly":18.0,"cache":9.0,"ruin":12.0}.get(s.type,8.0)/(1.0+gr.v("survey"))
+	return {"world":10.0,"derelict":14.0,"anomaly":18.0,"cache":9.0,"ruin":12.0}.get(s.type,8.0)/(1.0+gr.v("survey"))/fm("survey")
 func survey(list,s):
 	var ok=list.filter(func(h): return is_instance_valid(h) and h.side==0 and not h.cls in Data.MINERS)
 	if ok.is_empty():
@@ -2096,7 +2163,7 @@ func raiders_ai(dt):
 	party-=dt
 	if party>0 or mine().size()<3:
 		return
-	party=randf_range(270,440)*lerpf(1.0,pace,.5)*[1.25,1.0,.9,.8][diff]*spread()
+	party=randf_range(270,440)*fm("raid")*lerpf(1.0,pace,.5)*[1.25,1.0,.9,.8][diff]*spread()
 	if gt.f!=null or rv.at==cur:
 		return
 	var from=N.pick_random().pos if N.size()>0 else Vector3(cos(T),.1,sin(T))*260.0*Data.SP
@@ -2617,7 +2684,7 @@ func city_fire(c,dt):
 	if c.fire_cd>0 or c.hp<=0 or c.owner_id==3:
 		return
 	c.fire_cd=.55 if c.kind=="military" else 1.3
-	var r=c.radius()+(46 if c.kind=="military" else 26)
+	var r=c.radius()+(46+14*c.mechs if c.kind=="military" else 26)
 	var best=null
 	var bd=r
 	for s in ships:
@@ -2627,11 +2694,11 @@ func city_fire(c,dt):
 				bd=d
 				best=s
 	if best and cur!=view:
-		hurt(best,(24.0 if c.kind=="military" else 11.0)*(1.0+.35*(c.level-1))*(fm("guns")*(1.0+gr.v("cityguns")) if c.owner_id==0 else 1.0)*.85,null)
+		hurt(best,(24.0 if c.kind=="military" else 11.0)*(1.0+.35*(c.level-1))*(fm("guns")*(1.0+gr.v("cityguns")+.4*c.mechs*int(c.kind=="military")) if c.owner_id==0 else 1.0)*.85,null)
 		return
 	if best:
 		var o=c.position+(best.position-c.position).normalized()*c.radius()
-		var dm=(24.0 if c.kind=="military" else 11.0)*(1.0+.35*(c.level-1))*(fm("guns")*(1.0+gr.v("cityguns")) if c.owner_id==0 else 1.0)
+		var dm=(24.0 if c.kind=="military" else 11.0)*(1.0+.35*(c.level-1))*(fm("guns")*(1.0+gr.v("cityguns")+.4*c.mechs*int(c.kind=="military")) if c.owner_id==0 else 1.0)
 		bolts.append({p=o,v=(best.position-o).normalized()*75,l=o.distance_to(best.position)/75.0,t=best,d=dm,s=null,k=1.1,c=Color(1,.25,.1,1) if c.owner_id==1 else Color(1,.8,.4,1)})
 func alert_at(p):
 	if T-alert_t>6 or alert_p==null:
@@ -3007,13 +3074,20 @@ func _process(dt):
 	for q in portals:
 		q.node.get_child(0).mesh=City.mesh("portal_0" if cp.distance_to(q.pos)<170 else "portal_1")
 	var n=0
+	var gn={}
+	var rtr=road_tier()
+	var tm_=TRAM_M[rtr]
+	if trams.mesh!=tm_:
+		trams.mesh=tm_
 	for t in tram_data:
 		if n>=700:
 			break
 		if t.l.get("hp",1.0)<=0:
 			continue
+		if t.get("gd",false) and rtr<2:
+			continue
 		var L=t.l.pts.size()-1
-		t.t+=t.v*dt*[1.0,1.0,1.35,1.8][t.l.get("lv",1)]
+		t.t+=t.v*dt*[1.0,1.0,1.35,1.8][t.l.get("lv",1)]*(1.0+.15*rtr)
 		if t.t<0 or t.t>L:
 			t.v=-t.v
 			t.t=clampf(t.t,0.0,L)
@@ -3022,9 +3096,19 @@ func _process(dt):
 		var b=t.l.pts[i+1]
 		var d=(b-a).normalized()
 		var p=a.lerp(b,t.t-i)+Vector3(-d.z,0,d.x)*.3*signf(t.v)
-		if p.distance_squared_to(cp)<90000:
-			trams.set_instance_transform(n,Transform3D(Basis.looking_at(-d*signf(t.v),Vector3.UP).scaled(Vector3.ONE*.56),p))
+		if p.distance_squared_to(cp)>=90000:
+			continue
+		var tf=Transform3D(Basis.looking_at(-d*signf(t.v),Vector3.UP).scaled(Vector3.ONE*.56),p)
+		if t.get("gd",false):
+			var j_=gn.get(t.k,0)
+			if j_<120:
+				goods[t.k].set_instance_transform(j_,tf)
+				gn[t.k]=j_+1
+		else:
+			trams.set_instance_transform(n,tf)
 			n+=1
+	for k_ in goods:
+		goods[k_].visible_instance_count=gn.get(k_,0)
 	trams.visible_instance_count=n
 	gate.rotate_object_local(Vector3(0,0,1),dt*.002)
 func focus(c,d=0.0):
@@ -3659,7 +3743,7 @@ func v3(v):
 	return [snappedf(v.x,.01),snappedf(v.y,.01),snappedf(v.z,.01)]
 func snap(list):
 	var d={known=known_nem,nem=nem.duplicate(true),cur=cur}
-	d.c=cities.map(func(c): return {k=c.kind,l=c.level,o=c.owner_id,p=v3(c.position),i=c.id,par=c.parent_i,t=c.title,hp=c.hp,dead=c.dead,q=c.queue,gov=c.gov,mood=c.mood,x=c.extra,ds=c.dist,fx=c.fix,rp=c.rep,fm=c.form})
+	d.c=cities.map(func(c): return {k=c.kind,l=c.level,o=c.owner_id,p=v3(c.position),i=c.id,par=c.parent_i,t=c.title,hp=c.hp,dead=c.dead,q=c.queue,gov=c.gov,mood=c.mood,x=c.extra,ds=c.dist,fx=c.fix,rp=c.rep,fm=c.form,mk=c.mechs})
 	d.links=links.map(func(l): return [l.a.id,l.b.id])
 	d.s=list.filter(func(s): return s.boss==null and s.drone==null and s.side!=4 and s.order!="scout" and s.duty.get("k","")!="convoy").map(pack)
 	d.wr=sv.snap()
@@ -3734,6 +3818,7 @@ func unsnap(d):
 			c.dist=old_dist(q)
 			c.fix=q.get("fx",0.0)
 			c.rep=q.get("rp",false)
+			c.mechs=int(q.get("mk",0))
 			c.reform(int(q.get("fm",0)))
 		apply_city(c)
 	for c in cities:

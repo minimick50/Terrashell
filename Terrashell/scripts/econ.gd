@@ -10,11 +10,11 @@ const PLAN={
 	science={name="Open academies",desc="Research Worlds +12%, everyone learns 10% faster. Shipyards and Foundries -8%.",k={research=1.12,shipyard=.92,foundry=.92},mood=0.0,xp=.10},
 	plenty={name="Bread and water",desc="Agri and Ice Worlds +12%, mood +6. Home City income -10%.",k={farm=1.12,ice=1.12,home=.90},mood=6.0}}
 const WORKS=[
-	{id="halo",name="The Lantern Ring",need=2,mesh="halo_0",s=1.5,at=[150,46,-120],desc="A ring of light that keeps the whole network awake.",gain="Every world +4%",cost={cr=9000,metal=2600,energy=2600,ore=2200}},
-	{id="muster",name="The Muster Gate",need=3,mesh="portal_0",s=2.4,at=[-170,38,-60],desc="A gate wide enough for a whole navy to leave at once.",gain="+3 berths",cost={cr=26000,metal=7500,hull=2600,energy=6000,ore=6000}},
-	{id="spire",name="The Listening Spire",need=5,mesh="monolith_0",s=2.2,at=[60,60,-210],desc="It hears everything. Some of it answers.",gain="Research +8%",cost={cr=80000,metal=14000,crystal=3600,water=9000,energy=12000}},
-	{id="forge",name="The Moon Forge",need=6,mesh="scaffold_1",s=.9,at=[-230,-50,140],desc="A foundry the size of a moon, built by people who live in jars.",gain="Metal, hull plates and circuits +8%",cost={cr=260000,metal=30000,ore=40000,energy=30000,circuits=3200}},
-	{id="ark",name="The Glass Ark",need=8,mesh="isle_0",s=3.0,at=[210,20,170],desc="A world that can leave. It may never need to.",gain="Every world +6%, mood +6",cost={cr=700000,metal=60000,food=26000,water=30000,crystal=12000,circuits=7000}}]
+	{id="halo",name="The Lantern Ring",need=2,mesh="halo_0",s=1.5,at=[150,46,-120],desc="A ring of light that keeps the whole network awake.",gain="Every world makes 10% more of everything",cost={cr=7000,metal=2000,energy=2000,ore=1800}},
+	{id="muster",name="The Muster Gate",need=3,mesh="portal_0",s=2.4,at=[-170,38,-60],desc="A gate wide enough for a whole navy to leave at once.",gain="+4 berths, and ships are built 20% quicker",cost={cr=20000,metal=6000,hull=2000,energy=4800,ore=4800}},
+	{id="spire",name="The Listening Spire",need=5,mesh="monolith_0",s=2.2,at=[60,60,-210],desc="It hears everything. Some of it answers.",gain="Research Worlds make 25% more, and sensors reach 25% further",cost={cr=52000,metal=9000,crystal=2400,water=6000,energy=8000}},
+	{id="forge",name="The Moon Forge",need=6,mesh="scaffold_1",s=.9,at=[-230,-50,140],desc="A foundry the size of a moon, built by people who live in jars.",gain="Foundries and Shipyards make 30% more metal, hull plates and circuits",cost={cr=150000,metal=17000,ore=22000,energy=17000,circuits=1800}},
+	{id="ark",name="The Glass Ark",need=8,mesh="isle_0",s=3.0,at=[210,20,170],desc="A world that can leave. It may never need to.",gain="Every world makes 15% more of everything, and mood +8",cost={cr=400000,metal=34000,food=15000,water=17000,crystal=7000,circuits=4000}}]
 const NEWS=[
 	["circuits",1.9,"A circuit works has burned down. Circuits are dear everywhere."],["circuits",.6,"A salvage crew is dumping old circuits on the market."],
 	["metal",1.7,"Three yards are bidding for the same steel. Metal is climbing."],["metal",.6,"A breaker's yard has gone bust. Metal is going cheap."],
@@ -101,7 +101,7 @@ func quote(k,buying):
 	var edge=min(.11,(.04 if g.factions[0].get("join",false) else 0.0)+g.cf("rusk",.01)+g.gr.v("trade")+g.fm0("trade")*.5)
 	return g.price[k]*(1.12*(1.0-edge) if buying else .88*(1.0+edge))
 func haul():
-	return (.5+.45*g.all_ships().filter(func(s): return s.cls in Data.FREIGHT and s.duty.is_empty()).reduce(func(a,s): return a+Data.FREIGHT[s.cls],0))*depth()
+	return (.5+.45*g.all_ships().filter(func(s): return s.cls in Data.FREIGHT and s.duty.is_empty()).reduce(func(a,s): return a+Data.FREIGHT[s.cls],0))*depth()*g.fm("haul")
 # ---- the tick
 func tick(dt):
 	for k in K:
@@ -231,13 +231,13 @@ func set_plan(p):
 	g.gr.changed()
 	g.notify("New plan: %s."%PLAN[p].name,"f2c46d")
 func out_k(c):
-	return PLAN[plan].k.get(c.kind,1.0)*(1.0+g.jb.perk("all")+(.04 if has("halo") else 0.0)+(.06 if has("ark") else 0.0)+.01*refs.out+(.06 if ending=="free" else .03 if ending=="peace" else 0.0))
+	return PLAN[plan].k.get(c.kind,1.0)*(1.0+g.jb.perk("all")+(.10 if has("halo") else 0.0)+(.15 if has("ark") else 0.0)+(.25 if has("spire") and c.kind=="research" else 0.0)+(.30 if has("forge") and c.kind in ["foundry","shipyard"] else 0.0)+.01*refs.out+(.06 if ending=="free" else .03 if ending=="peace" else 0.0))
 func res_k(k):
-	return (1.0+g.jb.perk(k))*(TAX[tax][2] if k=="cr" else 1.0)*(1.08 if k=="rp" and has("spire") else 1.0)*(1.08 if k=="rp" and ending=="listen" else 1.1 if k=="cr" and ending=="keep" else 1.0)*(1.08 if k in ["metal","hull","circuits"] and has("forge") else 1.0)
+	return (1.0+g.jb.perk(k))*(TAX[tax][2] if k=="cr" else 1.0)*(1.08 if k=="rp" and ending=="listen" else 1.1 if k=="cr" and ending=="keep" else 1.0)
 func mood():
-	return (6.0 if ending=="free" else -4.0 if ending=="keep" else 0.0)+(4.0 if g.factions[1].get("join",false) else 0.0)+TAX[tax][3]+PLAN[plan].mood+(6.0 if has("ark") else 0.0)
+	return (6.0 if ending=="free" else -4.0 if ending=="keep" else 0.0)+(4.0 if g.factions[1].get("join",false) else 0.0)+TAX[tax][3]+PLAN[plan].mood+(8.0 if has("ark") else 0.0)
 func cap():
-	return (3 if has("muster") else 0)+(4 if ending=="keep" else 0)
+	return (4 if has("muster") else 0)+(4 if ending=="keep" else 0)
 # ---- great works
 func has(id):
 	return works.has(id) and works[id].st>=4

@@ -89,6 +89,8 @@ func recount():
 			for k in a.get("gr",{}): sum[k]=sum.get(k,0.0)+a.gr[k]
 			if float(a.get("uq",0.0))>=1.0: add(Data.PLACE[i].fx)
 		add(g.rl.sum)
+		if g.eco.has("muster"): add({yard=.20})
+		if g.eco.has("spire"): add({sensor=.25})
 		add(g.st.recount())
 func add(fx): for k in fx: sum[k]=sum.get(k,0.0)+fx[k]
 # districts whose effect reaches past their own glass

@@ -2,6 +2,10 @@ class_name Data
 const RES=["cr","food","water","energy","ore","metal","crystal","circuits","hull","ammo","rp"]
 const RNAME={cr="Credits",food="Food",water="Water",energy="Energy",ore="Ore",metal="Metal",crystal="Crystal",circuits="Circuits",hull="Hull plates",ammo="Ammunition",rp="Research"}
 const RCOL={cr="f2c46d",food="a8cc5a",water="7cc6f0",energy="6fd3ff",ore="b08a70",metal="c3c8d0",crystal="7fa8ff",circuits="6fe0b8",hull="d0b48a",ammo="ff8a5c",rp="c79bff"}
+# working mechs, one kind per biome. a bubble takes one at level 3 and a second at level 5
+const MECHS={mining=["Digger","Output +10%."],farm=["Reaper","Food +10%, and mood +3."],garden=["Groundskeeper","Mood +6."],ice=["Ice walker","Output +10%."],
+	energy=["Linesman","Mends cracked glass by itself, slowly, with no repair crew."],research=["Seeker","Research +10%."],military=["Warden","City guns hit 40% harder and reach further."],
+	shipyard=["Rigger","Ships are built here 15% quicker."],foundry=["Smelter","Output +10%."]}
 const CITY={
  home={name="Home City",scale=1.0,desc="Markets, reactors and workshops stacked round a sunken plaza. Anchors a cluster of specialists.",cost={cr=420,metal=220,crystal=60,circuits=30},out={cr=2.1,ore=0.3,metal=0.34},use={food=0.12,water=0.12}},
  mining={name="Mining World",scale=.58,desc="Terraced quarry. Supplies the ore that everything else is built from.",cost={cr=90,metal=40},out={ore=0.85},use={energy=0.06}},

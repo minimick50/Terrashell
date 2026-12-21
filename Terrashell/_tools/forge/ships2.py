@@ -1,7 +1,7 @@
 from ships import *
 import ships
 LEN.update(way1=22.,way2=30.,way3=42.,dart=7.,lancer=11.,destroyer=18.,tender=16.,monitor=22.,carrier=34.,barge=18.,surveyor=11.)
-BL=dict(b_keeper=44.,b_reed=34.,b_bell=26.,b_voice=10.,b_riba=26.,b_ribs=15.,b_ribt=20.,b_manta=38.,b_cath=78.,b_throne=70.,b_lamp=8.)
+BL=dict(b_keeper=44.,b_reed=34.,b_bell=26.,b_voice=10.,b_riba=26.,b_ribs=15.,b_ribt=20.,b_manta=38.,b_cath=78.,b_throne=70.,b_lamp=8.,b_post=40.,b_fort=36.,b_pylon=10.)
 def rod(k,P,t,m,n=None,t1=None):
     """a smooth tapering limb through points, slightly flattened, with a closed tip"""
     t1=t if t1 is None else t1
@@ -370,3 +370,34 @@ def b_mirror(k,v=0):
         a=i*math.pi/3+.26; c,s=math.cos(a),math.sin(a); k.box(c*10.2,s*10.2,0,1.4,1.4,1.4,'icel',.05,rz=math.degrees(a)+45); k.ball(c*10.2,s*10.2,.9,.32,'cyang',10)
     k.ball(0,0,2.4,.9,'white' if False else 'winh',16); k.ball(0,0,3.1,.42,'black',12)
     k.cyl(0,0,-1.6,.7,3.2,'hulld',16,rx=90); hard(k,'engine',[(0,0,-3.3),(.6,0,0)])
+def b_post(k):
+    """a Dominion outpost: a walled hub bolted to a rock, half of it still scaffolding"""
+    k.ball(0,-6,0,9,'rockd',16); k.ball(4,-8,3,6,'rock',12)
+    k.cyl(0,0,0,11,2.2,'nhulld',24); k.cyl(0,1.6,0,9.5,1.2,'nhull',24)
+    for i in range(8):
+        a=i*math.pi/4; x,z=math.cos(a)*10.4,math.sin(a)*10.4
+        k.cyl(x,2.2,z,1.2,4.5,'nhull',10); k.cyl(x,4.8,z,1.4,.6,'nred',10); k.box(x,4.0,z,.3,.5,.3,'lamp',0)
+    k.box(0,4,0,6,5,6,'nhulld',.4,taper=.8); k.box(0,7.2,0,4,2,4,'nhull',.3,taper=.7); k.cyl(0,9.5,0,.3,3,'steel',8); k.ball(0,11.2,0,.6,'nred',8)
+    for sx in (-1,1):
+        k.box(sx*3.05,5,0,.05,.6,3.5,'win',0); k.box(0,5,sx*3.05,3.5,.6,.05,'win',0)
+    for q in (0,1,2):  # docking arms
+        a=q*2*math.pi/3+.4; d=(math.cos(a),math.sin(a))
+        k.box(d[0]*15,1,d[1]*15,2,1.2,2,'nhull',.2); k.beam((d[0]*11,1,d[1]*11),(d[0]*18,1,d[1]*18),.5,'nhulld'); k.box(d[0]*18.5,1,d[1]*18.5,1.2,2.4,1.2,'nred',.2)
+    for i in range(6):  # unfinished side: scaffold
+        x=-14+i*1.6; k.beam((x,-2,-6),(x,6,-6),.12,'steel'); k.beam((x,-2,-9),(x,6,-9),.12,'steel'); k.beam((x,6,-6),(x,6,-9),.1,'steel')
+    k.beam((-14,2,-6),(-6,2,-6),.1,'steel'); k.beam((-14,6,-9),(-6,6,-9),.1,'steel'); k.box(-10,0,-7.5,3,.3,2,'orange',.05)
+def b_fort(k):
+    """the gatehouse: a ring wall with towers, built round the mouth of a gate"""
+    for i in range(16):
+        a=i*math.pi/8; x,z=math.cos(a)*16,math.sin(a)*16
+        k.box(x,0,z,3.4,3.2,1.6,'nhulld',.2); 
+        if i%4==0: k.cyl(x,2.5,z,1.6,6,'nhull',12); k.lathe(x,5.6,z,[(0,0),(1.9,0),(1.4,1.2),(0,2.4)],'nred',12); k.box(x,4,z,.4,.4,.4,'lamp',0)
+        else: k.box(x,1.9,z,3.4,.6,1.8,'nhull',.1); k.box(x,2.4,z,.5,.5,.5,'nred',.05)
+    k.cyl(0,-1,0,14,.8,'nhulld',32); k.cyl(0,-.4,0,6,1.2,'nhull',20); k.ball(0,2,0,3,'nred',14); k.box(0,2,0,.5,6,.5,'dark',.05)
+    for i in range(4): a=i*math.pi/2+math.pi/4; k.beam((0,1,0),(math.cos(a)*15,1,math.sin(a)*15),.45,'nhull')
+def b_pylon(k):
+    """a Dominion shield generator: a crimson pylon with a hot heart"""
+    k.cyl(0,-3,0,2.2,1,'nhulld',12); k.lathe(0,-2.5,0,[(0,0),(1.6,0),(.8,3.5),(1.2,5.5),(0,6.5)],'nhull',12)
+    k.ball(0,1.2,0,1.0,'fire',14)
+    for i in range(3): a=i*2*math.pi/3; k.beam((math.cos(a)*2,-3,math.sin(a)*2),(math.cos(a)*.8,3,math.sin(a)*.8),.22,'nred')
+    k.beam((0,3.6,0),(0,5.6,0),.15,'steel'); k.ball(0,5.7,0,.35,'lamp',8)

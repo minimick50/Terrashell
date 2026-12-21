@@ -443,6 +443,16 @@ func p_city():
 	elif c.level<6:
 		var u=g.up_cost(c)
 		card("Upgrade to level %d"%(c.level+1),"+12% output, a stronger shell"+(", and a new district to choose." if (c.level+1)%2==0 and Grow.DIST.has(c.kind) else "."),costs(u),"Upgrade",func(): g.upgrade(c); refresh(),not g.can(u))
+	if Data.MECHS.has(c.kind):
+		var M=Data.MECHS[c.kind]
+		var mr=g.mech_room(c)
+		if c.mechs<mr:
+			var mc=g.mech_cost(c)
+			card("Build a %s (%d of %d)"%[M[0],c.mechs+1,mr],"A working mech for this bubble. "+M[1]+" Each one adds the same again.",costs(mc),"Build",func(): g.add_mech(c); refresh(),not g.can(mc))
+		elif mr==0:
+			body.add_child(lab("Mechs: a %s can work here from level 3. %s"%[M[0],M[1]],DIM,16))
+		else:
+			body.add_child(lab("Mechs: %d %s%s at work. %s"%[c.mechs,M[0],"s" if c.mechs>1 else "",M[1]],Color("8fc8e8"),16))
 	if g.gr.gov_open(c)>0:
 		var n_=c.gov.get("pk",[]).size()
 		pick_card("%s has learned something. Which was it?"%c.gov.n,Grow.GOVX[n_],func(i): g.gr.gov_take(c,i); refresh())

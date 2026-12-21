@@ -279,7 +279,7 @@ func _ready():
 		g.hud.menu(false); g.set_process(false); g.hud.set_process(false); g.hud.set_physics_process(false); g.diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1
 		var FL={1:[["corvette",1],["corvette",1],["corvette",1]],2:[["frigate",2],["corvette",2],["corvette",2]],3:[["cruiser",3],["frigate",3],["frigate",2]],4:[["cruiser",4],["cruiser",3],["frigate",4],["frigate",3]],5:[["flagship",5],["cruiser",4],["cruiser",4]],6:[["flagship",5],["cruiser",5],["cruiser",5],["frigate",5]]}
 		var only=OS.get_environment("STEP").split(",") if OS.has_environment("STEP") else ["1","2","3","4","5","6"]
-		for n in only: for k in (Gates.ORDER if n!="6" else ["throne"]):
+		for n in only: for k in (Gates.ORDER if n!="6" else ["throne"]).filter(func(x): return not OS.has_environment("BOSS") or x==OS.get_environment("BOSS")):
 			var out=[]; for rep in int(OS.get_environment("REP")) if OS.has_environment("REP") else 1:
 				g.new_game({}); kit(int(n),[0,1,2,3,3,4,5][int(n)]); g.ev_t=9e9; g.party=9e9; g.nest_t=9e9; g.rv.P=0; g.gr.retreat=false; for s in g.signals: s.done=true
 				g.gt.clear(); for s in g.ships.duplicate(): if s.side!=0: g.ships.erase(s); s.queue_free()
@@ -442,6 +442,19 @@ func _ready():
 			g.apply_ship(w); w.kit=""; w.dress(Hangar.slots(w)); print("stage ",st_," domes ",D_," hp ",int(w.maxhp)," sh ",int(w.maxsh)," dmg ",snappedf(w.dmgk,.01)," why ",g.hg.way_why(w))
 			g.bay.open(w); run(2.0); g.hud.toasts=[]; await shot("dome%d"%st_); g.bay.close()
 		g.focus(w,30); g.hud.show_panel(""); run(2); await shot("dome_out"); print("aura ",g.aura(g.ships.filter(func(x): return x.side==0 and x.cls=="cruiser")[0]))
+	if "mech" in want:
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); g.res.metal=99999; g.res.cr=99999; g.res.circuits=9999; var n_=0
+		for c in g.mine():
+			if not Data.MECHS.has(c.kind) or c.dead: continue
+			c.level=max(c.level,5); g.apply_city(c); var o_=g.mult(c); g.add_mech(c); g.add_mech(c); print(c.kind," mechs ",c.mechs," mult ",snappedf(o_,.01),"->",snappedf(g.mult(c),.01))
+			if n_<3 and c.kind in ["mining","military","farm"]: n_+=1; g.select(c); g.focus(c,c.radius()*1.5); g.cp_g=.35; run(3.0); g.hud.toasts=[]; await shot("mech_"+c.kind)
+		g.save(); g.load_game(); print("after load mechs ",g.mine().map(func(c): return c.mechs))
+	if "lines" in want:
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); g.remake_roads(); var done_={}
+		for l in g.links:
+			var k_=g.link_kind(l.a,l.b); if done_.has(k_) or done_.size()>=4 or l.a.owner_id!=0: continue
+			done_[k_]=1; var m_=l.pts[l.pts.size()/2]; g.ct_g=m_; g.cd_g=9.0; g.cp_g=.5; g.hud.show_panel(""); run(1.5); g.hud.toasts=[]; await shot("line_"+k_)
+		print("road tier ",g.road_tier()," goods ",g.tram_data.filter(func(t): return t.get("gd",false)).size())
 	if "tour" in want:
 		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); var seen={}
 		for c in g.cities:
@@ -485,7 +498,7 @@ func _ready():
 		var a0=[R.S.size(),R.sun,R.belt,R.laws,R.bridges,R.sum.size()]; g.save(); g.load_game(); R=g.rl; print("save ",a0," load ",[R.S.size(),R.sun,R.belt,R.laws,R.bridges,R.sum.size()]); run(400); print("owners ",R.nodes(3).map(func(q): return q.o))
 	if "bosses" in want:
 		g.hud.menu(false); g.late_game(); run(1); g.hud.toasts=[]; g.hud.show_panel("")
-		for k in ["lock","reed","choir","rib","unheard","cathedral","throne","post"]:
+		for k in (OS.get_environment("BOSSES").split(",") if OS.has_environment("BOSSES") else ["lock","reed","choir","rib","unheard","cathedral","throne","post"]):
 			g.gt.wipe(); g.gt.clear(); for s in g.ships.duplicate(): if s.side==4 or s.boss!=null: g.ships.erase(s); s.queue_free()
 			var b=g.gt.wake_body(k,"0-1",4,Vector3(-260,20,-120),g.portals[0]); g.focus(g.cities[0],90); g.follow=null; g.ct_g=b.c; g.cd_g=118; g.cp_g=.26; g.cy_g=.6; var F=g.fleet_for("all"); for i in F.size(): F[i].position=b.c+Vector3(46+i*4,-3+i*2,30-i*9); F[i].hp=F[i].maxhp; F[i].order="idle"
 			g.gt.wake(b); for q in F: q.order="idle"

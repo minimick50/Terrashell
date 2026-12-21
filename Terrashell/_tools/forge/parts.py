@@ -366,3 +366,28 @@ def dish(k,x,y,z,r,ry=0,tilt=-50,m='cream'):
     k.cyl(x,y,z,r*.18,r*.9,'dark',8)
     with k.at(x,y+r,z,ry,rx=-tilt):
         t=np.linspace(0,1,6); k.lathe(0,0,0,[(r*a,r*.35*a*a-.05) for a in t]+[(r*1.03,r*.33)]+[(r*a,r*.35*a*a) for a in t[::-1]],m,20,smooth=True); k.cyl(0,0,0,.03,r*.7,'steel',6,b=0); k.box(0,r*.7,0,.1,.1,.1,'brass',0)
+# per-biome working mechs: body colours plus the tool each one carries
+BM={'mining':('rust','dark',0),'farm':('green','tan',1),'garden':('leaf','cream',1),'ice':('icel','steel',1),'energy':('yellow','dark',0),
+    'research':('cream','violet',1),'military':('nred','gun',2),'shipyard':('hull','orange',0),'foundry':('copper','dark',2)}
+def biomech(k,kind):
+    m,m2,v=BM[kind]; mech(k,0,0,0,0,v,1.,m,m2)
+    if k.lod==2: k.box(0,1.,0,.7,1.6,.5,m,.1); return
+    if kind=='mining':
+        k.box(.5,1.86,0,.16,.12,.2,'dark',.02); k.cyl(.5,1.95,.2,.1,.45,'steel',10,rx=90)
+        for i in range(4): k.cyl(.5,1.95,.45+i*.05,.09-.02*i,.05,'dark',8,rx=90)
+    elif kind in('farm','garden'):
+        k.box(0,1.25,-.55,.55,.45,.35,'tan',.05); k.box(0,1.5,-.55,.5,.1,.3,'crop' if kind=='farm' else 'leaf',.02);
+    elif kind=='ice':
+        k.box(0,1.3,-.55,.5,.5,.35,'icel',.06); k.cyl(.18,1.7,-.55,.05,.5,'steel',8); k.cyl(.18,1.98,-.55,.09,.06,'ice',8)
+    elif kind=='energy':
+        k.cyl(0,2.15,-.1,.02,.6,'steel',6)
+        for i in range(3): k.cyl(0,2.0+i*.15,-.1,.12-.03*i,.03,'lamp',10)
+    elif kind=='research':
+        k.ball(.0,2.05,-.05,.16,'glassp',10); k.beam((.42,1.75,-.1),(.5,2.2,-.15),.02,'violet'); k.ball(.5,2.24,-.15,.07,'cyang',8)
+    elif kind=='military':
+        for sx in (-.22,.22): k.cyl(sx,1.6,-.25,.07,.5,'gun',8,rx=90)
+        k.box(0,1.55,-.45,.6,.3,.3,'gun',.05)
+    elif kind=='shipyard':
+        k.box(0,1.5,-.45,.5,.25,.3,'orange',.04); k.beam((.3,1.65,-.5),(.3,2.2,.2),.04,'yellow'); k.box(.3,2.1,.25,.14,.12,.14,'dark',.01)
+    elif kind=='foundry':
+        k.cyl(0,1.4,-.5,.2,.5,'copper',10); k.ball(0,1.68,-.5,.12,'hot',8)

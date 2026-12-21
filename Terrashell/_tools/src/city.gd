@@ -99,6 +99,7 @@ func set_lod(l):
 	lod=l; grow_look(); mi.mesh=mesh(shape()+"_"+str(l)); g0.mesh=sph[l]; g1.mesh=sph[l]; mat.set_shader_parameter("detail",1.0 if l==0 else .5 if l==1 else 0.0)
 var gu=null
 var dist=[]
+var mechs=0
 var fix=0.0
 var rep=false
 var hit_at=-99.0
@@ -156,6 +157,13 @@ func set_near(b):
 		if ground or path.name=="street":
 			for lane in [[1,.80],[-1,.98],[1,-.98],[-1,-.80]].slice(0,1+int(round(fill()*3.0))): var v=r.randf_range(.85,1.2)*lane[0]; var o=r.randf()*L
 				;for i in 1+int(fill()>.55): add_mover("person%d"%r.randi_range(1,8),pts,loop,clampf(fposmod(o+i*L*.5,float(L)),L*.14,L*.86) if not loop else fposmod(o+i*L*.5,float(L)),v,lane[1],-.22,2)
+	add_mechs()
+func add_mechs():
+	if mechs<=0 or not Data.MECHS.has(kind): return
+	var info=mesh(shape()+"_0").get_meta("info"); if info.paths.is_empty(): return
+	var path=info.paths[0]; var pts=PackedVector3Array(); for q in path.pts: pts.append(Vector3(q[0],q[1],q[2]))
+	var L=pts.size()-1; if L<2: return
+	for i in mechs: add_mover("w_"+kind,pts,path.closed,fposmod(L*(.25+.5*i),float(L)),.45*(1 if i==0 else -1),.0,0.0,1); movers[-1].sc=.55
 static func mvm(t):
 	if not mvmat.has(t):
 		var m=city_mat(); m.set_shader_parameter("gain",.85); m.set_shader_parameter("detail",0.0)
@@ -174,4 +182,4 @@ func animate(dt):
 			;m.t=clampf(m.t,0,L-.001)
 		elif m.t<0 or m.t>=L: m.v=-m.v; m.t=clampf(m.t,0,L-.001)
 		var i=int(m.t); var f=m.t-i; var a:Vector3=m.pts[i]; var b:Vector3=m.pts[min(i+1,L)]; var d=(b-a).normalized()*(1 if m.v>0 else -1); var s=Vector3(-d.z,0,d.x)
-		m.node.transform=Transform3D(Basis.looking_at(-d,Vector3.UP),a.lerp(b,f)+s*(abs(m.off) if m.dy==0.0 else m.off*(1 if m.v>0 else -1))+Vector3(0,m.dy,0))
+		m.node.transform=Transform3D(Basis.looking_at(-d,Vector3.UP).scaled(Vector3.ONE*m.get("sc",1.0)),a.lerp(b,f)+s*(abs(m.off) if m.dy==0.0 else m.off*(1 if m.v>0 else -1))+Vector3(0,m.dy,0))

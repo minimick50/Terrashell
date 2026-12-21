@@ -6,7 +6,7 @@ const INFO={
 	lock=["The Keeper","A lighthouse at the end of a road nobody uses.","Its beam burns whatever it touches, so keep moving round with it. Put out all three lamps before the first relights, and the tower opens.","Split up and take the lamps together. Quick ships."],
 	mirror=["The Mirror","It shows you yourself, and it doesn't like what it sees.","Every so often it copies some of your ships. While a copy lives, the Mirror is glass: it barely scratches, and it throws part of every hit back. Kill the copies first.","A big fleet makes big copies. Bring a few hard hitters rather than a crowd."],
 	reed=["The Reed","One blade, very fast, with a taste for the weak.","It draws a line before it charges. Get off the line. If there's a rock on it, it will hit the rock.","Fight it among rocks. Repeaters, and nobody left on their own."],
-	choir=["The Choir","Five voices and the one who leads them.","Each voice does one thing: one guards, one mends, one calls, one slows your guns, one shouts. Silence them in the order you can bear. When the great bell rings, put a rock between you and it.","Pick your order. Fast engines."],
+	choir=["The Choir","One thing in two halves: the Bell below, the Cantor above.","The Cantor sings one song at a time: guard, mend, call, slow or shout. While it lives the Bell cannot be finished. Silence the Cantor and it sings itself back in twenty seconds, so bring the Bell down before then. When the Bell rings alone, put a rock between you and it.","Two groups, or one fast one."],
 	rib=["The Long Rib","It doesn't wait at the gate. It comes to you.","A spine with a furnace in its head. It winds round your city and squeezes. Break its ribs one by one: every one you break slows it and opens the head.","Heavy cannon on the ribs. Stay out of its mouth."],
 	unheard=["The Unheard","There's nothing there. Keep telling yourself that.","Three shapes in the dark, and only one is real. The others burst. When it takes hold of a ship, hit it until it lets go.","Spread out and search. Interceptors. Long lances."],
 	cathedral=["The Cathedral","Every window is lit and there is nobody inside.","Stay off its sides when the guns run out, and out from in front of the rose window when it glows. Stop the bell and it can be hurt. Then it starts to pull.","Heavy plating, torpedoes, and room to run."],
@@ -70,7 +70,7 @@ func place():
 	for q in g.portals:
 		if not open(g.cur,q.to):
 			wake_body(holder(g.cur,q.to),key(g.cur,q.to),step(g.cur,q.to),q.pos-q.pos.normalized()*30.0,q)
-const BL={b_mirror=46.0,nemesis=34.0,b_keeper=44.0,b_lamp=8.0,b_reed=38.0,b_bell=26.0,b_voice=10.0,b_riba=26.0,b_ribs=15.0,b_ribt=20.0,b_manta=38.0,b_cath=78.0,b_throne=70.0}
+const BL={b_mirror=46,b_post=40,b_fort=36,b_pylon=10.0,nemesis=34.0,b_keeper=44.0,b_lamp=8.0,b_reed=38.0,b_bell=26.0,b_voice=10.0,b_riba=26.0,b_ribs=15.0,b_ribt=20.0,b_manta=38.0,b_cath=78.0,b_throne=70.0}
 func part(b,cls,role,hp,off,vis=1.0,side=4,body=""):
 	var s=g.add_ship(cls,side,b.c+off,true)
 	if body!="":
@@ -116,9 +116,11 @@ func wake_body(k,key_,n,c,portal):
 			b.s.sh=b.s.maxsh
 		"choir":
 			b.s=part(b,"cruiser","core",H*.40,Vector3(0,6,0),1.7,4,"b_bell")
-			for i in 5:
-				var v=part(b,"node","voice",H*.066,Vector3(cos(i*TAU/5)*30,-2,sin(i*TAU/5)*30),1.7,4,"b_voice")
-				v.song=SONG[i]
+			var v=part(b,"node","voice",H*.30,Vector3(0,24,0),4.2,4,"b_voice")
+			v.song="mend"
+			b.sg=0
+			b.sgt=9.0
+			b.rv=-1.0
 		"rib":
 			b.s=part(b,"flagship","core",H*.50,Vector3.ZERO,1.15,4,"b_riba")
 			for i in 7:
@@ -138,19 +140,19 @@ func wake_body(k,key_,n,c,portal):
 			for i in 5:
 				part(b,"node","lamp",H*.07,Vector3(cos(i*TAU/5)*72,(i%3-1)*16.0,sin(i*TAU/5)*72),2.4,1,"b_lamp")
 		"fort":
-			b.s=part(b,"core","core",H*.40,Vector3.ZERO,1.0,1,"nemesis")
+			b.s=part(b,"core","core",H*.40,Vector3.ZERO,1.9,1,"b_fort")
 			for i in 2:
-				part(b,"node","lamp",H*.15,Vector3(30 if i else -30,2,0),1.4,1,"b_lamp")
+				part(b,"node","lamp",H*.15,Vector3(30 if i else -30,2,0),1.4,1,"b_pylon")
 			for i in 4:
 				part(b,"gun","gun",H*.065,Vector3(cos(i*TAU/4+.5)*14,5 if i%2 else -5,sin(i*TAU/4+.5)*14),1.1,1)
 		"post":
-			b.s=part(b,"core","core",H*.5,Vector3.ZERO,.75,1,"nemesis")
+			b.s=part(b,"core","core",H*.5,Vector3.ZERO,1.5,1,"b_post")
 			for i in 2:
-				part(b,"node","lamp",H*.14,Vector3(24 if i else -24,2,0),1.1,1,"b_lamp")
+				part(b,"node","lamp",H*.14,Vector3(24 if i else -24,2,0),1.1,1,"b_pylon")
 			for i in 3:
 				part(b,"gun","gun",H*.07,Vector3(cos(i*TAU/3)*11,4,sin(i*TAU/3)*11),.9,1)
 	for s in b.parts:
-		s.title=INFO[k][0] if s.role=="core" else {lamp="Lamp",gun="Battery",heart="The great bell",rose="The rose window",port="Port guns",star="Starboard guns",rib="Rib",tail="Tail",voice="Voice"}[s.role] if s.role!="voice" else "The voice that "+{guard="guards",mend="mends",call="calls",slow="slows",shout="shouts"}[s.song]
+		s.title=INFO[k][0] if s.role=="core" else {lamp="Shield generator" if k in ["post","fort"] else "Lamp",gun="Battery",heart="The great bell",rose="The rose window",port="Port guns",star="Starboard guns",rib="Rib",tail="Tail",voice="Voice"}[s.role] if s.role!="voice" else "The Cantor"
 		s.face(-c if c.length()>1 else Vector3.FORWARD,1,99)
 	b.full=b.parts.map(func(s): return s.maxhp).reduce(func(a,x): return a+x,0.0)
 	sleepers.append(b)
@@ -180,7 +182,7 @@ func shut(b):
 		"mirror":
 			b.s.res=.35 if alive(b,"copy").size()>0 else 1.4 if o else 1.0
 		"choir":
-			b.s.res=0.0 if sing(b,"guard") else 1.15 if alive(b,"voice").size()==0 else .7
+			b.s.res=0.0 if sing(b,"guard") else 1.15 if alive(b,"voice").size()==0 else (.12 if b.s.hp<b.s.maxhp*.12 else .7)
 		"cathedral":
 			b.s.res=.35 if alive(b,"heart").size()>0 else 1.5 if o else 1.0
 		"rib":
@@ -699,12 +701,28 @@ func blade_(b,s,dt,N):
 func do_choir(b,dt,N):
 	var s=b.s
 	var V=alive(b,"voice")
-	var lone=1.0+.22*(5-V.size())
-	for v in b.parts:
-		if not g.valid(v) or v.role!="voice":
-			continue
-		v.position=s.position+Vector3(0,-6,0)+v.off.rotated(Vector3.UP,b.t*.14)+Vector3(0,sin(b.t*1.3+v.off.x)*2.0,0)
-		v.face(v.position-s.position,dt,2.0)
+	var lone=1.0 if V.size() else 1.6
+	# the Cantor changes its song; guard is short, the others longer
+	if V.size():
+		b.sgt-=dt
+		if b.sgt<=0.0:
+			b.sg=(b.sg+1+randi()%(SONG.size()-1))%SONG.size()
+			V[0].song=SONG[b.sg]
+			b.sgt=4.5 if V[0].song=="guard" else 9.0
+			say(b,"The Cantor "+{guard="guards the Bell",mend="sings the Bell whole",call="calls its echoes",slow="slows your guns",shout="draws breath to shout"}[V[0].song]+".")
+		for v in V:
+			v.position=s.position+Vector3(0,22+sin(b.t*.9)*2.5,0)
+			v.rotate_y(dt*.5)
+	elif b.rv>=0.0:
+		b.rv-=dt
+		if b.rv<=0.0:
+			b.rv=-1.0
+			var v=part(b,"node","voice",b.s.maxhp*.30/.55*.5,Vector3(0,24,0),4.2,4,"b_voice")
+			v.song="mend"
+			v.title="The Cantor"
+			v.position=s.position+Vector3(0,22,0)
+			shut(b)
+			say(b,"The Choir sings itself whole. The Cantor is back.")
 	if N.size()>0:
 		var d=N[0].position.distance_to(s.position)
 		if d<46.0 and s.position.distance_to(b.c)<110.0:
@@ -742,9 +760,9 @@ func do_choir(b,dt,N):
 					b.sh_=6.5/lone
 					var x=N.pick_random()
 					mark("cone",v.position,1.6,b.dps*1.7*lone,{d=x.position-v.position,r=80.0,w=20.0,c=Color(.75,.6,1.0)})
-	if V.size()==0 or (hpf(b)<.45 and not sing(b,"guard")):
-		phase(b,1,"Now it rings by itself. Get behind something.")
-	if b.ph>=1:
+	if V.size()==0 and b.ph<1:
+		phase(b,1,"The Bell rings alone. Get behind something, and finish it before the Cantor returns.")
+	if V.size()==0:
 		b.bl=b.get("bl",2.5)-dt
 		if b.bl<=0.0:
 			b.bl=7.5
@@ -1078,6 +1096,9 @@ func part_down(t):
 	g.boom(t.position,t.size()*.8)
 	g.ring(t.position,t.size()*1.6)
 	shut(b)
+	if t.role=="voice" and b.kind=="choir":
+		b.rv=20.0
+		say(b,"The Cantor is silent. Twenty seconds until it sings again.")
 	if t.role=="rib":
 		# the spine comes apart: everything behind the broken rib drifts loose and fights on its own
 		var i=b.parts.find(t)

@@ -19,6 +19,7 @@ def one(n,l):
     if n.startswith('dep_'): ships.deposit(k,n[4:]); return forge.export(k,f'{n}_{l}',96,SP)
     if n.startswith('p_'): ships.prop(k,n[2:]); return forge.export(k,f'{n}_{l}',64,WARM)
     if n in('gate','asteroid','portal'): getattr(ships,n)(k); return forge.export(k,f'{n}_{l}',64,SP)
+    if n.startswith('w_'): parts.biomech(k,n[2:]); return forge.export(k,f'{n}_{l}',96,WARM)
     if n.startswith('mech'): parts.mech(k,0,0,0,0,int(n[4]),1.); return forge.export(k,f'{n}_{l}',96,WARM)
     if n.startswith('person'): k.rng.seed(int(n[6])); parts.person(k,0,0,0,0,pose='stand'); return forge.export(k,f'{n}_{l}',64,WARM)
     if n.startswith('truck'): parts.truck(k,0,0,0,0,int(n[5]),['rust','teal','cream','hull'][int(n[5])]); return forge.export(k,f'{n}_{l}',64,WARM)
@@ -27,6 +28,32 @@ def one(n,l):
     if n.startswith('o_'): import orbit; k.cell=[.8,2.4,7][l]; getattr(orbit,n)(k); return forge.export(k,f'{n}_{l}',64,SP)
     if n.startswith('v_'): import sights; k.cell=[.8,2.0,6][l]; getattr(sights,n)(k); return forge.export(k,f'{n}_{l}',80,SP)
     if n=='hall': import hall; hall.hall(k); return forge.export(k,f'{n}_{l}',160,[-.2,.9,.3, .30,.27,.24, .10,.095,.09, .05,.04,.035])
+    if n=='tram2': # glass-roofed pods with sliding glass doors
+        for i in range(2):
+            with k.at(0,.12,-1.1+i*2.2):
+                k.box(0,-.05,0,1.0,.55,2.0,'hullg',.1); k.box(0,.38,0,.98,.5,1.9,'win',.12); k.box(0,.66,0,.7,.08,1.6,'hulld',.03)
+                for sx in (-.5,.5):
+                    for zz in (-.6,0,.6): k.box(sx,.38,zz,.03,.5,.04,'brass',0)
+                k.box(0,-.38,0,.8,.12,1.8,'black',.02)
+        k.box(0,.4,2.14,.62,.2,.04,'lamp',0); k.box(0,.4,-2.14,.62,.14,.04,'redg',0); return forge.export(k,f'{n}_{l}',64,WARM)
+    if n=='tram3': # long maglev of the finished capital
+        for i in range(3):
+            with k.at(0,.18,-2.0+i*2.0):
+                k.box(0,0,0,.9,.6,1.9,'hullg',.22,taper=.9); k.box(0,.24,0,.92,.22,1.8,'win',.1); k.box(0,-.12,0,.92,.05,1.85,'cyang',0); k.box(0,-.34,0,.5,.08,1.7,'cyang',0)
+                for sx in (-.46,.46): k.box(sx,.0,.3,.02,.5,.45,'win',0)
+        k.box(0,.3,3.05,.6,.3,.25,'hullg',.15,taper=.5); k.box(0,.35,3.15,.4,.1,.05,'lamp',0); k.box(0,.35,-3.0,.5,.1,.05,'redg',0); return forge.export(k,f'{n}_{l}',64,WARM)
+    if n.startswith('goods_'): # goods trains: an engine and wagons carrying what the line's bubble makes
+        kd=n[6:]; cargo={'mining':'rockd','foundry':'plate','farm':'leaf','ice':'icel','energy':'cyang','shipyard':'orange'}[kd]
+        with k.at(0,.12,2.4): k.box(0,0,0,.9,.7,1.4,'rust' if kd!='energy' else 'yellow',.1); k.box(0,.42,-.2,.7,.3,.7,'dark',.05); k.box(0,.2,.71,.5,.2,.03,'lamp',0); k.cyl(0,.6,.3,.1,.3,'dark',8)
+        for i in range(3):
+            with k.at(0,.0,1.0-i*1.6):
+                k.box(0,-.05,0,.85,.12,1.4,'dark',.02); k.box(0,-.2,0,.6,.1,1.3,'black',.02)
+                if kd in('ice','energy'): k.cyl(0,.3,0,.36,1.2,cargo,12,rx=90)
+                elif kd=='shipyard': k.box(0,.32,0,.7,.5,1.3,cargo,.06); k.box(0,.32,0,.72,.06,1.32,'dark',0)
+                elif kd=='foundry':
+                    for j in range(3): k.box(0,.06+j*.09,0,.75,.08,1.2,cargo,.01)
+                else: k.box(0,.2,0,.8,.36,1.3,'rust' if kd=='mining' else 'wood',.03); [k.ball(0,.38,z,.3,cargo,8) for z in (-.4,0,.4)]
+        return forge.export(k,f'{n}_{l}',64,WARM)
     if n=='tram': # inter-bubble transport
         for i in range(2):
             with k.at(0,.12,-1.1+i*2.2): k.box(0,0,0,.95,.75,2.0,'hullg',.1); k.box(0,.3,0,1.0,.24,1.7,'win',0); k.box(0,.75,0,.7,.14,1.5,'hulld',.04); k.box(0,-.12,0,.8,.14,1.8,'black',.02)
