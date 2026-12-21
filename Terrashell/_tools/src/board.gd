@@ -7,7 +7,8 @@ var nid=1
 var open_id=-1
 var told={}
 func reset(): items=[]; nid=1; open_id=-1; told={}
-func leave(): items=items.filter(func(q): return q.k!="report")
+func leave(): for q in items: if q.k=="report": free_sig(q)
+	;items=items.filter(func(q): return q.k!="report")
 func dump(): return {i=items.filter(func(q): return q.k!="report").map(func(q): return {id=q.id,k=q.k,c=q.c,t=q.t,eid=q.e.id,e=q.e}),n=nid,told=told}
 func undump(d):
 	items=[]; told=d.get("told",{}); nid=int(d.get("n",1)); open_id=-1
@@ -17,8 +18,12 @@ func add(kind,e,c,t):
 	return items[-1]
 func tick(dt):
 	for q in items: if q.id!=open_id: q.t-=dt
+	for q in items: if q.t<=0 and q.id!=open_id: free_sig(q)
 	items=items.filter(func(q): return q.t>0 or q.id==open_id)
 	recruits()
+func free_sig(q):
+	# a report that goes unanswered lets its signal go, so it can be looked at again
+	var sg=q.get("sig"); if sg!=null and not sg.done: sg.held=false; sg.prog=0.0
 func place(q): var c=g.wd.city(q.c); return c if c!=null and is_instance_valid(c) else g.seat()
 func open(id):
 	for q in items: if q.id==id: open_id=id; g.ev={e=q.e,c=place(q),done="",id=id}; g.hud.show_event(); g.play("click"); return

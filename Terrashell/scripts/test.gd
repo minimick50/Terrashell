@@ -132,6 +132,147 @@ func _ready():
 				g.claim(s,"recover")
 		run(5)
 		print("after claims ",g.mine().size()," kills ",g.stats_)
+	if "review" in want:
+		g.hud.menu(false)
+		g.late_game()
+		g.ev_t=9e9
+		run(2)
+		var w=g.wayfarer()
+		for ty in ["derelict","anomaly","cache","ruin","distress","world"]:
+			var p0=w.position+Vector3(30,0,10)
+			g.add_signal({type=ty,pos=p0,seen=true,done=false,sub="mining",v=1,nm="Testhold"})
+			var sg=g.signals[-1]
+			for h in g.ships:
+				if h.side==0 and h!=w and h.order=="idle":
+					h.order="guard"
+			g.survey([w],sg)
+			var rep=null
+			var t=0
+			while t<90 and rep==null and not sg.done:
+				run(1)
+				t+=1
+				for q in g.bd.items:
+					if q.get("sig")==sg:
+						rep=q
+			var r0=g.res.duplicate()
+			var txt=""
+			if rep!=null:
+				g.bd.open(rep.id)
+				g.choose(0 if ty!="world" else 0)
+				txt=g.ev.done if g.ev else "(no event)"
+				g.close_event()
+			var ch=[]
+			for k in g.res:
+				if absf(g.res[k]-r0.get(k,0.0))>.5:
+					ch.append("%s %+d"%[k,g.res[k]-r0[k]])
+			print("REVIEW ",ty," t=",t," report=",rep!=null," done=",sg.done," held=",sg.get("held",false)," text=",txt.left(70)," changes=",ch)
+		# a sight
+		g.st.tick(0)
+		var q=g.st.nodes[0]
+		w.position=q.p+Vector3(0,3,q.r+4)
+		w.goal=w.position
+		run(2)
+		var rep2=null
+		for x in g.bd.items:
+			if x.e.get("sight","")==g.st.key(q):
+				rep2=x
+		print("REVIEW sight met=",rep2!=null," name=",g.st.name_of(q))
+		if rep2:
+			var r1=g.res.duplicate()
+			g.bd.open(rep2.id)
+			g.choose(1)
+			print("REVIEW sight chose: ",g.ev.done.left(90)," found=",g.st.known(q))
+			g.close_event()
+		# a report that runs out frees its signal
+		g.add_signal({type="derelict",pos=w.position+Vector3(-30,0,0),seen=true,done=false,sub="mining",v=1})
+		var s2=g.signals[-1]
+		g.survey([w],s2)
+		for k in 60:
+			run(1)
+		for x in g.bd.items:
+			if x.get("sig")==s2:
+				x.t=-1
+		run(1)
+		print("REVIEW expired report frees signal: ",not s2.get("held",false))
+	if "folk" in want:
+		g.hud.menu(false)
+		g.late_game()
+		g.ev_t=9e9
+		run(2)
+		for kd in ["home","mining","farm","research"]:
+			var L=g.cities.filter(func(c): return c.kind==kd)
+			if L.is_empty():
+				continue
+			var c=L[0]
+			g.focus(c,13)
+			g.cp_g=.42
+			run(3)
+			g.hud.toasts=[]
+			print("folk ",kd," idlers ",c.idlers.size()," movers ",c.movers.size())
+			await shot("folk_"+kd)
+			run(.25)
+			await shot("folk_"+kd+"_b")
+		var c2=g.cities.filter(func(c): return c.kind=="mining")[0]
+		g.focus(c2,13)
+		run(2)
+		var mv=c2.movers.filter(func(m): return m.ty==2)
+		if mv.size()>0:
+			var m0=mv[0]
+			for k in 3:
+				g.follow=null
+				g.ct_g=m0.node.global_position+Vector3(0,.15,0)
+				g.cd_g=1.6
+				g.cp_g=.25
+				g.cd=1.6
+				run(.12)
+				await shot("walk%d"%k)
+	if "roads" in want:
+		g.hud.menu(false)
+		g.late_game()
+		g.ev_t=9e9
+		run(3)
+		var lk=null
+		for l in g.links:
+			if g.link_kind(l.a,l.b) in g.GOODS and l.pts.size()>30:
+				lk=l
+				break
+		if lk==null:
+			lk=g.links[0]
+		for k in 4:
+			var i_=[7,int(lk.pts.size()*.3),int(lk.pts.size()*.5),lk.pts.size()-8][k]
+			var pp=lk.pts[i_]
+			var d=(lk.pts[i_+1]-pp).normalized()
+			g.follow=null
+			g.ct_g=pp+Vector3(0,.6,0)
+			g.cd_g=[6.0,5.0,9.0,6.0][k]
+			g.cd=g.cd_g
+			g.cp_g=[.2,.08,.3,.15][k]
+			g.cy_g=atan2(-d.x,-d.z)+[0.4,1.5,2.4,3.6][k]
+			run(3)
+			g.hud.toasts=[]
+			await shot("road%d"%k)
+		print("road tier ",g.road_tier()," goods ",g.goods.keys().map(func(k_): return g.goods[k_].visible_instance_count))
+		# the talk: count how often lines repeat over a long stretch
+		var last={}
+		var gap=999
+		for q in 300:
+			var t_=Talk.pick("home",60.0,false,false)
+			if last.has(t_):
+				gap=mini(gap,q-last[t_])
+			last[t_]=q
+		print("talk 300 picks, distinct ",last.size()," shortest gap before a line came back ",gap)
+		var h=g.cities.filter(func(c): return c.kind=="home")[0]
+		g.focus(h,16)
+		g.cp_g=.4
+		g.cy_g=1.4
+		g.say_t=0.0
+		for q in 12:
+			run(1.5)
+		g.say_t=0.0
+		run(.6)
+		g.hud.toasts=[]
+		await shot("talk_home")
+		print("speaking ",g.said.size())
 	if "reskin" in want:
 		g.hud.menu(false)
 		g.late_game()

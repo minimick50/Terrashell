@@ -249,6 +249,57 @@ func shut(b):
 			b.s.res=.30+.11*(8-alive(b,"rib").size()-alive(b,"tail").size())
 		"unheard":
 			b.s.res=1.25 if o else 1.0
+# what has to go first, so the fleet isn't left shooting at something it can't hurt
+const KEY={post="lamp",fort="lamp",lock="lamp",throne="lamp",mirror="copy",cathedral="heart",choir="voice",cantor="voice",rib="rib"}
+func key_parts(b):
+	var l=alive(b,KEY.get(b.kind,"")).filter(func(q): return not q.get_meta("out",false))
+	if b.kind in ["choir","cantor"]:
+		var gd=l.filter(func(v): return v.get("song")=="guard")
+		if gd.size()>0:
+			return gd
+	return l
+func hint(b)->String:
+	if b.get("open",0.0)>0.0:
+		return ""
+	var n=key_parts(b).size()
+	var weak=g.valid(b.s) and b.s.res<.6
+	if not weak or n==0:
+		return "Break its ribs: %d left. Each one opens the head a little more."%(alive(b,"rib").size()+alive(b,"tail").size()) if b.kind=="rib" and alive(b,"rib").size()>0 else ""
+	match b.kind:
+		"post","fort":
+			return "Shielded: put out the %d generator%s first."%[n,"" if n==1 else "s"]
+		"lock":
+			return "Put out all the lamps together: %d still lit."%n
+		"throne":
+			return "Put out the lamps first: %d still lit."%n
+		"mirror":
+			return "Glass while its copies live: kill the %d cop%s first."%[n,"y" if n==1 else "ies"]
+		"cathedral":
+			return "Stop the great bell first."
+		"choir":
+			return "The guard singer is shielding it: silence her first."
+		"cantor":
+			return "The Cantor sings guard: silence it, then hit the Bell before it sings back."
+	return ""
+func steer(b):
+	# ships told to hit the boss go for what must break first, then come back to it
+	if not g.valid(b.s) or b.s.res>=.6 or b.get("open",0.0)>0.0:
+		return
+	var K=key_parts(b)
+	if K.is_empty():
+		return
+	for h in g.ships:
+		if h.side!=0 or h==g.pilot or not g.valid(h):
+			continue
+		if h.tgt==b.s:
+			var best=K[0]
+			var bd=1e18
+			for q in K:
+				var d=q.position.distance_squared_to(h.position)
+				if d<bd:
+					bd=d
+					best=q
+			h.tgt=best
 func left(b):
 	var v=0.0
 	for s in b.parts:
@@ -372,6 +423,7 @@ func tick(dt):
 			rest(b)
 			continue
 		shut(b)
+		steer(b)
 		call("do_"+{post="fort"}.get(b.kind,b.kind),b,dt,N)
 		affix_tick(b,dt,N)
 		blink_tick(b,dt)

@@ -16,6 +16,14 @@ New looks from the redesign pack. Most ships, the Wayfarer's three hulls, Domini
 Reskin. Every person, truck, mech and tram wears its new design, in the same places as before: the crowds
   round the campfires, the mechs at work and the traffic on the roads all stay, and people walk and swing
   their arms as they always did.
+Street talk. Hundreds of new lines for each kind of world, plus lines for good times, bad times, raids
+  and late nights. People standing together now talk to each other, and nobody repeats a line until
+  everything else has been said.
+Roads. Lane lines, pylons with beacons hanging under the road, signs at each end naming where the road
+  goes, banners in each world's colours once roads are upgraded, and goods trains on their own rail slung
+  under the road so they never meet the trams. Arches are higher so trams pass cleanly underneath.
+Strange places open as soon as a ship gets there and pay out something you can see. Signals whose report
+  runs out can be looked at again instead of getting stuck. Boss fights say what to break first.
 Bosses. The Choir is a bell with five singers again. The Bell and its Cantor are now their own boss,
   the Cantor, guarding a gate of its own.
 More guns and engines. Phasers, rail drivers and siege guns join the ladder, with twin and torch engines.

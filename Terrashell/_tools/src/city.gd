@@ -195,6 +195,7 @@ static func figures(parent,info,seed_)->Array:
 		var k=str(q[0]); var nm="person%d"%r.randi_range(1,11) if k=="person" else "truck%d"%(int(q[6])%6) if k=="truck" else "mech%d"%clampi(int(q[6])%3,0,2)
 		var n=MeshInstance3D.new(); n.mesh=mesh(nm+"_0"); n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; skin(n,mvm(0)); parent.add_child(n)
 		n.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(q[4]))).scaled(Vector3.ONE*float(q[5])),Vector3(q[1],q[2],q[3])); out.append(n)
+		if k=="person": n.set_meta("who",true)
 	return out
 func add_mechs():
 	if mechs<=0 or not Data.MECHS.has(kind): return

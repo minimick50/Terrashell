@@ -132,7 +132,10 @@ func met(q):
 			o[0].l="Search the vestry"
 			o[1].l="Sit at the back"
 	var e={id="sight",h=K.n[c],t=K.t[c],o=o,sight=key(q)}
-	g.bd.add("report",e,g.seat(),99999.0)
+	var it=g.bd.add("report",e,g.seat(),99999.0)
+	# show it there and then, unless something else is already open
+	if g.ev==null and g.pilot==null:
+		g.bd.open(it.id)
 	g.quiet("%s. %s Missions has the rest."%[K.n[c],K.t[c].split(". ")[0]+"."],"ffd9a0",true)
 	g.hud.toast("You've found something: %s."%K.n[c].to_lower(),"ffd9a0")
 	g.play("research")
@@ -204,8 +207,17 @@ func choose(k,i):
 	var all=K.n.size()
 	g.gr.recount()
 	var pay=int(60*Data.PAY[clampi(int(Data.AREAS[int(a[0])].at[0]),0,5)]) if Data.AREAS[int(a[0])].has("at") else 60
-	g.res.rp+=pay*.2
-	var say="Every place: %s."%g.gr.fx_text(K.o[i][1])
+	# something you can see straight away, as well as the lasting change
+	var rk="cr"
+	for f in [K.o[i][1],K.gift]:
+		for x in f:
+			if x.begins_with("r_") and rk=="cr":
+				rk=x.substr(2)
+	var got=int(pay*(2.5 if rk!="cr" else 4.0))
+	var rp_=int(pay*.6)
+	g.res[rk]=g.res.get(rk,0.0)+got
+	g.res.rp+=rp_
+	var say="You bring back %d %s and %d research. Every place: %s."%[got,Data.RNAME.get(rk,rk).to_lower(),rp_,g.gr.fx_text(K.o[i][1])]
 	if had>=all:
 		g.notify("%s is complete. %s"%[K.set,K.did],"ffd9a0")
 		g.play("victory")

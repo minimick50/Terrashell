@@ -535,6 +535,8 @@ static func figures(parent,info,seed_)->Array:
 		parent.add_child(n)
 		n.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(q[4]))).scaled(Vector3.ONE*float(q[5])),Vector3(q[1],q[2],q[3]))
 		out.append(n)
+		if k=="person":
+			n.set_meta("who",true)
 	return out
 func add_mechs():
 	if mechs<=0 or not Data.MECHS.has(kind):

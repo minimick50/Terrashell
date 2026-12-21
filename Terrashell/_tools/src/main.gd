@@ -11,7 +11,7 @@ var res={}; var rate={}; var cities=[]; var ships=[]; var signals=[]; var links=
 var T=0.0; var speed=1.0; var started=false; var nid=1; var rp_target=""; var known_nem=false; var nem={power=0.0,next=240.0,raid=600.0,res=0.0}; var won=false; var stats_={kills=0,lost=0,built=0,found=0}
 var cam:Camera3D; var ct=Vector3.ZERO; var cd=34.0; var cyaw=0.0; var cpitch=.44; var ct_g=Vector3.ZERO; var cd_g=34.0; var cy_g=0.0; var cp_g=.5; var pilot=null; var pv=Vector2.ZERO; var throttle=0.0; var pcam=Basis.IDENTITY; var pfire=0.0; var shake=0.0; var follow=null
 var sel_city=null; var sel=[]; var drag0=null; var orbit=false; var rmb0=Vector2.ZERO; var rmbm=0.0; var hud; var env:Environment; var skym
-var ws=7; var sel_star=-1; var tram_mi; var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var goods={}; var tram_data=[]; var booms=[]; var snd={}; var link_mat; var dyn=0; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
+var goods_h=1.0; var ws=7; var sel_star=-1; var tram_mi; var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var goods={}; var tram_data=[]; var booms=[]; var snd={}; var link_mat; var dyn=0; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
 func _ready():
 	cam=Camera3D.new(); cam.fov=38; cam.near=.15; cam.far=600000; add_child(cam)
 	env=Environment.new(); var sky=Sky.new(); skym=ShaderMaterial.new(); skym.shader=load("res://shaders/sky.gdshader"); sky.sky_material=skym; sky.radiance_size=Sky.RADIANCE_SIZE_32; sky.process_mode=Sky.PROCESS_MODE_QUALITY; env.background_mode=Environment.BG_SKY; env.sky=sky; env.ambient_light_source=Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED; env.tonemap_mode=Environment.TONE_MAPPER_ACES; env.tonemap_exposure=1.05; env.glow_enabled=true; env.glow_intensity=.5; env.glow_bloom=.03; env.glow_hdr_threshold=1.0; env.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
@@ -39,6 +39,7 @@ func build_space():
 	gate=MeshInstance3D.new(); gate.mesh=load("res://meshes/gate_0.res"); gate.material_override=m; gate.position=Vector3(-70,20,-330); gate.rotation=Vector3(.25,.5,.35); gate.scale=Vector3.ONE*1.7; net.add_child(gate)
 	bmm=MultiMesh.new(); bmm.transform_format=MultiMesh.TRANSFORM_3D; bmm.use_custom_data=true; var q=QuadMesh.new(); q.size=Vector2(1,1); bmm.mesh=q; bmm.instance_count=500; bmm.visible_instance_count=0; var bi=MultiMeshInstance3D.new(); bi.multimesh=bmm; var bm=ShaderMaterial.new(); bm.shader=load("res://shaders/bolt.gdshader"); bi.material_override=bm; bi.custom_aabb=AABB(Vector3.ONE*-5000,Vector3.ONE*10000); net.add_child(bi)
 	trams=MultiMesh.new(); trams.transform_format=MultiMesh.TRANSFORM_3D; trams.mesh=load("res://meshes/tram_0.res"); trams.instance_count=700; trams.visible_instance_count=0; var ti=MultiMeshInstance3D.new(); tram_mi=ti; ti.multimesh=trams; City.skin(ti,City.mvm(0)); ti.custom_aabb=AABB(Vector3.ONE*-5000,Vector3.ONE*10000); net.add_child(ti)
+	goods_h=(load("res://meshes/goods_mining_0.res").get_aabb().end.y*.56+.02)*2.0
 	goods={}; for k_ in GOODS: var gm=MultiMesh.new(); gm.transform_format=MultiMesh.TRANSFORM_3D; gm.mesh=load("res://meshes/goods_%s_0.res"%k_); gm.instance_count=120; gm.visible_instance_count=0; var gi=MultiMeshInstance3D.new(); gi.multimesh=gm; City.skin(gi,City.mvm(0)); gi.custom_aabb=ti.custom_aabb; net.add_child(gi); goods[k_]=gm
 func link_mat_ready(): link_mat=City.city_mat(); link_mat.set_shader_parameter("tscale",.5)
 # ------------------------------------------------------------ game setup
@@ -316,6 +317,12 @@ func add_link(a,b):
 		if not (e[2] is City): continue
 		var dn=MeshInstance3D.new(); dn.mesh=City.mesh("tdoor_0"); dn.material_override=link_mat; dn.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var p0:Vector3=pts[e[0]]; var dir:Vector3=(pts[e[1]]-p0); dir.y=0; dn.transform=Transform3D(Basis.looking_at(dir.normalized(),Vector3.UP).scaled(Vector3.ONE*.9),p0-Vector3(0,.12,0)); node.add_child(dn)
+	# the gantry near each end names the place you're heading for
+	if n>19:
+		for e in [[7,8,b],[n-7,n-8,a]]:
+			var p0:Vector3=pts[e[0]]; var dir:Vector3=(pts[e[1]]-p0); dir.y=0; dir=dir.normalized()
+			var lb=Label3D.new(); lb.text=str(e[2].title) if "title" in e[2] else ""; lb.font_size=46; lb.pixel_size=minf(.0042,1.1/(maxf(1.0,lb.text.length())*.55*46.0)); lb.modulate=Color(1,.88,.6); lb.outline_size=0; lb.no_depth_test=false; lb.double_sided=false
+			lb.transform=Transform3D(Basis.looking_at(dir,Vector3.UP),p0+Vector3.UP*2.12-dir*.02); node.add_child(lb)
 	for i in max(1,int(n/13)): tram_data.append({l=l,t=randf()*n,v=(1 if i%2 else -1)*randf_range(2.6,3.8),gd=false})
 	if GOODS.has(link_kind(a,b)): tram_data.append({l=l,t=randf()*n,v=randf_range(1.6,2.1)*(1 if randf()<.5 else -1),gd=true,k=link_kind(a,b)})
 	return l
@@ -356,13 +363,32 @@ func link_mesh(pts,red,lk=""):
 		elif lk=="research" and i%3==0: for sd in [-1,1]: box.call(a[0]+a[1]*.78*sd+up*.2,a[1],up,a[2],.02,.02,.2,Color(.75,.5,1.0),.9,2.0)
 		elif lk=="military" and i%2==0: for sd in [-1,1]: box.call(a[0]+a[1]*.84*sd,a[1],up,a[2],.04,.2,.3,Color(.32,.3,.3),.5,0.0); box.call(a[0]+a[1]*.86*sd+up*.05,a[1],up,a[2],.02,.04,.3,Color(.7,.15,.12),.6,0.0)
 		elif lk=="shipyard" and i%2==1: box.call(a[0]-up*.36,a[1],up,a[2],.7,.035,.05,Color(.95,.6,.15),.8,0.0)
+		# lane edges, so the deck reads as a road and not a plank
+		if i%2==0: for sd in [-1,1]: box.call((a[0]+b[0])/2+a[1]*.54*sd+up*.011,a[1],up,a[2],.012,.005,a[0].distance_to(b[0])*.42,Color(.92,.9,.82),.75,0.0)
+		# a pylon now and then, hanging into the dark with a beacon at the bottom
+		if i%11==5 and i>4 and i<P.size()-5:
+			box.call(a[0]-up*1.15,a[1],up,a[2],.07,.8,.07,rail,.3,0.0); box.call(a[0]-up*.45,a[1],up,a[2],.42,.05,.06,rail,.3,0.0)
+			box.call(a[0]-up*1.98,a[1],up,a[2],.09,.05,.09,lampc,.8,2.4)
+		# sign gantries near each end, high enough for the trams to pass under
+		if (i==7 or i==P.size()-8) and P.size()>20:
+			for sd in [-1,1]: box.call(a[0]+a[1]*.86*sd+up*1.2,a[1],up,a[2],.035,1.2,.035,rail,.6,0.0)
+			box.call(a[0]+up*2.36,a[1],up,a[2],.9,.05,.04,rail,.6,0.0); box.call(a[0]+up*2.12,a[1],up,a[2],.62,.16,.012,Color(.12,.26,.18),.5,0.0)
+			for sd in [-1,1]: box.call(a[0]+a[1]*.86*sd+up*2.46,a[1],up,a[2],.05,.05,.05,lampc,.8,2.0)
+		# banners on the lamp posts once the road is upgraded, in the colours of the place it serves
+		if rt>=2 and i%4==1 and i>1 and i<P.size()-2:
+			var bc={farm=Color(.35,.6,.25),garden=Color(.4,.7,.45),ice=Color(.6,.8,1.0),energy=Color(.3,.6,.95),mining=Color(.7,.45,.22),foundry=Color(.85,.35,.12),research=Color(.55,.4,.85),military=Color(.6,.15,.12),shipyard=Color(.9,.6,.15)}.get(lk,Color(.75,.55,.3))
+			for sd in [-1,1]: box.call(a[0]+a[1]*.74*sd+up*.56,a[1],up,a[2],.012,.13,.09,bc,.7,0.0)
+		# goods run on their own rail slung under the road, so they never meet the trams
+		if rt>=2 and GOODS.has(lk):
+			box.call((a[0]+b[0])/2-up*.66,a[1],up,a[2],.05,.04,a[0].distance_to(b[0])*.5,Color(.3,.28,.27),.35,0.0)
+			if i%3==0: box.call(a[0]-up*.5,a[1],up,a[2],.025,.14,.025,rail,.3,0.0)
 		# the roads grow with the home city: rails, then a truss underneath, then lit arches
 		if rt>=2: for sd in [-1,1]: box.call((a[0]+b[0])/2+a[1]*.72*sd+up*.34,a[1],up,a[2],.018,.018,a[0].distance_to(b[0])*.5,rail,.6,0.0)
 			;if i%2==1: for sd in [-1,1]: box.call((a[0]+b[0])/2+a[1]*.33*sd+up*.012,a[1],up,a[2],.015,.006,.18,Color(.95,.8,.4),.8,0.0)
 		if rt>=3 and i%2==0: var m_=(a[0]+b[0])/2; box.call(m_-up*.62,a[1],up,a[2],.5,.03,.03,rail,.3,0.0); for sd in [-1,1]: box.call(m_+a[1]*.38*sd-up*.47,a[1],up,a[2],.03,.17,.03,rail,.3,0.0)
 		if rt>=4 and i%5==2 and i>2 and i<P.size()-3:
-			for k in 9: var an=PI*k/8.0; var an2=PI*(k+1)/8.0; var p1=a[0]+a[1]*cos(an)*.80+up*(.16+sin(an)*.95); var p2=a[0]+a[1]*cos(an2)*.80+up*(.16+sin(an2)*.95); if k<8: box.call((p1+p2)/2,a[1],up,a[2],.03,.03,.03,rail,.6,0.0); box.call(p1.lerp(p2,.5),(p2-p1).normalized(),a[2],(p2-p1).normalized().cross(a[2]),p1.distance_to(p2)*.5,.022,.04,rail,.55,0.0)
-			box.call(a[0]+up*1.12,a[1],up,a[2],.08,.05,.08,lampc,.8,1.6)
+			for k in 9: var an=PI*k/8.0; var an2=PI*(k+1)/8.0; var p1=a[0]+a[1]*cos(an)*.86+up*(.16+sin(an)*1.35); var p2=a[0]+a[1]*cos(an2)*.86+up*(.16+sin(an2)*1.35); if k<8: box.call((p1+p2)/2,a[1],up,a[2],.03,.03,.03,rail,.6,0.0); box.call(p1.lerp(p2,.5),(p2-p1).normalized(),a[2],(p2-p1).normalized().cross(a[2]),p1.distance_to(p2)*.5,.022,.04,rail,.55,0.0)
+			box.call(a[0]+up*1.52,a[1],up,a[2],.08,.05,.08,lampc,.8,1.6)
 	var arr=[]; arr.resize(Mesh.ARRAY_MAX); arr[0]=V; arr[1]=N; arr[3]=C; arr[Mesh.ARRAY_CUSTOM0]=B; arr[Mesh.ARRAY_CUSTOM1]=A; arr[Mesh.ARRAY_INDEX]=I; var m=ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr,[],{},(Mesh.ARRAY_CUSTOM_RGBA_HALF<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)|(Mesh.ARRAY_CUSTOM_RGBA8_UNORM<<Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); return m
 # ------------------------------------------------------------ building & economy
 func can(cost):
@@ -1065,6 +1091,7 @@ func _process(dt):
 		var L=t.l.pts.size()-1; t.t+=t.v*dt*[1.0,1.0,1.35,1.8][t.l.get("lv",1)]*(1.0+.15*rtr); if t.t<0 or t.t>L: t.v=-t.v; t.t=clampf(t.t,0.0,L)
 		var i=min(int(t.t),L-1); var a=t.l.pts[i]; var b=t.l.pts[i+1]; var d=(b-a).normalized(); var p=a.lerp(b,t.t-i)+Vector3(-d.z,0,d.x)*.3*signf(t.v)
 		if p.distance_squared_to(cp)>=90000: continue
+		if t.get("gd",false): p=a.lerp(b,t.t-i)-Vector3(0,.7+goods_h*.5,0)
 		var tf=Transform3D(Basis.looking_at(-d*signf(t.v),Vector3.UP).scaled(Vector3.ONE*.56),p)
 		if t.get("gd",false): var j_=gn.get(t.k,0); if j_<120: goods[t.k].set_instance_transform(j_,tf); gn[t.k]=j_+1
 		else: trams.set_instance_transform(n,tf); n+=1
@@ -1589,15 +1616,24 @@ func choose(i):
 	ev.done=txt; ev.g=", ".join(gains); say(fill(ev.e.h,c)+". "+txt); play("good" if good else "click"); hud.show_event()
 func close_event(): var fin=ev!=null and ev.e.id=="throne"; ev=null; bd.open_id=-1; hud.show_event(); if fin: save(); hud.epilogue()
 func chatter(dt):
-	for q in said: q.l-=dt
+	for q in said: if q.get("d",0.0)>0.0: q.d-=dt
+		else: q.l-=dt
 	said=said.filter(func(q): return q.l>0 and is_instance_valid(q.n)); say_t-=dt
 	if say_t>0 or cd>64 or not started or pilot: return
 	say_t=randf_range(1.6,3.4); var vs=get_viewport().get_visible_rect()
+	var danger=alert_p!=null and T-alert_t<25 and alert_a==cur; var night=fmod(T,1440.0)>1000.0
+	var vis=func(n): return is_instance_valid(n) and not cam.is_position_behind(n.global_position) and vs.grow(-90).has_point(cam.unproject_position(n.global_position)) and not said.any(func(q): return q.n==n)
 	for c in mine():
 		if not c.near or c.dead: continue
-		var ok=c.movers.filter(func(m): return m.who and not cam.is_position_behind(m.node.global_position) and vs.grow(-90).has_point(cam.unproject_position(m.node.global_position)) and not said.any(func(q): return q.n==m.node)); if ok.is_empty(): continue
-		var m=ok.pick_random(); var L=People.CHAT.any+People.CHAT.get(c.kind,[])+People.CHAT.get(c.kind,[]); if c.mood<35: L=["When does it get better?","I'm tired of this.","Somebody should tell the founder."]
-		said.append({n=m.node,t=L.pick_random(),l=4.2}); return
+		# anyone in view can speak: people walking about, and the crowds standing in the squares
+		var ok=c.movers.filter(func(m): return m.who).map(func(m): return m.node)+c.statues.filter(func(n): return is_instance_valid(n) and n.has_meta("who"))
+		ok=ok.filter(func(n): return vis.call(n)); if ok.is_empty(): continue
+		var n0=ok.pick_random()
+		# now and then two people standing together talk to each other
+		if not danger and randf()<.35:
+			var near_=ok.filter(func(n): return n!=n0 and n.global_position.distance_to(n0.global_position)<2.2*c.scale.x)
+			if near_.size()>0: var pr=Talk.pair(); said.append({n=n0,t=fill(pr[0],c),l=4.2}); said.append({n=near_.pick_random(),t=fill(pr[1],c),l=4.2,d=1.9}); say_t+=2.5; return
+		said.append({n=n0,t=fill(Talk.pick(c.kind,c.mood,danger,night),c),l=4.2}); return
 
 func _eco_end(): pass
 func RESLINE(): var o=""; for k in Data.RES: o+="%s %d(%+.1f) "%[k,res[k],rate.get(k,0.0)]

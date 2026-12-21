@@ -2508,7 +2508,7 @@ func boss_bar(vs,cam):
 		draw_rect(Rect2(o+Vector2(w*q-1,18),Vector2(2,15)),Color(.9,.85,.8,.7))
 	if b.s.maxsh>0 and b.s.sh>0:
 		draw_rect(Rect2(o+Vector2(0,33),Vector2(w*b.s.sh/b.s.maxsh,4)),Color(.5,.7,1))
-	txt(Vector2(vs.x/2,o.y+48),"OPEN  %.0f"%ceil(b.open) if op else "It can't be hurt yet" if b.s.res<=0.0 else "Hardly a scratch" if b.s.res<.6 else "",Color("f2c46d") if op else Color("9a9288"),15,true,FB)
+	txt(Vector2(vs.x/2,o.y+48),"OPEN  %.0f"%ceil(b.open) if op else g.gt.hint(b) if g.gt.hint(b)!="" else "It can't be hurt yet" if b.s.res<=0.0 else "Hardly a scratch" if b.s.res<.6 else "",Color("f2c46d") if op else Color("ffd27a") if g.gt.hint(b)!="" else Color("9a9288"),17 if g.gt.hint(b)!="" else 15,true,FB)
 	for s in b.parts:
 		if not g.valid(s) or s.role in ["core","ghost"] or cam.is_position_behind(s.position):
 			continue
@@ -2540,7 +2540,7 @@ func draw_talk(cam,vs):
 				if vs.y>p.y and p.y>60:
 					txt(p-Vector2(0,4),c.gov.n,Color("ffdca0"),14)
 	for q in g.said:
-		if not is_instance_valid(q.n) or cam.is_position_behind(q.n.global_position):
+		if not is_instance_valid(q.n) or cam.is_position_behind(q.n.global_position) or q.get("d",0.0)>0.0:
 			continue
 		var p=cam.unproject_position(q.n.global_position+Vector3.UP*1.0*q.n.get_parent().scale.x)-Vector2(0,20)
 		var a=clampf(min(q.l,4.2-q.l)*4.0,0,1)
