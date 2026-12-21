@@ -189,7 +189,7 @@ func spawn_fx(p,q):
 func prop_node(mn,p,mo,sp,ex,ph):
 	var n=MeshInstance3D.new()
 	n.mesh=mesh(mn+"_0")
-	n.material_override=mvm(0)
+	skin(n,mvm(0))
 	n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.position=p
 	add_child(n)
@@ -332,6 +332,21 @@ func set_lod(l):
 	g0.mesh=sph[l]
 	g1.mesh=sph[l]
 	mat.set_shader_parameter("detail",1.0 if l==0 else .5 if l==1 else 0.0)
+	# Ice World 2: the ice saw's blade is its own piece so it can turn
+	var want=shape()=="ice2" and std(mi.mesh) and l<=1
+	if want and saw==null:
+		var sm=mesh("ice2_saw_0")
+		if std(sm):
+			var pv=sm.get_meta("pts")[0]
+			saw=MeshInstance3D.new()
+			saw.mesh=sm
+			saw.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			skin(saw,mat)
+			saw.set_meta("p",Vector3(pv.p[0],pv.p[1],pv.p[2]))
+			saw.set_meta("ax",Vector3(pv.ax[0],pv.ax[1],pv.ax[2]).normalized())
+			add_child(saw)
+	if saw!=null:
+		saw.visible=want
 var gu=null
 var dist=[]
 var mechs=0
@@ -340,6 +355,8 @@ var rep=false
 var hit_at=-99.0
 var mute=-1.0
 var tone=Color.WHITE
+var saw=null
+var saw_a=0.0
 func vary():
 	# neighbours of the same kind face different ways and take the light a little differently
 	if kind=="home" or kind=="nemesis":
@@ -478,7 +495,7 @@ func set_near(b):
 				if not loop and dir<0:
 					continue
 				for i in n:
-					add_mover("truck%d"%r.randi_range(0,3 if kind=="military" else 2),pts,loop,fposmod(o+i*float(L)/n,float(L)),v,.27,0.0,0)
+					add_mover("truck%d"%([0,1,2,4,5,3][r.randi_range(0,5 if kind=="military" else 4)]),pts,loop,fposmod(o+i*float(L)/n,float(L)),v,.27,0.0,0)
 		if ground or path.name=="street":
 			for lane in [[1,.80],[-1,.98],[1,-.98],[-1,-.80]].slice(0,1+int(round(fill()*3.0))):
 				var v=r.randf_range(.85,1.2)*lane[0]
@@ -520,12 +537,17 @@ static func mvm(t):
 func add_mover(mn,pts,loop,t,spd,off,dy,ty):
 	var n=MeshInstance3D.new()
 	n.mesh=mesh(mn+"_0")
-	n.material_override=mvm(ty)
+	skin(n,mvm(ty))
 	n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 	movers.append({node=n,ty=ty,who=ty==2,gov=ty==2 and not movers.any(func(q): return q.who),pts=pts,loop=loop,t=t,v=spd,off=off,dy=dy})
 func animate(dt):
 	move_props(dt)
+	if saw!=null and saw.visible:
+		saw_a=fposmod(saw_a-dt*7.0,TAU)
+		var pv:Vector3=saw.get_meta("p")
+		var b=Basis(saw.get_meta("ax"),saw_a)
+		saw.transform=Transform3D(b,pv-b*pv)
 	for m in movers:
 		var L=m.pts.size()-1
 		m.t+=m.v*dt/.4

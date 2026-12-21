@@ -169,7 +169,7 @@ func look(l):
 	if l.lv>=3:
 		var s=MeshInstance3D.new()
 		s.mesh=City.mesh("p_bigring_0")
-		s.material_override=City.mvm(0)
+		City.skin(s,City.mvm(0))
 		s.set_meta("st",1)
 		l.node.add_child(s)
 		var i=l.pts.size()/2

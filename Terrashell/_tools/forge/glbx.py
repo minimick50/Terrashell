@@ -84,7 +84,8 @@ def main(src,name,outdir,samples=64,env=STUDIO,light_k=1.0,split_len=1.6,tf={}):
         R2=np.array([[np.cos(a2),0,np.sin(a2)],[0,1,0],[-np.sin(a2),0,np.cos(a2)]],np.float32)
         P=(P-c)@R2.T+c; N=N@R2.T; Ry=R2@Ry
         lo,hi=P.min(0),P.max(0); k=tf['part']/max(hi-lo); off=np.array([-(lo[0]+hi[0])/2,-lo[1],-(lo[2]+hi[2])/2],np.float32)
-    else: k=tf.get('scale',1.0); off=np.zeros(3,np.float32)
+    elif 'like' in tf: _l=json.load(open(f"{outdir}/{tf['like']}.json")); k=_l['k']; off=np.array(_l['off'],np.float32)
+    elif not any(x in tf for x in ('len','radius','size','part')): k=tf.get('scale',1.0); off=np.zeros(3,np.float32)
     P=(P+off)*k; xf=lambda q:((np.array(q,np.float32)@Ry.T)+off)*k;U=np.concatenate(U).astype(np.float32);C=np.concatenate(C).astype(np.float32);E=np.concatenate(E).astype(np.float32);V=np.concatenate(V).astype(np.float32)
     # weld identical vertices so the bake sees one surface
     key=np.round(np.concatenate([P*500,N*50,U*2000,C*200,V*200],1)).astype(np.int64)
@@ -110,6 +111,8 @@ def main(src,name,outdir,samples=64,env=STUDIO,light_k=1.0,split_len=1.6,tf={}):
     for m in mats: m.pop('_avg')
     pts=json.load(open(src[:-4]+'.json')) if os.path.exists(src[:-4]+'.json') else []
     for q in pts: q['p']=[float(v) for v in xf(q['p'])]; q['s']=float(q.get('s',0)*k)
+    for q in pts:
+        if 'ax' in q: q['ax']=[float(v) for v in np.array(q['ax'],np.float32)@Ry.T]
     paths=[]
     if tf.get('env')=='ship':
         G=[q for q in pts if q['k']=='glow' and q['p'][2]<(lo[2]+off[2])*k*0.2]
@@ -119,7 +122,7 @@ def main(src,name,outdir,samples=64,env=STUDIO,light_k=1.0,split_len=1.6,tf={}):
             grp=[j for j,o in enumerate(G) if not used[j] and abs(o['p'][0]-q['p'][0])<.35*max(.3,q['s']) and abs(o['p'][1]-q['p'][1])<.35*max(.3,q['s'])]
             for j in grp: used[j]=True
             best=max((G[j] for j in grp),key=lambda o:o['p'][2]); paths.append(dict(name='engine',closed=False,pts=[best['p'],[float(max(.08,best['s']*.45))]]))
-    json.dump(dict(mats=mats,pts=pts,paths=paths,k=float(k)),open(f'{outdir}/{name}.json','w'))
+    json.dump(dict(mats=mats,pts=pts,paths=paths,k=float(k),off=[float(v) for v in off]),open(f'{outdir}/{name}.json','w'))
     print(name,'v',len(P),'t',sum(len(s[1]) for s in surf)//3,flush=True)
 if __name__=='__main__':
     od=sys.argv[2]; os.makedirs(od+'/tex',exist_ok=True)
@@ -131,5 +134,5 @@ if __name__=='__main__':
     if names==['all']: names=list(TT)
     for nm in names:
         tf=TT.get(nm,{}); e=SHIP if tf.get('env')=='ship' else STUDIO
-        sl=(tf['len']/14 if 'len' in tf else tf['radius']/14 if 'radius' in tf else tf['part']/8 if 'part' in tf else 1.6)
+        sl=(tf['len']/14 if 'like' in tf and False else tf['len']/14 if 'len' in tf else tf['radius']/14 if 'radius' in tf else tf['part']/8 if 'part' in tf else 1.6)
         main(f'{sys.argv[1]}/{nm}.glb',nm,od,env=e,tf=tf,split_len=sl)

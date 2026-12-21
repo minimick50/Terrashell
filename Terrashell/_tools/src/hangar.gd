@@ -11,6 +11,7 @@ const QK=[.90,1.0,1.06,1.13,1.20]
 # what each kind of part is good at, and what it costs you. numbers multiply the ship's own
 const KIND={
 	guns={
+		phaser=["Phaser","The starter gun: light, cheap and reliable.",{dmg=.88}],
 		pulse=["Pulse guns","No surprises.",{dmg=1.0}],
 		cannon=["Heavy cannon","Slow and hard. Best against big targets.",{dmg=1.0,big=1.22,small=.78}],
 		repeater=["Repeaters","A wall of small shots. Best against small targets.",{dmg=1.0,big=.82,small=1.22}],
@@ -18,7 +19,8 @@ const KIND={
 		laser=["Laser","Never misses, burns through shields.",{dmg=.95,shp=1.35,hlp=.85,from=2,mesh="lance"}],
 		rocket=["Rocket pods","Heavy bursts that chase their target.",{dmg=1.12,big=1.15,small=.9,from=3,mesh="repeater"}],
 		plasma=["Plasma","Melts shields, splashes off armour.",{dmg=1.05,shp=1.7,hlp=.7,from=3,mesh="pulse"}],
-		rail=["Railgun","A long, slow shot that goes straight through plating.",{dmg=1.1,rng=1.45,shp=.75,hlp=1.4,from=4,mesh="cannon"}],
+		rail=["Rail driver","A long, slow shot that goes straight through plating.",{dmg=1.15,rng=1.45,shp=.75,hlp=1.45,from=5}],
+		siege=["Siege battery","Huge hits on anything big, slow to swing round.",{dmg=1.25,big=1.35,small=.75,rng=1.1,from=5}],
 		tesla=["Tesla coil","Arcs that jump from shield to shield.",{dmg=1.0,shp=1.5,small=1.25,from=4,mesh="pulse"}],
 		breaker=["Hull breaker","Ancient work. Brutal against anything big.",{dmg=1.3,big=1.4,small=.7,hlp=1.3,rng=.9,from=5,mesh="cannon"}]},
 	shield={
@@ -32,7 +34,9 @@ const KIND={
 	engine={
 		ion=["Ion drive","Steady.",{speed=1.0,turn=1.0}],
 		burner=["Burner","Fast in a straight line, costs more to run.",{speed=1.14,turn=.86,run=1.6}],
-		gyro=["Gyro drive","Slower, turns on a coin.",{speed=.93,turn=1.35}]},
+		gyro=["Gyro drive","Slower, turns on a coin.",{speed=.93,turn=1.35}],
+		twin=["Twin thrusters","Cheap to run, a little slower.",{speed=.95,turn=1.05,run=.6}],
+		torch=["Fusion torch","Fast and nimble, but hungry.",{speed=1.22,turn=1.1,run=2.0,from=5}]},
 	special={
 		computer=["Targeting computer","Guns hit harder.",{dmg=1.07}],
 		drones=["Repair drones","The hull slowly mends itself.",{mend=.0009}],
@@ -90,7 +94,7 @@ func lines(p):
 		"shield": o.append("shields x%.2f"%(S*i.cap)); if i.reg!=1.0: o.append("refills at %d%%"%roundi(i.reg*100))
 		"plate": o.append("hull x%.2f"%(S*i.hull)); if i.has("speed"): o.append("speed %+d%%"%roundi(i.speed*100-100))
 		"engine": o.append("speed x%.2f"%(espeed(p))); if i.turn!=1.0: o.append("turning %+d%%"%roundi(i.turn*100-100))
-			;if i.has("run"): o.append("costs more to run")
+			;if i.has("run"): o.append("costs more to run" if i.run>1.0 else "cheap to run")
 		"special":
 			var f=sfac(p)
 			for k in i:

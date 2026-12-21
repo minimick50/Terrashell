@@ -49,17 +49,17 @@ func one(nm):
 	var ns = f.get_32(); var im = ImporterMesh.new(); var tris = 0
 	for s in ns:
 		var mid = f.get_32(); var cnt = f.get_32(); var ix = f.get_buffer(cnt * 4).to_int32_array()
-		var remap = {}; var sv = PackedVector3Array(); var sn = PackedVector3Array(); var su = PackedVector2Array(); var sc = PackedColorArray(); var sb = PackedFloat32Array(); var si = PackedInt32Array(); si.resize(cnt)
+		var remap = {}; var sv = PackedVector3Array(); var sn = PackedVector3Array(); var su = PackedVector2Array(); var sc = PackedColorArray(); var sb = PackedByteArray(); var si = PackedInt32Array(); si.resize(cnt)
 		for k in cnt:
 			var o = ix[k]
 			if not remap.has(o):
 				remap[o] = sv.size(); var v = Vector3(P[o*3], P[o*3+1], P[o*3+2]); sv.append(v); aabb = aabb.expand(v)
 				sn.append(Vector3(N[o*3], N[o*3+1], N[o*3+2])); su.append(Vector2(U[o*2], U[o*2+1])); sc.append(Color(C[o*4], C[o*4+1], C[o*4+2], 1.0))
-				sb.append_array([B[o*4], B[o*4+1], B[o*4+2], B[o*4+3]])
+				var bo = sb.size(); sb.resize(bo + 8); sb.encode_half(bo, B[o*4]); sb.encode_half(bo + 2, B[o*4+1]); sb.encode_half(bo + 4, B[o*4+2]); sb.encode_half(bo + 6, B[o*4+3])
 			si[k] = remap[o]
 		var arr = []; arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = sv; arr[Mesh.ARRAY_NORMAL] = sn; arr[Mesh.ARRAY_TEX_UV] = su; arr[Mesh.ARRAY_COLOR] = sc; arr[Mesh.ARRAY_CUSTOM0] = sb; arr[Mesh.ARRAY_INDEX] = si
-		var fmt = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		var fmt = Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, mat(info.mats[mid]), String(info.mats[mid].name), fmt); tris += cnt / 3
 	if not OS.has_environment("NOLOD"): im.generate_lods(25.0, 60.0, [])
 	var mesh = im.get_mesh(); mesh.set_meta("std", true); mesh.set_meta("pts", info.pts); mesh.set_meta("aabb", aabb)

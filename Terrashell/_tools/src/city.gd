@@ -55,7 +55,7 @@ func add_prop(d,r):
 		_: prop_node(d[0],Vector3(d[1][0],d[1][1],d[1][2]),d[2],d[3],d[4] if d.size()>4 else 1.0,0.0)
 func spawn_fx(p,q): p.position=Vector3(q[0],q[1],q[2]); p.local_coords=true; add_child(p); smoke.append(p)
 func prop_node(mn,p,mo,sp,ex,ph):
-	var n=MeshInstance3D.new(); n.mesh=mesh(mn+"_0"); n.material_override=mvm(0); n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.position=p; add_child(n); props.append({n=n,p=p,m=mo,s=sp,e=ex,h=ph})
+	var n=MeshInstance3D.new(); n.mesh=mesh(mn+"_0"); skin(n,mvm(0)); n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.position=p; add_child(n); props.append({n=n,p=p,m=mo,s=sp,e=ex,h=ph})
 func move_props(dt):
 	pt+=dt
 	for q in props:
@@ -109,6 +109,12 @@ func stats(): maxhp=(1400.0 if kind=="home" else 620.0)*(1.0+.35*(level-1))*(1.8
 func set_lod(l):
 	if l==lod: return
 	lod=l; grow_look(); mi.mesh=mesh(shape()+"_"+str(l)); skin(mi,mat); g0.mesh=sph[l]; g1.mesh=sph[l]; mat.set_shader_parameter("detail",1.0 if l==0 else .5 if l==1 else 0.0)
+	# Ice World 2: the ice saw's blade is its own piece so it can turn
+	var want=shape()=="ice2" and std(mi.mesh) and l<=1
+	if want and saw==null:
+		var sm=mesh("ice2_saw_0")
+		if std(sm): var pv=sm.get_meta("pts")[0]; saw=MeshInstance3D.new(); saw.mesh=sm; saw.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; skin(saw,mat); saw.set_meta("p",Vector3(pv.p[0],pv.p[1],pv.p[2])); saw.set_meta("ax",Vector3(pv.ax[0],pv.ax[1],pv.ax[2]).normalized()); add_child(saw)
+	if saw!=null: saw.visible=want
 var gu=null
 var dist=[]
 var mechs=0
@@ -117,6 +123,7 @@ var rep=false
 var hit_at=-99.0
 var mute=-1.0
 var tone=Color.WHITE
+var saw=null; var saw_a=0.0
 func vary():
 	# neighbours of the same kind face different ways and take the light a little differently
 	if kind=="home" or kind=="nemesis": return
@@ -166,7 +173,7 @@ func set_near(b):
 		if path.name!="left":
 			for dir in [1,-1]: var n=maxi(1,int(L/24.0*(.35+.9*fill()))); if dir<0 and fill()<.3: continue
 				; var v=r.randf_range(2.0,2.6)*dir; var o=r.randf()*L; if not loop and dir<0: continue
-				;for i in n: add_mover("truck%d"%r.randi_range(0,3 if kind=="military" else 2),pts,loop,fposmod(o+i*float(L)/n,float(L)),v,.27,0.0,0)
+				;for i in n: add_mover("truck%d"%([0,1,2,4,5,3][r.randi_range(0,5 if kind=="military" else 4)]),pts,loop,fposmod(o+i*float(L)/n,float(L)),v,.27,0.0,0)
 		if ground or path.name=="street":
 			for lane in [[1,.80],[-1,.98],[1,-.98],[-1,-.80]].slice(0,1+int(round(fill()*3.0))): var v=r.randf_range(.85,1.2)*lane[0]; var o=r.randf()*L
 				;for i in 1+int(fill()>.55): add_mover("person%d"%r.randi_range(1,8),pts,loop,clampf(fposmod(o+i*L*.5,float(L)),L*.14,L*.86) if not loop else fposmod(o+i*L*.5,float(L)),v,lane[1],-.22,2)
@@ -185,9 +192,11 @@ static func mvm(t):
 		mvmat[t]=m
 	return mvmat[t]
 func add_mover(mn,pts,loop,t,spd,off,dy,ty):
-	var n=MeshInstance3D.new(); n.mesh=mesh(mn+"_0"); n.material_override=mvm(ty); n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n); movers.append({node=n,ty=ty,who=ty==2,gov=ty==2 and not movers.any(func(q): return q.who),pts=pts,loop=loop,t=t,v=spd,off=off,dy=dy})
+	var n=MeshInstance3D.new(); n.mesh=mesh(mn+"_0"); skin(n,mvm(ty)); n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n); movers.append({node=n,ty=ty,who=ty==2,gov=ty==2 and not movers.any(func(q): return q.who),pts=pts,loop=loop,t=t,v=spd,off=off,dy=dy})
 func animate(dt):
 	move_props(dt)
+	if saw!=null and saw.visible:
+		saw_a=fposmod(saw_a-dt*7.0,TAU); var pv:Vector3=saw.get_meta("p"); var b=Basis(saw.get_meta("ax"),saw_a); saw.transform=Transform3D(b,pv-b*pv)
 	for m in movers:
 		var L=m.pts.size()-1; m.t+=m.v*dt/.4
 		if m.loop: m.t=fposmod(m.t,float(L))

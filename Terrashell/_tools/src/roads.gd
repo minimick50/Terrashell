@@ -65,7 +65,7 @@ func look(l):
 	for c in l.node.get_children(): if c.has_meta("st"): c.queue_free()
 	var m=l.get("m"); if m==null: m=City.city_mat(); m.set_shader_parameter("tscale",.5); l.m=m; for c in [l.node]+l.node.get_children(): if c is MeshInstance3D and not c.has_meta("st"): c.material_override=m
 	m.set_shader_parameter("glow",0.0 if l.hp<=0 else [0,.8,1.5,2.1][l.lv]); m.set_shader_parameter("gain",.28 if l.hp<=0 else [0,.9,1.0,1.1][l.lv])
-	if l.lv>=3: var s=MeshInstance3D.new(); s.mesh=City.mesh("p_bigring_0"); s.material_override=City.mvm(0); s.set_meta("st",1); l.node.add_child(s); var i=l.pts.size()/2; s.position=l.pts[i]; var d=(l.pts[mini(i+1,l.pts.size()-1)]-l.pts[i-1]).normalized(); s.basis=Basis(Quaternion(Vector3.UP,d)).scaled(Vector3.ONE*.5)
+	if l.lv>=3: var s=MeshInstance3D.new(); s.mesh=City.mesh("p_bigring_0"); City.skin(s,City.mvm(0)); s.set_meta("st",1); l.node.add_child(s); var i=l.pts.size()/2; s.position=l.pts[i]; var d=(l.pts[mini(i+1,l.pts.size()-1)]-l.pts[i-1]).normalized(); s.basis=Basis(Quaternion(Vector3.UP,d)).scaled(Vector3.ONE*.5)
 func snap(): return g.links.map(func(l): info(l); return [l.a.id,l.b.id,l.lv,l.hp,l.x])
 func nearest(p,r): var best=null; for l in g.links: if l.a.owner_id==0 and info(l).hp>0: var d=l.pts[l.pts.size()/2].distance_to(p); if d<r: r=d; best=l
 	;return best

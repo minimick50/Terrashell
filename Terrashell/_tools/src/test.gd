@@ -237,6 +237,7 @@ func _ready():
 				if R.br_t==null: for e in R.lanes[4]: if R.mine(4,e[0]) and R.mine(4,e[1]) and not R.has_bridge(e[0],e[1]) and g.can(R.bridge_cost()): R.build_bridge(e[0],e[1]); break
 				for k in R.nodes(5): if k.o==0 and not k.has("area") and R.laws.size()<R.slots() and not (k.i%10 in R.laws): R.toggle(k.i%10)
 			if g.T>nl: nl=g.T+300; var t0=Time.get_ticks_usec(); run(1); print("   beyond ",[2,3,4,5].map(func(t): return g.rl.nodes(t).filter(func(q): return q.o==0).size())," lvls ",g.rl.nodes(2).map(func(q): return g.rl.st(q).lv)," sun ",g.rl.sun," belt ",g.rl.belt," br ",g.rl.bridges.size()," foes ",g.rl.nodes(3).filter(func(q): return q.o==1).size()); print("%3d min A%d bub %d ships %s str %d cap %d/%d kills %d lost %d wr %d stash %d hands %d jobs %d dead %d cut %d rival %d/%d %s ms %.2f"%[g.T/60,g.cur,m.size(),W.map(func(s): return s.cls.left(3)),st,g.cap_used(),g.cap_max(),g.stats_.kills,g.stats_.lost,g.sv.wrecks.size(),H.stash.size(),H.hands,g.jb.step(),m.filter(func(c): return c.dead).size(),g.rd2.broken().size(),g.rv.P,g.rv.held.size(),g.crew.keys(),(Time.get_ticks_usec()-t0)/10000.0])
+		if OS.has_environment("ORPH"): print_orphan_nodes()
 		var Q=g.get_meta("dbg"); var QK=Q.keys(); QK.sort_custom(func(a,b): return Q[a]>Q[b]); for k in QK.slice(0,26): print("loss ",Q[k]," ",k)
 		g.save(); var a=[g.mine().size(),g.ships.filter(func(s): return s.side==0).size(),H.stash.size(),g.sv.wrecks.size(),g.links.size(),g.gt.st.size(),int(g.rv.P)]; g.load_game(); print("save ",a," load ",[g.mine().size(),g.ships.filter(func(s): return s.side==0).size(),H.stash.size(),g.sv.wrecks.size(),g.links.size(),g.gt.st.size(),int(g.rv.P)])
 		for j in g.journal.slice(0,40): print("   %d:%02d %s"%[int(j.t)/60,int(j.t)%60,j.s])
@@ -454,6 +455,7 @@ func _ready():
 		for l in g.links:
 			var k_=g.link_kind(l.a,l.b); if done_.has(k_) or done_.size()>=4 or l.a.owner_id!=0: continue
 			done_[k_]=1; var m_=l.pts[l.pts.size()/2]; g.ct_g=m_; g.cd_g=9.0; g.cp_g=.5; g.hud.show_panel(""); run(1.5); g.hud.toasts=[]; await shot("line_"+k_)
+		var l0=g.links.filter(func(l): return l.a.owner_id==0 and l.a is City)[3]; g.ct_g=l0.pts[0]; g.cd_g=22.0; g.cp_g=.4; g.cy_g=atan2((l0.pts[4]-l0.pts[0]).x,(l0.pts[4]-l0.pts[0]).z)+2.4; run(1.0); g.hud.toasts=[]; await shot("door")
 		print("road tier ",g.road_tier()," goods ",g.tram_data.filter(func(t): return t.get("gd",false)).size())
 	if "held" in want:
 		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); g.res.cr=9e6; g.res.metal=9e6
@@ -461,6 +463,7 @@ func _ready():
 		if H_.size()>0: g.gt.set_use(H_[0],"toll")
 		if H_.size()>1: g.gt.set_use(H_[1],"watch")
 		print("toll ",g.gt.toll()," watches ",g.gt.watches()); var c0=g.res.cr; run(10); print("cr in 10s ",g.res.cr-c0)
+		g.res.crystal=99999; g.res.energy=99999; g.gt.og_offer(); print("old gate open ",g.gt.og_open()," income ",g.gt.og_income()," stash ",g.hg.stash.size())
 		g.hud.show_panel("missions"); run(1); g.hud.toasts=[]; await shot("held")
 		g.save(); g.load_game(); print("after load toll ",g.gt.toll())
 	if "paint" in want:
@@ -487,6 +490,10 @@ func _ready():
 		g.hud.show_panel("journal"); g.focus(g.cities[0],90); run(2); await shot("st_j"); g.hud.show_panel("")
 		for k in ["garden","shipyard","mining"]: var L=g.cities.filter(func(c): return c.kind==k and c.owner_id==0 and c.form==1); g.focus(L[0],26); g.cp_g=.6; run(3); g.hud.toasts=[]; await shot("f_"+k)
 		g.save(); var f0=g.cities.map(func(c): return c.form); g.load_game(); print("same ",f0==g.cities.map(func(c): return c.form)," found ",g.st.found.size())
+	if "saw" in want:
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); var L=g.cities.filter(func(c): return c.kind=="ice")
+		var c=L[0]; if c.form!=1: c.reform(1)
+		g.focus(c,24); g.cp_g=.55; run(3); g.hud.toasts=[]; print("saw ",c.saw!=null," vis ",c.saw.visible if c.saw else false); await shot("saw_a"); run(.15); var a0=c.saw_a; run(.3); print("turned ",absf(c.saw_a-a0)>.1); await shot("saw_b")
 	if "realm" in want:
 		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); var R=g.rl; for k in Data.RES: g.res[k]=9e7
 		print("lanes ",R.lanes[3].size()," ",R.lanes[4].size()," owners ",R.nodes(3).map(func(q): return q.o)," sum ",R.sum," flat ",R.flat)

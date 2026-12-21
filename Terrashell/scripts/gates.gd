@@ -14,7 +14,7 @@ const INFO={
 	throne=["The Crimson Throne","Where the red light comes from.","Five lamps and a fleet that won't leave it. Then it stands up.","Everything you have, and everything you've learned from the others."],
 	fort=["A Dominion gatehouse","They beat what was here, and moved in.","Two generators keep its shield up. Put them out, then the core.","The same ships that beat a gatekeeper."],
 	post=["Dominion outpost","A foot in your door.","Two generators keep its shield up.","Warships, before it's finished."]}
-const KD={rib=1.3,reed=.70,choir=.72,cantor=.72,cathedral=.88,throne=.85,lock=.9,mirror=.85}
+const KD={rib=2.4,reed=.70,choir=.72,cantor=.72,cathedral=.88,throne=.85,lock=.9,mirror=.85}
 const HP=[0,4000,10000,22500,49000,94000,136000]
 const DPS=[0,15,35,75,157,268,360]
 const REC=[0,1500,4200,9000,21000,38000,76000]
@@ -43,9 +43,30 @@ func clear():
 	f=null
 	sleepers=[]
 func dump():
-	return {st=st}
+	return {st=st,og=og}
 func undump(d):
 	st=d.get("st",{}) if not d.is_empty() else {}
+	og=d.get("og",{t=0.0,n=0}) if not d.is_empty() else {t=0.0,n=0}
+# the Old Gate by home: sealed by a hex field. Offer crystals at the toll collar and the glyph dials turn
+var og={t=0.0,n=0}
+func og_open():
+	return g.T<float(og.get("t",0.0))
+func og_cost():
+	return {crystal=int((260+220*int(og.n))*g.pace),energy=int((400+300*int(og.n))*g.pace)}
+func og_offer():
+	var c=og_cost()
+	if og_open() or not g.can(c):
+		return
+	g.pay(c)
+	og.t=g.T+600.0
+	og.n=int(og.n)+1
+	g.play("victory")
+	g.hud.big("The Old Gate opens")
+	if og.n==1:
+		g.hg.found(g.hg.relic(["lock","choir","rib","unheard","cathedral","cantor"].pick_random(),clampi(g.tier_()+1,1,6)),"Left behind in the Old Gate")
+	g.notify("The glyph dials turn and the hex field parts. Traders will come through for ten minutes.","b9a8ff")
+func og_income():
+	return (6.0+3.0*g.tier_()) if og_open() else 0.0
 # by: 0 you beat it, 1 the Dominion did and moved in, 2 you have since thrown them out
 func open(a,b):
 	var q=st.get(key(a,b),{})
@@ -74,7 +95,7 @@ func set_use(k,u):
 	g.play("build")
 	g.notify("%s: the gate is now a %s."%[k,USE[u][0].to_lower()],"f2c46d")
 func toll():
-	var t=0.0
+	var t=og_income()
 	for k in st:
 		if st[k].get("use","")=="toll":
 			t+=1.2*(1.0+int(st[k].get("n",1)))

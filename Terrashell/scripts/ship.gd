@@ -176,7 +176,7 @@ func retrim(hx):
 		set_meta("trim",hx)
 	for n in dressed:
 		if is_instance_valid(n) and n.has_meta("q"):
-			n.material_override=qm(n.get_meta("q")) if hx=="" else painted(qm(n.get_meta("q")),hx)
+			part_look(n,n.get_meta("q"),hx)
 	hull_paint()
 func remodel():
 	# same ship, new hull
@@ -201,6 +201,18 @@ func glass(e):
 		n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.add_child(n)
 static var qmat={}
+static func part_look(n,q,hx=""):
+	# a part from the design pack keeps its own colours: a light wash of its quality colour, and your fittings colour over its trim
+	if not City.std(n.mesh):
+		n.material_override=qm(q) if hx=="" else painted(qm(q),hx)
+		return
+	n.material_override=null
+	var c=Color(Hangar.QCOL[q])
+	n.set_instance_shader_parameter("tint",Vector3.ONE.lerp(Vector3(c.r,c.g,c.b)*1.2,.22) if q!=1 else Vector3.ONE)
+	var t=Color(hx) if hx!="" else Color(1,1,1)
+	var a=.8 if hx!="" else 0.0
+	n.set_instance_shader_parameter("paint",Color(t,a))
+	n.set_instance_shader_parameter("trim",Color(t,a))
 static func qm(q):
 	# fitted parts glow a little in the colour of their quality
 	if not qmat.has(q):
@@ -216,7 +228,7 @@ func add_part(nm,q,pos,rot,sc):
 	n.mesh=City.mesh(nm+"_0")
 	n.set_meta("m",nm)
 	n.set_meta("q",q)
-	n.material_override=qm(q) if not has_meta("trim") else painted(qm(q),get_meta("trim"))
+	part_look(n,q,get_meta("trim",""))
 	n.position=pos
 	n.rotation=rot
 	n.scale=Vector3.ONE*sc
@@ -275,7 +287,7 @@ func dress_domes():
 			continue
 		var c=MeshInstance3D.new()
 		c.mesh=City.mesh(D[i]+"_2")
-		c.material_override=City.mvm(0)
+		City.skin(c,City.mvm(0))
 		c.position=at-Vector3(0,R*.25,0)
 		c.scale=Vector3.ONE*R*.088
 		c.set_meta("dome",1)

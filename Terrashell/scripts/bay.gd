@@ -49,7 +49,7 @@ func build():
 	for i in 14:
 		var n=MeshInstance3D.new()
 		n.mesh=City.mesh("person%d_0"%(1+i%4) if ResourceLoader.exists("res://meshes/person%d_0.res"%(1+i%4)) else "person1_0")
-		n.material_override=City.mvm(2)
+		City.skin(n,City.mvm(2))
 		var h=n.mesh.get_aabb().size.y
 		n.scale=Vector3.ONE*(1.75/max(.01,h))
 		room.add_child(n)
@@ -60,7 +60,7 @@ func build():
 	for i in 3:
 		var n=MeshInstance3D.new()
 		n.mesh=City.mesh("truck%d_0"%i if ResourceLoader.exists("res://meshes/truck%d_0.res"%i) else "truck1_0")
-		n.material_override=City.mvm(0)
+		City.skin(n,City.mvm(0))
 		n.scale=Vector3.ONE*(3.4/max(.01,n.mesh.get_aabb().size.z))
 		room.add_child(n)
 		carts.append({n=n,t=randf(),s=1 if i%2 else -1,v=randf_range(.016,.03)})
@@ -195,7 +195,7 @@ func restock():
 		var v=pl[idx]
 		var n=MeshInstance3D.new()
 		n.mesh=City.mesh(("x_"+p.k if p.q<4 else "x_relic")+"_0")
-		n.material_override=Ship.qm(p.q)
+		Ship.part_look(n,p.q)
 		var sz=n.mesh.get_aabb().size
 		n.scale=Vector3.ONE*(1.7/maxf(sz.x,maxf(sz.y,sz.z*.8)))
 		n.position=Vector3(v[0],v[1]+(0.0 if p.s in ["guns","shield","special"] else .95),v[2])

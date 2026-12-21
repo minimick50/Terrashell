@@ -39,7 +39,7 @@ func retrim(hx):
 	# the fittings (guns, engines, modules) take their own colour
 	if hx=="": remove_meta("trim")
 	else: set_meta("trim",hx)
-	for n in dressed: if is_instance_valid(n) and n.has_meta("q"): n.material_override=qm(n.get_meta("q")) if hx=="" else painted(qm(n.get_meta("q")),hx)
+	for n in dressed: if is_instance_valid(n) and n.has_meta("q"): part_look(n,n.get_meta("q"),hx)
 	hull_paint()
 func remodel():
 	# same ship, new hull
@@ -49,12 +49,17 @@ func glass(e):
 	for k in 2:
 		var n=MeshInstance3D.new(); n.mesh=City.sph[1]; n.material_override=City.gmat[k]; n.position=Vector3(q[0],q[1],q[2]); n.scale=Vector3.ONE*R*.1035; n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(n)
 static var qmat={}
+static func part_look(n,q,hx=""):
+	# a part from the design pack keeps its own colours: a light wash of its quality colour, and your fittings colour over its trim
+	if not City.std(n.mesh): n.material_override=qm(q) if hx=="" else painted(qm(q),hx); return
+	n.material_override=null; var c=Color(Hangar.QCOL[q]); n.set_instance_shader_parameter("tint",Vector3.ONE.lerp(Vector3(c.r,c.g,c.b)*1.2,.22) if q!=1 else Vector3.ONE)
+	var t=Color(hx) if hx!="" else Color(1,1,1); var a=.8 if hx!="" else 0.0; n.set_instance_shader_parameter("paint",Color(t,a)); n.set_instance_shader_parameter("trim",Color(t,a))
 static func qm(q):
 	# fitted parts glow a little in the colour of their quality
 	if not qmat.has(q): var m=City.city_mat(); m.set_shader_parameter("tscale",.5); m.set_shader_parameter("gain",1.1); var c=Color(Hangar.QCOL[q]); m.set_shader_parameter("emit_tint",Vector3(c.r,c.g,c.b)*1.25 if q!=1 else Vector3.ONE); qmat[q]=m
 	return qmat[q]
 func add_part(nm,q,pos,rot,sc):
-	var n=MeshInstance3D.new(); n.mesh=City.mesh(nm+"_0"); n.set_meta("m",nm); n.set_meta("q",q); n.material_override=qm(q) if not has_meta("trim") else painted(qm(q),get_meta("trim")); n.position=pos; n.rotation=rot; n.scale=Vector3.ONE*sc; n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(n); dressed.append(n); return n
+	var n=MeshInstance3D.new(); n.mesh=City.mesh(nm+"_0"); n.set_meta("m",nm); n.set_meta("q",q); part_look(n,q,get_meta("trim",""));  n.position=pos; n.rotation=rot; n.scale=Vector3.ONE*sc; n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(n); dressed.append(n); return n
 func dome_spots():
 	# where her Terrashells sit: the ones built into the hull first, then along her back
 	var o=[]; for e in City.mesh(pre()+"_0").get_meta("info").paths: if e.name=="dome": o.append([Vector3(e.pts[0][0],e.pts[0][1],e.pts[0][2]),e.pts[1][0],true])
@@ -71,7 +76,7 @@ func dress_domes():
 			var cy=CylinderMesh.new(); cy.top_radius=R*.9; cy.bottom_radius=R*.55; cy.height=R*.9; cy.radial_segments=18; var base=MeshInstance3D.new(); base.mesh=cy; base.material_override=mats["b"]; base.position=at-Vector3(0,R*.78,0); base.set_meta("dome",1); mi.add_child(base); dressed.append(base)
 			for k in 2: var n=MeshInstance3D.new(); n.mesh=City.sph[1]; n.material_override=City.gmat[k]; n.position=at; n.scale=Vector3.ONE*R*.1035; n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.set_meta("dome",1); mi.add_child(n); dressed.append(n)
 		if D[i]=="": continue
-		var c=MeshInstance3D.new(); c.mesh=City.mesh(D[i]+"_2"); c.material_override=City.mvm(0); c.position=at-Vector3(0,R*.25,0); c.scale=Vector3.ONE*R*.088; c.set_meta("dome",1); c.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(c); dressed.append(c)
+		var c=MeshInstance3D.new(); c.mesh=City.mesh(D[i]+"_2"); City.skin(c,City.mvm(0)); c.position=at-Vector3(0,R*.25,0); c.scale=Vector3.ONE*R*.088; c.set_meta("dome",1); c.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(c); dressed.append(c)
 func dress(slots):
 	# put the parts she really carries on the outside, where you can see them
 	var sig=str(parts.map(func(p): return [p.s,p.k,p.t,p.q] if p!=null else 0))+str(stage)+str(get_meta("domes",[]))

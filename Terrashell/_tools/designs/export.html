@@ -48,6 +48,14 @@ async function run(){
   }
   if (job.near) { const [x,y,z,r] = job.near; root.children.forEach(c => { if (c.isLight) return; const b = new THREE.Box3().setFromObject(c); if (b.isEmpty()) return; const ce = b.getCenter(new THREE.Vector3()); if (ce.distanceTo(new THREE.Vector3(x,y,z)) > r) c.visible = false; }); }
   if (job.minTris) root.children.forEach(c => { let t = 0; c.traverse(o => { if (o.isMesh && o.geometry) t += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); if (t < job.minTris) c.visible = false; });
+  if (job.hideNamed) root.traverse(o => { if (job.hideNamed.includes(o.name)) o.visible = false; });
+  if (job.onlyNamed) {
+    let keep = null; root.traverse(o => { if (o.name === job.onlyNamed) keep = o; });
+    const anc = new Set(); for (let o = keep; o; o = o.parent) anc.add(o);
+    root.traverse(o => { if (!anc.has(o) && !(function(){ for (let q = o.parent; q; q = q.parent) if (q === keep) return true; return false; })()) o.visible = false; });
+    for (let o = keep; o; o = o.parent) o.visible = true;
+    const e = keep.matrixWorld.elements; window.__pivot = { k: 'pivot', p: [e[12], e[13], e[14]], ax: [e[0], e[1], e[2]], c: 'ffffff', s: 0 };
+  }
   if (job.pick) { const keep = new Set(job.pick); const kids = root.children.slice(); kids.forEach((c, i) => { if (!keep.has(i)) c.visible = false; }); }
   if (job.drop) { const kids = root.children.slice(); job.drop.forEach(i => { if (kids[i]) kids[i].visible = false; }); }
   const groups = {}; const points = [];
@@ -109,6 +117,7 @@ async function run(){
   const ex = new GLTFExporter();
   const buf = await ex.parseAsync(out, { binary: true, maxTextureSize: job.tex || 1024 });
   const b = new Uint8Array(buf); let s = ''; for (let j = 0; j < b.length; j += 0x8000) s += String.fromCharCode.apply(null, b.subarray(j, j + 0x8000));
+  if (window.__pivot) points.push(window.__pivot);
   window.__glb = btoa(s); window.__pts = JSON.stringify(points); window.__done = true;
 }
 run().catch(e => { window.__err = String(e.stack || e); window.__done = true; });

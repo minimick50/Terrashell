@@ -28,6 +28,13 @@ def one(n,l):
     if n.startswith('o_'): import orbit; k.cell=[.8,2.4,7][l]; getattr(orbit,n)(k); return forge.export(k,f'{n}_{l}',64,SP)
     if n.startswith('v_'): import sights; k.cell=[.8,2.0,6][l]; getattr(sights,n)(k); return forge.export(k,f'{n}_{l}',80,SP)
     if n=='hall': import hall; hall.hall(k); return forge.export(k,f'{n}_{l}',160,[-.2,.9,.3, .30,.27,.24, .10,.095,.09, .05,.04,.035])
+    if n=='tdoor': # where a line meets the glass: a brass arch with glass doors slid open
+        w,h=2.0,1.9
+        for sx in (-1,1):
+            k.box(sx*(w/2+.15),0,0,.3,h,.5,'brass',.04); k.box(sx*(w/2+.15),.1,.26,.06,h*.85,.02,'lamp',0)
+            k.box(sx*(w*.42),.02,.05,w*.3,h-.1,.04,'icel',.01); k.box(sx*(w*.42),h*.5,.08,w*.3,.05,.05,'brass',0)
+        k.box(0,h,0,w+.6,.36,.55,'brass',.05); k.box(0,h+.1,.29,w*.55,.16,.02,'tgreen',0); k.box(0,h-.08,0,w+.62,.08,.57,'yellow',.01)
+        return forge.export(k,f'{n}_{l}',64,WARM)
     if n=='tram2': # glass-roofed pods with sliding glass doors
         for i in range(2):
             with k.at(0,.12,-1.1+i*2.2):

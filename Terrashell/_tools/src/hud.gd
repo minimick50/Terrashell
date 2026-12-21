@@ -312,6 +312,10 @@ func p_missions():
 		var p=J.progress(); card(q[0],q[1],"Reward: "+", ".join(rw),"Hand over" if q[2].has("give") else "",func(): J.hand_over(); refresh(),p[0]<p[1],"%d of %d"%[min(p[0],p[1]),p[1]]); body.add_child(lab("Job %d of %d here. Finish them all and you keep this: %s."%[st+1,C.j.size(),C.perk[2].to_lower()],DIM,16))
 	else: body.add_child(lab("Every job here is done.",Color("8fd07a"),17))
 	var W=g.sv.wrecks.filter(func(w): return w.parts.size()>0 and g.ships.any(func(h): return h.side==0 and h.position.distance_to(w.pos)<g.sensor()*1.6)); if W.size()>0: head("Wrecks worth a look"); for w in W.slice(0,4): var on=g.ships.any(func(h): return h.side==0 and h.wk==w); card(g.sv.name_of(w),"There's a part aboard.","","On the way" if on else "Send nearest",func(): strip_near(w),on,"Breaks up in "+mmss(w.life) if not w.big else "")
+	if g.cur==0:
+		head("The Old Gate"); var oc=g.gt.og_cost()
+		if g.gt.og_open(): body.add_child(lab("Open. Traders are coming through: %d credits a second. It closes in %s."%[g.gt.og_income(),mmss(float(g.gt.og.t)-g.T)],Color("b9a8ff"),16))
+		else: card("A sealed ancient gate","A hex field seals it. Offer crystals at the toll collar and the glyph dials turn: it opens for ten minutes and traders pay to come through."+(" The first time, it gives up something it has kept." if int(g.gt.og.n)==0 else ""),costs(oc),"Offer",func(): g.gt.og_offer(); refresh(),not g.can(oc))
 	var Hd=g.gt.held(g.cur); if Hd.size()>0: head("Gates you hold")
 	for k in Hd:
 		var u=g.gt.st[k].get("use",""); var to_=Array(k.split("-")).map(func(x): return int(x)); var oth=to_[0] if to_[1]==g.cur else to_[1]; var nm_="The gate to %s"%Data.AREAS[oth].name

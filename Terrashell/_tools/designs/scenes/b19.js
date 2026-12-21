@@ -105,7 +105,7 @@ const holeM = L.mat('hole19', { color: 0x061430, roughness: 0.05, metalness: 0.3
   const bx = 1.2, by = 0.55, bz = 0.6;
   g.add(box(0.16, 0.24, 1.6, yel, bx - 0.25, 0.8, bz - 0.4)); g.add(box(0.18, 0.08, 1.6, M.hazard(), bx - 0.25, 0.95, bz - 0.4));
   const bladeG = new THREE.Group(); bladeG.position.set(bx, by, bz); g.add(bladeG);
-  const spin = new THREE.Group(); spin.rotation.x = -(F - 1) * 2.1; bladeG.add(spin);   // ~120 degrees per frame
+  const spin = new THREE.Group(); spin.name = 'saw_spin'; spin.rotation.x = -(F - 1) * 2.1; bladeG.add(spin);   // ~120 degrees per frame
   const bladeM = L.mat('blade19', { color: 0xd8dee6, roughness: 0.35, metalness: 0.45 });
   const disk = cyl(1.0, 1.0, 0.05, bladeM, 40, 0, 0, 0); disk.rotation.z = Math.PI / 2; spin.add(disk);
   for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; const th = box(0.07, 0.16, 0.1, blk, 0, Math.sin(a) * 1.04, Math.cos(a) * 1.04); th.rotation.x = -a; spin.add(th); }

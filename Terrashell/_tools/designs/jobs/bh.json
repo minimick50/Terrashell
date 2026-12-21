@@ -1,0 +1,1 @@
+{"h_corvette": {"mode": "fn", "mod": "_bosses.js", "call": "m.hushShip({})"}, "h_flagship": {"mode": "fn", "mod": "_bosses.js", "call": "m.hushShip({big:true})"}}

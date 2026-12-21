@@ -56,6 +56,7 @@ var rmbm=0.0
 var hud
 var env:Environment
 var skym
+var tram_mi
 var bolts=[]
 var bmm:MultiMesh
 var trams:MultiMesh
@@ -261,8 +262,9 @@ func build_space():
 	trams.instance_count=700
 	trams.visible_instance_count=0
 	var ti=MultiMeshInstance3D.new()
+	tram_mi=ti
 	ti.multimesh=trams
-	ti.material_override=City.mvm(0)
+	City.skin(ti,City.mvm(0))
 	ti.custom_aabb=AABB(Vector3.ONE*-5000,Vector3.ONE*10000)
 	net.add_child(ti)
 	goods={}
@@ -274,7 +276,7 @@ func build_space():
 		gm.visible_instance_count=0
 		var gi=MultiMeshInstance3D.new()
 		gi.multimesh=gm
-		gi.material_override=City.mvm(0)
+		City.skin(gi,City.mvm(0))
 		gi.custom_aabb=ti.custom_aabb
 		net.add_child(gi)
 		goods[k_]=gm
@@ -803,7 +805,7 @@ func wreckage(p,sz,v):
 		if junk.size()<70:
 			var n=MeshInstance3D.new()
 			n.mesh=City.mesh("p_debris_0")
-			n.material_override=City.mvm(0)
+			City.skin(n,City.mvm(0))
 			var s=clampf(sz*.16,.25,1.6)*randf_range(.5,1.3)
 			n.scale=Vector3.ONE*s
 			n.position=p+Vector3(randfn(0,1),randfn(0,1),randfn(0,1))*sz*.15
@@ -1167,12 +1169,25 @@ func add_link(a,b):
 	net.add_child(node)
 	var l={a=a,b=b,pts=pts,node=node}
 	links.append(l)
+	# the line goes into each bubble through a brass arch with glass doors
+	for e in [[0,1,a],[n,n-1,b]]:
+		if not (e[2] is City):
+			continue
+		var dn=MeshInstance3D.new()
+		dn.mesh=City.mesh("tdoor_0")
+		dn.material_override=link_mat
+		dn.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var p0:Vector3=pts[e[0]]
+		var dir:Vector3=(pts[e[1]]-p0)
+		dir.y=0
+		dn.transform=Transform3D(Basis.looking_at(dir.normalized(),Vector3.UP).scaled(Vector3.ONE*.9),p0-Vector3(0,.12,0))
+		node.add_child(dn)
 	for i in max(1,int(n/13)):
 		tram_data.append({l=l,t=randf()*n,v=(1 if i%2 else -1)*randf_range(2.6,3.8),gd=false})
 	if GOODS.has(link_kind(a,b)):
 		tram_data.append({l=l,t=randf()*n,v=randf_range(1.6,2.1)*(1 if randf()<.5 else -1),gd=true,k=link_kind(a,b)})
 	return l
-var TRAM_M=["tram","tram","tram","tram2","tram3"].map(func(x): return load("res://meshes/%s_0.res"%x))
+var TRAM_M=["tram","tram","tram2","tram2","tram3"].map(func(x): return City.mesh(x+"_0"))
 const GOODS=["mining","foundry","farm","ice","energy","shipyard"]
 func link_kind(a,b):
 	for c in [a,b]:
@@ -2663,7 +2678,7 @@ func strip_tick(s,dt):
 		s.order="idle"
 		s.wk=null
 		s.home=s.position
-const GUNC={laser=Color(.45,.85,1.0,1),plasma=Color(.85,.5,1.0,1),rocket=Color(1.0,.6,.3,1),rail=Color(.6,1.0,1.0,1),tesla=Color(.7,.9,1.0,1),breaker=Color(1.0,.35,.25,1),lance=Color(.5,.75,1.0,1)}
+const GUNC={phaser=Color(1.0,.75,.45,1),siege=Color(1.0,.55,.3,1),laser=Color(.45,.85,1.0,1),plasma=Color(.85,.5,1.0,1),rocket=Color(1.0,.6,.3,1),rail=Color(.6,1.0,1.0,1),tesla=Color(.7,.9,1.0,1),breaker=Color(1.0,.35,.25,1),lance=Color(.5,.75,1.0,1)}
 func fire(s,t,dmg,i=0):
 	if cur!=view:
 		hurt(t,dmg*.85,s)
@@ -3118,6 +3133,7 @@ func _process(dt):
 	var tm_=TRAM_M[rtr]
 	if trams.mesh!=tm_:
 		trams.mesh=tm_
+		tram_mi.material_override=null if City.std(tm_) else City.mvm(0)
 	for t in tram_data:
 		if n>=700:
 			break

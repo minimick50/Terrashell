@@ -40,5 +40,5 @@ for i,k in enumerate((21,22,23,24,25,26)): sc(f'person{i+1}','m1',dict(size=0.85
 for i,k in enumerate((21,22,23,24,25)): sc(f'person{i+7}','m1',dict(size=0.85,part_up=1),q='row=1',pick=[k])
 for nm,k in (('w_farm',5),('w_foundry',7),('w_mining',9),('w_ice',11)): sc(nm,'m9',dict(size=2.2,part_up=1),pick=[k])
 for i,k in enumerate((6,9,12,15,18,21)): sc(f'truck{i}','m12',dict(len=1.05,env='ship',part_up=1),pick=[k])
-sc('p_blimp','m15',dict(len=3.4,env='ship'),pick=[5])
+sc('p_blimp','m15',dict(rot=90,len=3.4,env='ship'),pick=[5])
 json.dump(J,open('/home/claude/rpw/jobs/b3.json','w')); json.dump(T,open('/home/claude/rpw/jobs/b3t.json','w')); print(len(J))

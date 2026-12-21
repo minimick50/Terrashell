@@ -940,6 +940,8 @@ func _ready():
 				run(1)
 				print("   beyond ",[2,3,4,5].map(func(t): return g.rl.nodes(t).filter(func(q): return q.o==0).size())," lvls ",g.rl.nodes(2).map(func(q): return g.rl.st(q).lv)," sun ",g.rl.sun," belt ",g.rl.belt," br ",g.rl.bridges.size()," foes ",g.rl.nodes(3).filter(func(q): return q.o==1).size())
 				print("%3d min A%d bub %d ships %s str %d cap %d/%d kills %d lost %d wr %d stash %d hands %d jobs %d dead %d cut %d rival %d/%d %s ms %.2f"%[g.T/60,g.cur,m.size(),W.map(func(s): return s.cls.left(3)),st,g.cap_used(),g.cap_max(),g.stats_.kills,g.stats_.lost,g.sv.wrecks.size(),H.stash.size(),H.hands,g.jb.step(),m.filter(func(c): return c.dead).size(),g.rd2.broken().size(),g.rv.P,g.rv.held.size(),g.crew.keys(),(Time.get_ticks_usec()-t0)/10000.0])
+		if OS.has_environment("ORPH"):
+			print_orphan_nodes()
 		var Q=g.get_meta("dbg")
 		var QK=Q.keys()
 		QK.sort_custom(func(a,b): return Q[a]>Q[b])
@@ -1809,6 +1811,14 @@ func _ready():
 			run(1.5)
 			g.hud.toasts=[]
 			await shot("line_"+k_)
+		var l0=g.links.filter(func(l): return l.a.owner_id==0 and l.a is City)[3]
+		g.ct_g=l0.pts[0]
+		g.cd_g=22.0
+		g.cp_g=.4
+		g.cy_g=atan2((l0.pts[4]-l0.pts[0]).x,(l0.pts[4]-l0.pts[0]).z)+2.4
+		run(1.0)
+		g.hud.toasts=[]
+		await shot("door")
 		print("road tier ",g.road_tier()," goods ",g.tram_data.filter(func(t): return t.get("gd",false)).size())
 	if "held" in want:
 		g.hud.menu(false)
@@ -1827,6 +1837,10 @@ func _ready():
 		var c0=g.res.cr
 		run(10)
 		print("cr in 10s ",g.res.cr-c0)
+		g.res.crystal=99999
+		g.res.energy=99999
+		g.gt.og_offer()
+		print("old gate open ",g.gt.og_open()," income ",g.gt.og_income()," stash ",g.hg.stash.size())
 		g.hud.show_panel("missions")
 		run(1)
 		g.hud.toasts=[]
@@ -1936,6 +1950,26 @@ func _ready():
 		var f0=g.cities.map(func(c): return c.form)
 		g.load_game()
 		print("same ",f0==g.cities.map(func(c): return c.form)," found ",g.st.found.size())
+	if "saw" in want:
+		g.hud.menu(false)
+		g.late_game()
+		g.ev_t=9e9
+		run(2)
+		var L=g.cities.filter(func(c): return c.kind=="ice")
+		var c=L[0]
+		if c.form!=1:
+			c.reform(1)
+		g.focus(c,24)
+		g.cp_g=.55
+		run(3)
+		g.hud.toasts=[]
+		print("saw ",c.saw!=null," vis ",c.saw.visible if c.saw else false)
+		await shot("saw_a")
+		run(.15)
+		var a0=c.saw_a
+		run(.3)
+		print("turned ",absf(c.saw_a-a0)>.1)
+		await shot("saw_b")
 	if "realm" in want:
 		g.hud.menu(false)
 		g.late_game()

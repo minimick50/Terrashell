@@ -11,7 +11,7 @@ var res={}; var rate={}; var cities=[]; var ships=[]; var signals=[]; var links=
 var T=0.0; var speed=1.0; var started=false; var nid=1; var rp_target=""; var known_nem=false; var nem={power=0.0,next=240.0,raid=600.0,res=0.0}; var won=false; var stats_={kills=0,lost=0,built=0,found=0}
 var cam:Camera3D; var ct=Vector3.ZERO; var cd=34.0; var cyaw=0.0; var cpitch=.44; var ct_g=Vector3.ZERO; var cd_g=34.0; var cy_g=0.0; var cp_g=.5; var pilot=null; var pv=Vector2.ZERO; var throttle=0.0; var pcam=Basis.IDENTITY; var pfire=0.0; var shake=0.0; var follow=null
 var sel_city=null; var sel=[]; var drag0=null; var orbit=false; var rmb0=Vector2.ZERO; var rmbm=0.0; var hud; var env:Environment; var skym
-var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var goods={}; var tram_data=[]; var booms=[]; var snd={}; var link_mat; var dyn=0; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
+var tram_mi; var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var goods={}; var tram_data=[]; var booms=[]; var snd={}; var link_mat; var dyn=0; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
 func _ready():
 	cam=Camera3D.new(); cam.fov=38; cam.near=.15; cam.far=600000; add_child(cam)
 	env=Environment.new(); var sky=Sky.new(); skym=ShaderMaterial.new(); skym.shader=load("res://shaders/sky.gdshader"); sky.sky_material=skym; sky.radiance_size=Sky.RADIANCE_SIZE_32; sky.process_mode=Sky.PROCESS_MODE_QUALITY; env.background_mode=Environment.BG_SKY; env.sky=sky; env.ambient_light_source=Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED; env.tonemap_mode=Environment.TONE_MAPPER_ACES; env.tonemap_exposure=1.05; env.glow_enabled=true; env.glow_intensity=.5; env.glow_bloom=.03; env.glow_hdr_threshold=1.0; env.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
@@ -38,8 +38,8 @@ func build_space():
 	var m=City.city_mat(); m.set_shader_parameter("tscale",.09); m.set_shader_parameter("gain",.55)
 	gate=MeshInstance3D.new(); gate.mesh=load("res://meshes/gate_0.res"); gate.material_override=m; gate.position=Vector3(-70,20,-330); gate.rotation=Vector3(.25,.5,.35); gate.scale=Vector3.ONE*1.7; net.add_child(gate)
 	bmm=MultiMesh.new(); bmm.transform_format=MultiMesh.TRANSFORM_3D; bmm.use_custom_data=true; var q=QuadMesh.new(); q.size=Vector2(1,1); bmm.mesh=q; bmm.instance_count=500; bmm.visible_instance_count=0; var bi=MultiMeshInstance3D.new(); bi.multimesh=bmm; var bm=ShaderMaterial.new(); bm.shader=load("res://shaders/bolt.gdshader"); bi.material_override=bm; bi.custom_aabb=AABB(Vector3.ONE*-5000,Vector3.ONE*10000); net.add_child(bi)
-	trams=MultiMesh.new(); trams.transform_format=MultiMesh.TRANSFORM_3D; trams.mesh=load("res://meshes/tram_0.res"); trams.instance_count=700; trams.visible_instance_count=0; var ti=MultiMeshInstance3D.new(); ti.multimesh=trams; ti.material_override=City.mvm(0); ti.custom_aabb=AABB(Vector3.ONE*-5000,Vector3.ONE*10000); net.add_child(ti)
-	goods={}; for k_ in GOODS: var gm=MultiMesh.new(); gm.transform_format=MultiMesh.TRANSFORM_3D; gm.mesh=load("res://meshes/goods_%s_0.res"%k_); gm.instance_count=120; gm.visible_instance_count=0; var gi=MultiMeshInstance3D.new(); gi.multimesh=gm; gi.material_override=City.mvm(0); gi.custom_aabb=ti.custom_aabb; net.add_child(gi); goods[k_]=gm
+	trams=MultiMesh.new(); trams.transform_format=MultiMesh.TRANSFORM_3D; trams.mesh=load("res://meshes/tram_0.res"); trams.instance_count=700; trams.visible_instance_count=0; var ti=MultiMeshInstance3D.new(); tram_mi=ti; ti.multimesh=trams; City.skin(ti,City.mvm(0)); ti.custom_aabb=AABB(Vector3.ONE*-5000,Vector3.ONE*10000); net.add_child(ti)
+	goods={}; for k_ in GOODS: var gm=MultiMesh.new(); gm.transform_format=MultiMesh.TRANSFORM_3D; gm.mesh=load("res://meshes/goods_%s_0.res"%k_); gm.instance_count=120; gm.visible_instance_count=0; var gi=MultiMeshInstance3D.new(); gi.multimesh=gm; City.skin(gi,City.mvm(0)); gi.custom_aabb=ti.custom_aabb; net.add_child(gi); goods[k_]=gm
 func link_mat_ready(): link_mat=City.city_mat(); link_mat.set_shader_parameter("tscale",.5)
 # ------------------------------------------------------------ game setup
 func wipe_area():
@@ -192,7 +192,7 @@ func fx_tick(dt):
 	if cd<700*Data.SP or pilot: for d in deps: d.node.rotate_y(dt*.05)
 func wreckage(p,sz,v):
 	if cur!=view: return
-	for i in int(clampf(sz*1.6,3,14)): if junk.size()<70: var n=MeshInstance3D.new(); n.mesh=City.mesh("p_debris_0"); n.material_override=City.mvm(0); var s=clampf(sz*.16,.25,1.6)*randf_range(.5,1.3); n.scale=Vector3.ONE*s; n.position=p+Vector3(randfn(0,1),randfn(0,1),randfn(0,1))*sz*.15; net.add_child(n); junk.append({n=n,v=v*.5+Vector3(randfn(0,1),randfn(0,1),randfn(0,1))*(1.5+sz*.3),a=Vector3(randfn(0,1),randfn(0,1),1).normalized(),w=randf_range(.5,4),l=randf_range(5,11),s=s})
+	for i in int(clampf(sz*1.6,3,14)): if junk.size()<70: var n=MeshInstance3D.new(); n.mesh=City.mesh("p_debris_0"); City.skin(n,City.mvm(0)); var s=clampf(sz*.16,.25,1.6)*randf_range(.5,1.3); n.scale=Vector3.ONE*s; n.position=p+Vector3(randfn(0,1),randfn(0,1),randfn(0,1))*sz*.15; net.add_child(n); junk.append({n=n,v=v*.5+Vector3(randfn(0,1),randfn(0,1),randfn(0,1))*(1.5+sz*.3),a=Vector3(randfn(0,1),randfn(0,1),1).normalized(),w=randf_range(.5,4),l=randf_range(5,11),s=s})
 func wreck_class(v): var t=tier_(); return (["corvette","corvette","frigate"] if t<3 else ["corvette","frigate","frigate"] if t==3 else ["frigate","frigate","cruiser"])[v]
 # ------------------------------------------------------------ wormholes
 func parents_of(i): var o=[]; for k in Data.AREAS.size(): if i in Data.AREAS[k].to: o.append(k)
@@ -310,10 +310,15 @@ func link_pts(a,b):
 	return pts
 func add_link(a,b):
 	var pts=link_pts(a,b); var n=pts.size()-1; var red=a.owner_id==1; var node=MeshInstance3D.new(); node.mesh=link_mesh(pts,red,link_kind(a,b)); node.material_override=link_mat; node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; net.add_child(node); var l={a=a,b=b,pts=pts,node=node}; links.append(l)
+	# the line goes into each bubble through a brass arch with glass doors
+	for e in [[0,1,a],[n,n-1,b]]:
+		if not (e[2] is City): continue
+		var dn=MeshInstance3D.new(); dn.mesh=City.mesh("tdoor_0"); dn.material_override=link_mat; dn.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var p0:Vector3=pts[e[0]]; var dir:Vector3=(pts[e[1]]-p0); dir.y=0; dn.transform=Transform3D(Basis.looking_at(dir.normalized(),Vector3.UP).scaled(Vector3.ONE*.9),p0-Vector3(0,.12,0)); node.add_child(dn)
 	for i in max(1,int(n/13)): tram_data.append({l=l,t=randf()*n,v=(1 if i%2 else -1)*randf_range(2.6,3.8),gd=false})
 	if GOODS.has(link_kind(a,b)): tram_data.append({l=l,t=randf()*n,v=randf_range(1.6,2.1)*(1 if randf()<.5 else -1),gd=true,k=link_kind(a,b)})
 	return l
-var TRAM_M=["tram","tram","tram","tram2","tram3"].map(func(x): return load("res://meshes/%s_0.res"%x))
+var TRAM_M=["tram","tram","tram2","tram2","tram3"].map(func(x): return City.mesh(x+"_0"))
 const GOODS=["mining","foundry","farm","ice","energy","shipyard"]
 func link_kind(a,b):
 	for c in [a,b]: if c is City and c.kind!="home" and c.kind!="relay": return c.kind
@@ -872,7 +877,7 @@ func strip_tick(s,dt):
 	var w=s.wk; if not w in sv.wrecks: s.order="idle"; s.wk=null; s.goal=null; s.home=s.position; s.beam=null; return
 	if s.position.distance_to(w.pos)>16.0+s.size()*.5: s.goal=w.pos+(s.position-w.pos).normalized()*(8.0+s.size()*.5); return
 	s.goal=null; s.beam=w.pos; s.load+=dt; s.face(w.pos-s.position,dt,1.2); if s.load>9.0/(1.0+gr.v("survey")): s.load=0.0; s.beam=null; sv.strip(s,w); s.order="idle"; s.wk=null; s.home=s.position
-const GUNC={laser=Color(.45,.85,1.0,1),plasma=Color(.85,.5,1.0,1),rocket=Color(1.0,.6,.3,1),rail=Color(.6,1.0,1.0,1),tesla=Color(.7,.9,1.0,1),breaker=Color(1.0,.35,.25,1),lance=Color(.5,.75,1.0,1)}
+const GUNC={phaser=Color(1.0,.75,.45,1),siege=Color(1.0,.55,.3,1),laser=Color(.45,.85,1.0,1),plasma=Color(.85,.5,1.0,1),rocket=Color(1.0,.6,.3,1),rail=Color(.6,1.0,1.0,1),tesla=Color(.7,.9,1.0,1),breaker=Color(1.0,.35,.25,1),lance=Color(.5,.75,1.0,1)}
 func fire(s,t,dmg,i=0):
 	if cur!=view: hurt(t,dmg*.85,s); return
 	if bolts.size()>480: hurt(t,dmg,s); return
@@ -1051,7 +1056,7 @@ func _process(dt):
 			for s in wd.W[j].ships: s.view(cp)
 	for q in portals: q.node.get_child(0).mesh=City.mesh("portal_0" if cp.distance_to(q.pos)<170 else "portal_1")
 	var n=0; var gn={}; var rtr=road_tier(); var tm_=TRAM_M[rtr]
-	if trams.mesh!=tm_: trams.mesh=tm_
+	if trams.mesh!=tm_: trams.mesh=tm_; tram_mi.material_override=null if City.std(tm_) else City.mvm(0)
 	for t in tram_data:
 		if n>=700: break
 		if t.l.get("hp",1.0)<=0: continue

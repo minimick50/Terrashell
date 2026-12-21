@@ -993,6 +993,13 @@ func p_missions():
 		for w in W.slice(0,4):
 			var on=g.ships.any(func(h): return h.side==0 and h.wk==w)
 			card(g.sv.name_of(w),"There's a part aboard.","","On the way" if on else "Send nearest",func(): strip_near(w),on,"Breaks up in "+mmss(w.life) if not w.big else "")
+	if g.cur==0:
+		head("The Old Gate")
+		var oc=g.gt.og_cost()
+		if g.gt.og_open():
+			body.add_child(lab("Open. Traders are coming through: %d credits a second. It closes in %s."%[g.gt.og_income(),mmss(float(g.gt.og.t)-g.T)],Color("b9a8ff"),16))
+		else:
+			card("A sealed ancient gate","A hex field seals it. Offer crystals at the toll collar and the glyph dials turn: it opens for ten minutes and traders pay to come through."+(" The first time, it gives up something it has kept." if int(g.gt.og.n)==0 else ""),costs(oc),"Offer",func(): g.gt.og_offer(); refresh(),not g.can(oc))
 	var Hd=g.gt.held(g.cur)
 	if Hd.size()>0:
 		head("Gates you hold")
