@@ -45,7 +45,9 @@ const RELIC={
 	lock=["The Keeper's lamp","Ships nearby get their shields back faster.",{aura=.02}],
 	cathedral=["Cathedral rib","Guns hit bosses and bubbles much harder.",{siege=1.30}],
 	reed=["The Reed's heart","Quicker, and it shows.",{speed=1.18,dmg=1.05}],
+	mirror=["A piece of the Mirror","Some of what hits her goes back.",{dmg=1.06,hull=1.06}],
 	choir=["A voice from the Choir","Three fighters that never tire.",{bay=3}],
+	cantor=["The Cantor's tuning fork","Shields hold more, and guns hit a little harder.",{cap=1.12,dmg=1.05}],
 	rib=["The Long Rib","A hull that remembers its shape.",{hull=1.18,mend=.0009}],
 	unheard=["The Unheard's cloak","Hard to see. Harder to hit.",{dodge=.18}],
 	throne=["A splinter of the Throne","Everything, a little.",{dmg=1.08,hull=1.08,cap=1.08,speed=1.05}]}

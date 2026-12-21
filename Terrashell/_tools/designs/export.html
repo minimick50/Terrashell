@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+window.__exportMode = true;
+const p = new URLSearchParams(location.search);
+const job = JSON.parse(p.get('job'));
+function hex(c){ return c ? c.getHexString() : '-'; }
+function sig(m){
+  return [m.type, hex(m.color), hex(m.emissive), (m.emissiveIntensity||0).toFixed(2), (m.roughness??1).toFixed(2), (m.metalness??0).toFixed(2),
+    (m.opacity??1).toFixed(2), m.transparent?1:0, m.map ? m.map.source.uuid : '-', m.emissiveMap ? m.emissiveMap.source.uuid : '-', m.side, m.blending, m.vertexColors?1:0, m.name||''].join('|');
+}
+function bakeUV(geo, map){
+  if (!map || !geo.attributes.uv) return;
+  map.updateMatrix(); const mt = map.matrix; const uv = geo.attributes.uv; const v = new THREE.Vector2();
+  for (let i=0;i<uv.count;i++){ v.set(uv.getX(i), uv.getY(i)).applyMatrix3(mt); uv.setXY(i, v.x, v.y); }
+}
+async function run(){
+  let root;
+  if (job.mode === 'scene') {
+    await new Promise(async res => { window.__onDone = res; await import(`./scenes/${job.scene}.js`); });
+    root = window.__S.scene;
+  } else {
+    const mod = await import(`./scenes/${job.mod}`);
+    if (job.pal) window.__cap = await import('./scenes/_capital.js');
+    if (job.call) {
+      root = new THREE.Group(); const made = new Function('m', 'THREE', 'return ' + job.call)(mod, THREE); root.add(made);
+      if (job.pal && job.mats) window.__matsrc = window.__cap.mats(window.__cap.PAL[job.pal]);
+      if (job.names) { const nm = new Function('m', 'return ' + job.names)(mod); window.__matsrc = {}; for (const k in nm) if (nm[k] && nm[k].isMaterial) window.__matsrc[k] = nm[k]; }
+    } else {
+    const args = (job.args||[]).map(a => typeof a === 'string' && a.startsWith('PAL.') ? mod.PAL?.[a.slice(4)] ?? null : a);
+    if (job.pal) { const cm = await import('./scenes/_capital.js'); args[0] = cm.PAL[job.pal]; }
+    root = mod[job.fn](...args);
+    if (job.mats) { const cm = await import(`./scenes/${job.mats}`); window.__matsrc = cm.mats(cm.PAL[job.pal]); }
+    }
+  }
+  root.updateMatrixWorld(true);
+  if (job.root) { const top = root; for (const i of job.root) root = root.children[i]; top.children.forEach(c => { if (c !== root && !root.parent?.children.includes(c)) {} }); window.__top = top; }
+  if (job.list) {
+    const out = [];
+    root.children.forEach((c, i) => { if (c.isLight || c.isPoints || c.isCamera) return; const b = new THREE.Box3().setFromObject(c); let t = 0; c.traverse(o => { if (o.isMesh && o.geometry) t += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); });
+      const sz = b.getSize(new THREE.Vector3()), ce = b.getCenter(new THREE.Vector3()); out.push(`${i} ${c.type} ${c.name||''} tris ${Math.round(t)} centre ${ce.toArray().map(v=>v.toFixed(1))} size ${sz.toArray().map(v=>v.toFixed(1))}`); });
+    window.__list = out.join('\n'); window.__done = true; return;
+  }
+  if (job.near) { const [x,y,z,r] = job.near; root.children.forEach(c => { if (c.isLight) return; const b = new THREE.Box3().setFromObject(c); if (b.isEmpty()) return; const ce = b.getCenter(new THREE.Vector3()); if (ce.distanceTo(new THREE.Vector3(x,y,z)) > r) c.visible = false; }); }
+  if (job.minTris) root.children.forEach(c => { let t = 0; c.traverse(o => { if (o.isMesh && o.geometry) t += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); if (t < job.minTris) c.visible = false; });
+  if (job.pick) { const keep = new Set(job.pick); const kids = root.children.slice(); kids.forEach((c, i) => { if (!keep.has(i)) c.visible = false; }); }
+  if (job.drop) { const kids = root.children.slice(); job.drop.forEach(i => { if (kids[i]) kids[i].visible = false; }); }
+  const groups = {}; const points = [];
+  const nameOf = {};
+  const nameBySrc = {};
+  if (window.__matsrc) for (const k in window.__matsrc) { const mm = window.__matsrc[k]; nameOf[mm.uuid] = k; if (mm.map) nameBySrc[mm.map.source.uuid] = nameBySrc[mm.map.source.uuid] || k; }
+  const nameFor = (mt) => nameOf[mt.uuid] || (mt.map && nameBySrc[mt.map.source.uuid]) || '';
+  const skipRe = job.skip ? new RegExp(job.skip) : null;
+  root.traverseVisible(o => {
+    if (o.isSprite) { const w = new THREE.Vector3(); o.getWorldPosition(w); points.push({k:'glow', p:[w.x,w.y,w.z], c:hex(o.material.color), s:o.scale.x}); return; }
+    if (o.isPointLight) { const w = new THREE.Vector3(); o.getWorldPosition(w); points.push({k:'light', p:[w.x,w.y,w.z], c:hex(o.color), i:o.intensity, d:o.distance}); return; }
+    if (o.isLight || o.isPoints || o.isLine || o.isCamera) return;
+    if (!o.isMesh) return;
+    if (Array.isArray(o.material)) {
+      const src = o.geometry.index ? o.geometry : o.geometry; const gs = src.groups.length ? src.groups : [{start:0,count:(src.index?src.index.count:src.attributes.position.count),materialIndex:0}];
+      for (const gr of gs) { const sub = new THREE.Mesh(src.index ? subIdx(src, gr) : subRange(src, gr), o.material[gr.materialIndex]); sub.matrixWorld.copy(o.matrixWorld); sub.name=o.name; sub.visible=true; add(sub); }
+      return;
+    }
+    add(o);
+  });
+  function subIdx(g, gr){ const n = new THREE.BufferGeometry(); for (const a in g.attributes) n.setAttribute(a, g.attributes[a]); n.setIndex(Array.from(g.index.array.slice(gr.start, gr.start+gr.count))); return n; }
+  function subRange(g, gr){ const n = new THREE.BufferGeometry(); for (const a in g.attributes) { const at=g.attributes[a]; n.setAttribute(a, new THREE.BufferAttribute(at.array.slice(gr.start*at.itemSize,(gr.start+gr.count)*at.itemSize), at.itemSize)); } return n; }
+  function add(o){
+    let m = o.material;
+    if (m.isShaderMaterial && m.blending === THREE.AdditiveBlending) return;
+    if (m.isShaderMaterial) { m = new THREE.MeshStandardMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.15, roughness: 0.05, name: 'GLASS' }); }
+    if (m.isMeshBasicMaterial) { if (m.blending === THREE.AdditiveBlending) { const w=new THREE.Vector3(); o.getWorldPosition(w); points.push({k:'add',p:[w.x,w.y,w.z],c:hex(m.color)}); if (!job.keepAdd) return; }
+      m = new THREE.MeshStandardMaterial({ color: m.color, emissive: m.color, emissiveIntensity: 1.5, map: m.map, transparent: m.transparent, opacity: m.opacity, name: 'GLOW' }); }
+    if (!m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial) return;
+    if (skipRe && skipRe.test(o.name||'')) return;
+    const insts = o.isInstancedMesh ? o.count : 1;
+    for (let k = 0; k < insts; k++) {
+      let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      const keep = ['position','normal','uv','color'];
+      for (const a in g.attributes) if (!keep.includes(a)) g.deleteAttribute(a);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count*2), 2));
+      if (!g.attributes.color) { const c = new Float32Array(g.attributes.position.count*3).fill(1); g.setAttribute('color', new THREE.Float32BufferAttribute(c,3)); }
+      else if (g.attributes.color.itemSize === 4) { const src=g.attributes.color, c=new Float32Array(src.count*3); for(let i=0;i<src.count;i++){c[i*3]=src.getX(i);c[i*3+1]=src.getY(i);c[i*3+2]=src.getZ(i);} g.setAttribute('color',new THREE.Float32BufferAttribute(c,3)); }
+      bakeUV(g, m.map || m.emissiveMap);
+      let mw = o.matrixWorld.clone();
+      if (o.isInstancedMesh) { const im = new THREE.Matrix4(); o.getMatrixAt(k, im); mw.multiply(im); }
+      if (o.isInstancedMesh && o.instanceColor) { const ic = new THREE.Color(); o.getColorAt(k, ic); const ca = g.attributes.color; for (let q = 0; q < ca.count; q++) ca.setXYZ(q, ca.getX(q) * ic.r, ca.getY(q) * ic.g, ca.getZ(q) * ic.b); }
+      g.applyMatrix4(mw);
+      if (mw.determinant() < 0) { const pos=g.attributes.position; /* flip winding */ for (let i=0;i<pos.count;i+=3){ for (const a of ['position','normal','uv','color']) { const at=g.attributes[a], n=at.itemSize; for(let q=0;q<n;q++){ const t=at.array[(i+1)*n+q]; at.array[(i+1)*n+q]=at.array[(i+2)*n+q]; at.array[(i+2)*n+q]=t; } } } }
+      const key = sig(m) + '|' + nameFor(o.material);
+      (groups[key] ||= { m, name: nameFor(o.material) || m.name || '', geos: [] }).geos.push(g);
+    }
+  }
+  const out = new THREE.Scene(); let i = 0;
+  for (const k in groups) {
+    const G = groups[k]; const geo = mergeGeometries(G.geos, false); if (!geo) continue;
+    const m = G.m.clone(); for (const tk of ['map','emissiveMap']) if (m[tk]) { m[tk] = m[tk].clone(); m[tk].repeat.set(1,1); m[tk].offset.set(0,0); m[tk].rotation = 0; m[tk].needsUpdate = true; }
+    m.vertexColors = true;
+    m.name = (G.name || m.name || 'm') + '_' + (i++);
+    const me = new THREE.Mesh(geo, m); me.name = m.name; out.add(me);
+  }
+  out.userData = { points };
+  const ex = new GLTFExporter();
+  const buf = await ex.parseAsync(out, { binary: true, maxTextureSize: job.tex || 1024 });
+  const b = new Uint8Array(buf); let s = ''; for (let j = 0; j < b.length; j += 0x8000) s += String.fromCharCode.apply(null, b.subarray(j, j + 0x8000));
+  window.__glb = btoa(s); window.__pts = JSON.stringify(points); window.__done = true;
+}
+run().catch(e => { window.__err = String(e.stack || e); window.__done = true; });
+</script></body></html>

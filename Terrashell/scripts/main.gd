@@ -706,6 +706,9 @@ func hulk(t):
 	mi.transform=t.mi.transform
 	mi.material_override=t.mi.material_override
 	n.add_child(mi)
+	if City.std(mi.mesh):
+		mi.set_instance_shader_parameter("gain",.5)
+		mi.set_instance_shader_parameter("glow",0.2)
 	hulks.append({n=n,v=t.vel*.45,l=1.3+t.size()*.055,z=t.size(),b=0.0,w=Vector3(randfn(0,.12),randfn(0,.10),randf_range(.12,.3)*(1 if randf()<.5 else -1))})
 	boom(t.position,t.size()*.35)
 func ring(p,r):
@@ -981,7 +984,10 @@ func add_signal(s):
 			var m=City.city_mat()
 			m.set_shader_parameter("gain",.35)
 			m.set_shader_parameter("glow",.0)
-			h.mi.material_override=m
+			City.skin(h.mi,m)
+			if City.std(h.mi.mesh):
+				h.mi.set_instance_shader_parameter("gain",.35)
+				h.mi.set_instance_shader_parameter("glow",0.0)
 			s.node=h
 		"anomaly":
 			var n=MeshInstance3D.new()

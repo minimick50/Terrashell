@@ -1,19 +1,20 @@
 class_name Gates
 extends RefCounted
 # every wormhole is held by something old. beat it and the way is open, to you and to everybody else
-const ORDER=["lock","mirror","choir","rib","unheard","cathedral"]
+const ORDER=["lock","mirror","choir","rib","cantor","unheard","cathedral"]
 const INFO={
 	lock=["The Keeper","A lighthouse at the end of a road nobody uses.","Its beam burns whatever it touches, so keep moving round with it. Put out all three lamps before the first relights, and the tower opens.","Split up and take the lamps together. Quick ships."],
 	mirror=["The Mirror","It shows you yourself, and it doesn't like what it sees.","Every so often it copies some of your ships. While a copy lives, the Mirror is glass: it barely scratches, and it throws part of every hit back. Kill the copies first.","A big fleet makes big copies. Bring a few hard hitters rather than a crowd."],
 	reed=["The Reed","One blade, very fast, with a taste for the weak.","It draws a line before it charges. Get off the line. If there's a rock on it, it will hit the rock.","Fight it among rocks. Repeaters, and nobody left on their own."],
-	choir=["The Choir","One thing in two halves: the Bell below, the Cantor above.","The Cantor sings one song at a time: guard, mend, call, slow or shout. While it lives the Bell cannot be finished. Silence the Cantor and it sings itself back in twenty seconds, so bring the Bell down before then. When the Bell rings alone, put a rock between you and it.","Two groups, or one fast one."],
+	choir=["The Choir","A great bell and the five who sing to it.","Each singer does one thing: one guards, one mends, one calls, one slows your guns, one shouts. Silence them in the order you can bear. When the bell rings, put a rock between you and it.","Pick your order. Fast engines."],
+	cantor=["The Cantor","One thing in two halves: the old Bell below, the Cantor above.","The Cantor sings one song at a time: guard, mend, call, slow or shout. While it lives the Bell cannot be finished. Silence the Cantor and it sings itself back in twenty seconds, so bring the Bell down before then. When the Bell rings alone, put a rock between you and it.","Two groups, or one fast one."],
 	rib=["The Long Rib","It doesn't wait at the gate. It comes to you.","A spine with a furnace in its head. It winds round your city and squeezes. Break its ribs one by one: every one you break slows it and opens the head.","Heavy cannon on the ribs. Stay out of its mouth."],
 	unheard=["The Unheard","There's nothing there. Keep telling yourself that.","Three shapes in the dark, and only one is real. The others burst. When it takes hold of a ship, hit it until it lets go.","Spread out and search. Interceptors. Long lances."],
 	cathedral=["The Cathedral","Every window is lit and there is nobody inside.","Stay off its sides when the guns run out, and out from in front of the rose window when it glows. Stop the bell and it can be hurt. Then it starts to pull.","Heavy plating, torpedoes, and room to run."],
 	throne=["The Crimson Throne","Where the red light comes from.","Five lamps and a fleet that won't leave it. Then it stands up.","Everything you have, and everything you've learned from the others."],
 	fort=["A Dominion gatehouse","They beat what was here, and moved in.","Two generators keep its shield up. Put them out, then the core.","The same ships that beat a gatekeeper."],
 	post=["Dominion outpost","A foot in your door.","Two generators keep its shield up.","Warships, before it's finished."]}
-const KD={rib=1.3,reed=.70,choir=.72,cathedral=.88,throne=.85,lock=.9,mirror=.85}   # how hard each one hits, so they all feel fair at the strength we say
+const KD={rib=1.3,reed=.70,choir=.72,cantor=.72,cathedral=.88,throne=.85,lock=.9,mirror=.85}   # how hard each one hits, so they all feel fair at the strength we say
 const HP=[0,4000,10000,22500,49000,94000,136000]
 const DPS=[0,15,35,75,157,268,360]
 const REC=[0,1500,4200,9000,21000,38000,76000]
@@ -24,7 +25,7 @@ var sleepers=[]     # everything waiting at a gate here
 static func key(a,b): return "%d-%d"%[mini(a,b),maxi(a,b)]
 static func edges(): var o=[]; for i in Data.AREAS.size(): for k in Data.AREAS[i].to: o.append([i,k])
 	;return o
-const AT={"0-1":"lock","0-2":"mirror","0-3":"choir","1-4":"unheard","1-5":"choir","2-5":"cathedral","2-6":"lock","3-6":"mirror","3-7":"rib","4-8":"cathedral","5-8":"mirror","5-9":"rib","6-9":"unheard","6-10":"cathedral","7-10":"lock","8-11":"choir","9-11":"lock","9-12":"unheard","10-12":"choir","11-13":"rib","12-13":"mirror"}
+const AT={"0-1":"lock","0-2":"mirror","0-3":"choir","1-4":"unheard","1-5":"cantor","2-5":"cathedral","2-6":"lock","3-6":"mirror","3-7":"rib","4-8":"cathedral","5-8":"mirror","5-9":"rib","6-9":"unheard","6-10":"cathedral","7-10":"lock","8-11":"choir","9-11":"lock","9-12":"unheard","10-12":"choir","11-13":"rib","12-13":"mirror"}
 static func kind(a,b): return AT.get(key(a,b),"lock")
 static func step(a,b): return mini(Data.AREAS[a].t,Data.AREAS[b].t)
 func reset(): st={}; f=null; sleepers=[]
@@ -53,7 +54,7 @@ func rec(a,b): return int(REC[step(a,b)]*[.85,1.0,1.1,1.22][g.diff])
 # ---- putting them at their gates
 func place():
 	clear(); for q in g.portals: if not open(g.cur,q.to): wake_body(holder(g.cur,q.to),key(g.cur,q.to),step(g.cur,q.to),q.pos-q.pos.normalized()*30.0,q)
-const BL={b_mirror=46,b_post=40,b_fort=36,b_pylon=10.0,nemesis=34.0,b_keeper=44.0,b_lamp=8.0,b_reed=38.0,b_bell=26.0,b_voice=10.0,b_riba=26.0,b_ribs=15.0,b_ribt=20.0,b_manta=38.0,b_cath=78.0,b_throne=70.0}
+const BL={b_mirror=46,b_cbell=26.0,b_cvoice=10.0,b_post=40,b_fort=36,b_pylon=10.0,nemesis=34.0,b_keeper=44.0,b_lamp=8.0,b_reed=38.0,b_bell=26.0,b_voice=10.0,b_riba=26.0,b_ribs=15.0,b_ribt=20.0,b_manta=38.0,b_cath=78.0,b_throne=70.0}
 func part(b,cls,role,hp,off,vis=1.0,side=4,body=""):
 	var s=g.add_ship(cls,side,b.c+off,true)
 	if body!="": s.body=body; s.blen=BL[body]; s.remodel()
@@ -75,7 +76,10 @@ func wake_body(k,key_,n,c,portal):
 			b.s=part(b,"corvette","core",H*.44,Vector3.ZERO,.95,4,"b_reed"); b.s.maxsh=H*.10; b.s.sh=b.s.maxsh
 		"choir":
 			b.s=part(b,"cruiser","core",H*.40,Vector3(0,6,0),1.7,4,"b_bell")
-			var v=part(b,"node","voice",H*.30,Vector3(0,24,0),4.2,4,"b_voice"); v.song="mend"; b.sg=0; b.sgt=9.0; b.rv=-1.0
+			for i in 5: var v=part(b,"node","voice",H*.066,Vector3(cos(i*TAU/5)*30,-2,sin(i*TAU/5)*30),1.7,4,"b_voice"); v.song=SONG[i]
+		"cantor":
+			b.s=part(b,"cruiser","core",H*.40,Vector3(0,6,0),1.7,4,"b_cbell")
+			var v=part(b,"node","voice",H*.30,Vector3(0,24,0),4.2,4,"b_cvoice"); v.song="mend"; b.sg=0; b.sgt=9.0; b.rv=-1.0
 		"rib":
 			b.s=part(b,"flagship","core",H*.50,Vector3.ZERO,1.15,4,"b_riba")
 			for i in 7: part(b,"gun","rib",H*.072,Vector3(0,0,-13.0-i*8.6),1.15,4,"b_ribs")
@@ -92,7 +96,7 @@ func wake_body(k,key_,n,c,portal):
 		"post":
 			b.s=part(b,"core","core",H*.5,Vector3.ZERO,1.5,1,"b_post"); for i in 2: part(b,"node","lamp",H*.14,Vector3(24 if i else -24,2,0),1.1,1,"b_pylon")
 			for i in 3: part(b,"gun","gun",H*.07,Vector3(cos(i*TAU/3)*11,4,sin(i*TAU/3)*11),.9,1)
-	for s in b.parts: s.title=INFO[k][0] if s.role=="core" else {lamp="Shield generator" if k in ["post","fort"] else "Lamp",gun="Battery",heart="The great bell",rose="The rose window",port="Port guns",star="Starboard guns",rib="Rib",tail="Tail",voice="Voice"}[s.role] if s.role!="voice" else "The Cantor"; s.face(-c if c.length()>1 else Vector3.FORWARD,1,99)
+	for s in b.parts: s.title=INFO[k][0] if s.role=="core" else {lamp="Shield generator" if k in ["post","fort"] else "Lamp",gun="Battery",heart="The great bell",rose="The rose window",port="Port guns",star="Starboard guns",rib="Rib",tail="Tail",voice="Voice"}[s.role] if s.role!="voice" else ("The Cantor" if k=="cantor" else "The voice that "+{guard="guards",mend="mends",call="calls",slow="slows",shout="shouts"}[s.song]); s.face(-c if c.length()>1 else Vector3.FORWARD,1,99)
 	b.full=b.parts.map(func(s): return s.maxhp).reduce(func(a,x): return a+x,0.0); sleepers.append(b); shut(b); return b
 func alive(b,role): return b.parts.filter(func(s): return g.valid(s) and s.role==role)
 const SONG=["guard","mend","call","slow","shout"]
@@ -108,7 +112,8 @@ func shut(b):
 		"throne": b.s.res=1.3 if o else 1.0 if b.ph>=1 else 0.0
 		"reed": b.s.res=1.8 if o else .85
 		"mirror": b.s.res=.35 if alive(b,"copy").size()>0 else 1.4 if o else 1.0
-		"choir": b.s.res=0.0 if sing(b,"guard") else 1.15 if alive(b,"voice").size()==0 else (.12 if b.s.hp<b.s.maxhp*.12 else .7)
+		"choir": b.s.res=0.0 if sing(b,"guard") else 1.15 if alive(b,"voice").size()==0 else .7
+		"cantor": b.s.res=0.0 if sing(b,"guard") else 1.15 if alive(b,"voice").size()==0 else (.12 if b.s.hp<b.s.maxhp*.12 else .7)
 		"cathedral": b.s.res=.35 if alive(b,"heart").size()>0 else 1.5 if o else 1.0
 		"rib": b.s.res=.30+.11*(8-alive(b,"rib").size()-alive(b,"tail").size())
 		"unheard": b.s.res=1.25 if o else 1.0
@@ -476,6 +481,53 @@ func blade_(b,s,dt,N):
 func do_choir(b,dt,N):
 	var s=b.s
 	var V=alive(b,"voice")
+	var lone=1.0+.22*(5-V.size())
+	for v in b.parts:
+		if not g.valid(v) or v.role!="voice": continue
+		v.position=s.position+Vector3(0,-6,0)+v.off.rotated(Vector3.UP,b.t*.14)+Vector3(0,sin(b.t*1.3+v.off.x)*2.0,0)
+		v.face(v.position-s.position,dt,2.0)
+	if N.size()>0:
+		var d=N[0].position.distance_to(s.position)
+		if d<46.0 and s.position.distance_to(b.c)<110.0: s.position+=((s.position-N[0].position).normalized()*4.0)*dt
+	s.rotate_y(dt*.2)
+	var M=g.ships.filter(func(q): return q.side==4 and q.boss==null).size()
+	for v in V:
+		v.cd-=0.0
+		match v.song:
+			"mend":
+				for x in V+[s]: x.hp=minf(x.maxhp,x.hp+x.maxhp*.0013*lone*dt)
+			"call":
+				b.cnt-=dt
+				if b.cnt<=0 and M<5+b.n*2:
+					b.cnt=12.0/lone
+					for i in 2+int(b.n>2):
+						var e=g.add_ship("fighter" if i or b.n<3 else "dart",4,v.position+Vector3(randf_range(-5,5),-4,randf_range(-5,5)),true) if i or b.n<3 else g.add_ship("fighter",4,v.position,true)
+						e.title="An echo"
+						var k=Hangar.POW[mini(6,b.n)]
+						e.maxhp*=k
+						e.hp=e.maxhp
+						e.dmgk=b.dps*.055/10.0
+						e.home=s.position
+						if N.size(): e.tgt=N.pick_random(); e.order="attack"
+			"slow":
+				for x in N: if x.position.distance_to(v.position)<75.0: x.cd+=dt*.24
+			"shout":
+				b.sh_=b.get("sh_",4.0)-dt
+				if b.sh_<=0.0 and N.size()>0:
+					b.sh_=6.5/lone
+					var x=N.pick_random()
+					mark("cone",v.position,1.6,b.dps*1.7*lone,{d=x.position-v.position,r=80.0,w=20.0,c=Color(.75,.6,1.0)})
+	if V.size()==0 or (hpf(b)<.45 and not sing(b,"guard")): phase(b,1,"Now it rings by itself. Get behind something.")
+	if b.ph>=1:
+		b.bl=b.get("bl",2.5)-dt
+		if b.bl<=0.0:
+			b.bl=7.5
+			mark("wave",s.position,3.2,b.dps*2.2,{r=125.0,c=Color(.75,.6,1.0)})
+			if g.cur==g.view: g.play("hush")
+	gun(s,b,.32,1.4,64.0,N,3)
+func do_cantor(b,dt,N):
+	var s=b.s
+	var V=alive(b,"voice")
 	var lone=1.0 if V.size() else 1.6
 	# the Cantor changes its song; guard is short, the others longer
 	if V.size():
@@ -484,7 +536,7 @@ func do_choir(b,dt,N):
 		for v in V: v.position=s.position+Vector3(0,22+sin(b.t*.9)*2.5,0); v.rotate_y(dt*.5)
 	elif b.rv>=0.0:
 		b.rv-=dt
-		if b.rv<=0.0: b.rv=-1.0; var v=part(b,"node","voice",b.s.maxhp*.30/.55*.5,Vector3(0,24,0),4.2,4,"b_voice"); v.song="mend"; v.title="The Cantor"; v.position=s.position+Vector3(0,22,0); shut(b); say(b,"The Choir sings itself whole. The Cantor is back.")
+		if b.rv<=0.0: b.rv=-1.0; var v=part(b,"node","voice",b.s.maxhp*.30/.55*.5,Vector3(0,24,0),4.2,4,"b_cvoice"); v.song="mend"; v.title="The Cantor"; v.position=s.position+Vector3(0,22,0); shut(b); say(b,"The Choir sings itself whole. The Cantor is back.")
 	if N.size()>0:
 		var d=N[0].position.distance_to(s.position)
 		if d<46.0 and s.position.distance_to(b.c)<110.0: s.position+=((s.position-N[0].position).normalized()*4.0)*dt
@@ -779,7 +831,7 @@ func go(s,p,dt,sp,turn=1.6):
 func soften(t,d,by):
 	var b=t.boss; var k=t.res
 	if t.get_meta("out",false): return 0.0
-	if t!=b.s and b.kind=="choir" and sing(b,"guard") and t.song!="guard": k*=.75
+	if t!=b.s and b.kind in ["choir","cantor"] and sing(b,"guard") and t.song!="guard": k*=.75
 	if b.kind=="cathedral" and t==b.s and by!=null and is_instance_valid(by) and by is Ship:
 		var a=(by.position-t.position).normalized().dot(t.basis.z); if a<-.55: k*=1.35
 	if by!=null and is_instance_valid(by) and by is Ship and by.side==0: k*=by.fx.get("siege",1.0)
@@ -794,7 +846,7 @@ func soften(t,d,by):
 const FALL={lamp="A lamp goes out.",gun="One battery gone.",heart="The great bell has stopped.",rose="The rose window is dark.",port="The port guns are gone.",star="The starboard guns are gone.",rib="A rib breaks. It's slower now.",tail="The tail is gone.",voice="One voice fewer.",ghost="That one was only light."}
 func part_down(t):
 	var b=t.boss; g.boom(t.position,t.size()*.8); g.ring(t.position,t.size()*1.6); shut(b)
-	if t.role=="voice" and b.kind=="choir": b.rv=20.0; say(b,"The Cantor is silent. Twenty seconds until it sings again.")
+	if t.role=="voice" and b.kind=="cantor": b.rv=20.0; say(b,"The Cantor is silent. Twenty seconds until it sings again.")
 	if t.role=="rib":
 		# the spine comes apart: everything behind the broken rib drifts loose and fights on its own
 		var i=b.parts.find(t); var n=0
@@ -865,7 +917,7 @@ func blink_tick(b,dt):
 func won(b,p):
 	st[b.key]={dead=true,by=2 if b.kind=="fort" else 0,n=b.n,use=""}; var to_=int(b.p.to); var fresh=not g.wd.has(to_); var n=b.n; if b.kind=="fort": g.rv.P=max(0.0,g.rv.P-3.0); g.rv.rel-=5
 	g.gr.gain("voss",40); g.gr.gain("iona",15); g.stats_.gates=g.stats_.get("gates",0)+1; var T=clampi(n+1,1,6)
-	var w=g.sv.add(p,"frigate" if n<3 else "cruiser",Vector3.ZERO,1,[g.hg.relic(b.kind,T) if b.kind!="fort" else g.hg.roll(T,.35,true),g.hg.roll(T,.3,true)]); w.nm=INFO[b.kind][0]; w.no=false; for k in w.res: w.res[k]=int(w.res[k]*(.6+.5*n))
+	var w=g.sv.add(p,"frigate" if n<3 else "cruiser",Vector3.ZERO,1,[g.hg.relic(b.kind,T) if Hangar.RELIC.has(b.kind) else g.hg.roll(T,.35,true),g.hg.roll(T,.3,true)]); w.nm=INFO[b.kind][0]; w.no=false; for k in w.res: w.res[k]=int(w.res[k]*(.6+.5*n))
 	var cr=int(260*pow(1.9,n)); var rp=int(34*pow(2.0,n)); g.res.cr+=cr; g.res.rp+=rp; g.play("victory"); g.hud.big("The way is open")
 	g.notify("%s is beaten. The gate to %s is yours to use. +%d credits, +%d research, and something in the wreck."%[INFO[b.kind][0],Data.AREAS[b.p.to].name,cr,rp],"f2c46d"); for s in g.ships: if s.side==0 and s.hp>0 and s.position.distance_to(p)<200: g.yd.earn(s,1.2)
 	if fresh: g.wd.open_area(to_); g.hud.unveil(to_)

@@ -6,7 +6,8 @@ func _ready():
 	for q in L:
 		var p=q.split(":"); var c=SubViewportContainer.new(); var v=SubViewport.new(); v.size=Vector2i(S,S); v.own_world_3d=true; v.msaa_3d=Viewport.MSAA_4X; c.add_child(v); g.add_child(c)
 		var env=Environment.new(); env.background_mode=Environment.BG_COLOR; env.background_color=Color(.012,.014,.022); env.tonemap_mode=Environment.TONE_MAPPER_ACES; env.glow_enabled=true; env.glow_intensity=.5; env.glow_hdr_threshold=1.0; var w=WorldEnvironment.new(); w.environment=env; v.add_child(w)
-		var m=MeshInstance3D.new(); m.mesh=load("res://meshes/"+p[0]+".res"); var s=ShaderMaterial.new(); s.shader=load("res://shaders/city.gdshader"); s.set_shader_parameter("plate",load("res://tex/plate.png")); s.set_shader_parameter("tscale",.3); m.material_override=s; v.add_child(m)
+		var m=MeshInstance3D.new(); m.mesh=load("res://meshes/"+p[0]+".res"); var s=ShaderMaterial.new(); s.shader=load("res://shaders/city.gdshader"); s.set_shader_parameter("plate",load("res://tex/plate.png")); s.set_shader_parameter("tscale",.3); if not m.mesh.has_meta("std"): m.material_override=s
+		v.add_child(m)
 		var cam=Camera3D.new(); v.add_child(cam); cam.fov=32; var bb=m.mesh.get_aabb(); var ce=Vector3.ZERO; var d=float(p[1]) if p.size()>1 else 0.0
 		if d<=0.0: ce=bb.get_center(); d=bb.size.length()*1.25
 		cam.position=ce+Vector3(sin(az)*cos(el),sin(el),cos(az)*cos(el))*d; cam.look_at(ce); cam.near=.05

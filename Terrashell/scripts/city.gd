@@ -236,8 +236,22 @@ func move_props(dt):
 			p.emitting=sin(pt*1.3+p.get_meta("flick"))>-.1
 static func mesh(n):
 	if not cache.has(n):
-		cache[n]=load("res://meshes/"+n+".res")
+		# a design from the redesign pack replaces every distance of the old model
+		var b=n.substr(0,n.length()-2) if n.length()>2 and n[n.length()-2]=="_" else n
+		var sp="res://meshes/x_std/"+b+".res"
+		cache[n]=load(sp) if ResourceLoader.exists(sp) else load("res://meshes/"+n+".res")
 	return cache[n]
+static func std(m):
+	return m!=null and m.has_meta("std")
+# std meshes carry their own materials: hand the override's look over as per-instance values instead
+static func skin(mi:GeometryInstance3D,m:Material):
+	if mi is MeshInstance3D and std(mi.mesh):
+		mi.material_override=null
+		mi.set_meta("om",m)
+		var t=m.get_shader_parameter("tint") if m is ShaderMaterial and m.get_shader_parameter("tint")!=null else Color(1,1,1)
+		mi.set_instance_shader_parameter("tint",Vector3(t.r,t.g,t.b) if t is Color else t)
+	else:
+		mi.material_override=m
 static func city_mat()->ShaderMaterial:
 	if plate==null:
 		plate=load("res://tex/plate.png")
@@ -314,6 +328,7 @@ func set_lod(l):
 	lod=l
 	grow_look()
 	mi.mesh=mesh(shape()+"_"+str(l))
+	skin(mi,mat)
 	g0.mesh=sph[l]
 	g1.mesh=sph[l]
 	mat.set_shader_parameter("detail",1.0 if l==0 else .5 if l==1 else 0.0)
@@ -379,6 +394,11 @@ func update_view(cam:Vector3,dt:float,px:float):
 		mat.set_shader_parameter("glow",light*(.45+.55*fill()))
 		mat.set_shader_parameter("tint",Color(1,1,1).lerp(Color(.6,.68,.8),1.0-light)*tone)
 		mat.set_meta("l",tl if is_equal_approx(light,tl) and hit_t<=0 else -1)
+		if std(mi.mesh):
+			var tt=Color(1,1,1).lerp(Color(.6,.68,.8),1.0-light)*tone
+			mi.set_instance_shader_parameter("gain",.16+.84*light)
+			mi.set_instance_shader_parameter("glow",light*(.45+.55*fill()))
+			mi.set_instance_shader_parameter("tint",Vector3(tt.r,tt.g,tt.b))
 	var bs=base_scale()*grow
 	if absf(scale.x-bs)>.001:
 		scale=Vector3.ONE*lerpf(scale.x,bs,min(1.0,dt*2.5))

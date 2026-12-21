@@ -165,6 +165,7 @@ func hulk(t):
 	# a big ship does not simply vanish: it loses its lamps, rolls, burns along its length and then goes
 	var n=Node3D.new(); net.add_child(n); n.global_transform=t.global_transform
 	var mi=MeshInstance3D.new(); mi.mesh=t.mi.mesh; mi.transform=t.mi.transform; mi.material_override=t.mi.material_override; n.add_child(mi)
+	if City.std(mi.mesh): mi.set_instance_shader_parameter("gain",.5); mi.set_instance_shader_parameter("glow",0.2)
 	hulks.append({n=n,v=t.vel*.45,l=1.3+t.size()*.055,z=t.size(),b=0.0,w=Vector3(randfn(0,.12),randfn(0,.10),randf_range(.12,.3)*(1 if randf()<.5 else -1))})
 	boom(t.position,t.size()*.35)
 func ring(p,r):
@@ -263,7 +264,8 @@ func add_signal(s):
 	match s.type:
 		"world","ruin": var c=City.new(); net.add_child(c); c.setup(s.sub,1,9); c.position=s.pos; c.dead=true; c.light=.05; s.node=c
 		"derelict": var h=Ship.new(); net.add_child(h); h.setup(wreck_class(s.v),3); h.position=s.pos; h.rotation=Vector3(.4,s.v*2.0,.7); for p in h.plumes: p.queue_free()
-			;h.plumes=[]; var m=City.city_mat(); m.set_shader_parameter("gain",.35); m.set_shader_parameter("glow",.0); h.mi.material_override=m; s.node=h
+			;h.plumes=[]; var m=City.city_mat(); m.set_shader_parameter("gain",.35); m.set_shader_parameter("glow",.0); City.skin(h.mi,m); if City.std(h.mi.mesh): h.mi.set_instance_shader_parameter("gain",.35); h.mi.set_instance_shader_parameter("glow",0.0)
+			;s.node=h
 		"anomaly": var n=MeshInstance3D.new(); n.mesh=City.sph[1]; var gm=ShaderMaterial.new(); gm.shader=load("res://shaders/glass.gdshader"); gm.set_shader_parameter("power",2.6); gm.set_shader_parameter("tint",Color(.6,.4,1)); n.material_override=gm; n.scale=Vector3.ONE*.45; n.position=s.pos; net.add_child(n); s.node=n
 		"distress": var n=MeshInstance3D.new(); n.mesh=load("res://meshes/s_freighter_1.res"); var m3=City.city_mat(); m3.set_shader_parameter("gain",.7); m3.set_shader_parameter("glow",1.2); n.material_override=m3; n.scale=Vector3.ONE*.55; n.position=s.pos; n.rotation=Vector3(.5,2,.3); net.add_child(n); s.node=n; var fl=City.burn(4.0); n.add_child(fl)
 		"cache": var n=MeshInstance3D.new(); n.mesh=load("res://meshes/s_freighter_1.res"); var m2=City.city_mat(); m2.set_shader_parameter("gain",.4); m2.set_shader_parameter("glow",.3); n.material_override=m2; n.scale=Vector3.ONE*.5; n.position=s.pos; n.rotation=Vector3(.3,1,.5); net.add_child(n); s.node=n

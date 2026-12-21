@@ -7,7 +7,8 @@ func size(): return length()*Data.SS*vis
 func rng(): return D().rng*rngk
 const RED=["fighter","corvette","frigate","cruiser","flagship","dart","lancer","destroyer","monitor","carrier"]
 var body=""
-func pre(): return body if body!="" else "h_"+cls if hush else "s_"+Data.ALIAS[cls][0] if Data.ALIAS.has(cls) else "s_way%d"%(stage+1) if cls=="scout" else ("n_" if side!=0 and side!=3 and cls in RED else "s_")+cls
+const HM=["core","corvette","cruiser","fighter","flagship","frigate","gun","node"]
+func pre(): return body if body!="" else "h_"+cls if hush and cls in HM else "s_"+Data.ALIAS[cls][0] if Data.ALIAS.has(cls) else "s_way%d"%(stage+1) if cls=="scout" else ("n_" if side!=0 and side!=3 and cls in RED else "s_")+cls
 func setup(c,s,st=0):
 	cls=c; side=s; stage=st
 	var key="r" if s in [1,2] else "b" if s==0 else "c"
@@ -27,12 +28,19 @@ static func painted(base,hx):
 func repaint(hx):
 	if hx=="": remove_meta("paint")
 	else: set_meta("paint",hx)
-	var key="b" if side==0 else "r" if side in [1,2] else "c"; mi.material_override=mats[key] if hx=="" else painted(mats[key],hx)
+	var key="b" if side==0 else "r" if side in [1,2] else "c"; City.skin(mi,mats[key] if hx=="" else painted(mats[key],hx)); hull_paint()
+func hull_paint():
+	if not City.std(mi.mesh): return
+	var p=get_meta("paint",""); var t=get_meta("trim","")
+	mi.set_instance_shader_parameter("tint",Vector3.ONE)
+	mi.set_instance_shader_parameter("paint",Color(p) if p!="" else Color(1,1,1,0)); if p!="": mi.set_instance_shader_parameter("paint",Color(Color(p),.85))
+	mi.set_instance_shader_parameter("trim",Color(Color(t),.85) if t!="" else Color(1,1,1,0))
 func retrim(hx):
 	# the fittings (guns, engines, modules) take their own colour
 	if hx=="": remove_meta("trim")
 	else: set_meta("trim",hx)
 	for n in dressed: if is_instance_valid(n) and n.has_meta("q"): n.material_override=qm(n.get_meta("q")) if hx=="" else painted(qm(n.get_meta("q")),hx)
+	hull_paint()
 func remodel():
 	# same ship, new hull
 	mi.queue_free(); plumes=[]; nav=[]; dressed=[]; guns=[]; kit=""; lod=-1; setup(cls,side,stage); mi.scale*=vis
@@ -55,7 +63,7 @@ func dome_spots():
 	return o
 func dress_domes():
 	for n in dressed: if is_instance_valid(n) and n.has_meta("dome"): n.queue_free()
-	if cls!="scout" or side!=0: return
+	if cls!="scout" or side!=0 or City.std(mi.mesh): return   # the new Wayfarer forms carry their Terrashells in the hull
 	var D=get_meta("domes",[]); var S=dome_spots()
 	for i in mini(D.size(),S.size()):
 		var sp=S[i]; var at=sp[0]; var R=sp[1]
@@ -68,6 +76,7 @@ func dress(slots):
 	# put the parts she really carries on the outside, where you can see them
 	var sig=str(parts.map(func(p): return [p.s,p.k,p.t,p.q] if p!=null else 0))+str(stage)+str(get_meta("domes",[]))
 	if sig==kit: return
+	if City.std(mi.mesh): kit=sig; return   # the new hulls are built with their guns and engines on
 	kit=sig; for n in dressed: if is_instance_valid(n): n.queue_free()
 	dressed=[]; guns=[]; var info=City.mesh(pre()+"_0").get_meta("info").paths; var H={}; var E=[]
 	for e in info: if e.name=="engine": E.append(e)
@@ -108,7 +117,7 @@ static func plume_mesh():
 	_pl=st.commit(); return _pl
 func set_lod(l):
 	if l==lod: return
-	lod=l; mi.mesh=City.mesh(pre()+"_"+str(l)); for n in dressed: if is_instance_valid(n): n.visible=l<2 or n.has_meta("dome"); if l<2 and not n.has_meta("dome"): n.mesh=City.mesh(n.get_meta("m")+"_"+str(l))
+	lod=l; mi.mesh=City.mesh(pre()+"_"+str(l)); City.skin(mi,mi.get_meta("om") if mi.has_meta("om") and mi.material_override==null else mi.material_override); hull_paint(); for n in dressed: if is_instance_valid(n): n.visible=l<2 or n.has_meta("dome"); if l<2 and not n.has_meta("dome"): n.mesh=City.mesh(n.get_meta("m")+"_"+str(l))
 func full(): return 104.0 if cls=="barge" else 52.0 if cls=="quarry" else 26.0
 func stats(hk=1.0,sk=1.0): maxhp=D().hp*hk; maxsh=D().sh*sk
 func view(cam:Vector3):
