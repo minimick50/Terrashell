@@ -23,6 +23,12 @@ Lines. Each kind of line looks like its area, goods trains carry what the line m
   bigger as roads improve.
 Gates you hold can charge a toll or keep watch. The Old Gate in the first area can be opened again,
   for a price, and pays while it's open.
+A real galaxy, first steps. The galaxy now holds 2,000 stars made from your world seed, each with its own
+  system of 3 to 12 bodies. Click any star at the Galaxy level to see it. Most of the galaxy starts dark:
+  the Wayfarer jumps star to star (the green ring is one jump; a better engine reaches further) and
+  reveals what's round each star it visits. Where it stops you can raise an outpost: it claims the space
+  round it and sends goods home while it is near enough to your other stars. Too far and it is cut off.
+  Each outpost can mine, trade or guard. Past the number you can manage, extra outposts give half.
 Founders' specialities now change real numbers: upgrades, hauling, guns and raids, trips and surveys.
 Great works cost less and say exactly what they give. Reaching level 3 at home adds a clock tower
   and a small lasting bonus.

@@ -56,6 +56,8 @@ var rmbm=0.0
 var hud
 var env:Environment
 var skym
+var ws=7
+var sel_star=-1
 var tram_mi
 var bolts=[]
 var bmm:MultiMesh
@@ -385,6 +387,8 @@ func new_game(f={}):
 	sel_city=h
 	founder=f
 	start_with(f)
+	ws=randi()%1000000
+	cosmos.draw_stars(ws)
 	var s=add_ship("scout",0,Vector3(15,5,15))
 	s.title="Wayfarer"
 	gen_world()
@@ -3934,7 +3938,7 @@ func save():
 		areas[i].s=snap(ships)
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}
-	d.merge({v=7,founder=founder,debt=debt,pace=pace,free=free,areas=areas,sites=sites.map(func(s): return [s.o,s.left]),unlocked=unlocked,evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	d.merge({v=7,ws=ws,gx=cosmos.stars.dump() if cosmos.stars!=null else {},founder=founder,debt=debt,pace=pace,free=free,areas=areas,sites=sites.map(func(s): return [s.o,s.left]),unlocked=unlocked,evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
 	if f==null:
@@ -4046,6 +4050,12 @@ func load_game(path=SAVE):
 			old_save(d)
 	if d.get("v",3)<7:
 		one_world(d,v_)
+	ws=int(d.get("ws",7))
+	cosmos.draw_stars(ws)
+	cosmos.stars.undump(d.get("gx",{}))
+	cosmos.recolor()
+	sel_star=-1
+	cosmos.mark_star(-1)
 	eco.undump(d.get("eco",{}))
 	diff=int(d.get("diff",1))
 	gt.undump(d.get("gt",{}))
@@ -4222,7 +4232,59 @@ func need_for(s):
 	return s.guard if s.o!=1 else max(s.guard,2500+int(T/60.0)*25)
 func expedition(s):
 	rl.claim(s,0)
+func star_settle():
+	var S_=cosmos.stars
+	if S_==null or S_.why_not_settle()!="":
+		return
+	var c=S_.outpost_cost()
+	if not can(c):
+		notify("Not enough to raise an outpost.","ff9a7a")
+		return
+	pay(c)
+	S_.settle()
+	play("build")
+	notify("The Wayfarer's crew start an outpost at %s."%S_.name(S_.at),"9fe0a8")
+	hud.refresh()
+func star_jump(j):
+	var S_=cosmos.stars
+	if S_==null or S_.why_not(j)!="":
+		return
+	var c={energy=S_.cost(j)}
+	if not can(c):
+		notify("The jump needs %d energy."%c.energy,"ff9a7a")
+		return
+	pay(c)
+	S_.jump(j)
+	play("click")
+	notify("The Wayfarer jumps for %s."%S_.name(j),"9fe0a8")
+	hud.refresh()
+func stars_tick(dt):
+	var S_=cosmos.stars
+	if S_==null:
+		return
+	S_.set_ship(wayfarer())
+	var b=S_.tick(dt)
+	var ro=S_.raise_tick(dt)
+	if ro>=0:
+		cosmos.recolor()
+		notify("An outpost stands at %s. Its claim shows on the galaxy map."%S_.name(ro),"9fe0a8")
+		hud.refresh()
+	var inc=S_.income(total_bubbles())
+	for q in inc:
+		res[q]=res.get(q,0.0)+inc[q]*dt
+	if b>=0:
+		var before=S_.seen_n()
+		cosmos.recolor()
+		var sys=S_.system(b)
+		notify("The Wayfarer reaches %s: %d bodies. %d stars seen so far."%[S_.name(b),sys.size(),before],"9fe0a8")
+		hud.refresh()
+		# the first look at a new system is worth something
+		var k=1.0+.35*S_.ring(b)
+		var got={rp=int(6*k),cr=int(25*k)}
+		for q in got:
+			res[q]+=got[q]
 func outer(dt):
+	stars_tick(dt)
 	rl.tick(dt)
 func tech_cost(k):
 	return int(Data.TECH[k].cost*pace)
@@ -4312,6 +4374,15 @@ func pick_site(mp):
 			var cw=cosmos.world(1,rl.comet_p())
 			if not cam.is_position_behind(cw) and cam.unproject_position(cw).distance_to(mp)<46:
 				hud.sel_x="comet"
+	sel_star=-1
+	if cosmos.stars!=null:
+		cosmos.mark_star(-1)
+	if t==3 and best==null and cosmos.stars!=null:
+		var si=cosmos.stars.nearest(mp,cam,func(p): return cosmos.world(2,p))
+		sel_star=si
+		cosmos.mark_star(si)
+		if si>=0:
+			hud.sel_x="star"
 	sel_site=best
 	hud.show_panel("site")
 	play("click")

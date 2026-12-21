@@ -490,6 +490,22 @@ func _ready():
 		g.hud.show_panel("journal"); g.focus(g.cities[0],90); run(2); await shot("st_j"); g.hud.show_panel("")
 		for k in ["garden","shipyard","mining"]: var L=g.cities.filter(func(c): return c.kind==k and c.owner_id==0 and c.form==1); g.focus(L[0],26); g.cp_g=.6; run(3); g.hud.toasts=[]; await shot("f_"+k)
 		g.save(); var f0=g.cities.map(func(c): return c.form); g.load_game(); print("same ",f0==g.cities.map(func(c): return c.form)," found ",g.st.found.size())
+	if "stars" in want:
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); var S_=g.cosmos.stars
+		var T2=Stars.new(); T2.build(g.ws,g.cosmos.h0[2]); print("stars ",S_.P.size()," same ",T2.P==S_.P and T2.K==S_.K," sys same ",str(T2.system(55))==str(S_.system(55)))
+		var kinds={}; for k in S_.K: kinds[k]=kinds.get(k,0)+1
+		print("kinds ",kinds," home ",S_.home," ",S_.name(S_.home)); for i in [1,2,3]: print(S_.name(i)," ",Stars.KINDS[S_.K[i]][0]," ",S_.system(i).size())
+		g.hud.show_panel("site"); g.sel_site=null; g.follow=null; g.cd_g=Cosmos.VIEW[3]*.55; g.ct_g=g.cosmos.world(2,S_.P[S_.home]); run(4)
+		var bi=-1; var bd=1e9; for i in S_.P.size(): var w=g.cosmos.world(2,S_.P[i]); if not g.cam.is_position_behind(w): var sp=g.cam.unproject_position(w); var d=sp.distance_to(Vector2(1000,450)); if d<bd: bd=d; bi=i
+		g.pick_site(g.cam.unproject_position(g.cosmos.world(2,S_.P[bi]))); run(1); print("picked ",g.sel_star," want ",bi," x ",g.hud.sel_x); await shot("stars")
+		var tgt=-1; for i in S_.P.size(): if S_.why_not(i)=="" and S_.dist(S_.at,i)>40: tgt=i; break
+		g.res.energy+=500; var n0=S_.seen_n(); print("range ",S_.range_," target ",tgt," why ",S_.why_not(tgt)); g.sel_star=tgt; g.cosmos.mark_star(tgt); g.hud.refresh(); await shot("stars_jump")
+		g.star_jump(tgt); for q in 30: run(1)
+		print("jumped at ",S_.at," seen ",n0," -> ",S_.seen_n()," been ",S_.been.size()); await shot("stars_after")
+		g.res.metal+=2000; g.res.hull+=500; g.res.cr+=3000; g.star_settle(); for q in 45: run(1)
+		var inc=S_.income(g.total_bubbles()); print("outposts ",S_.own.size()," linked ",S_.linked().size()," income ",inc)
+		g.sel_star=S_.at; g.hud.sel_x="star"; g.cosmos.mark_star(S_.at); g.hud.refresh(); await shot("stars_outpost")
+		g.save(); var at0=S_.at; var sn=S_.seen_n(); g.load_game(); run(1); print("reload same ",g.cosmos.stars.at==at0 and g.cosmos.stars.seen_n()==sn," own ",g.cosmos.stars.own.size())
 	if "saw" in want:
 		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); var L=g.cities.filter(func(c): return c.kind=="ice")
 		var c=L[0]; if c.form!=1: c.reform(1)

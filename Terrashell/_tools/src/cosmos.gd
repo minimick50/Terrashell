@@ -16,6 +16,41 @@ func _ready():
 	for i in range(1,6): var n=Node3D.new(); add_child(n); L.append(n)
 	system(); galaxy(); universe(); multiverse(); loop_city()
 	h0=home.duplicate(); flash=put(5,quad(2.0),sm("sprite"),home[5],.6); flash.material_override.set_shader_parameter("col",Vector3(1.0,.5,.2)); flash.material_override.render_priority=20
+# ---- the real galaxy: 2,000 seeded stars, each with a system you can look at
+var stars; var star_pts; var star_pm; var star_mark; var ship_mark; var ring_n; var ring_r=-1.0
+func draw_stars(ws):
+	stars=Stars.new(); stars.build(ws,h0[2] if h0.size()>2 else home[2]); stars.reset()
+	if star_pm==null: star_pm=sm("pts"); star_pm.set_shader_parameter("size",3.0); mats[2].append(star_pm)
+	if star_mark==null: star_mark=put(2,quad(2),sm("sprite"),Vector3.ZERO,7.0); star_mark.material_override.set_shader_parameter("col",Vector3(1,.85,.5)); star_mark.material_override.set_shader_parameter("core",.05); mats[2].append(star_mark.material_override)
+	if ship_mark==null: ship_mark=put(2,quad(2),sm("sprite"),Vector3.ZERO,11.0); ship_mark.material_override.set_shader_parameter("col",Vector3(.4,1.0,.75)); ship_mark.material_override.set_shader_parameter("core",.09); ship_mark.material_override.set_shader_parameter("rays",1.0); mats[2].append(ship_mark.material_override)
+	if ring_n==null: ring_n=MeshInstance3D.new(); var rm=StandardMaterial3D.new(); rm.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED; rm.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; rm.albedo_color=Color(.45,1.0,.75,.35); rm.no_depth_test=true; ring_n.material_override=rm; ring_n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; L[2].add_child(ring_n)
+	star_mark.visible=false; ring_r=-1.0; recolor()
+func recolor():
+	# stars nobody has seen are drawn faint and grey
+	if star_pts!=null: star_pts.queue_free(); star_pts=null
+	var PP=PackedVector3Array(); var CC=PackedColorArray(); var L_=stars.linked()
+	for i in stars.P.size():
+		var k=Stars.KINDS[stars.K[i]]; var c:Color=k[2]*(.55+.45*k[3])
+		if stars.seen[i]==0: c=Color(.2,.21,.25)
+		var cl=stars.claimed(i)
+		if cl==2: c=Color(1.0,.62,.2) if L_.has(i) else Color(1.0,.25,.2)
+		elif cl==1: c=c.lerp(Color(.55,1.0,.7),.55)
+		c.a=1.0; PP.append(stars.P[i]); CC.append(c)
+	star_pts=put(2,points(PP,CC),star_pm)
+func ring_mesh(r):
+	var m=ArrayMesh.new(); var a=[]; a.resize(Mesh.ARRAY_MAX); var v=PackedVector3Array()
+	for i in 97: var t=TAU*i/96.0; v.append(Vector3(cos(t)*r,0,sin(t)*r))
+	a[Mesh.ARRAY_VERTEX]=v; m.add_surface_from_arrays(Mesh.PRIMITIVE_LINE_STRIP,a); return m
+func stars_tick():
+	if stars==null or ship_mark==null: return
+	ship_mark.position=stars.ship_pos(); var gal=L[2].visible
+	ring_n.visible=gal and stars.trip==null
+	if absf(ring_r-stars.range_)>.5: ring_r=stars.range_; ring_n.mesh=ring_mesh(ring_r)
+	ring_n.position=stars.P[stars.at]
+func mark_star(i):
+	if star_mark==null: return
+	star_mark.visible=i>=0
+	if i>=0: star_mark.position=stars.P[i]
 # ---- star system. units of 40
 func system():
 	var r=RandomNumberGenerator.new(); r.seed=5; var sp=SphereMesh.new(); sp.radius=1; sp.height=2; sp.radial_segments=96; sp.rings=48
@@ -180,6 +215,8 @@ func update(cd,reach):
 	glow.visible=cd>7000; glow.material_override.set_shader_parameter("fade",lf(7000,26000,cd)*v1*1.1); glow.scale=Vector3.ONE*lerpf(15,26,lf(3e4,2e5,cd))
 	for i in range(0,L[5].get_child_count()): var n=L[5].get_child(i); if n!=flash: n.visible=v5>.25
 	giant.set_shader_parameter("gain",v5); giant.set_shader_parameter("glow",.2+.8*v5); flash.material_override.set_shader_parameter("fade",lf(1.4e10,7e10,cd)*(1.0-lf(1.0e11,3.4e11,cd))*2.2); flash.scale=Vector3.ONE*lerpf(.25,1.6,lf(1.4e10,9e10,cd))
+	if star_pm!=null:
+		var sf=v2*(1.0-.7*lf(1.5e7,1e8,cd)); star_pm.set_shader_parameter("fade",sf); star_mark.material_override.set_shader_parameter("fade",sf); ship_mark.material_override.set_shader_parameter("fade",sf); ring_n.material_override.albedo_color.a=.35*sf; stars_tick()
 func tier(cd): 
 	for i in range(5,0,-1): if cd>=[0,62,9500,8e5,8e7,1.15e9][i]: return i
 	return 0

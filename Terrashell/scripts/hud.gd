@@ -1848,6 +1848,52 @@ func path_click(e):
 var sel_x=""
 func tier_now():
 	return clampi(g.cosmos.tier(g.cd_g),2,5) if g.cd_g>9500 else 2
+func p_star(i):
+	var S_=g.cosmos.stars
+	var k=Stars.KINDS[S_.K[i]]
+	var rc=Stars.REACH[S_.reach(i)]
+	var sys=S_.system(i)
+	if S_.seen[i]==0:
+		body.add_child(lab("An unknown star",INK,22,true))
+		body.add_child(lab("Too far to make out. Jump the Wayfarer closer and it will show what's here.",DIM,16))
+		body.add_child(lab(S_.why_not(i),DIM,15))
+		body.add_child(btn("Back",func(): sel_x=""; g.sel_star=-1; g.cosmos.mark_star(-1); refresh()))
+		return
+	body.add_child(lab(S_.name(i),INK,22,true))
+	body.add_child(lab("%s in %s, %s."%[k[0],rc[0],rc[1]],DIM,16))
+	var rg=S_.ring(i)
+	body.add_child(lab("Home" if i==S_.home else "%d ring%s out from home"%[rg,"" if rg==1 else "s"] if rg>0 else "Close to home",ACC,16))
+	head("%d bodies"%sys.size())
+	for b in sys:
+		body.add_child(lab("%s  —  %s, %s %s"%[b.name,b.kind.to_lower(),b.rich,Data.RNAME.get(b.res,b.res).to_lower()],INK,16))
+	if i==S_.at and S_.trip==null:
+		body.add_child(lab("The Wayfarer is here.",Color(.55,1,.8),16))
+	if S_.own.has(i):
+		var lk=S_.linked().has(i)
+		body.add_child(lab(("Yours. " if i!=S_.home else "Home. ")+("" if lk else "Cut off: it is too far from your other stars to send anything home."),Color(1,.7,.35) if lk else Color(1,.4,.35),16))
+		if i!=S_.home:
+			var fr=row([])
+			for f in Stars.FOCUS:
+				var b_=btn(Stars.FOCUS[f][0],func(): S_.own[i].f=f; refresh())
+				b_.modulate=Color(1.35,1.1,.8) if S_.own[i].f==f else Color.WHITE
+				fr.add_child(b_)
+			body.add_child(lab(Stars.FOCUS[S_.own[i].f][1],DIM,15))
+	elif S_.raising!=null and S_.raising.i==i:
+		body.add_child(lab("Outpost going up: %d seconds."%ceili(S_.raising.left),ACC,16))
+	elif i==S_.at and S_.trip==null:
+		var wn=S_.why_not_settle()
+		var ab=S_.own.size()-1>=S_.admin(g.total_bubbles())
+		if wn=="":
+			card("Raise an outpost","Claims the space round it and works its bodies. It sends goods home while it's within %d of another of your stars.%s"%[roundi(Stars.SUPPLY)," You already run as many outposts as you can manage, so this one gives half." if ab else ""],costs(S_.outpost_cost()),"Raise",func(): g.star_settle())
+		else:
+			body.add_child(lab(wn,DIM,15))
+	var why=S_.why_not(i)
+	if why=="":
+		card("Jump here","%d away. The drive reaches %d."%[roundi(S_.dist(S_.at,i)),roundi(S_.range_)],costs({energy=S_.cost(i)}),"Jump",func(): g.star_jump(i))
+	elif i!=S_.at:
+		body.add_child(lab(why,DIM,15))
+	var bb=btn("Back",func(): sel_x=""; g.sel_star=-1; g.cosmos.mark_star(-1); refresh())
+	body.add_child(bb)
 func p_site():
 	var t=tier_now()
 	var R=g.rl
@@ -1866,6 +1912,8 @@ func p_site():
 		return
 	if s!=null and s.tier==t:
 		return p_node(s)
+	if t==3 and sel_x=="star" and g.sel_star>=0:
+		return p_star(g.sel_star)
 	summary(t)
 	match t:
 		2:
@@ -1877,6 +1925,17 @@ func p_site():
 			for n in R.nodes(2):
 				card(n.name,R.line(n),"","Open",func(): g.sel_site=n; refresh(),false,"%d seconds"%n.left if n.left>0 else "")
 		3:
+			var S_=g.cosmos.stars
+			if S_!=null:
+				head("The Wayfarer's drive")
+				body.add_child(lab(("Jumping to %s, %d seconds left."%[S_.name(int(S_.trip.b)),ceili(S_.trip.T-S_.trip.t)]) if S_.trip!=null else "At %s. It can jump %d. %d of %d stars seen, %d visited."%[S_.name(S_.at),roundi(S_.range_),S_.seen_n(),S_.P.size(),S_.been.size()],INK,16))
+				body.add_child(lab("Click any star to see it. The green ring is how far one jump reaches.",DIM,15))
+				var inc=S_.income(g.total_bubbles())
+				var it=[]
+				for q in inc:
+					it.append("%+.1f %s"%[inc[q]*60.0,Data.RNAME.get(q,q).to_lower()])
+				body.add_child(lab("Outposts: %d (you can manage %d). %s"%[S_.own.size()-1,S_.admin(g.total_bubbles()),("Each minute: "+", ".join(it)+".") if it.size()>0 else "Raise one where the Wayfarer stops."],ACC,16))
+				body.add_child(btn("Show the Wayfarer",func(): g.sel_star=S_.at; sel_x="star"; g.cosmos.mark_star(S_.at); g.follow=null; g.ct_g=g.cosmos.world(2,S_.P[S_.at]); refresh()))
 			if R.siege!=null:
 				p_siege()
 			head("Who holds what")
