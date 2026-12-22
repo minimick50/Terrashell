@@ -24,8 +24,14 @@ Places have a purpose. At Colony a place can become the Works, the Granary, the 
   Academy, and the places next door lean on it. The choice is for good, and at Crown Colony it counts double.
 A bigger fleet. Every frontier place you hold lets you crew one more warship.
 Cities go to level 10, one more level for each new galaxy you reach. Brass collars show how far they've got.
+  At level 8 a city masters its trade: choose what it's known for, and the whole empire feels it. A level 10 city
+  makes every other city of its kind work better. The last levels cost mostly credits.
 Research has a sixth step in every branch.
 More bubbles. The limit of 150 in one place is gone, and each extra bubble adds less to the price of the next.
+A smaller game. The download is a third smaller than 8.4 and the game takes up 280 MB instead of 410. Every model is
+  the same, corner for corner: they're packed better, and old ones nothing used any more are gone.
+A smoother game. The small hitches twice a second and at every autosave are much shorter, and looking at your empire
+  from far off takes about half the drawing.
 Empire has a proper map of each galaxy, with the front in red. The Next card tells you what to defend, what you're
   strong enough to take, and what's ready to settle.
 

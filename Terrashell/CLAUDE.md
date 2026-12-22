@@ -54,9 +54,14 @@ Rules: change a model in place, keeping its size, footing and place. Nothing flo
 ## Where things stand (22 December 2026)
 Version 8 is complete and playable from start to finish. The last work was a review of every model: 34 rebuilt in Blender, sizes and glows corrected.
 
-Last measured campaign (8.4), normal pace and danger: second galaxy at 45 minutes, third 138, fourth 171, fifth 271, won at 334. **The owner wants 60+ hours, so this is far too short.** In 8.3 it was 73, 158, 209, 275 and 341. Up to 8.2 it was 72, 151, 186, 239 and 347: the three new buildings give the laboratories more to do in the middle. Credits level off by about 150,000. Guardian tables in gates.gd: HP 4000, 10000, 20000, 34000, 52000, 78000 and DPS 15, 35, 65, 105, 150, 210.
+Last measured campaign (8.5, before masteries), normal pace and danger: second galaxy at 83 minutes, third 160, fourth 221, fifth 383, won at 437. **The owner wants 60+ hours, so this is still far too short.** It ends with 800,000 credits unspent and metal always short. In 8.4 it was 45, 138, 171, 271 and 334. In 8.3 it was 73, 158, 209, 275 and 341. Up to 8.2 it was 72, 151, 186, 239 and 347: the three new buildings give the laboratories more to do in the middle. Credits level off by about 150,000. Guardian tables in gates.gd: HP 4000, 10000, 20000, 34000, 52000, 78000 and DPS 15, 35, 65, 105, 150, 210.
 
 **Version 8.1 (22 December)** fixed what the first picture review found and added crew stories, captains with a grudge, weather and deeds (`saga.gd`, words in `scripts/stories.gd`, test `saga`). **8.2** added big jobs, the battles you choose (`feats.gd`, `g.bj`, test `feats`; ships it sends carry the meta `feat`), the neighbours' stories (`neigh.gd`, `g.nb`, words in `Stories.NEAR`, models `y_*`, test `near`) and photo mode (`photo.gd`, `g.ph`, test `photo`). **8.3** rebuilt the interface and added Vey's letters and duel (`vey.gd`, `g.vy`, words in `Stories.VEY`, test `vey`), three buildings and events tied to buildings (`bld`, `then`, `wait` in people.gd, test `tales`). **8.4** made places sleep and haulers carry goods. `World.W` holds the places that are running and `World.Z` the ones asleep, as records. `wd.has(i)` is true for both, `wd.enter(i)` wakes one, and `wd.fleet()`, `wd.bubbles()`, `wd.city()` and `wd.hub()` return a `Mem` (mem.gd) for anything asleep: read from it freely, but call `wd.real(x)` before giving it orders. `trade.gd` (`g.tr`) keeps every stock: `g.res` is home's, `areas[i].st` an outpost's. Tests `sleep` and `haul`. What to build next is in `_tools/PLAN.md`.
+
+**8.5** made the map 68 places (`Data.wilds`, `Data.big`; saves from before keep 14), with garrisons, attacks, ranks and roles in `front.gd` (`g.fn`, tests `front`, `garfight`), city levels to 10 with masteries (`DIST` fourth pair, keys that start `all_`, test `levels`), and made the game smaller and smoother:
+- **Size.** `pack.sh` runs `_tools/slim.gd`, which packs `meshes/` and `tex/std/` whole into `packed/`, read back by `scripts/packed.gd`. Every number is kept exactly except tangents, which no shader reads. The `.res` files are the originals and the only ones in git. Always load models with `City.mesh()`, `City.plain()` or `City.model()`, never `load("res://meshes/…")`: a build doesn't have those files. `NAMES=list lineup` photographs every model, to compare two builds.
+- **Drawing.** `meshes/far_*.res` are one-piece versions for when something is tiny on screen, made by `_tools/far.gd`. Run it again if a bubble, ship or landmark's model changes.
+- **Speed.** `beat()` spreads the twice-a-second work over several frames, `save(true)` writes in the background (`saved()` waits for it), and `sort_kin()` and `jb.memo` keep one pass over a place from searching it again for every bubble. Test `perf` measures it all.
 
 **Never tested:** Windows, a real graphics card (so no real frame rates), the sound by ear, and whether it's fun. All of it was built on a machine with no screen, card or speakers.
 
@@ -67,6 +72,7 @@ Last measured campaign (8.4), normal pace and danger: second galaxy at 45 minute
 
 ## Rules for this repository
 - It's **public**. No private documents, reference pictures, personal details or keys. The owner's own design documents are deliberately not here.
+- The playable download lives on one branch, `play`, and each version replaces the last (owner's rule: GitHub must not fill up with old downloads). The owner keeps their own backups.
 - Commit with a plain message saying what changed for the player. Builds and .glb files stay out of git (100 MB limit); see `.gitignore`.
 - Only use art, sound and code that's made here or that the owner supplied.
 

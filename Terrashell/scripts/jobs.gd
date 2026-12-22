@@ -42,6 +42,7 @@ func undump(d):
 	if d.is_empty():
 		return
 	at={}
+	memo={}
 	for k in d.at:
 		at[str(k)]=int(d.at[k])
 	base=d.base
@@ -60,11 +61,16 @@ func done(i):
 func job():
 	var L=chain(g.cur).j
 	return L[step()] if step()<L.size() else null
+var memo={}
 func perk(k):
+	if memo.has(k):
+		return memo[k]
 	var v=0.0
 	for i in CHAIN.size():
 		if done(i) and CHAIN[i].perk[0]==k:
 			v+=CHAIN[i].perk[1]
+	memo[k]=v
+	return v
 	return v
 func totals():
 	return {kills=g.stats_.kills,found=g.stats_.found,deals=g.eco.done_n,mined=c.mined,world=c.world,drift=c.drift,flown=c.flown}
@@ -130,6 +136,7 @@ func finish():
 		g.res[k]+=q[3][k]
 		b.append("%d %s"%[q[3][k],Data.RNAME[k].to_lower()])
 	at[str(g.cur)]=step()+1
+	memo={}
 	g.play("good")
 	g.notify("%s: done. +%s."%[q[0],", ".join(b)],"f2c46d")
 	if done(g.cur) and g.cur>=CHAIN.size():

@@ -6,7 +6,14 @@ var g
 func key(a,b): return "%d-%d"%[mini(a.id,b.id),maxi(a.id,b.id)]
 func info(l): if not l.has("lv"): l.lv=1; l.hp=1.0; l.cut=0.0; l.x=false
 	;return l
-func of(c): return g.links.filter(func(l): return l.a==c or l.b==c)
+var by=null          # who has which roads, while a whole place is being gone through
+func sort_out():
+	by={}
+	for l in g.links:
+		for c in [l.a,l.b]:
+			if not by.has(c): by[c]=[]
+			by[c].append(l)
+func of(c): return by.get(c,[]) if by!=null else g.links.filter(func(l): return l.a==c or l.b==c)
 func other(l,c): return l.b if l.a==c else l.a
 var net={}
 var t=0.0
@@ -14,7 +21,9 @@ func tick(dt):
 	t-=dt; for l in g.links: info(l); if l.hp<=0 and l.cut>0: l.cut-=dt; if l.cut<=0: mended(l)
 	if t>0: return
 	t=1.0; net={}
+	sort_out()
 	for h in g.mine(): if h.kind=="home" and not h.dead: walk(h)
+	by=null
 func walk(h):
 	var q=[h]; net[h.id]=1.0
 	while q.size()>0:

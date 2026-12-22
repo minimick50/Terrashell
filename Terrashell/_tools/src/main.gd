@@ -52,7 +52,7 @@ func wipe_area():
 	for q in junk: q.n.queue_free()
 	for q in hulks+rings: if is_instance_valid(q.n): q.n.queue_free()
 	sv.clear(); gt.clear(); hulks=[]; rings=[]; alert_p=null; hov=null; deps=[]; junk=[]; fa.clear()
-	er=null; todo=[]; cities=[]; ships=[]; links=[]; signals=[]; portals=[]; tram_data=[]; bolts=[]; sel=[]; sel_city=null; pilot=null; follow=null; said=[]; ev=null
+	er=null; todo=[]; tram_near=[]; tram_n=-1; cities=[]; ships=[]; links=[]; signals=[]; portals=[]; tram_data=[]; bolts=[]; sel=[]; sel_city=null; pilot=null; follow=null; said=[]; ev=null
 func clear():
 	wipe_area(); wd.reset(); rocks_clear(); free=false; areas=[]; for i in Data.AREAS.size(): areas.append({seen=i==0,won=i==0,s=null,rate={},cap=0,used=0,n=0,pow=0.0})
 	tech={}; crew={}; journal=[]; won=false; nid=1; T=0; rp_target=""; known_nem=false; nem={power=0.0,next=300.0,raid=1100.0,res=0.0}; stats_={kills=0,lost=0,built=0,found=0}; speed=1.0; founder={}; ev=null; ev_t=75.0; ev_last=[]; boosts=[]; debt=0.0; sel_site=null; unlocked=3; bon={}; flat=0.0; said=[]; risen_q=[]; gal_said={}; hired=0; ng=0; routes={}; res_t=1500.0; gd.reset()
@@ -225,9 +225,14 @@ func why_sealed(to):
 	if not gt.open(cur,to): return "%s holds this gate."%Gates.INFO[gt.holder(cur,to)][0]
 	return ""
 func can_go(to): return to!=cur and why_sealed(to)==""
+var gate_look=0.0
 func portal_tick(dt):
+	gate_look-=dt
+	var look_=gate_look<=0.0 or portals.any(func(q): return not q.has("o"))
+	if look_: gate_look=.2
 	for q in portals:
-		var o=1.0 if why_sealed(q.to)=="" else 0.0; if q.k!=o or not q.has("i"): q.k=move_toward(q.k,o,dt*.4); q.i=1; q.w.set_shader_parameter("open",q.k); q.m.set_shader_parameter("gain",.4+.55*q.k); q.m.set_shader_parameter("glow",.05+q.k)
+		if look_: q.o=1.0 if why_sealed(q.to)=="" else 0.0
+		var o=q.get("o",0.0); if q.k!=o or not q.has("i"): q.k=move_toward(q.k,o,dt*.4); q.i=1; q.w.set_shader_parameter("open",q.k); q.m.set_shader_parameter("gain",.4+.55*q.k); q.m.set_shader_parameter("glow",.05+q.k)
 		if pilot and q.k>.9 and warp.is_empty() and pilot.position.distance_to(q.pos)<8.5: var L=ships.filter(func(s): return s.side==0 and not s.cls in Data.CIV and (s==pilot or (s.order=="guard" and s.guard is Ship) or (s.order=="idle" and s.position.distance_to(pilot.position)<70))); go(q.to,L)
 func fleet_for(mode): return ships.filter(func(s): return s.side==0 and not s.cls in Data.CIV and s.drone==null and (s.title=="Wayfarer" or mode=="all" or (mode=="sel" and s in sel)))
 func go(to,list):
@@ -292,6 +297,7 @@ func apply_city(c):
 	if c.owner_id==1: c.maxhp*=1.0+.22*(tier_()-1)
 	c.hp=min(c.hp,c.maxhp)
 func city(i):
+	if kin!=null: return kin.who.get(i)
 	for c in cities: if c.id==i: return c
 	return null
 func add_ship(cl,s,p,hu=false):
@@ -533,11 +539,24 @@ func upgrade(c):
 	if c.kind=="home" and c.level==3: notify("The Timekeepers have hung their clock under your glass. Research +5%, and new bubbles cost 4% less.","c79bff"); gr.changed(); if c.near: c.set_near(false); c.set_near(true)
 	if c.kind=="home" and c.owner_id==0: remake_roads()
 func health(c): return (.35+.65*clampf(c.hp/max(1.0,c.maxhp)/.9,0.0,1.0))*(.25 if c.mute>T else 1.0)
+var kin=null          # who belongs to which home, while a whole place is being gone through
+func sort_kin():
+	kin={who={},kinds={}}
+	for c in cities:
+		if not kin.who.has(c.id): kin.who[c.id]=c
+		if c.owner_id==0 and c.kind!="home":
+			if not kin.kinds.has(c.parent_i): kin.kinds[c.parent_i]={}
+			kin.kinds[c.parent_i][c.kind]=1
+	rd2.sort_out()
+func kinds_of(h):
+	if kin!=null: return kin.kinds.get(h.id,{})
+	var ty={}
+	for s in specialists(h): ty[s.kind]=1
+	return ty
 func mult(c):
 	var m=1.0+.12*(c.level-1)+gr.v("out")+minf(.2,gr.v("out_"+c.kind))+gr.cv(c,"out"); var h=home_of(c)
-	if c.kind=="home": var ty={}; for s in specialists(c): ty[s.kind]=1
-		;m+=.02*ty.size()
-	elif h: m+=.02*h.level; if specialists(h).any(func(s): return s.kind=="garden"): m+=.03
+	if c.kind=="home": m+=.02*kinds_of(c).size()
+	elif h: m+=.02*h.level+(.03 if kinds_of(h).has("garden") else 0.0)
 	if c.kind=="research": m*=(1.0+cf("orin",.03))*fm("rp")
 	if c.mechs>0 and c.kind in ["mining","farm","ice","research","foundry"]: m*=1.0+.10*c.mechs
 	m*=fm("out")*(.85+.3*c.mood/100.0)*(1.0+bon.get("all",0.0))*{tireless=1.04,grumbler=1.06}.get(c.gov.get("t",""),1.0)
@@ -550,6 +569,7 @@ func economy(dt):
 var er=null
 func econ_begin(dt):
 	er={dt=dt,tot={},L=wd.live()+wd.Z.keys(),k=0}
+	jb.memo={}
 	for k in Data.RES: er.tot[k]=0.0
 func econ_some(n):
 	var o_=cur
@@ -605,6 +625,7 @@ func slow_beat(d):
 	event_tick(d)
 func area_econ(dt,asleep=false):
 	var r={}; for k in Data.RES: r[k]=0.0
+	sort_kin()
 	for c in mine():
 		if c.hp<=0: c.eff=0; continue
 		gr.keep(c)
@@ -618,6 +639,8 @@ func area_econ(dt,asleep=false):
 		if c.gov.get("t","")=="tinkerer": r.rp+=.02*c.level
 		var mt=60.0+eco.mood()+fn.mood(cur)+gr.v("mood")+gr.cv(c,"mood")-(18.0 if c.hp<c.maxhp*.5 else 0.0)+A_().get("mood",0)+fm0("mood")+{farm=3.0,garden=6.0}.get(c.kind,0.0)*c.mechs+sg.mood()+({beloved=14,grumbler=-10}.get(c.gov.get("t",""),0))-(22 if c.eff<.8 else 0); c.mood=move_toward(c.mood,clampf(mt,5,95),dt*.06)
 	gr.keep(null)
+	kin=null
+	rd2.by=null
 	for k in r: if r[k]>0.0: r[k]*=fn.out(cur,k)
 	local_rate=r; areas[cur].rate=r.duplicate()
 	if not asleep: area_work(dt)
@@ -1274,6 +1297,25 @@ func area_step(sd):
 	rise_tick()
 	gt.tick(sd)
 	sv.tick(sd)
+const TRAM_V=[1.0,1.0,1.35,1.8]
+func lay_way(l):
+	# a road doesn't move, so which way a tram faces on each stretch of it is worked out once
+	var P=PackedVector3Array(l.pts)
+	l.way=l.pts
+	l.way_p=P
+	for k in ["way_f","way_b","wide_f","wide_b","way_s"]: l[k]=[]
+	for i in P.size()-1:
+		var d=(P[i+1]-P[i]).normalized()
+		var f=Basis.looking_at(-d,Vector3.UP)
+		var b=Basis.looking_at(d,Vector3.UP)
+		l.way_f.append(f*Basis.from_scale(Vector3(.56,.56,.56)))
+		l.way_b.append(b*Basis.from_scale(Vector3(.56,.56,.56)))
+		l.wide_f.append(f*Basis.from_scale(Vector3(.81,.81,.56)))
+		l.wide_b.append(b*Basis.from_scale(Vector3(.81,.81,.56)))
+		l.way_s.append(Vector3(-d.z,0,d.x)*.3)
+var tram_near=[]
+var tram_look=0.0
+var tram_n=0
 func _process(dt):
 	dt=min(dt,.1); warp_tick(dt); wd.trip_tick(dt); portal_tick(dt); au.tick(dt); fx_tick(dt); var sd=dt*speed if started else 0.0; T+=sd
 	if started and sd>0: fa.tick(sd); eco.spin(sd); rad.tick(sd); if pilot: jb.c.flown+=sd
@@ -1322,17 +1364,48 @@ func _process(dt):
 	for q in portals: q.node.get_child(0).mesh=City.mesh("portal_0" if cp.distance_to(q.pos)<170 else "portal_1")
 	var n=0; var gn={}; var rtr=road_tier(); var tm_=TRAM_M[rtr]
 	if trams.mesh!=tm_: trams.mesh=tm_; tram_mi.material_override=null if City.std(tm_) else City.mvm(0)
-	for t in tram_data:
+	# only trams on roads near the camera are worked out: the rest wouldn't be drawn. four times a second is often enough to look which those are
+	tram_look-=dt
+	if tram_look<=0.0 or tram_n!=tram_data.size():
+		tram_look=.25
+		tram_n=tram_data.size()
+		tram_near=[]
+		var ok={}
+		for t in tram_data:
+			var id=t.l.pts
+			if not ok.has(t.l.node):
+				var mid=id[id.size()/2]
+				ok[t.l.node]=mid.distance_to(cp)<330.0+maxf(mid.distance_to(id[0]),mid.distance_to(id[-1]))
+			if ok[t.l.node]: tram_near.append(t)
+	var big_:bool=rtr>=2      # the upgraded trams are as wide and tall as the first ones
+	var up_:float=1.0+.15*rtr
+	for t in tram_near:
 		if n>=700: break
-		if t.l.get("hp",1.0)<=0: continue
-		if t.get("gd",false) and rtr<2: continue
-		var L=t.l.pts.size()-1; t.t+=t.v*dt*[1.0,1.0,1.35,1.8][t.l.get("lv",1)]*(1.0+.15*rtr); if t.t<0 or t.t>L: t.v=-t.v; t.t=clampf(t.t,0.0,L)
-		var i=min(int(t.t),L-1); var a=t.l.pts[i]; var b=t.l.pts[i+1]; var d=(b-a).normalized(); var p=a.lerp(b,t.t-i)+Vector3(-d.z,0,d.x)*.3*signf(t.v)
-		if p.distance_squared_to(cp)>=90000: continue
-		if t.get("gd",false): p=a.lerp(b,t.t-i)-Vector3(0,.7+goods_h*.5,0)
-		var tf=Transform3D(Basis.looking_at(-d*signf(t.v),Vector3.UP)*Basis.from_scale(Vector3(.56,.56,.56) if rtr<2 or t.get("gd",false) else Vector3(.81,.81,.56)),p)   # the upgraded trams are as wide and tall as the first ones
-		if t.get("gd",false): var j_=gn.get(t.k,0); if j_<120: goods[t.k].set_instance_transform(j_,tf); gn[t.k]=j_+1
-		else: trams.set_instance_transform(n,tf); n+=1
+		var l:Dictionary=t.l
+		if l.get("hp",1.0)<=0: continue
+		var gd_:bool=t.gd
+		if gd_ and not big_: continue
+		if not is_same(l.get("way"),l.pts): lay_way(l)
+		var P:PackedVector3Array=l.way_p
+		var L:=P.size()-1
+		var x:float=t.t+t.v*dt*TRAM_V[l.get("lv",1)]*up_
+		if x<0 or x>L:
+			t.v=-t.v
+			x=clampf(x,0.0,L)
+		t.t=x
+		var i:=mini(int(x),L-1)
+		var p:=P[i].lerp(P[i+1],x-i)
+		if p.distance_squared_to(cp)>=90000.0: continue
+		var fwd:bool=t.v>=0
+		if gd_:
+			p.y-=.7+goods_h*.5
+			var j_:int=gn.get(t.k,0)
+			if j_<120: goods[t.k].set_instance_transform(j_,Transform3D(l.way_f[i] if fwd else l.way_b[i],p))
+			gn[t.k]=j_+1
+		else:
+			p+=l.way_s[i] if fwd else -l.way_s[i]
+			trams.set_instance_transform(n,Transform3D((l.wide_f[i] if fwd else l.wide_b[i]) if big_ else (l.way_f[i] if fwd else l.way_b[i]),p))
+			n+=1
 	for k_ in goods: goods[k_].visible_instance_count=gn.get(k_,0)
 	trams.visible_instance_count=n; gate.rotate_object_local(Vector3(0,0,1),dt*.002)
 func focus(c,d=0.0):

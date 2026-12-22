@@ -12,8 +12,16 @@ func info(l):
 		l.cut=0.0
 		l.x=false
 	return l
+var by=null
+func sort_out():
+	by={}
+	for l in g.links:
+		for c in [l.a,l.b]:
+			if not by.has(c):
+				by[c]=[]
+			by[c].append(l)
 func of(c):
-	return g.links.filter(func(l): return l.a==c or l.b==c)
+	return by.get(c,[]) if by!=null else g.links.filter(func(l): return l.a==c or l.b==c)
 func other(l,c):
 	return l.b if l.a==c else l.a
 var net={}
@@ -30,9 +38,11 @@ func tick(dt):
 		return
 	t=1.0
 	net={}
+	sort_out()
 	for h in g.mine():
 		if h.kind=="home" and not h.dead:
 			walk(h)
+	by=null
 func walk(h):
 	var q=[h]
 	net[h.id]=1.0

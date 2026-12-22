@@ -1235,7 +1235,7 @@ func _ready():
 		run(2.0)
 		print("PERF places ",g.wd.all().size()," awake ",g.wd.W.size()," bubbles ",g.wd.bubbles().size()," ships ",g.wd.fleet().size()," nodes ",Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 		var C=[["economy",func(): g.economy(.5)],["world slow",func(): g.wd.slow(.5)],["world works",func(): g.wd.works_tick(.5)],["outer",func(): g.outer(.5)],["sights",func(): g.st.tick(.5)],["rival",func(): g.rv.tick(.5)],["hangar",func(): g.hg.tick(.5)],["jobs",func(): g.jb.tick(.5)],["saga",func(): g.sg.tick(.5)],["feats",func(): g.bj.tick(.5)],["neigh",func(): g.nb.tick(.5)],["vey",func(): g.vy.tick(.5)],["front",func(): g.fn.tick(.5)],["guide",func(): g.gd.tick(.5)],["events",func(): g.event_tick(.5)],
-			["* area_step",func(): g.area_step(.016)],["* others",func(): g.wd.others(.016)],["* fx",func(): g.fx_tick(.016)],["* fauna",func(): g.fa.tick(.016)],["* city view",func(): for c in g.cities: c.update_view(g.cam.global_position,.016,0)],["* ship view",func(): for s in g.ships: s.view(g.cam.global_position)],["* chatter",func(): g.chatter(.016)],["* cosmos",func(): g.cosmos.update(g.cd,0)],["* annexes",func(): g.ax_t=0.0; g._process(.0001)],["* hud",func(): g.hud._process(.016)],["hud refresh",func(): g.hud.refresh()],["next card",func(): g.gd.next()],["badges",func(): g.hud.badges()],["save",func(): g.save()],["autosave",func(): g.saved(); g.save(true)]]
+			["* area_step",func(): g.area_step(.016)],["* others",func(): g.wd.others(.016)],["* fx",func(): g.fx_tick(.016)],["* fauna",func(): g.fa.tick(.016)],["* city view",func(): for c in g.cities: c.update_view(g.cam.global_position,.016,0)],["* ship view",func(): for s in g.ships: s.view(g.cam.global_position)],["* chatter",func(): g.chatter(.016)],["* cosmos",func(): g.cosmos.update(g.cd,0)],["* annexes",func(): g.ax_t=0.0; g._process(.0001)],["* hud",func(): g.hud._process(.016)],["hud refresh",func(): g.hud.refresh()],["next card",func(): g.gd.next()],["badges",func(): g.hud.badges()],["trams",func(): var k=g.tram_data; g.tram_data=[]; var a=Time.get_ticks_usec(); g._process(.0001); a=Time.get_ticks_usec()-a; g.tram_data=k; g._process(.0001); g.set_meta("tr",a)],["save",func(): g.save()]]
 		for q in C:
 			var w=0.0
 			var s=0.0
@@ -1261,12 +1261,52 @@ func _ready():
 				o.append("%s %.3f"%[q[0],(Time.get_ticks_usec()-t0)/20000.0])
 			print("PERF place %d: %d bubbles %d ships | "%[pl,g.cities.size(),g.ships.size()]," ".join(o))
 		g.wd.enter(oc)
+		# the shortcuts have to give the very same answers as the long way round
+		var odd=0
+		for pl in g.wd.W.keys():
+			g.wd.enter(pl)
+			for c in g.mine():
+				g.jb.memo={}
+				var slow_=g.mult(c)
+				g.sort_kin()
+				g.gr.keep(c)
+				if not is_equal_approx(slow_,g.mult(c)): odd+=1
+				g.gr.keep(null)
+				g.kin=null
+				g.rd2.by=null
+		g.wd.enter(g.view)
+		for i in 3:
+			g.saved()
+			var t0=Time.get_ticks_usec()
+			g.save(true)
+			var t1=Time.get_ticks_usec()
+			g.saved()
+			var t2=Time.get_ticks_usec()
+			g.save()
+			print("PERF autosave holds the game up for %.1f ms, writes for %.1f to one side. saving at once: %.1f"%[(t1-t0)/1000.0,(t2-t1)/1000.0,(Time.get_ticks_usec()-t2)/1000.0])
+		g.save(true)
+		g.saved()
+		var sa=FileAccess.get_file_as_string(g.SAVE)
+		g.save()
+		var sb=FileAccess.get_file_as_string(g.SAVE)
+		print("PERF both kinds of save the same: ",sa==sb," size ",sa.length())
+		print("PERF shortcuts that changed an answer: ",odd)
+		# the frame loop's own pieces, one by one
+		var cp_=g.cam.global_position
+		for q in [["portals",func(): g.portal_tick(.016)],["sound",func(): g.au.tick(.016)],["planets spin",func(): g.eco.spin(.016)],["radio",func(): g.rad.tick(.016)],["area_step",func(): g.area_step(.016)],["others",func(): g.wd.others(.016)],["saga step",func(): g.sg.step(.016)],["bolts",func(): g.sim_bolts(.016)],["camera",func(): g.camera(.016)],["slide",func(): g.cosmos.slide_tick(.016)],["cosmos",func(): g.cosmos.update(g.cd,0)],["chatter",func(): g.chatter(.016)],["bubbles",func(): for c in g.cities: c.update_view(cp_,.016,0)],["ships",func(): for s in g.ships: s.view(cp_)],["landmarks",func(): g.st.view(cp_)],["neighbours",func(): g.nb.turn(.016)],["photo",func(): g.ph.tick(.016)],["portal models",func(): for w in g.portals: w.node.get_child(0).mesh=City.mesh("portal_0")],["whole, nothing due",func(): g.sim_acc=0.0; g.todo=[]; g.er=null; g.ax_t=9.0; g.autosave=0.0; g._process(.016)]]:
+			var U=[]
+			for i in 60:
+				var t0=Time.get_ticks_usec()
+				q[1].call()
+				U.append(Time.get_ticks_usec()-t0)
+			U.sort()
+			print("PERF piece %-18s usual %.3f ms  high %.3f"%[q[0],U[30]/1000.0,U[57]/1000.0])
+		print("PERF trams ",g.tram_data.size()," near ",g.tram_near.size()," links ",g.links.size()," signals ",g.signals.size())
 		var F=[]
 		for i in 600:
 			var t0=Time.get_ticks_usec()
 			g._process(1.0/60.0)
 			F.append(Time.get_ticks_usec()-t0)
-			if g.cur!=g.view and not g.has_meta("strayed"): g.set_meta("strayed",1); print("PERF STRAYED to ",g.cur," at ",i," er ",g.er!=null," todo ",g.todo.size())
 			if i%60==0: await get_tree().process_frame
 		print("PERF now in ",g.cur," view ",g.view," bubbles ",g.cities.size()," awake ",g.wd.W.keys())
 		F.sort()

@@ -36,7 +36,7 @@ func reset(): at={}; base={}; c={mined=0.0,world=0,drift=0,flown=0.0}
 func dump(): return {at=at,base=base,c=c}
 func undump(d):
 	if d.is_empty(): return
-	at={}; for k in d.at: at[str(k)]=int(d.at[k])
+	at={}; memo={}; for k in d.at: at[str(k)]=int(d.at[k])
 	base=d.base; for k in d.c: c[k]=d.c[k]
 func step(i=-1): return int(at.get(str(g.cur if i<0 else i),0))
 const WILD={perk=["none",0.0,"Nothing more to do"],j=[
@@ -46,7 +46,13 @@ const WILD={perk=["none",0.0,"Nothing more to do"],j=[
 static func chain(i): return CHAIN[i] if i<CHAIN.size() else WILD
 func done(i): return step(i)>=chain(i).j.size()
 func job(): var L=chain(g.cur).j; return L[step()] if step()<L.size() else null
-func perk(k): var v=0.0; for i in CHAIN.size(): if done(i) and CHAIN[i].perk[0]==k: v+=CHAIN[i].perk[1]
+var memo={}          # what the finished jobs add up to. emptied twice a second and whenever a job is done
+func perk(k):
+	if memo.has(k): return memo[k]
+	var v=0.0
+	for i in CHAIN.size(): if done(i) and CHAIN[i].perk[0]==k: v+=CHAIN[i].perk[1]
+	memo[k]=v
+	return v
 	;return v
 func totals(): return {kills=g.stats_.kills,found=g.stats_.found,deals=g.eco.done_n,mined=c.mined,world=c.world,drift=c.drift,flown=c.flown}
 func war(k): return g.all_ships().filter(func(s): return s.side==0 and (s.cls==k or (k=="war" and not s.cls in Data.CIV and s.cls!="scout"))).size()
@@ -78,7 +84,7 @@ func hand_over():
 	g.pay(q[2].give); finish()
 func finish():
 	var q=job(); var b=[]; for k in q[3]: g.res[k]+=q[3][k]; b.append("%d %s"%[q[3][k],Data.RNAME[k].to_lower()])
-	at[str(g.cur)]=step()+1; g.play("good"); g.notify("%s: done. +%s."%[q[0],", ".join(b)],"f2c46d")
+	at[str(g.cur)]=step()+1; memo={}; g.play("good"); g.notify("%s: done. +%s."%[q[0],", ".join(b)],"f2c46d")
 	if done(g.cur) and g.cur>=CHAIN.size(): g.quiet("Every job in %s is done."%g.A_().name,"8fd07a")
 	elif done(g.cur): g.hud.big(g.A_().name+" remembers you"); g.notify("Every job here is done. %s, for good."%chain(g.cur).perk[2],"f2c46d"); g.play("work")
 	g.hud.refresh()

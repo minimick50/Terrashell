@@ -349,6 +349,8 @@ func wipe_area():
 	fa.clear()
 	er=null
 	todo=[]
+	tram_near=[]
+	tram_n=-1
 	cities=[]
 	ships=[]
 	links=[]
@@ -943,9 +945,16 @@ func why_sealed(to):
 	return ""
 func can_go(to):
 	return to!=cur and why_sealed(to)==""
+var gate_look=0.0
 func portal_tick(dt):
+	gate_look-=dt
+	var look_=gate_look<=0.0 or portals.any(func(q): return not q.has("o"))
+	if look_:
+		gate_look=.2
 	for q in portals:
-		var o=1.0 if why_sealed(q.to)=="" else 0.0
+		if look_:
+			q.o=1.0 if why_sealed(q.to)=="" else 0.0
+		var o=q.get("o",0.0)
 		if q.k!=o or not q.has("i"):
 			q.k=move_toward(q.k,o,dt*.4)
 			q.i=1
@@ -1141,6 +1150,8 @@ func apply_city(c):
 		c.maxhp*=1.0+.22*(tier_()-1)
 	c.hp=min(c.hp,c.maxhp)
 func city(i):
+	if kin!=null:
+		return kin.who.get(i)
 	for c in cities:
 		if c.id==i:
 			return c
@@ -1784,18 +1795,31 @@ func upgrade(c):
 		remake_roads()
 func health(c):
 	return (.35+.65*clampf(c.hp/max(1.0,c.maxhp)/.9,0.0,1.0))*(.25 if c.mute>T else 1.0)
+var kin=null
+func sort_kin():
+	kin={who={},kinds={}}
+	for c in cities:
+		if not kin.who.has(c.id):
+			kin.who[c.id]=c
+		if c.owner_id==0 and c.kind!="home":
+			if not kin.kinds.has(c.parent_i):
+				kin.kinds[c.parent_i]={}
+			kin.kinds[c.parent_i][c.kind]=1
+	rd2.sort_out()
+func kinds_of(h):
+	if kin!=null:
+		return kin.kinds.get(h.id,{})
+	var ty={}
+	for s in specialists(h):
+		ty[s.kind]=1
+	return ty
 func mult(c):
 	var m=1.0+.12*(c.level-1)+gr.v("out")+minf(.2,gr.v("out_"+c.kind))+gr.cv(c,"out")
 	var h=home_of(c)
 	if c.kind=="home":
-		var ty={}
-		for s in specialists(c):
-			ty[s.kind]=1
-		m+=.02*ty.size()
+		m+=.02*kinds_of(c).size()
 	elif h:
-		m+=.02*h.level
-		if specialists(h).any(func(s): return s.kind=="garden"):
-			m+=.03
+		m+=.02*h.level+(.03 if kinds_of(h).has("garden") else 0.0)
 	if c.kind=="research":
 		m*=(1.0+cf("orin",.03))*fm("rp")
 	if c.mechs>0 and c.kind in ["mining","farm","ice","research","foundry"]:
@@ -1812,6 +1836,7 @@ func economy(dt):
 var er=null
 func econ_begin(dt):
 	er={dt=dt,tot={},L=wd.live()+wd.Z.keys(),k=0}
+	jb.memo={}
 	for k in Data.RES:
 		er.tot[k]=0.0
 func econ_some(n):
@@ -1881,6 +1906,7 @@ func area_econ(dt,asleep=false):
 	var r={}
 	for k in Data.RES:
 		r[k]=0.0
+	sort_kin()
 	for c in mine():
 		if c.hp<=0:
 			c.eff=0
@@ -1910,6 +1936,8 @@ func area_econ(dt,asleep=false):
 		var mt=60.0+eco.mood()+fn.mood(cur)+gr.v("mood")+gr.cv(c,"mood")-(18.0 if c.hp<c.maxhp*.5 else 0.0)+A_().get("mood",0)+fm0("mood")+{farm=3.0,garden=6.0}.get(c.kind,0.0)*c.mechs+sg.mood()+({beloved=14,grumbler=-10}.get(c.gov.get("t",""),0))-(22 if c.eff<.8 else 0)
 		c.mood=move_toward(c.mood,clampf(mt,5,95),dt*.06)
 	gr.keep(null)
+	kin=null
+	rd2.by=null
 	for k in r:
 		if r[k]>0.0:
 			r[k]*=fn.out(cur,k)
@@ -3641,6 +3669,26 @@ func area_step(sd):
 	rise_tick()
 	gt.tick(sd)
 	sv.tick(sd)
+const TRAM_V=[1.0,1.0,1.35,1.8]
+func lay_way(l):
+	# a road doesn't move, so which way a tram faces on each stretch of it is worked out once
+	var P=PackedVector3Array(l.pts)
+	l.way=l.pts
+	l.way_p=P
+	for k in ["way_f","way_b","wide_f","wide_b","way_s"]:
+		l[k]=[]
+	for i in P.size()-1:
+		var d=(P[i+1]-P[i]).normalized()
+		var f=Basis.looking_at(-d,Vector3.UP)
+		var b=Basis.looking_at(d,Vector3.UP)
+		l.way_f.append(f*Basis.from_scale(Vector3(.56,.56,.56)))
+		l.way_b.append(b*Basis.from_scale(Vector3(.56,.56,.56)))
+		l.wide_f.append(f*Basis.from_scale(Vector3(.81,.81,.56)))
+		l.wide_b.append(b*Basis.from_scale(Vector3(.81,.81,.56)))
+		l.way_s.append(Vector3(-d.z,0,d.x)*.3)
+var tram_near=[]
+var tram_look=0.0
+var tram_n=0
 func _process(dt):
 	dt=min(dt,.1)
 	warp_tick(dt)
@@ -3735,35 +3783,54 @@ func _process(dt):
 	if trams.mesh!=tm_:
 		trams.mesh=tm_
 		tram_mi.material_override=null if City.std(tm_) else City.mvm(0)
-	for t in tram_data:
+	# only trams on roads near the camera are worked out: the rest wouldn't be drawn. four times a second is often enough to look which those are
+	tram_look-=dt
+	if tram_look<=0.0 or tram_n!=tram_data.size():
+		tram_look=.25
+		tram_n=tram_data.size()
+		tram_near=[]
+		var ok={}
+		for t in tram_data:
+			var id=t.l.pts
+			if not ok.has(t.l.node):
+				var mid=id[id.size()/2]
+				ok[t.l.node]=mid.distance_to(cp)<330.0+maxf(mid.distance_to(id[0]),mid.distance_to(id[-1]))
+			if ok[t.l.node]:
+				tram_near.append(t)
+	var big_:bool=rtr>=2
+	var up_:float=1.0+.15*rtr
+	for t in tram_near:
 		if n>=700:
 			break
-		if t.l.get("hp",1.0)<=0:
+		var l:Dictionary=t.l
+		if l.get("hp",1.0)<=0:
 			continue
-		if t.get("gd",false) and rtr<2:
+		var gd_:bool=t.gd
+		if gd_ and not big_:
 			continue
-		var L=t.l.pts.size()-1
-		t.t+=t.v*dt*[1.0,1.0,1.35,1.8][t.l.get("lv",1)]*(1.0+.15*rtr)
-		if t.t<0 or t.t>L:
+		if not is_same(l.get("way"),l.pts):
+			lay_way(l)
+		var P:PackedVector3Array=l.way_p
+		var L:=P.size()-1
+		var x:float=t.t+t.v*dt*TRAM_V[l.get("lv",1)]*up_
+		if x<0 or x>L:
 			t.v=-t.v
-			t.t=clampf(t.t,0.0,L)
-		var i=min(int(t.t),L-1)
-		var a=t.l.pts[i]
-		var b=t.l.pts[i+1]
-		var d=(b-a).normalized()
-		var p=a.lerp(b,t.t-i)+Vector3(-d.z,0,d.x)*.3*signf(t.v)
-		if p.distance_squared_to(cp)>=90000:
+			x=clampf(x,0.0,L)
+		t.t=x
+		var i:=mini(int(x),L-1)
+		var p:=P[i].lerp(P[i+1],x-i)
+		if p.distance_squared_to(cp)>=90000.0:
 			continue
-		if t.get("gd",false):
-			p=a.lerp(b,t.t-i)-Vector3(0,.7+goods_h*.5,0)
-		var tf=Transform3D(Basis.looking_at(-d*signf(t.v),Vector3.UP)*Basis.from_scale(Vector3(.56,.56,.56) if rtr<2 or t.get("gd",false) else Vector3(.81,.81,.56)),p)
-		if t.get("gd",false):
-			var j_=gn.get(t.k,0)
+		var fwd:bool=t.v>=0
+		if gd_:
+			p.y-=.7+goods_h*.5
+			var j_:int=gn.get(t.k,0)
 			if j_<120:
-				goods[t.k].set_instance_transform(j_,tf)
-				gn[t.k]=j_+1
+				goods[t.k].set_instance_transform(j_,Transform3D(l.way_f[i] if fwd else l.way_b[i],p))
+			gn[t.k]=j_+1
 		else:
-			trams.set_instance_transform(n,tf)
+			p+=l.way_s[i] if fwd else -l.way_s[i]
+			trams.set_instance_transform(n,Transform3D((l.wide_f[i] if fwd else l.wide_b[i]) if big_ else (l.way_f[i] if fwd else l.way_b[i]),p))
 			n+=1
 	for k_ in goods:
 		goods[k_].visible_instance_count=gn.get(k_,0)
