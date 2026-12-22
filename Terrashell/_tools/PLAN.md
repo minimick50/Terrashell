@@ -18,7 +18,8 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
   - Anno 1800: people move up a tier at a time and want finer things each time, some of them only found far away
   - Patrician: a town that's short pays more and does worse
   - Satisfactory: each new stage opens with one big delivery, and each needs a longer chain than the last
-- [ ] Still to come here: prices at your own places, and neighbours in the later galaxies to trade with
+- [x] (8.6) Somebody to trade with in the later galaxies: free ports (`Trade.open_ports`)
+- [ ] Research piles up unspent by the middle of a campaign: it needs more to buy
 - [ ] Fleets of dozens, then hundreds, commanded in groups
 - [ ] An empire that looks its size: busy traffic, whole regions to run
 - [ ] A calmer interface: fewer cards and badges, more of the screen for the world. The owner says it feels like a mobile game

@@ -369,6 +369,7 @@ func look(i):
 	if i!=g.cur or i!=g.view:
 		enter(i)
 		g.view=i
+		g.hud.floats=[]
 	nets()
 	g.theme()
 	g.sel_city=g.seat()

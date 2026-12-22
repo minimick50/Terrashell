@@ -991,6 +991,18 @@ func m_trade():
 			o.add_child(btn("-",func(): E.nudge(k,.5); refresh()))
 			o.add_child(btn("+",func(): E.nudge(k,2.0); refresh()))
 		vv.add_child(o)
+	# the free ports, one to a galaxy
+	var P=g.tr.open_ports()
+	head("Free ports")
+	if P.is_empty(): body.add_child(lab("There's one in every galaxy past the first. They pay a great deal for what they can't get at home, and only your haulers can reach them.",DIM,16))
+	for p in P:
+		var mk=g.tr.port_makes(p)
+		var L=Data.K.filter(func(k): return not k in mk and (k in Data.FINE or k in g.ind.natives()))
+		L.sort_custom(func(a,b): return g.tr.port_price(p,a)/Data.PRICE[a]>g.tr.port_price(p,b)/Data.PRICE[b])
+		var pc=card(Trade.PNAME[p],"In %s, %s. Your haulers trade here on their own, with whatever your standing orders let them take."%[Data.AREAS[g.tr.port_at(p)].name,Data.GAL[p].name],"","Go there",func(): g.wd.go_look(g.tr.port_at(p)),false,"",["market",ACC])
+		var v=pc.get_meta("v")
+		v.add_child(tag("Sells",chips(mk.map(func(k): return chip(k,"%.1f"%g.tr.port_price(p,k),Color("8fd07a"),"%s, usually %.0f"%[Data.RNAME[k],Data.PRICE[k]])))))
+		v.add_child(tag("Pays for",chips(L.slice(0,5).map(func(k): return chip(k,"%.1f"%g.tr.port_price(p,k),Color("f2c46d"),"%s, usually %.0f"%[Data.RNAME[k],Data.PRICE[k]])))))
 var ktab="goods"
 func keep_row():
 	var r=row([lab("Always keep %s"%("as many as there are" if g.ind.keep<=0 else "%d haulers"%g.ind.keep),INK,17)])

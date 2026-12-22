@@ -16,6 +16,7 @@ var ct=0.0
 func reset():
 	st=[{},{}]
 	far=[]
+	ports={}
 	past={}
 	behind={}
 	pt=0.0
@@ -28,7 +29,7 @@ func reset():
 		for k in Data.K:
 			st[f][k]=level(k)*(1.5 if k in MAKES[f] else .5)
 func dump():
-	return {st=st,far=far,e=earned,l=lost}
+	return {pt=ports,st=st,far=far,e=earned,l=lost}
 func undump(d):
 	reset()
 	if not d is Dictionary or d.is_empty():
@@ -36,6 +37,10 @@ func undump(d):
 	for f in 2:
 		for k in d.st[f]:
 			st[f][k]=float(d.st[f][k])
+	for p in d.get("pt",{}):
+		ports[int(p)]={}
+		for k in d.pt[p]:
+			ports[int(p)][k]=float(d.pt[p][k])
 	far=d.far
 	for q in far:
 		q.to=int(q.to)
@@ -136,6 +141,7 @@ func tick(dt):
 	for k in Data.K:
 		inn[k]=inn.get(k,0.0)*exp(-dt/90.0)+landed.get(k,0.0)/90.0
 		landed[k]=0.0
+	port_tick(dt)
 	pt-=dt
 	if pt<=0.0:
 		pt=3.0
@@ -187,6 +193,54 @@ func by_need(i):
 		w[k]=short(i,k)*Data.PRICE[k]
 	L.sort_custom(func(a,c): return w[a]>w[c])
 	return L
+# ---- free ports. each galaxy past the first has one, at the first place in it, open for business once that place is yours. they have their own
+# good to sell and pay well for what comes from anywhere else. only haulers can get to them
+var ports={}
+const PNAME=["","Saltlight Quay","The Hollow Market","Farthing Dock","Last Lamp"]
+func port_at(k):
+	return int(Data.GAL[k].areas[0])
+func open_ports():
+	var o=[]
+	for k in range(1,5):
+		var i=port_at(k)
+		if i<g.areas.size() and g.areas[i].won and g.wd.has(i) and g.wd.hub(i)!=null:
+			o.append(k)
+	return o
+func port_makes(k):
+	# its galaxy's own good, and two finer ones that change from game to game
+	var o=[]
+	var nv=Data.NATIVE.get(Data.GAL[k].theme,"")
+	if nv!="":
+		o.append(nv)
+	for j in 2:
+		o.append(Data.FINE[(k*2+j*3+absi(Data.gseed))%Data.FINE.size()])
+	return o
+func port_level(k):
+	return 1100.0/Data.PRICE[k]*(g.eco.depth() if g.started else 1.0)
+func port_stock(p):
+	if not ports.has(p):
+		ports[p]={}
+		var mk=port_makes(p)
+		for k in Data.K:
+			ports[p][k]=port_level(k)*(1.6 if k in mk else .3)
+	return ports[p]
+func port_price(p,k,n=0.0):
+	# as with the neighbours, but further from anywhere, so further from the usual price
+	var L=maxf(1.0,port_level(k))
+	var x=port_stock(p).get(k,0.0)
+	var v=0.0
+	for i in 4:
+		v+=Data.PRICE[k]*clampf(exp(.8*(1.0-maxf(0.0,x-n*(i+.5)/4.0)/L)),.4,2.4)
+	return v/4.0
+func port_tick(dt):
+	for p in open_ports():
+		var S=port_stock(p)
+		var mk=port_makes(p)
+		for k in Data.K:
+			var L=port_level(k)
+			S[k]=move_toward(S.get(k,0.0),L*(1.8 if k in mk else .15),L/500.0*dt)
+func place_of(t):
+	return 0 if t[0]=="n" else port_at(int(t[1])) if t[0]=="p" else int(t[1])
 # ---- the supply convoys carry real goods too
 func fill(from,to,cap):
 	# what somebody going from here to there ought to take
@@ -230,10 +284,10 @@ func mine_():
 	return g.wd.fleet().filter(func(s): return s.cls in Data.FREIGHT and s.duty.is_empty() and s.drone==null)
 func spot(t):
 	# a stop is ["n",neighbour] or ["a",place]
-	var c=g.wd.city(int(g.factions[int(t[1])].cities[0])) if t[0]=="n" else g.wd.hub(int(t[1]))
+	var c=g.wd.city(int(g.factions[int(t[1])].cities[0])) if t[0]=="n" else g.wd.hub(place_of(t))
 	return c
 func name_(t):
-	return g.factions[int(t[1])].name if t[0]=="n" else Data.AREAS[int(t[1])].name if int(t[1])!=0 else "home"
+	return g.factions[int(t[1])].name if t[0]=="n" else PNAME[int(t[1])] if t[0]=="p" else Data.AREAS[int(t[1])].name if int(t[1])!=0 else "home"
 func ai(s,dt):
 	# true while it has the ship in hand
 	if s.order=="move" and s.goal!=null and s.has_meta("tg") and s.goal!=s.get_meta("tg") and s.way.is_empty():
@@ -255,7 +309,7 @@ func ai(s,dt):
 			return
 		s.set_meta("jb",j)
 	var t=j.a if int(j.ph)==0 else j.b
-	var to=0 if t[0]=="n" else int(t[1])
+	var to=place_of(t)
 	if s.ar!=to:
 		if s.way.is_empty():
 			if g.wd.send([s],to,Vector3(randf_range(-20,20),4,40))==0:
@@ -263,7 +317,7 @@ func ai(s,dt):
 		s.set_meta("tg",s.goal)
 		return
 	var c=spot(t)
-	if c==null or c is Mem or (t[0]=="a" and c.dead):
+	if c==null or c is Mem or (t[0]!="n" and c.dead):
 		return quit(s)
 	var d=s.position-c.position
 	if d.length()>c.radius()+9.0+s.size()*.6:
@@ -290,7 +344,7 @@ func quit(s):
 	if cg!=null:
 		s.set_meta("jb",{a=["a",0],b=["a",0],k=cg.k,n=cg.n,ph=1})
 func take(j,cap):
-	if j.a[0]=="n" and j.b[0]=="n" and float(j.n)>5.0:
+	if j.a[0]!="a" and j.b[0]!="a" and float(j.n)>5.0:
 		cap=minf(cap,float(j.n))
 	# load up at the first stop. returns the cargo, or nothing if it has gone since
 	var k=j.k
@@ -305,9 +359,18 @@ func take(j,cap):
 		paid=deal(f,k,n)*n
 		g.res.cr-=paid
 		st[f][k]-=n
+	elif j.a[0]=="p":
+		var p=int(j.a[1])
+		n=minf(cap,maxf(0.0,port_stock(p).get(k,0.0)-port_level(k)*.12))
+		n=minf(n,maxf(0.0,g.res.cr-60.0)/port_price(p,k,n))
+		if n<5.0:
+			return null
+		paid=port_price(p,k,n)*n
+		g.res.cr-=paid
+		port_stock(p)[k]-=n
 	else:
 		var i=int(j.a[1])
-		n=minf(cap,home_spare(k) if i==0 and j.b[0]=="n" else maxf(0.0,store(i).get(k,0.0)-(want(0,k) if i==0 else want(i,k))))
+		n=minf(cap,home_spare(k) if i==0 and j.b[0]!="a" else maxf(0.0,store(i).get(k,0.0)-(want(0,k) if i==0 else want(i,k))))
 		if n<5.0:
 			return null
 		store(i)[k]-=n
@@ -322,6 +385,12 @@ func give(j,cg):
 		st[f][k]+=n
 		g.res.cr+=got
 		g.factions[f].rel=minf(100.0,g.factions[f].rel+.06)
+		return got-float(cg.c)
+	if j.b[0]=="p":
+		var p=int(j.b[1])
+		var got=port_price(p,k,-n)*n
+		port_stock(p)[k]=port_stock(p).get(k,0.0)+n
+		g.res.cr+=got
 		return got-float(cg.c)
 	var i=int(j.b[1])
 	store(i)[k]=store(i).get(k,0.0)+n
@@ -342,11 +411,11 @@ func sell(s,j):
 	var cg=note(s,"cg")
 	if cg!=null:
 		var made=give(j,cg)
-		if j.b[0]=="n":
+		if j.b[0]!="a":
 			earned+=made
 		s.set_meta("made",float(s.get_meta("made",0.0))+made)
 		if s.ar==g.view:
-			g.hud.float_text(s.position,"+%d credits"%(made+float(cg.c)) if j.b[0]=="n" else "+%d %s"%[cg.n,Data.RNAME[cg.k].to_lower()],Color("f2c46d") if j.b[0]=="n" else Color(Data.RCOL[cg.k]))
+			g.hud.float_text(s.position,"+%d credits"%(made+float(cg.c)) if j.b[0]!="a" else "+%d %s"%[cg.n,Data.RNAME[cg.k].to_lower()],Color("f2c46d") if j.b[0]!="a" else Color(Data.RCOL[cg.k]))
 		s.remove_meta("cg")
 	s.remove_meta("jb")
 	s.set_meta("tw",0.0)
@@ -381,6 +450,15 @@ func plan(s):
 	var job=int(s.get_meta("hj",0))
 	var here=s.ar
 	if here!=0:
+		# never go home empty from a port if there's something there that sells
+		for p in (open_ports() if job!=1 else []):
+			if port_at(p)!=here:
+				continue
+			for k in port_makes(p):
+				var sn=minf(cap,maxf(0.0,port_stock(p).get(k,0.0)-port_level(k)*.12))
+				for f in 2:
+					if sn>=8.0:
+						try_.call(["p",p],["n",f],k,sn,(deal(f,k,-sn)*.96-port_price(p,k,sn)*1.04)*sn,80.0)
 		for k in Data.K:
 			try_.call(["a",here],["a",0],k,minf(cap,spare(here,k)),minf(cap,spare(here,k))*Data.PRICE[k],60.0)
 		return top.j
@@ -409,6 +487,27 @@ func plan(s):
 			try_.call(["a",0],["n",f],k,hn,deal(f,k,-hn)*hn*1.3,(s.position.distance_to(h.position)+h.position.distance_to(P[f]))/sp+8.0)
 			var bn=minf(full,home_short(k))
 			try_.call(["n",f],["a",0],k,bn,(Data.PRICE[k]*2.4-price(f,k))*bn*1.5,(s.position.distance_to(P[f])+h.position.distance_to(P[f]))/sp+8.0)
+	# the long hauls: out to a free port with something it hasn't got, or back with what it has
+	for p in (open_ports() if job!=1 else []):
+		var r=g.wd.route(0,port_at(p))
+		if r==null:
+			continue
+		var tm=50.0+80.0*r.size()
+		for k in Data.K:
+			var hn=minf(cap,home_spare(k))
+			if hn>=8.0:
+				try_.call(["a",0],["p",p],k,hn,port_price(p,k,-hn)*hn*1.3,tm)
+			var sn=minf(cap,maxf(0.0,port_stock(p).get(k,0.0)-port_level(k)*.12))
+			var bn=minf(sn,home_short(k))
+			if bn>=8.0:
+				try_.call(["p",p],["a",0],k,bn,(Data.PRICE[k]*2.4-port_price(p,k,bn))*bn*1.5,tm*2.0)
+			for f in 2:
+				# from a neighbour to the port, and the other way about
+				var n1=minf(cap,maxf(0.0,st[f][k]-level(k)*.12))
+				if n1>=8.0:
+					try_.call(["n",f],["p",p],k,n1,(port_price(p,k,-n1)*.96-deal(f,k,n1)*1.04)*n1,tm+20.0)
+				if sn>=8.0:
+					try_.call(["p",p],["n",f],k,sn,(deal(f,k,-sn)*.96-port_price(p,k,sn)*1.04)*sn,tm*2.0+20.0)
 	for i in g.wd.all() if job!=2 else []:
 		if i==0 or g.wd.hub(i)==null:
 			continue
@@ -440,7 +539,7 @@ func leave(s,i):
 	var to=0
 	if j!=null:
 		var t=j.a if int(j.ph)==0 else j.b
-		to=0 if t[0]=="n" else int(t[1])
+		to=place_of(t)
 	if to==i:
 		# she was here on business: let her finish it before she goes
 		if j!=null and int(j.ph)==0:
@@ -464,7 +563,7 @@ func arrive(e):
 	if g.wd.Z.has(i) and j!=null:
 		# she does her business there and turns for home
 		var cg=q.get("cgo",null)
-		if int(j.ph)==1 and cg!=null and j.b[0]=="a" and int(j.b[1])==i:
+		if int(j.ph)==1 and cg!=null and j.b[0]!="n" and place_of(j.b)==i:
 			give(j,cg)
 			q.cgo=null
 			q.jbo=null

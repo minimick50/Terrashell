@@ -12,6 +12,7 @@ const ROLE={
 	market={n="The Exchange",d="Credits +50% here, and every hauler you own carries 6% more.",ic="market"},
 	academy={n="The Academy",d="Research +60% here, and crews everywhere learn 4% faster.",ic="research"}}
 var g
+var quays={}
 var camps={}         # what they have built in the places they hold
 var on=null          # an attack: {i,v,t,here}
 var next=1100.0
@@ -23,6 +24,7 @@ func reset():
 	next=1100.0
 	ct=0.0
 	camps={}
+	quays={}
 	beaten=0
 	fell=0
 func dump(): return {nx=next if on==null else 200.0,b=beaten,f=fell}
@@ -74,6 +76,21 @@ func pitch(dt):
 	if pt>0.0: return
 	pt=1.0
 	g.wd.store()
+	for p in g.tr.open_ports():
+		# somewhere for the haulers to tie up
+		var a=g.tr.port_at(p)
+		if not g.wd.W.has(a) or (quays.has(p) and is_instance_valid(quays[p])): continue
+		var q=MeshInstance3D.new()
+		q.mesh=City.mesh("y_exchange_0")
+		var qm=City.city_mat()
+		qm.set_shader_parameter("tscale",.12)
+		City.skin(q,qm)
+		q.scale=Vector3.ONE*26.0/maxf(1.0,q.mesh.get_aabb().size.length())
+		var hb=g.wd.hub(a)
+		q.position=(hb.position if hb!=null else Vector3.ZERO)+Vector3(-38,10,-34)
+		q.rotation.y=.7
+		g.wd.W[a].net.add_child(q)
+		quays[p]=q
 	for i in g.wd.W:
 		var c=camps.get(i)
 		var there=c!=null and is_instance_valid(c)

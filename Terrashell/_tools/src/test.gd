@@ -298,7 +298,14 @@ func _ready():
 				for q in [["metal",900.0],["circuits",160.0],["hull",300.0],["ammo",300.0]]: if g.res[q[0]]<q[1]*g.cost_k(): g.eco.auto[q[0]]=["buy",minf(g.ind.room.get(q[0],1e6)*.5,q[1]*g.cost_k())]
 			else: for q in ["metal","circuits","hull","ammo"]: if g.eco.auto.get(q,["",0])[0]=="buy": g.eco.auto.erase(q)
 			var o_=g.cur
-			for a in g.wd.W.keys():
+			# it can only do one thing at a time, so it takes the places in turn, and looks first at any galaxy whose own good is wanted
+			var turn_=g.wd.W.keys()
+			var at_=(tick/5)%maxi(1,turn_.size())
+			turn_=turn_.slice(at_)+turn_.slice(0,at_)
+			if tick%15==0 and g.ind.cx.size()>0:
+				var gx=int(g.ind.cx.keys()[0])
+				turn_.sort_custom(func(x,y): return int(Data.gal_of(x)==gx)>int(Data.gal_of(y)==gx))
+			for a in turn_:
 				g.wd.enter(a); for c in g.mine(): while g.gr.dist_open(c): g.gr.grow(c,(c.id+c.dist.size())%2)
 				;var m=g.mine(); var homes=m.filter(func(c): return c.kind=="home")
 				for h in homes:
@@ -1669,6 +1676,39 @@ func _ready():
 			g.rv.next=9e9
 		print("NATIVE a site ",hops," jumps out, at ",Data.AREAS[far_].name,", had everything after ",t3," s")
 		if t3>=1800: printerr("SCRIPT ERROR: a far site never got its materials: ",g.wd.city(cid).need)
+		# a free port, and a hauler told only to trade
+		var P=g.tr.open_ports()
+		print("NATIVE ports ",P.map(func(p): return [Trade.PNAME[p],Data.AREAS[g.tr.port_at(p)].name,g.tr.port_makes(p)]))
+		if P.is_empty(): printerr("SCRIPT ERROR: no port")
+		var pk=P[0]
+		var nv_=g.ind.natives().filter(func(q): return not q in g.tr.port_makes(pk))[0]
+		print("NATIVE it pays ",snappedf(g.tr.port_price(pk,nv_),.1)," for ",nv_,", usually ",Data.PRICE[nv_],", and sells its own at ",snappedf(g.tr.port_price(pk,I.native(g.tr.port_at(pk))),.1))
+		for q in Data.K: g.res[q]=200.0
+		g.res[nv_]=I.room.get(nv_,400.0)
+		g.eco.auto={}
+		g.eco.auto[nv_]=["sell",50.0]
+		var H=g.tr.mine_().filter(func(x): return not x is Mem)
+		for x in H:
+			x.set_meta("hj",2)
+			for w in ["jb","cg"]: if x.has_meta(w): x.remove_meta(w)
+		var went=false
+		var e0=g.tr.earned
+		for q in 200:
+			run(10.0,.25)
+			g.party=9e9
+			g.fn.next=9e9
+			g.rv.next=9e9
+			for x in g.tr.mine_():
+				if x is Mem: continue
+				var jj=g.tr.note(x,"jb")
+				if jj!=null and (jj.b[0]=="p" or jj.a[0]=="p"): went=true
+			for x in g.tr.far: if x.q.get("jbo",null)!=null and (x.q.jbo.b[0]=="p" or x.q.jbo.a[0]=="p"): went=true
+			if went and g.tr.earned-e0>500.0 and q>40: break
+		print("NATIVE a hauler went to the port: ",went," earned ",int(g.tr.earned-e0))
+		if not went or g.tr.earned<=e0: printerr("SCRIPT ERROR: nobody trades with the port")
+		g.wd.look(g.tr.port_at(pk)); g.follow=null; g.ct_g=g.seat().position+Vector3(-18,4,-16); g.cd_g=75.0; g.cp_g=.35; run(2.0); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; print("NATIVE looking at ",g.view," wanted ",g.tr.port_at(pk)," cur ",g.cur," quay in ",g.fn.quays.keys().map(func(q): return [q,g.fn.quays[q].get_parent()==g.wd.W[g.tr.port_at(q)].net if is_instance_valid(g.fn.quays[q]) else "gone"])," warp ",g.warp," trip ",g.wd.trip)
+		await shot("port")
+		g.wd.look(0); g.hud.ktab="prices"; g.hud.show_panel("market"); run(.3); await get_tree().process_frame; await get_tree().process_frame; g.hud.side.get_child(0).get_node("S").scroll_vertical=99999; run(.1); g.hud.toasts=[]; await shot("port_market"); g.hud.show_panel("")
 		print("NATIVE five minutes on: home ",g.res[k]," there ",G1.slice(0,3).map(func(i): return g.tr.store(i).get(k,0.0))," rate ",G1.slice(0,3).map(func(i): return g.areas[i].rate.get(k,0.0))," need ",I.cx["1"].need.get(k,0.0) if I.cx.has("1") else "done")
 		print("DONE")
 	if "levels" in want:

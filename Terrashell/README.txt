@@ -23,8 +23,15 @@ Building away from home. You pay the credits, then haulers and supply convoys br
   home. The scaffolding comes down when it's all arrived.
 Expeditions. Beating a galaxy's guardian clears the way, but the next galaxy is a long way off, and somebody has to
   provision the trip. What's needed is listed under Empire, and it loads as you make it.
+Free ports. Every galaxy past the first has one. It sells its own good cheaply and pays very well for what it can't
+  get, and only your haulers can reach it.
+Supplies reach the far end of your empire. A place now asks for what everywhere beyond it needs, not only itself, and
+  the best goods travel first.
 Haulers take orders: carry whatever's needed, only between your own places, or only trade. And your yards can keep up
   the number you want, replacing any that are lost.
+Later galaxies are held in more strength, to match what you can build now.
+Fixed: garrisons and attacks lost their extra strength whenever you finished a piece of research.
+The last few ships of a beaten garrison run for it, so you needn't hunt them down.
 Foundries smelt a third more metal, because now everything needs it.
 
 WHAT'S NEW IN 8.5
