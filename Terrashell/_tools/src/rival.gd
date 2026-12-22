@@ -157,7 +157,6 @@ func land():
 	tell("The Dominion fleet is in %s."%name_(i),"ff7a5c")
 	g.play("alert")
 func ships_(): return g.ships.filter(func(s): return s.side==1 and s.boss==null and s.order!="scout" and not s.local)
-func hush_ships(): return ships_()
 func spawn(v):
 	var a=randf()*TAU; var gate=g.portals.filter(func(q): return held.has(q.to) and g.gt.opened(g.cur,q.to)); var o=gate[0].pos if gate.size()>0 else Vector3(cos(a),.12,sin(a))*250.0*Data.SP; g.alert_p=o; g.alert_t=g.T; g.alert_a=g.cur; var n=0; var k=1.0+.12*(g.tier_()-1)+min(1.2,P*.0045)
 	if v>26000: one("flagship",o,n); n+=1; v-=VAL.flagship*k

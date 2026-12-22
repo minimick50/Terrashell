@@ -3832,7 +3832,7 @@ func _ready():
 		run(2.0)
 		print("PERF places ",g.wd.all().size()," awake ",g.wd.W.size()," bubbles ",g.wd.bubbles().size()," ships ",g.wd.fleet().size()," nodes ",Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 		var C=[["economy",func(): g.economy(.5)],["world slow",func(): g.wd.slow(.5)],["world works",func(): g.wd.works_tick(.5)],["outer",func(): g.outer(.5)],["sights",func(): g.st.tick(.5)],["rival",func(): g.rv.tick(.5)],["hangar",func(): g.hg.tick(.5)],["jobs",func(): g.jb.tick(.5)],["saga",func(): g.sg.tick(.5)],["feats",func(): g.bj.tick(.5)],["neigh",func(): g.nb.tick(.5)],["vey",func(): g.vy.tick(.5)],["front",func(): g.fn.tick(.5)],["guide",func(): g.gd.tick(.5)],["events",func(): g.event_tick(.5)],
-			["* area_step",func(): g.area_step(.016)],["* others",func(): g.wd.others(.016)],["* fx",func(): g.fx_tick(.016)],["* fauna",func(): g.fa.tick(.016)],["* city view",func(): for c in g.cities: c.update_view(g.cam.global_position,.016,0)],["* ship view",func(): for s in g.ships: s.view(g.cam.global_position)],["* chatter",func(): g.chatter(.016)],["* cosmos",func(): g.cosmos.update(g.cd,0)],["* annexes",func(): g.ax_t=0.0; g._process(.0001)],["* hud",func(): g.hud._process(.016)],["hud refresh",func(): g.hud.refresh()],["next card",func(): g.gd.next()],["badges",func(): g.hud.badges()],["save",func(): g.save()]]
+			["* area_step",func(): g.area_step(.016)],["* others",func(): g.wd.others(.016)],["* fx",func(): g.fx_tick(.016)],["* fauna",func(): g.fa.tick(.016)],["* city view",func(): for c in g.cities: c.update_view(g.cam.global_position,.016,0)],["* ship view",func(): for s in g.ships: s.view(g.cam.global_position)],["* chatter",func(): g.chatter(.016)],["* cosmos",func(): g.cosmos.update(g.cd,0)],["* annexes",func(): g.ax_t=0.0; g._process(.0001)],["* hud",func(): g.hud._process(.016)],["hud refresh",func(): g.hud.refresh()],["next card",func(): g.gd.next()],["badges",func(): g.hud.badges()],["save",func(): g.save()],["autosave",func(): g.saved(); g.save(true)]]
 		for q in C:
 			var w=0.0
 			var s=0.0
@@ -3927,10 +3927,26 @@ func _ready():
 			g.res[k]=9e6
 		c.dist=[0,0,0]
 		c.level=5
-		for k in 8:
+		g.level_max()
+		for k in 5:
+			if g.gr.dist_open(c):
+				if c.level==8:
+					print("LEVELS masteries ",Grow.DIST[c.kind][3].map(func(x): return x[0]+": "+g.gr.fx_text(x[2])))
+					g.hud.show_panel("city")
+					g.select(c)
+					g.hud.refresh()
+					await shot("levels_mastery")
+				var b4=g.gr.v("mood")
+				g.gr.grow(c,0)
+				if c.level==8:
+					print("LEVELS mastery felt everywhere: mood ",b4," -> ",g.gr.v("mood"))
+			if c.level>=6:
+				print("LEVELS cost of level ",c.level+1," ",g.up_cost(c))
 			g.upgrade(c)
 			for q in g.res:
 				g.res[q]=9e6
+		g.gr.changed()
+		print("LEVELS finest of its kind: gardens ",g.gr.v("out_garden"))
 		print("LEVELS reached ",c.level," output x",snappedf(g.mult(c),.01)," shell ",int(c.maxhp))
 		for B in Grow.BRANCH:
 			for t in Grow.TREE:

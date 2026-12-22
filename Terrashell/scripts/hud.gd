@@ -911,10 +911,10 @@ func p_city():
 func city_grow(c):
 	if g.gr.dist_open(c):
 		var D=Grow.DIST[c.kind][c.dist.size()]
-		pick_card("Room for a new district. Choose one; the choice is permanent.",D,func(i): g.gr.grow(c,i); refresh())
+		pick_card("Room for a new district. Choose one; the choice is permanent." if c.dist.size()<3 else "It has mastered its trade. Choose what it's known for; the choice is permanent.",D,func(i): g.gr.grow(c,i); refresh())
 	elif c.level<g.level_max():
 		var u=g.up_cost(c)
-		card("Upgrade to level %d"%(c.level+1),"+12% output, a stronger shell"+(", and a new district to choose." if (c.level+1)%2==0 and Grow.DIST.has(c.kind) else "."),u,"Upgrade",func(): g.upgrade(c); refresh(),not g.can(u),"",["up",Color("9fdc86")])
+		card("Upgrade to level %d"%(c.level+1),"+12% output, a stronger shell"+(", and a new district to choose." if (c.level+1)%2==0 and c.level<6 and Grow.DIST.has(c.kind) else ", and a mastery to choose: something the whole empire feels." if c.level==7 and Grow.DIST.has(c.kind) else ". It'll be the finest of its kind, and every other %s will work 2%% better for it."%Data.CITY[c.kind].name if c.level==9 else "."),u,"Upgrade",func(): g.upgrade(c); refresh(),not g.can(u),"",["up",Color("9fdc86")])
 	elif c.level<10:
 		body.add_child(lab("Level %d opens when you reach the %s galaxy."%[c.level+1,["second","third","fourth","fifth"][clampi(c.level-6,0,3)]],DIM,16))
 	blds_section(c)
@@ -2798,13 +2798,6 @@ func p_paths():
 	body.add_child(lab("Beat it and this part of the map is yours to settle.",DIM,16))
 func str_of(l):
 	return int(strength(l))
-func fleet_text(L):
-	var o=[]
-	var n=["fighters","corvettes","frigates","cruisers","flagships"]
-	for i in 5:
-		if L[i]>0:
-			o.append("%d %s"%[L[i],n[i] if L[i]>1 else n[i].trim_suffix("s")])
-	return ", ".join(o)
 var gsel=-1
 func spot_(i,k):
 	# where a place goes on the panel's map: the real sky, seen from above

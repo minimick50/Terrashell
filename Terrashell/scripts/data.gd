@@ -52,7 +52,6 @@ const WAYK=[1.0,4.5,17.0]         # hull and shields: a grown Wayfarer is worth 
 const WAYKD=[1.0,2.5,6.5]         # damage
 const WAYN=["Wayfarer","Wayfarer, rebuilt","Wayfarer, crowned"]
 const WAYC=[{},{cr=3200,hull=900,circuits=220,crystal=160},{cr=24000,hull=6200,circuits=1500,crystal=1200}]
-const WAYG=[0,2,5]
 const WAYH=[0,3,5]                # home city level each Wayfarer form needs
 const WAYD=[1,3,5]                # Terrashells she can carry in each form
 # a small bubble grown aboard the Wayfarer. each gives her something real, and the city kind has to be yours already
@@ -104,7 +103,6 @@ static func _tech()->Dictionary:
 		T["turret_"+tu]={name=TUR[tu][0],desc="Cities can build a %s. %s"%[TUR[tu][0].trim_suffix("s").to_lower().capitalize() if tu!="battery" else "Gun battery",TUR[tu][1]],cost=TUR[tu][2],theme=th,bld=tu}
 		for q in THEMES[th].learn: T[q[0]]={name=q[1],desc=q[2],cost=q[4],theme=th,fx=q[3]}
 	return T
-const SITE_WORD={2:"planets",3:"star systems",4:"galaxies",5:"universes"}
 const CREW={
  iona={name="Iona",role="Adventurous, impulsive pilot",fx="The ship you fly is 4% quicker for each rank."},
  mara={name="Mara",role="Practical, exacting engineer",fx="Repairs go 6% faster for each rank."},
@@ -120,8 +118,6 @@ const DCOL=["","8fd07a","e8c05a","e8a050","ff7a50","ff5a45","ff3a5c"]
 const NEED=["","","array1","array2","array3","array4","array4"]
 # ships waiting in each tier: fighters, corvettes, frigates, cruisers, flagships
 const FLEET=[[],[6,2,0,0,0],[12,7,3,0,0],[14,11,8,2,0],[18,14,13,5,0],[22,16,17,9,2],[26,18,20,14,4]]
-const HOLDS=[0,2,3,4,5,6,8]
-const RAID=[0,2,4,6,9,12,16]
 # fleet strength that won simulated battles with some ships to spare
 const REC=[0,2600,8000,20000,32000,65000,110000]
 const PAY=[0.0,1.0,1.2,1.4,1.7,2.1,2.6]
@@ -365,8 +361,6 @@ static func gkey(a,b): return "%d-%d"%[mini(a,b),maxi(a,b)]
 static func gal_of(i): return int(AREAS[i].get("gal",0))
 static func same(a,b): return a==b or gal_of(a)==gal_of(b)
 static func off_of(i): return AREAS[i].get("o",Vector3.ZERO)
-static func theme_of(i): return THEMES[GAL[gal_of(i)].theme]
-static func exit_of(k)->Variant: return GAL[k].exit
 static func is_exit(a,b):
 	for G in GAL:
 		if G.exit!=null and ((G.exit[0]==a and G.exit[1]==b) or (G.exit[0]==b and G.exit[1]==a)): return true

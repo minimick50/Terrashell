@@ -3,7 +3,6 @@ static var SAVE="user://test_save.json" if OS.has_environment("TS_TEST") else "u
 static var PREV="user://test_save_previous.json" if OS.has_environment("TS_TEST") else "user://terrashell_claude_previous.json"
 func shelve(): if started: save()
 	;keep_prev()
-func has_prev(): return FileAccess.file_exists(PREV)
 func keep_prev():
 	# a new game never eats the old one: it is moved aside first
 	if FileAccess.file_exists(SAVE): DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE),ProjectSettings.globalize_path(PREV))
@@ -522,6 +521,7 @@ func build(k,par=null):
 	notify(c.title+" founded.","f2c46d"); return c
 func up_cost(c): var o={}; for q in Data.CITY[c.kind].cost: o[q]=int(Data.CITY[c.kind].cost[q]*(.6*pow(1.42,c.level-1))*pace*cost_k()*fm("upgrade")*max(.5,1.0+gr.v("up")+gr.cv(c,"l_up"))*(.92 if c.gov.get("t","")=="thrifty" else 1.0))
 	;if o.is_empty(): o={cr=400*c.level,metal=160*c.level}
+	;if c.level>=6: for q in o: o[q]=int(o[q]*(4.0 if q=="cr" else .7))      # the last levels are craft, not tonnage
 	;var mt=o.get("metal",100); if c.level>=2: o.ore=int(o.get("ore",0)+mt*(.5+.25*c.level)); if c.level>=3: o.energy=int(o.get("energy",0)+mt*.22*c.level); o.water=int(o.get("water",0)+mt*.18*c.level)
 	return o
 func level_max(): return 6+maxi(0,mini(4,gals_reached()-1))      # each galaxy past the first teaches your builders one more
@@ -534,7 +534,7 @@ func upgrade(c):
 	if c.kind=="home" and c.owner_id==0: remake_roads()
 func health(c): return (.35+.65*clampf(c.hp/max(1.0,c.maxhp)/.9,0.0,1.0))*(.25 if c.mute>T else 1.0)
 func mult(c):
-	var m=1.0+.12*(c.level-1)+gr.v("out")+gr.cv(c,"out"); var h=home_of(c)
+	var m=1.0+.12*(c.level-1)+gr.v("out")+minf(.2,gr.v("out_"+c.kind))+gr.cv(c,"out"); var h=home_of(c)
 	if c.kind=="home": var ty={}; for s in specialists(c): ty[s.kind]=1
 		;m+=.02*ty.size()
 	elif h: m+=.02*h.level; if specialists(h).any(func(s): return s.kind=="garden"): m+=.03
@@ -607,6 +607,7 @@ func area_econ(dt,asleep=false):
 	var r={}; for k in Data.RES: r[k]=0.0
 	for c in mine():
 		if c.hp<=0: c.eff=0; continue
+		gr.keep(c)
 		var d=Data.CITY[c.kind]; var m=mult(c); var e=1.0
 		var S_=tr.store(cur); for k in d.use: if S_.get(k,0.0)<d.use[k]*m*minf(dt,2.0)*2: e=min(e,.35 if c.kind!="foundry" else .1)
 		c.eff=lerpf(c.eff,e,.3)
@@ -616,6 +617,7 @@ func area_econ(dt,asleep=false):
 		gr.gov_tick(c,dt)
 		if c.gov.get("t","")=="tinkerer": r.rp+=.02*c.level
 		var mt=60.0+eco.mood()+fn.mood(cur)+gr.v("mood")+gr.cv(c,"mood")-(18.0 if c.hp<c.maxhp*.5 else 0.0)+A_().get("mood",0)+fm0("mood")+{farm=3.0,garden=6.0}.get(c.kind,0.0)*c.mechs+sg.mood()+({beloved=14,grumbler=-10}.get(c.gov.get("t",""),0))-(22 if c.eff<.8 else 0); c.mood=move_toward(c.mood,clampf(mt,5,95),dt*.06)
+	gr.keep(null)
 	for k in r: if r[k]>0.0: r[k]*=fn.out(cur,k)
 	local_rate=r; areas[cur].rate=r.duplicate()
 	if not asleep: area_work(dt)
@@ -1680,7 +1682,6 @@ func write_save(d):
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE); if f==null: return
 	f.store_string(JSON.stringify(d)); f.close(); if FileAccess.file_exists(SAVE): DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE),ProjectSettings.globalize_path(SAVE+".bak"))
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE+".tmp"),ProjectSettings.globalize_path(SAVE))
-func has_save(): return FileAccess.file_exists(SAVE)
 var leaving=false
 func _notification(w): if w==NOTIFICATION_WM_CLOSE_REQUEST: leave()
 func leave():
@@ -1768,10 +1769,6 @@ func start_with(f):
 		elif res.has(k): res[k]+=v
 	if f.has("contact"): crew[f.contact]=1
 # ------------------------------------------------------------ the outer levels: expeditions
-const SB=[[{all=.01}],[{metal=.02,hull=.02}],[{rp=.02}],[{cr=.02}],[{crystal=.03,circuits=.02}],[{food=.03,water=.03}],[{energy=.02,ammo=.03}]]
-func sb_text(j,k):
-	var o=[]; for q in SB[j%7][0]: o.append("+%d%% %s"%[roundi(SB[j%7][0][q]*[1.0,2.0,3.0][k]*100),"to everything" if q=="all" else Data.RNAME[q].to_lower()])
-	return ", ".join(o)+", +%s credits"%["1.5","5","15"][k]
 func rebonus(): bon={}; flat=0.0; rl.recount()
 func power(side): var t=0.0; for s in ships: if s.side==side and not s.cls in Data.CIV: t+=s.maxhp+s.maxsh
 	if side==0: for i in areas.size(): if i!=cur: t+=float(areas[i].pow)
@@ -2012,6 +2009,5 @@ func chatter(dt):
 			if near_.size()>0: var pr=Talk.pair(); said.append({n=n0,t=fill(pr[0],c),l=4.2}); said.append({n=near_.pick_random(),t=fill(pr[1],c),l=4.2,d=1.9}); say_t+=2.5; return
 		said.append({n=n0,t=fill(Talk.pick(c.kind,c.mood,danger,night),c),l=4.2}); return
 
-func _eco_end(): pass
 func RESLINE(): var o=""; for k in Data.RES: o+="%s %d(%+.1f) "%[k,res[k],rate.get(k,0.0)]
 	;return o

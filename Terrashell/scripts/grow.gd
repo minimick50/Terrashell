@@ -37,18 +37,18 @@ const TREE=[
 	["trade4",4,9100,["Guild charters","Others do the worrying.",{upkeep=-.06,build=-.03}],["State monopoly","You do the worrying.",{r_cr=.06,mood=-3}]],
 	["trade5",5,17000,["Open ports","Everyone is welcome.",{trade=.03,mood=2}],["Letters of marque","Everyone is fair game.",{salvage=.15,dmg=.02}]],
 	["trade6",6,34000,["The great road","One lane from end to end of everything.",{trade=.05,speed=.05}],["An honest coin","The same everywhere, for the first time.",{r_cr=.12}]]]
-# what a bubble can grow at levels 2, 4 and 6. two to pick from each time
+# what a bubble can grow at levels 2, 4, 6 and 8. two to pick from each time. what starts with all_ is felt by the whole empire
 const DIST={
-	home=[[["Guild hall","People who argue for a living.",{r_cr=.06}],["Tram depot","Goods get there in time.",{out=.04}]],[["Night market","Open till the lamps go out.",{r_cr=.06,mood=3}],["Town foundry","A small fire of your own.",{r_metal=.08}]],[["The old lamp","Everyone knows where home is.",{mood=8}],["Counting house","Everyone knows what they owe.",{r_cr=.10,mood=-3}]]],
-	mining=[[["Wide cut","More face to work.",{out=.07}],["Pit ponies","Small machines, small appetites.",{use=-.15}]],[["Blasting crews","Loud and quick.",{out=.08,mood=-4}],["Timbered shafts","Nobody gets hurt.",{out=.03,mood=5}]],[["Crystal seam","Follow the glitter.",{x_crystal=.05}],["Mother lode","Follow the weight.",{out=.10}]]],
-	foundry=[[["Second crucible","Twice the glow.",{out=.07,use=.05}],["Slag recycling","Melt it again.",{use=-.12}]],[["Alloy shop","Harder metal, and plate.",{x_hull=.05}],["Open doors","Cooler, calmer.",{mood=6,out=.02}]],[["Everburning fire","It hasn't gone out since.",{out=.10}],["Pattern library","Every part ever made.",{x_circuits=.04}]]],
-	ice=[[["Deep bore","Straight down.",{out=.07}],["Gentle melt","Let the sun do it.",{use=-.20}]],[["Blue gallery","Crystals first.",{r_crystal=.15}],["Cisterns","Water first.",{r_water=.12}]],[["Ice harbour","Ship it by the mountain.",{out=.08}],["Bath houses","Keep some for yourselves.",{mood=10}]]],
-	farm=[[["Third terrace","More green.",{out=.07}],["Drip lines","Less water.",{use=-.18}]],[["Orchards","Slow, sweet, popular.",{mood=8,out=.02}],["Night crops","Lamps all night.",{out=.09,mood=-3}]],[["Seed vault","Nothing is ever lost.",{out=.08}],["Brewery","Something is sometimes lost.",{x_cr=.35,mood=4}]]],
-	energy=[[["Wider column","More light.",{out=.07}],["Double shielding","Nobody glows.",{mood=5,cityhp=.1}]],[["Spare coils","Runs through anything.",{cityhp=.25,out=.02}],["Overcharge","Runs hot.",{out=.10,mood=-4}]],[["Second sun","Best seen from a distance.",{out=.10}],["Ammunition press","Put the spare heat to use.",{x_ammo=.10}]]],
-	garden=[[["Concert steps","Somebody is always playing.",{mood=6}],["Glass bazaar","Somebody is always selling.",{out=.08}]],[["Healing springs","Crews come back rested.",{repair=.06}],["Grand hotel","Guests come back broke.",{out=.08}]],[["The long garden","Every neighbour can see it.",{mood=12}],["The society season","Every neighbour pays for it.",{out=.12}]]],
-	research=[[["Reading room","Quiet, please.",{r_rp=.07}],["Workshop floor","Mind the sparks.",{r_circuits=.09}]],[["Survey office","Better maps.",{survey=.06,r_rp=.03}],["Night school","Better people.",{xp=.04,r_rp=.03}]],[["The big dome","See further.",{r_rp=.10}],["Prototype yard","Build it first.",{r_circuits=.12}]]],
-	shipyard=[[["Second slip","Ships finish sooner.",{l_yard=.12}],["Plate mill","More hull plate.",{out=.07}]],[["Dry dock","Repairs go faster.",{l_repair=.25}],["Rivet gangs","Plate goes faster.",{out=.08}]],[["Launch rails","Out of the yard at a run.",{l_yard=.20}],["Breakers' yard","Old ships into new.",{salvage=.06}]]],
-	military=[[["Barracks","Room for more.",{cap=1}],["Gun deck","Reach for more.",{cityguns=.05}]],[["War college","Crews learn quicker.",{xp=.05}],["Magazines","More ammunition.",{out=.10}]],[["Fortress","It isn't going anywhere.",{l_hp=.5}],["Admiralty","They are.",{cap=2}]]]}
+	home=[[["Guild hall","People who argue for a living.",{r_cr=.06}],["Tram depot","Goods get there in time.",{out=.04}]],[["Night market","Open till the lamps go out.",{r_cr=.06,mood=3}],["Town foundry","A small fire of your own.",{r_metal=.08}]],[["The old lamp","Everyone knows where home is.",{mood=8}],["Counting house","Everyone knows what they owe.",{r_cr=.10,mood=-3}]],[["The long table","Nobody eats alone, anywhere.",{all_mood=1.0}],["Clearing house","One ledger for everybody.",{all_r_cr=.015}]]],
+	mining=[[["Wide cut","More face to work.",{out=.07}],["Pit ponies","Small machines, small appetites.",{use=-.15}]],[["Blasting crews","Loud and quick.",{out=.08,mood=-4}],["Timbered shafts","Nobody gets hurt.",{out=.03,mood=5}]],[["Crystal seam","Follow the glitter.",{x_crystal=.05}],["Mother lode","Follow the weight.",{out=.10}]],[["School of mines","Every pit has somebody who trained here.",{all_r_ore=.02}],["Rail head","Straight from the face to the furnace.",{out=.15}]]],
+	foundry=[[["Second crucible","Twice the glow.",{out=.07,use=.05}],["Slag recycling","Melt it again.",{use=-.12}]],[["Alloy shop","Harder metal, and plate.",{x_hull=.05}],["Open doors","Cooler, calmer.",{mood=6,out=.02}]],[["Everburning fire","It hasn't gone out since.",{out=.10}],["Pattern library","Every part ever made.",{x_circuits=.04}]],[["Standard gauge","One size of bolt, everywhere.",{all_r_metal=.02}],["Master moulds","New bubbles go up like clockwork.",{all_build=-.005}]]],
+	ice=[[["Deep bore","Straight down.",{out=.07}],["Gentle melt","Let the sun do it.",{use=-.20}]],[["Blue gallery","Crystals first.",{r_crystal=.15}],["Cisterns","Water first.",{r_water=.12}]],[["Ice harbour","Ship it by the mountain.",{out=.08}],["Bath houses","Keep some for yourselves.",{mood=10}]],[["The great reservoir","Nobody rations a bath again.",{all_r_water=.025}],["Lens grinders","They send the good ones out.",{all_r_crystal=.02}]]],
+	farm=[[["Third terrace","More green.",{out=.07}],["Drip lines","Less water.",{use=-.18}]],[["Orchards","Slow, sweet, popular.",{mood=8,out=.02}],["Night crops","Lamps all night.",{out=.09,mood=-3}]],[["Seed vault","Nothing is ever lost.",{out=.08}],["Brewery","Something is sometimes lost.",{x_cr=.35,mood=4}]],[["Seed library","Borrow a turnip, return two.",{all_r_food=.025}],["Harvest fair","It goes on tour in the autumn.",{all_mood=1.0}]]],
+	energy=[[["Wider column","More light.",{out=.07}],["Double shielding","Nobody glows.",{mood=5,cityhp=.1}]],[["Spare coils","Runs through anything.",{cityhp=.25,out=.02}],["Overcharge","Runs hot.",{out=.10,mood=-4}]],[["Second sun","Best seen from a distance.",{out=.10}],["Ammunition press","Put the spare heat to use.",{x_ammo=.10}]],[["Grid exchange","What one city spares, another burns.",{all_r_energy=.02}],["Arsenal","Every gun is wound here.",{all_dmg=.005}]]],
+	garden=[[["Concert steps","Somebody is always playing.",{mood=6}],["Glass bazaar","Somebody is always selling.",{out=.08}]],[["Healing springs","Crews come back rested.",{repair=.06}],["Grand hotel","Guests come back broke.",{out=.08}]],[["The long garden","Every neighbour can see it.",{mood=12}],["The society season","Every neighbour pays for it.",{out=.12}]],[["Touring company","Three nights in every town.",{all_mood=2.0}],["Letters of credit","Good in any port.",{all_r_cr=.02}]]],
+	research=[[["Reading room","Quiet, please.",{r_rp=.07}],["Workshop floor","Mind the sparks.",{r_circuits=.09}]],[["Survey office","Better maps.",{survey=.06,r_rp=.03}],["Night school","Better people.",{xp=.04,r_rp=.03}]],[["The big dome","See further.",{r_rp=.10}],["Prototype yard","Build it first.",{r_circuits=.12}]],[["Open library","Anyone may read anything.",{all_r_rp=.02}],["Instrument makers","Every workbench has one.",{all_r_circuits=.02}]]],
+	shipyard=[[["Second slip","Ships finish sooner.",{l_yard=.12}],["Plate mill","More hull plate.",{out=.07}]],[["Dry dock","Repairs go faster.",{l_repair=.25}],["Rivet gangs","Plate goes faster.",{out=.08}]],[["Launch rails","Out of the yard at a run.",{l_yard=.20}],["Breakers' yard","Old ships into new.",{salvage=.06}]],[["Class of their own","Other yards copy the drawings.",{all_hull=.006}],["Fitting-out basin","Nobody waits for a berth.",{all_yard=.03}]]],
+	military=[[["Barracks","Room for more.",{cap=1}],["Gun deck","Reach for more.",{cityguns=.05}]],[["War college","Crews learn quicker.",{xp=.05}],["Magazines","More ammunition.",{out=.10}]],[["Fortress","It isn't going anywhere.",{l_hp=.5}],["Admiralty","They are.",{cap=2}]],[["Staff college","They teach the whole fleet.",{all_dmg=.008}],["Home fleet","It never really leaves.",{cap=2}]]]}
 # crew: what they do to earn experience, and what they pick from at each rank
 const CREWX={
 	iona=["Flying, surveys and rescues",[[["Hands on the stick","The ship you fly is quicker.",{fly=.10}],["Pathfinder","Surveys go faster.",{survey=.12}]],[["Wing leader","Fighters and corvettes hit harder.",{d_small=.06}],["Scout's eye","Signals show from further away.",{sensor=.12}]],[["Ace","Your own guns hit harder.",{fly=.10,d_pilot=.15}],["Guide","Ships travel faster.",{speed=.04}]],[["Nobody left behind","Damaged ships escape more often.",{hull=.03}],["First through the door","Wormholes open the fight your way.",{dmg=.03}]]]],
@@ -140,7 +140,6 @@ func add(fx):
 	for k in fx:
 		sum[k]=sum.get(k,0.0)+fx[k]
 # districts whose effect reaches past their own glass
-const _W=0
 const WORLDWIDE=["cap","xp","survey","repair","salvage","cityguns"]
 func city_fx(c):
 	var o=[]
@@ -155,13 +154,31 @@ func city_fx(c):
 func area_fx():
 	var o={}
 	for c in g.cities:
-		if c.owner_id==0 and not c.dead:
-			for e in city_fx(c):
-				for k in e:
-					if k in WORLDWIDE:
-						o[k]=o.get(k,0.0)+e[k]
+		if c.owner_id!=0 or c.dead:
+			continue
+		for e in city_fx(c):
+			for k in e:
+				if k in WORLDWIDE:
+					o[k]=o.get(k,0.0)+e[k]
+				elif k.begins_with("all_"):
+					o[k.substr(4)]=o.get(k.substr(4),0.0)+e[k]
+		# the finest of its kind: every other one works a little better for it
+		if c.level>=10:
+			o["out_"+c.kind]=o.get("out_"+c.kind,0.0)+.02
 	return o
+var hold=null
+var held_={}
+func keep(c):
+	# while one bubble's sums are being done its bonuses are added up once, not for every question
+	hold=c
+	held_={}
+	if c!=null:
+		for e in city_fx(c):
+			for k in e:
+				held_[k]=held_.get(k,0.0)+e[k]
 func cv(c,k):
+	if c==hold:
+		return held_.get(k,0.0)
 	var s=0.0
 	for e in city_fx(c):
 		s+=e.get(k,0.0)
@@ -171,6 +188,9 @@ func fx_text(fx):
 	for k in fx:
 		var x=fx[k]
 		var n=""
+		if k.begins_with("all_"):
+			o.append((fx_text({k.substr(4):x}) if absf(x)*100.0==roundf(absf(x)*100.0) or k=="all_mood" else "%+.1f%% %s"%[x*100,fx_text({k.substr(4):.5}).split("% ",true,1)[-1]])+", everywhere")
+			continue
 		if k in ["cap","trips"]:
 			n="%+d %s"%[x,WORD[k] if absf(x)!=1 else WORD[k].trim_suffix("s")]
 		elif k=="mood":
@@ -281,7 +301,7 @@ func gov_take(c,i):
 func slots(c):
 	return c.level/2
 func dist_open(c):
-	return DIST.has(c.kind) and c.dist.size()<mini(3,slots(c))
+	return DIST.has(c.kind) and c.dist.size()<mini(4,slots(c))
 func grow(c,i):
 	if dist_open(c):
 		c.dist.append(i)

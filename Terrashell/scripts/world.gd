@@ -14,7 +14,6 @@ var went={}
 var zt=0.0
 var nuid=1
 var trip={}
-var sum_t=0.0
 var turn=0
 func reset():
 	for i in W:

@@ -112,7 +112,6 @@ func view(cp):
 const WHO={v_hand="the Wake",v_whale="the Wake",v_ring="the Unmended",v_market="the Moving Market"}
 var allies={}         # "area:slot" of Unmended you helped
 var stock={}          # market stock by place
-var met_t={}
 func met(q):
 	var K=KIND[q.k]
 	var c=chapter(at_,q.j)

@@ -240,7 +240,6 @@ func grow_look():
 		return
 	if gu==null: gu=MeshInstance3D.new(); gu.material_override=mat; gu.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(gu)
 	gu.show(); gu.mesh=mesh("up%d_%d"%[lv,max(0,lod)])
-func set_kind(k): kind=k; lod=-1; set_near(false); scale=Vector3.ONE*base_scale(); set_lod(1)
 func update_view(cam:Vector3,dt:float,px:float):
 	var d=max(1.0,cam.distance_to(global_position)-radius()*.8); var s=radius()/d*bias
 	if gul!=level: grow_look(); if near: set_near(false); set_near(true)

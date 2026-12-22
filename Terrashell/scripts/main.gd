@@ -5,8 +5,6 @@ func shelve():
 	if started:
 		save()
 	keep_prev()
-func has_prev():
-	return FileAccess.file_exists(PREV)
 func keep_prev():
 	# a new game never eats the old one: it is moved aside first
 	if FileAccess.file_exists(SAVE):
@@ -1747,6 +1745,9 @@ func up_cost(c):
 		o[q]=int(Data.CITY[c.kind].cost[q]*(.6*pow(1.42,c.level-1))*pace*cost_k()*fm("upgrade")*max(.5,1.0+gr.v("up")+gr.cv(c,"l_up"))*(.92 if c.gov.get("t","")=="thrifty" else 1.0))
 	if o.is_empty():
 		o={cr=400*c.level,metal=160*c.level}
+	if c.level>=6:
+		for q in o:
+			o[q]=int(o[q]*(4.0 if q=="cr" else .7))
 	var mt=o.get("metal",100)
 	if c.level>=2:
 		o.ore=int(o.get("ore",0)+mt*(.5+.25*c.level))
@@ -1784,7 +1785,7 @@ func upgrade(c):
 func health(c):
 	return (.35+.65*clampf(c.hp/max(1.0,c.maxhp)/.9,0.0,1.0))*(.25 if c.mute>T else 1.0)
 func mult(c):
-	var m=1.0+.12*(c.level-1)+gr.v("out")+gr.cv(c,"out")
+	var m=1.0+.12*(c.level-1)+gr.v("out")+minf(.2,gr.v("out_"+c.kind))+gr.cv(c,"out")
 	var h=home_of(c)
 	if c.kind=="home":
 		var ty={}
@@ -1884,6 +1885,7 @@ func area_econ(dt,asleep=false):
 		if c.hp<=0:
 			c.eff=0
 			continue
+		gr.keep(c)
 		var d=Data.CITY[c.kind]
 		var m=mult(c)
 		var e=1.0
@@ -1907,6 +1909,7 @@ func area_econ(dt,asleep=false):
 			r.rp+=.02*c.level
 		var mt=60.0+eco.mood()+fn.mood(cur)+gr.v("mood")+gr.cv(c,"mood")-(18.0 if c.hp<c.maxhp*.5 else 0.0)+A_().get("mood",0)+fm0("mood")+{farm=3.0,garden=6.0}.get(c.kind,0.0)*c.mechs+sg.mood()+({beloved=14,grumbler=-10}.get(c.gov.get("t",""),0))-(22 if c.eff<.8 else 0)
 		c.mood=move_toward(c.mood,clampf(mt,5,95),dt*.06)
+	gr.keep(null)
 	for k in r:
 		if r[k]>0.0:
 			r[k]*=fn.out(cur,k)
@@ -4642,8 +4645,6 @@ func write_save(d):
 	if FileAccess.file_exists(SAVE):
 		DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE),ProjectSettings.globalize_path(SAVE+".bak"))
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE+".tmp"),ProjectSettings.globalize_path(SAVE))
-func has_save():
-	return FileAccess.file_exists(SAVE)
 var leaving=false
 func _notification(w):
 	if w==NOTIFICATION_WM_CLOSE_REQUEST:
@@ -4875,12 +4876,6 @@ func start_with(f):
 	if f.has("contact"):
 		crew[f.contact]=1
 # ------------------------------------------------------------ the outer levels: expeditions
-const SB=[[{all=.01}],[{metal=.02,hull=.02}],[{rp=.02}],[{cr=.02}],[{crystal=.03,circuits=.02}],[{food=.03,water=.03}],[{energy=.02,ammo=.03}]]
-func sb_text(j,k):
-	var o=[]
-	for q in SB[j%7][0]:
-		o.append("+%d%% %s"%[roundi(SB[j%7][0][q]*[1.0,2.0,3.0][k]*100),"to everything" if q=="all" else Data.RNAME[q].to_lower()])
-	return ", ".join(o)+", +%s credits"%["1.5","5","15"][k]
 func rebonus():
 	bon={}
 	flat=0.0
@@ -5415,8 +5410,6 @@ func chatter(dt):
 		said.append({n=n0,t=fill(Talk.pick(c.kind,c.mood,danger,night),c),l=4.2})
 		return
 
-func _eco_end():
-	pass
 func RESLINE():
 	var o=""
 	for k in Data.RES:

@@ -329,8 +329,6 @@ func land():
 	g.play("alert")
 func ships_():
 	return g.ships.filter(func(s): return s.side==1 and s.boss==null and s.order!="scout" and not s.local)
-func hush_ships():
-	return ships_()
 func spawn(v):
 	var a=randf()*TAU
 	var gate=g.portals.filter(func(q): return held.has(q.to) and g.gt.opened(g.cur,q.to))

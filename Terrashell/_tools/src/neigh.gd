@@ -3,7 +3,6 @@ extends RefCounted
 # the two neighbours. each has a story in three parts that opens as they come to trust you, and ends with something of theirs standing in your own sky
 const NEED=[35.0,55.0,72.0]
 const MODEL=["y_exchange","y_orchard"]
-const TOP=[14.0,13.0]
 var g
 var q=[]             # one for each neighbour: {s,w,b,nt,gift}
 var nodes=[]

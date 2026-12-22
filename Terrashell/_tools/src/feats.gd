@@ -89,12 +89,6 @@ func make(k=""):
 	ot=720.0
 func title(O): return KIND[O.k].n%O.nm if "%s" in KIND[O.k].n else KIND[O.k].n
 func text(O): return KIND[O.k].t[O.i]%O.nm
-func prize_text(k):
-	var a=[]
-	var p=prize(k)
-	for r in p: a.append("%d %s"%[p[r],Data.RNAME[r].to_lower()])
-	var s="Pays "+", ".join(a)+", a good part"
-	return s+(", and %s for good."%g.gr.fx_text(KIND[k].keep) if done[k]<5 else ".")
 func take():
 	if offer==null or on!=null or g.gt.f!=null: return
 	var O=offer
