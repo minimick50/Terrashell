@@ -11,6 +11,13 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
 - **The test for every new place:** it must affect the others. What it makes, what it needs, who attacks it and what is lost with it should change things elsewhere. A place that would not be missed does not count towards the size.
 - [ ] Many more places in each galaxy, with fronts to hold and ground that can be lost and retaken
 - [ ] No fixed limit on bubbles. The 150 in `main.gd` (`build`) is per place, not for the whole empire. Once sectors sleep, take it out and let the place you're in be limited only by what runs smoothly. What really keeps empires small is the price: each bubble in a place adds 26% to the next (`build_cost`), and a home city takes nine (`slot_max`). Rework both or lifting the limit changes nothing
+- [ ] **Rebuild the economy and market.** The owner calls the balance awful, and the code agrees:
+  - `res` is one pot for the whole empire. Ore mined in one galaxy is in every foundry at once, so distance, routes and freighters hardly matter
+  - The market has endless goods. A price is a base figure plus random drift and random news (`econ.gd`, `tick`), tied to nobody making or using anything. It slides back by itself in minutes, and the bigger the empire the less a sale moves it (`depth`)
+  - No limit on what can be stored, and almost no chains: ore to metal is about the longest
+  - It has only ever been tested for whether a campaign finishes, never for whether trading or shortages are interesting
+  What to take from other games. X4: each station sets its own price from its own stock, goods are really made, carried and used up, and stations and ships are built out of them. Anno 1800: people move up in tiers, each wants more complicated goods, and some of those can't be made where you are, so you have to expand and set up routes. Avorion: only nearby or busy sectors run.
+  So for this game: stock kept place by place, prices set by each place's own stock, chains three or four steps long, no galaxy able to supply itself with everything, storage that fills up, freighters that really carry it and can be raided. Do a fuller review of these games before writing any of it.
 - [ ] Fleets of dozens, then hundreds, commanded in groups
 - [ ] An empire that looks its size: busy traffic, whole regions to run
 - [ ] A calmer interface: fewer cards and badges, more of the screen for the world. The owner says it feels like a mobile game
