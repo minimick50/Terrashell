@@ -7,6 +7,8 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
 - [ ] **Sectors that sleep, as in Avorion. Do this before anything else here: it is what makes the rest fast enough.** What the owner asked for: a sector is kept alive either by how long ago you visited it or by how many places are kept at once, set with a slider in Settings. Today nothing sleeps: `World.live()` returns every opened area and they all run all the time, with their models in memory.
   How Avorion does it, two limits working together: a count (`aliveSectorsPerPlayer`: how many sectors with your ships in them stay running, 5 online and 500 alone) and a time (`sectorUpdateTimeLimit`: how long any other sector stays in memory, 300 seconds). Copy that: one slider for the count, one for the time.
   Suggested, to confirm with the owner: a sleeping sector is stored as plain numbers with its ships and models freed, and when you come back its income, building and raids are worked out for the time you were away. The sector you're in, and any with a battle or your ships under orders, never sleep.
+- Settled: five galaxies, no universes or multiverse. They were dropped because each level came out as a simple place with nothing to do with the others. The scale goes inside the five galaxies instead.
+- **The test for every new place:** it must affect the others. What it makes, what it needs, who attacks it and what is lost with it should change things elsewhere. A place that would not be missed does not count towards the size.
 - [ ] Many more places in each galaxy, with fronts to hold and ground that can be lost and retaken
 - [ ] Fleets of dozens, then hundreds, commanded in groups
 - [ ] An empire that looks its size: busy traffic, whole regions to run
