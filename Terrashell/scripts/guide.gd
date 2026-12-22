@@ -106,6 +106,9 @@ func next():
 	for c in g.mine():
 		if c.blds.size()<Builds.SLOTS and Builds.T.keys().any(func(id): return g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id))):
 			return ["Put a building in %s"%c.title,"It has room for %d more, and you can afford one."%(Builds.SLOTS-c.blds.size()),"city_"+str(c.id),""]
+	var iw=g.ind.word()
+	if iw.size()>0:
+		return iw
 	var fw=front_word()
 	if fw.size()>0:
 		return fw

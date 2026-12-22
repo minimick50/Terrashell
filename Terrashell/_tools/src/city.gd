@@ -126,6 +126,13 @@ static func statics():
 		var gm=ShaderMaterial.new(); gm.shader=load("res://shaders/glass.gdshader") if i else load("res://shaders/glass_in.gdshader"); gm.set_shader_parameter("inner",1.0-i); gm.render_priority=2 if i else -2; gmat.append(gm)
 	smoke_mesh=QuadMesh.new(); smoke_mesh.size=Vector2(1,1); smoke_mat=StandardMaterial3D.new(); smoke_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED; smoke_mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; smoke_mat.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES; smoke_mat.vertex_color_use_as_albedo=true; smoke_mat.proximity_fade_enabled=true; smoke_mat.proximity_fade_distance=.6
 	var gt=GradientTexture2D.new(); gt.fill=GradientTexture2D.FILL_RADIAL; gt.fill_from=Vector2(.5,.5); gt.fill_to=Vector2(1,.5); gt.width=64; gt.height=64; var g=Gradient.new(); g.set_color(0,Color(1,1,1,.8)); g.set_color(1,Color(1,1,1,0)); gt.gradient=g; smoke_mat.albedo_texture=gt; smoke_mesh.material=smoke_mat
+func g_left():
+	var a=0.0
+	var b=0.0
+	for k in all:
+		a+=need.get(k,0.0)
+		b+=all[k]
+	return a/maxf(1.0,b)
 func base_scale(): return Data.CITY[kind].scale*(1.0+.05*(level-1))
 func radius(): return 10.0*scale.x
 func setup(k,lv=1,own=0):
@@ -170,6 +177,13 @@ func annex(ways):
 var dist=[]
 var blds=[]
 var mechs=0
+var line=0           # what it works on: Industry.LINE
+var need={}          # what has still to be delivered before it opens, or grows
+var all={}
+var up=false
+var comf=0.0         # how many of the things its people want they are getting
+var scaf=null
+var fit=0.0          # changing over to other work
 var fix=0.0
 var rep=false
 var hit_at=-99.0
@@ -246,11 +260,25 @@ func update_view(cam:Vector3,dt:float,px:float):
 	var want=0 if s>.16 else 1 if s>.045 else 2
 	if want>lod and lod>=0 and s>(.13 if lod==0 else .038): want=lod
 	set_lod(want); set_near(s>.2 and not dead)
-	var tl=.05 if dead else 1.0
+	var tl=.05 if dead else .12 if not up and not all.is_empty() else 1.0
 	if not is_equal_approx(light,tl) or hit_t>0 or mat.get_meta("l",-1)!=tl:
 		light=move_toward(light,tl,dt*.5); hit_t=max(0.0,hit_t-dt*3.0); mat.set_shader_parameter("gain",.16+.84*light); mat.set_shader_parameter("glow",light*(.45+.55*fill())); mat.set_shader_parameter("tint",Color(1,1,1).lerp(Color(.6,.68,.8),1.0-light)*tone); mat.set_meta("l",tl if is_equal_approx(light,tl) and hit_t<=0 else -1)
 		;if std(mi.mesh): var tt=Color(1,1,1).lerp(Color(.6,.68,.8),1.0-light)*tone; mi.set_instance_shader_parameter("gain",.16+.84*light); mi.set_instance_shader_parameter("glow",light*(.45+.55*fill())); mi.set_instance_shader_parameter("tint",Vector3(tt.r,tt.g,tt.b))
-	var bs=base_scale()*grow
+	var site=not up and not all.is_empty() and owner_id==0
+	if site and scaf==null:
+		# still going up: poles and planks round it until everything has come
+		scaf=MeshInstance3D.new()
+		scaf.mesh=mesh("scaffold_1")
+		scaf.material_override=mvm(0)
+		scaf.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var ab=scaf.mesh.get_aabb()
+		scaf.scale=Vector3.ONE*23.0/maxf(1.0,maxf(ab.size.x,ab.size.z))
+		scaf.position=-ab.get_center()*scaf.scale.x
+		add_child(scaf)
+	elif not site and scaf!=null:
+		scaf.queue_free()
+		scaf=null
+	var bs=base_scale()*grow*(1.0 if up or all.is_empty() else .45+.45*(1.0-g_left()))
 	if absf(scale.x-bs)>.001: scale=Vector3.ONE*lerpf(scale.x,bs,min(1.0,dt*2.5))
 	if near: animate(dt)
 func set_near(b):

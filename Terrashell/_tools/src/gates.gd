@@ -50,9 +50,10 @@ func og_income(): return (6.0+3.0*g.tier_()) if og_open() else 0.0
 # by: 0 you beat it, 1 the Dominion did and moved in, 2 you have since thrown them out
 func open(a,b):
 	if Data.lane(a,b): return true
+	if g.ind.barred(a,b): return g.free
 	var q=st.get(key(a,b),{}); return g.free or (q.get("dead",false) and (int(q.by)!=1 or g.rv.over!=""))
 func opened(a,b): return Data.lane(a,b) or g.free or st.get(key(a,b),{}).get("dead",false)
-func holder(a,b): return "fort" if opened(a,b) and not open(a,b) else kind(a,b)
+func holder(a,b): return kind(a,b) if g.ind.barred(a,b) else "fort" if opened(a,b) and not open(a,b) else kind(a,b)
 # a beaten gate is yours. it can be made to pay its way, or to watch the lanes
 const USE={toll=["Toll gate","Traders pay to come through. Credits every second, more for a harder gate."],watch=["Watch gate","Its old guns turn outward. Raids come 10% less often for each one, and the guns fire on anything hostile nearby."]}
 func held(a): var o=[]; for k in st: if st[k].get("dead",false) and int(st[k].get("by",0))!=1 and str(a) in k.split("-"): o.append(k)
@@ -70,7 +71,7 @@ func strength(a,b): var s=step(a,b); return HP[s]
 func rec(a,b): return int(REC[step(a,b)]*g.fn.press()*[.85,1.0,1.1,1.22][g.diff]*(.75 if Data.is_exit(a,b) and mini(Data.gal_of(a),Data.gal_of(b))==0 else 1.0))
 # ---- putting them at their gates
 func place():
-	clear(); for q in g.portals: if not open(g.cur,q.to) and (g.exit_ready(g.cur,q.to) or opened(g.cur,q.to)): wake_body(holder(g.cur,q.to),key(g.cur,q.to),step(g.cur,q.to),q.pos-q.pos.normalized()*30.0,q)
+	clear(); for q in g.portals: if not open(g.cur,q.to) and not g.ind.barred(g.cur,q.to) and (g.exit_ready(g.cur,q.to) or opened(g.cur,q.to)): wake_body(holder(g.cur,q.to),key(g.cur,q.to),step(g.cur,q.to),q.pos-q.pos.normalized()*30.0,q)
 	# the thing at the door out of a galaxy wears that galaxy's colours
 	for b in sleepers:
 		if b.p==null or b.kind=="fort" or not Data.is_exit(g.cur,b.p.to): continue
@@ -1081,7 +1082,9 @@ func won(b,p):
 	var w=g.sv.add(p,"frigate" if n<3 else "cruiser",Vector3.ZERO,1,[g.hg.relic(b.kind,T) if Hangar.RELIC.has(b.kind) else g.hg.roll(T,.35,true),g.hg.roll(T,.3,true)]); w.nm=INFO[b.kind][0]; w.no=false; for k in w.res: w.res[k]=int(w.res[k]*(.6+.5*n))
 	var cr=int(260*pow(1.9,n)); var rp=int(34*pow(2.0,n)); g.res.cr+=cr; g.res.rp+=rp; g.play("victory"); g.hud.big("The way is open")
 	g.notify("%s is beaten. The gate to %s is yours to use. +%d credits, +%d research, and something in the wreck."%[INFO[b.kind][0],Data.AREAS[b.p.to].name,cr,rp],"f2c46d"); for s in g.ships: if s.side==0 and s.hp>0 and s.position.distance_to(p)<200: g.yd.earn(s,1.2)
-	if fresh: g.wd.open_area(to_); g.hud.unveil(to_)
+	var away=fresh and Data.is_exit(g.cur,to_) and b.kind!="fort" and not g.free
+	if away: g.ind.begin(mini(Data.gal_of(g.cur),Data.gal_of(to_)),g.cur,to_)
+	elif fresh: g.wd.open_area(to_); g.hud.unveil(to_)
 	else: g.wd.quiet_gate(to_,g.cur,to_)
-	if Data.is_exit(g.cur,to_) and b.kind!="fort": g.gal_won(mini(Data.gal_of(g.cur),Data.gal_of(to_)))
+	if Data.is_exit(g.cur,to_) and b.kind!="fort" and not away: g.gal_won(mini(Data.gal_of(g.cur),Data.gal_of(to_)))
 	g.hud.refresh(); g.save()

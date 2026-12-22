@@ -329,6 +329,13 @@ static func statics():
 	gt.gradient=g
 	smoke_mat.albedo_texture=gt
 	smoke_mesh.material=smoke_mat
+func g_left():
+	var a=0.0
+	var b=0.0
+	for k in all:
+		a+=need.get(k,0.0)
+		b+=all[k]
+	return a/maxf(1.0,b)
 func base_scale():
 	return Data.CITY[kind].scale*(1.0+.05*(level-1))
 func radius():
@@ -428,6 +435,13 @@ func annex(ways):
 var dist=[]
 var blds=[]
 var mechs=0
+var line=0
+var need={}
+var all={}
+var up=false
+var comf=0.0
+var scaf=null
+var fit=0.0
 var fix=0.0
 var rep=false
 var hit_at=-99.0
@@ -527,7 +541,7 @@ func update_view(cam:Vector3,dt:float,px:float):
 		want=lod
 	set_lod(want)
 	set_near(s>.2 and not dead)
-	var tl=.05 if dead else 1.0
+	var tl=.05 if dead else .12 if not up and not all.is_empty() else 1.0
 	if not is_equal_approx(light,tl) or hit_t>0 or mat.get_meta("l",-1)!=tl:
 		light=move_toward(light,tl,dt*.5)
 		hit_t=max(0.0,hit_t-dt*3.0)
@@ -540,7 +554,21 @@ func update_view(cam:Vector3,dt:float,px:float):
 			mi.set_instance_shader_parameter("gain",.16+.84*light)
 			mi.set_instance_shader_parameter("glow",light*(.45+.55*fill()))
 			mi.set_instance_shader_parameter("tint",Vector3(tt.r,tt.g,tt.b))
-	var bs=base_scale()*grow
+	var site=not up and not all.is_empty() and owner_id==0
+	if site and scaf==null:
+		# still going up: poles and planks round it until everything has come
+		scaf=MeshInstance3D.new()
+		scaf.mesh=mesh("scaffold_1")
+		scaf.material_override=mvm(0)
+		scaf.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var ab=scaf.mesh.get_aabb()
+		scaf.scale=Vector3.ONE*23.0/maxf(1.0,maxf(ab.size.x,ab.size.z))
+		scaf.position=-ab.get_center()*scaf.scale.x
+		add_child(scaf)
+	elif not site and scaf!=null:
+		scaf.queue_free()
+		scaf=null
+	var bs=base_scale()*grow*(1.0 if up or all.is_empty() else .45+.45*(1.0-g_left()))
 	if absf(scale.x-bs)>.001:
 		scale=Vector3.ONE*lerpf(scale.x,bs,min(1.0,dt*2.5))
 	if near:

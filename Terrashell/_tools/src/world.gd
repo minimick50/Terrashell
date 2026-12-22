@@ -540,7 +540,7 @@ func up(i):
 func supplied(i): return i==0 or g.T<float(g.areas[i].get("sup",0.0))
 func found_cost(i):
 	var k=Data.COST[Data.AREAS[i].t]*g.pace
-	return {cr=int(420*k),metal=int(260*k),food=int(60*k),hull=int(40*k)}
+	return {cr=int(420*k),metal=int(260*k),food=int(60*k),hull=int(40*k),glass=int(30*k)}
 func found_why(i):
 	if not has(i): return "Its gate is still held."
 	if hub(i)!=null: return "You're already there."

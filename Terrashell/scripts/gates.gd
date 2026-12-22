@@ -76,12 +76,14 @@ func og_income():
 func open(a,b):
 	if Data.lane(a,b):
 		return true
+	if g.ind.barred(a,b):
+		return g.free
 	var q=st.get(key(a,b),{})
 	return g.free or (q.get("dead",false) and (int(q.by)!=1 or g.rv.over!=""))
 func opened(a,b):
 	return Data.lane(a,b) or g.free or st.get(key(a,b),{}).get("dead",false)
 func holder(a,b):
-	return "fort" if opened(a,b) and not open(a,b) else kind(a,b)
+	return kind(a,b) if g.ind.barred(a,b) else "fort" if opened(a,b) and not open(a,b) else kind(a,b)
 # a beaten gate is yours. it can be made to pay its way, or to watch the lanes
 const USE={toll=["Toll gate","Traders pay to come through. Credits every second, more for a harder gate."],watch=["Watch gate","Its old guns turn outward. Raids come 10% less often for each one, and the guns fire on anything hostile nearby."]}
 func held(a):
@@ -128,7 +130,7 @@ func rec(a,b):
 func place():
 	clear()
 	for q in g.portals:
-		if not open(g.cur,q.to) and (g.exit_ready(g.cur,q.to) or opened(g.cur,q.to)):
+		if not open(g.cur,q.to) and not g.ind.barred(g.cur,q.to) and (g.exit_ready(g.cur,q.to) or opened(g.cur,q.to)):
 			wake_body(holder(g.cur,q.to),key(g.cur,q.to),step(g.cur,q.to),q.pos-q.pos.normalized()*30.0,q)
 	# the thing at the door out of a galaxy wears that galaxy's colours
 	for b in sleepers:
@@ -1605,12 +1607,15 @@ func won(b,p):
 	for s in g.ships:
 		if s.side==0 and s.hp>0 and s.position.distance_to(p)<200:
 			g.yd.earn(s,1.2)
-	if fresh:
+	var away=fresh and Data.is_exit(g.cur,to_) and b.kind!="fort" and not g.free
+	if away:
+		g.ind.begin(mini(Data.gal_of(g.cur),Data.gal_of(to_)),g.cur,to_)
+	elif fresh:
 		g.wd.open_area(to_)
 		g.hud.unveil(to_)
 	else:
 		g.wd.quiet_gate(to_,g.cur,to_)
-	if Data.is_exit(g.cur,to_) and b.kind!="fort":
+	if Data.is_exit(g.cur,to_) and b.kind!="fort" and not away:
 		g.gal_won(mini(Data.gal_of(g.cur),Data.gal_of(to_)))
 	g.hud.refresh()
 	g.save()

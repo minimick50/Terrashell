@@ -1,7 +1,6 @@
 class_name Econ
 extends RefCounted
 # the living economy: regional prices, market news, standing orders, contracts, policies and great works
-const K=["food","water","energy","ore","metal","crystal","circuits","hull","ammo"]
 const TAX=[["Light","Cities are happier, the treasury is not.",.90,6.0],["Fair","Nobody loves it, nobody riots.",1.0,0.0],["Heavy","The treasury fills while tempers shorten.",1.12,-9.0]]
 const PLAN={
 	none={name="No plan",desc="Every world works as it sees fit.",k={},mood=0.0},
@@ -10,11 +9,11 @@ const PLAN={
 	science={name="Open academies",desc="Research Worlds +12%, everyone learns 10% faster. Shipyards and Foundries -8%.",k={research=1.12,shipyard=.92,foundry=.92},mood=0.0,xp=.10},
 	plenty={name="Bread and water",desc="Agri and Ice Worlds +12%, mood +6. Home City income -10%.",k={farm=1.12,ice=1.12,home=.90},mood=6.0}}
 const WORKS=[
-	{id="halo",name="The Lantern Ring",need=2,mesh="halo_0",s=1.5,at=[150,46,-120],desc="A ring of light that keeps the whole network awake.",gain="Every world makes 10% more of everything",cost={cr=7000,metal=2000,energy=2000,ore=1800}},
-	{id="muster",name="The Muster Gate",need=3,mesh="portal_0",s=2.4,at=[-170,38,-60],desc="A gate wide enough for a whole navy to leave at once.",gain="+4 berths, and ships are built 20% quicker",cost={cr=20000,metal=6000,hull=2000,energy=4800,ore=4800}},
-	{id="spire",name="The Listening Spire",need=5,mesh="monolith_0",s=2.2,at=[60,60,-210],desc="It hears everything. Some of it answers.",gain="Research Worlds make 25% more, and sensors reach 25% further",cost={cr=52000,metal=9000,crystal=2400,water=6000,energy=8000}},
-	{id="forge",name="The Moon Forge",need=6,mesh="scaffold_1",s=.9,at=[-230,-50,140],desc="A foundry the size of a moon, built by people who live in jars.",gain="Foundries and Shipyards make 30% more metal, hull plates and circuits",cost={cr=150000,metal=17000,ore=22000,energy=17000,circuits=1800}},
-	{id="ark",name="The Glass Ark",need=8,mesh="isle_0",s=3.0,at=[210,20,170],desc="A world that can leave. It may never need to.",gain="Every world makes 15% more of everything, and mood +8",cost={cr=400000,metal=34000,food=15000,water=17000,crystal=7000,circuits=4000}}]
+	{id="halo",name="The Lantern Ring",need=2,mesh="halo_0",s=1.5,at=[150,46,-120],desc="A ring of light that keeps the whole network awake.",gain="Every world makes 10% more of everything",cost={cr=7000,metal=2000,energy=2000,ore=1800,glass=800}},
+	{id="muster",name="The Muster Gate",need=3,mesh="portal_0",s=2.4,at=[-170,38,-60],desc="A gate wide enough for a whole navy to leave at once.",gain="+4 berths, and ships are built 20% quicker",cost={cr=20000,metal=6000,hull=2000,energy=4800,ore=4800,parts=900}},
+	{id="spire",name="The Listening Spire",need=5,mesh="monolith_0",s=2.2,at=[60,60,-210],desc="It hears everything. Some of it answers.",gain="Research Worlds make 25% more, and sensors reach 25% further",cost={cr=52000,metal=9000,crystal=2400,water=6000,energy=8000,glass=3000,instr=400}},
+	{id="forge",name="The Moon Forge",need=6,mesh="scaffold_1",s=.9,at=[-230,-50,140],desc="A foundry the size of a moon, built by people who live in jars.",gain="Foundries and Shipyards make 30% more metal, hull plates and circuits",cost={cr=150000,metal=17000,ore=22000,energy=17000,circuits=1800,parts=4000,engine=300}},
+	{id="ark",name="The Glass Ark",need=8,mesh="isle_0",s=3.0,at=[210,20,170],desc="A world that can leave. It may never need to.",gain="Every world makes 15% more of everything, and mood +8",cost={cr=400000,metal=34000,food=15000,water=17000,crystal=7000,circuits=4000,glass=9000,cloth=5000,instr=1400}}]
 const NEWS=[
 	["circuits",1.9,"A circuit works has burned down. Circuits are dear everywhere."],["circuits",.6,"A salvage crew is dumping old circuits on the market."],
 	["metal",1.7,"Three yards are bidding for the same steel. Metal is climbing."],["metal",.6,"A breaker's yard has gone bust. Metal is going cheap."],
@@ -58,7 +57,7 @@ func reset():
 	sold=0.0
 	lot=20
 	hist={}
-	for k in K:
+	for k in Data.K:
 		hist[k]=[]
 	for w in nodes.values():
 		w.queue_free()
@@ -81,6 +80,9 @@ func undump(d):
 	news_t=d.nt
 	done_n=int(d.n)
 	hist=d.hist
+	for k in Data.K:
+		if not hist.has(k):
+			hist[k]=[]
 	for k in works:
 		works[k].st=int(works[k].st)
 	show_works()
@@ -88,7 +90,7 @@ func undump(d):
 func base(k):
 	var a=g.A_()
 	var m=a.mul.get(k,1.0)*a.mul.get("all",1.0)
-	var r=1.0/pow(m,.6)*(1.0+.16*sin(g.cur*2.3+K.find(k)*1.9))
+	var r=1.0/pow(m,.6)*(1.0+.16*sin(g.cur*2.3+Data.K.find(k)*1.9))
 	for n in news:
 		if n.k==k:
 			r*=n.m
@@ -104,12 +106,12 @@ func haul():
 	return .5*depth()
 # ---- the tick
 func tick(dt):
-	for k in K:
+	for k in Data.K:
 		g.price[k]=(g.tr.price(0,k)+g.tr.price(1,k))*.5
 	hist_t-=dt
 	if hist_t<=0:
 		hist_t=8.0
-		for k in K:
+		for k in Data.K:
 			hist[k].append(snappedf(g.price[k]/Data.PRICE[k],.01))
 			if hist[k].size()>40:
 				hist[k].pop_front()
@@ -194,7 +196,7 @@ func run_deals(dt):
 		if deals.size()<4 and g.mine().size()>=3:
 			offer()
 func offer():
-	var pool=K.filter(func(k): return not deals.any(func(d): return d.k==k) and (g.local_rate.get(k,0.0)>.05 or g.res[k]>80))
+	var pool=Data.K.filter(func(k): return not deals.any(func(d): return d.k==k) and (g.local_rate.get(k,0.0)>.05 or g.res[k]>80))
 	if pool.is_empty():
 		return
 	pool.sort_custom(func(a,b): return worth(a)>worth(b))
@@ -204,7 +206,7 @@ func offer():
 	var val=q*Data.PRICE[k]*randf_range(1.15,1.5)
 	var f=randi()%g.factions.size()
 	var d={k=k,q=int(q),f=f,who=g.factions[f].name,t=randf_range(260,460),rel=4+randi()%5}
-	var sc=K.filter(func(x): return x!=k and x in ["metal","circuits","hull","crystal"])
+	var sc=Data.K.filter(func(x): return x!=k and x in ["metal","circuits","hull","crystal"])
 	sc.sort_custom(func(a,b): return worth(a)<worth(b))
 	if randf()<.5:
 		d.pk=sc[0]

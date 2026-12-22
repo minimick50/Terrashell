@@ -1,47 +1,57 @@
 class_name Data
-const RES=["cr","food","water","energy","ore","metal","crystal","circuits","hull","ammo","rp"]
-const RNAME={cr="Credits",food="Food",water="Water",energy="Energy",ore="Ore",metal="Metal",crystal="Crystal",circuits="Circuits",hull="Hull plates",ammo="Ammunition",rp="Research"}
-const RCOL={cr="f2c46d",food="a8cc5a",water="7cc6f0",energy="6fd3ff",ore="b08a70",metal="c3c8d0",crystal="7fa8ff",circuits="6fe0b8",hull="d0b48a",ammo="ff8a5c",rp="c79bff"}
+const BAR=["cr","food","water","energy","ore","metal","crystal","circuits","hull","ammo","rp"]      # the ones along the top of the screen
+const FINE=["glass","parts","cloth","brandy","instr","engine"]
+const NATIVE={undead="oil",machines="cogs",swarm="chitin",shard="chime",abyss="pearl",dominion="black"}      # each galaxy has something no other does
+static var RES=BAR+FINE
+static var K=[]          # everything that takes up room: all but credits and research
+static func sort_goods():
+	RES=[]      # a new list each time: adding two fixed lists gives back the same one, and things pile up in it
+	RES.append_array(BAR)
+	RES.append_array(FINE)
+	for G in GAL: if NATIVE.has(G.theme) and not NATIVE[G.theme] in RES: RES.append(NATIVE[G.theme])
+	K=RES.filter(func(k): return not k in ["cr","rp"])
+const RNAME={cr="Credits",food="Food",water="Water",energy="Energy",ore="Ore",metal="Metal",crystal="Crystal",circuits="Circuits",hull="Hull plates",ammo="Ammunition",rp="Research",glass="Glass",parts="Machine parts",cloth="Cloth",brandy="Brandy",instr="Instruments",engine="Engines",oil="Lamp oil",cogs="Clockwork",chitin="Chitin",chime="Singing glass",pearl="Deep pearl",black="Blacksteel"}
+const RCOL={cr="f2c46d",food="a8cc5a",water="7cc6f0",energy="6fd3ff",ore="b08a70",metal="c3c8d0",crystal="7fa8ff",circuits="6fe0b8",hull="d0b48a",ammo="ff8a5c",rp="c79bff",glass="bfe6e0",parts="c9a26a",cloth="d99ab0",brandy="e0913f",instr="e6d27a",engine="a9b4c4",oil="9fe8b0",cogs="d8b060",chitin="b7c25a",chime="c8a8ff",pearl="bfe0ff",black="e0665a"}
 # working mechs, one kind per biome. a bubble takes one at level 3 and a second at level 5
 const MECHS={mining=["Digger","Output +10%."],farm=["Reaper","Food +10%, and mood +3."],garden=["Groundskeeper","Mood +6."],ice=["Ice walker","Output +10%."],
 	energy=["Linesman","Mends cracked glass by itself, slowly, with no repair crew."],research=["Seeker","Research +10%."],military=["Warden","City guns hit 40% harder and reach further."],
 	shipyard=["Rigger","Ships are built here 15% quicker."],foundry=["Smelter","Output +10%."]}
 const CITY={
- home={name="Home City",scale=1.0,desc="Markets, reactors and workshops stacked round a sunken plaza. Anchors a cluster of specialists.",cost={cr=420,metal=220,crystal=60,circuits=30},out={cr=2.1,ore=0.3,metal=0.34},use={food=0.12,water=0.12}},
- mining={name="Mining World",scale=.58,desc="Terraced quarry. Supplies the ore that everything else is built from.",cost={cr=90,metal=40},out={ore=0.85},use={energy=0.06}},
- foundry={name="Foundry",scale=.66,desc="Smelts ore into metal round an open crucible.",cost={cr=120,metal=45},out={metal=0.88},use={ore=0.72,energy=0.12}},
- ice={name="Ice World",scale=.62,desc="Drills a living glacier for water and blue crystal.",cost={cr=110,metal=50},out={water=0.45,crystal=0.16},use={energy=0.06}},
- farm={name="Agri World",scale=.58,desc="Glasshouse and terraces. Turns water into food.",cost={cr=90,metal=35,water=15},out={food=0.55},use={water=0.2}},
- energy={name="Reactor World",scale=.58,desc="A plasma column that powers the whole network.",cost={cr=130,metal=60,crystal=8},out={energy=0.9},use={}},
- garden={name="Garden World",scale=.66,desc="Waterfalls and a domed hall. Wealth, culture and happier cities.",cost={cr=180,metal=60,food=40,water=40},out={cr=1.5},use={food=0.15,water=0.1}},
- research={name="Research World",scale=.58,desc="Observatory and labs. Produces research and circuits.",cost={cr=200,metal=80,crystal=30},out={rp=0.36,circuits=0.24},use={energy=0.16,crystal=0.06}},
- shipyard={name="Shipyard",scale=.74,desc="Builds warships on the slip and presses hull plate.",cost={cr=260,metal=140,energy=40},out={hull=0.42},use={metal=0.26,energy=0.14}},
- military={name="Citadel",scale=.62,desc="Turrets, silos and mech regiments. Raises fleet capacity and defends its neighbours.",cost={cr=240,metal=150,circuits=15},out={ammo=0.3},use={metal=0.08,energy=0.1}},
+ home={name="Home City",scale=1.0,desc="Markets, reactors and workshops stacked round a sunken plaza. Anchors a cluster of specialists.",cost={cr=420,metal=220,crystal=60,circuits=30,glass=60},out={cr=2.1,ore=0.3,metal=0.34,glass=0.02},use={food=0.12,water=0.12}},
+ mining={name="Mining World",scale=.58,desc="Terraced quarry. Supplies the ore that everything else is built from.",cost={cr=90,metal=40,glass=12},out={ore=0.85},use={energy=0.06}},
+ foundry={name="Foundry",scale=.66,desc="Smelts ore into metal round an open crucible.",cost={cr=120,metal=45,glass=14},out={metal=0.88},use={ore=0.72,energy=0.12}},
+ ice={name="Ice World",scale=.62,desc="Drills a living glacier for water and blue crystal.",cost={cr=110,metal=50,glass=14},out={water=0.45,crystal=0.16},use={energy=0.06}},
+ farm={name="Agri World",scale=.58,desc="Glasshouse and terraces. Turns water into food.",cost={cr=90,metal=35,water=15,glass=16},out={food=0.55},use={water=0.2}},
+ energy={name="Reactor World",scale=.58,desc="A plasma column that powers the whole network.",cost={cr=130,metal=60,crystal=8,glass=14},out={energy=0.9},use={}},
+ garden={name="Garden World",scale=.66,desc="Waterfalls and a domed hall. Wealth, culture and happier cities.",cost={cr=180,metal=60,food=40,water=40,glass=24},out={cr=1.5},use={food=0.15,water=0.1}},
+ research={name="Research World",scale=.58,desc="Observatory and labs. Produces research and circuits.",cost={cr=200,metal=80,crystal=30,glass=20},out={rp=0.36,circuits=0.24},use={energy=0.16,crystal=0.06}},
+ shipyard={name="Shipyard",scale=.74,desc="Builds warships on the slip and presses hull plate.",cost={cr=260,metal=140,energy=40,glass=22},out={hull=0.42},use={metal=0.26,energy=0.14}},
+ military={name="Citadel",scale=.62,desc="Turrets, silos and mech regiments. Raises fleet capacity and defends its neighbours.",cost={cr=240,metal=150,circuits=15,glass=16},out={ammo=0.3},use={metal=0.08,energy=0.1}},
  nemesis={name="Dominion Spire",scale=.75,desc="A conquered stronghold of the Crimson Dominion.",cost={},out={cr=2.4,ammo=0.2,hull=0.1},use={}}}
 const SPECIAL=["mining","foundry","ice","farm","energy","garden","research","shipyard","military"]
 const SHIP={
  scout={name="Wayfarer",hp=430,sh=270,dmg=15,rng=42,cd=.5,spd=18,turn=1.5,cap=0,cost={}},
  fighter={name="Fighter wing (3)",hp=45,sh=15,dmg=3.2,rng=26,cd=.35,spd=24,turn=2.8,cap=0,cost={cr=60,hull=14,ammo=10},time=10},
  dart={name="Interceptor",desc="Nearly all engine. Hunts fighters, and nothing gets away from it.",hp=170,sh=95,dmg=7.5,rng=30,cd=.3,spd=25,turn=2.6,cap=1,small=1.4,big=.7,cost={cr=170,hull=34,circuits=12,ammo=18},time=18},
- lancer={name="Torpedo boat",desc="Two torpedoes at a time, from a long way back. Wasted on small ships.",hp=270,sh=130,dmg=64,rng=72,cd=4.4,spd=13,turn=1.2,cap=1,small=.35,big=1.35,gates=1,cost={cr=260,hull=52,circuits=18,ammo=60},time=26},
- destroyer={name="Destroyer",desc="A wall of small guns. Fires at three things at once and keeps fighters off the others.",hp=880,sh=420,dmg=21,rng=42,cd=.55,spd=11,turn=.95,cap=2,small=1.35,big=.85,gates=1,cost={cr=700,hull=240,circuits=52,ammo=120},time=62},
- tender={name="Tender",desc="Mends the rest of the fleet while they fight. Carries no guns.",hp=720,sh=520,dmg=0,rng=0,cd=9,spd=10,turn=1.0,cap=1,cost={cr=620,hull=160,circuits=60,energy=160},time=60},
- monitor={name="Monitor",desc="One enormous gun with a very long reach. Slow to turn, slower to run.",hp=1550,sh=520,dmg=330,rng=118,cd=7.2,spd=5.2,turn=.35,cap=3,small=.3,big=1.3,cost={cr=2600,hull=820,circuits=150,ammo=520},time=140},
- carrier={name="Carrier",desc="Six fighters aboard, and room for more. Stay behind something sturdy.",hp=2700,sh=1700,dmg=20,rng=46,cd=.8,spd=6,turn=.4,cap=4,tech="capital",cost={cr=5200,hull=1600,circuits=420,ammo=500,crystal=260},time=220},
- barge={name="Rock breaker",desc="Chews whole rocks. Carries four times what a Mining ship can.",hp=900,sh=160,dmg=0,rng=0,cd=9,spd=8,turn=.8,cap=0,cost={cr=620,hull=120,metal=260},time=45},
+ lancer={name="Torpedo boat",desc="Two torpedoes at a time, from a long way back. Wasted on small ships.",hp=270,sh=130,dmg=64,rng=72,cd=4.4,spd=13,turn=1.2,cap=1,small=.35,big=1.35,gates=1,cost={cr=260,hull=52,circuits=18,ammo=60,parts=4},time=26},
+ destroyer={name="Destroyer",desc="A wall of small guns. Fires at three things at once and keeps fighters off the others.",hp=880,sh=420,dmg=21,rng=42,cd=.55,spd=11,turn=.95,cap=2,small=1.35,big=.85,gates=1,cost={cr=700,hull=240,circuits=52,ammo=120,parts=14},time=62},
+ tender={name="Tender",desc="Mends the rest of the fleet while they fight. Carries no guns.",hp=720,sh=520,dmg=0,rng=0,cd=9,spd=10,turn=1.0,cap=1,cost={cr=620,hull=160,circuits=60,energy=160,parts=12},time=60},
+ monitor={name="Monitor",desc="One enormous gun with a very long reach. Slow to turn, slower to run.",hp=1550,sh=520,dmg=330,rng=118,cd=7.2,spd=5.2,turn=.35,cap=3,small=.3,big=1.3,cost={cr=2600,hull=820,circuits=150,ammo=520,parts=50,engine=3},time=140},
+ carrier={name="Carrier",desc="Six fighters aboard, and room for more. Stay behind something sturdy.",hp=2700,sh=1700,dmg=20,rng=46,cd=.8,spd=6,turn=.4,cap=4,tech="capital",cost={cr=5200,hull=1600,circuits=420,ammo=500,crystal=260,parts=110,engine=8},time=220},
+ barge={name="Rock breaker",desc="Chews whole rocks. Carries four times what a Mining ship can.",hp=900,sh=160,dmg=0,rng=0,cd=9,spd=8,turn=.8,cap=0,cost={cr=620,hull=120,metal=260,parts=10},time=45},
  surveyor={name="Survey ship",desc="Goes out and looks at signals by itself, and sees a long way.",hp=240,sh=160,dmg=0,rng=0,cd=9,spd=15,turn=1.5,cap=0,cost={cr=260,hull=30,circuits=30},time=24},
  corvette={name="Corvette",hp=230,sh=110,dmg=9,rng=36,cd=.6,spd=14,turn=1.5,cap=1,cost={cr=150,hull=42,circuits=8,ammo=20},time=18},
- frigate={name="Frigate",hp=620,sh=300,dmg=19,rng=46,cd=.8,spd=10,turn=.9,cap=2,cost={cr=480,hull=170,circuits=34,ammo=70},time=50},
- cruiser={name="Cruiser",hp=1700,sh=900,dmg=42,rng=60,cd=.9,spd=7.5,turn=.5,cap=3,cost={cr=2400,hull=760,circuits=190,ammo=300,crystal=160},time=130,tech="capital"},
- flagship={name="Flagship",hp=5200,sh=2800,dmg=95,rng=78,cd=.8,spd=5.5,turn=.3,cap=5,cost={cr=9000,hull=2600,circuits=700,ammo=1100,crystal=700},time=300,tech="flagship"},
+ frigate={name="Frigate",hp=620,sh=300,dmg=19,rng=46,cd=.8,spd=10,turn=.9,cap=2,cost={cr=480,hull=170,circuits=34,ammo=70,parts=8},time=50},
+ cruiser={name="Cruiser",hp=1700,sh=900,dmg=42,rng=60,cd=.9,spd=7.5,turn=.5,cap=3,cost={cr=2400,hull=760,circuits=190,ammo=300,crystal=160,parts=36,engine=2},time=130,tech="capital"},
+ flagship={name="Flagship",hp=5200,sh=2800,dmg=95,rng=78,cd=.8,spd=5.5,turn=.3,cap=5,cost={cr=9000,hull=2600,circuits=700,ammo=1100,crystal=700,parts=200,engine=16},time=300,tech="flagship"},
  salvager={name="Salvage ship",hp=380,sh=80,dmg=0,rng=0,cd=9,spd=9,turn=1.2,cap=0,cost={cr=170,hull=30,metal=70},time=18},
  core={name="Keeper",hp=1000,sh=0,dmg=10,rng=72,cd=1.5,spd=0,turn=.1,cap=0,cost={cr=0,hull=600,circuits=120}},
  node={name="Lamp",hp=300,sh=0,dmg=0,rng=0,cd=9,spd=0,turn=.1,cap=0,cost={cr=0,hull=90}},
  gun={name="Battery",hp=200,sh=0,dmg=10,rng=64,cd=1.1,spd=0,turn=2,cap=0,cost={cr=0,hull=60}},
  miner={name="Mining ship",hp=320,sh=80,dmg=0,rng=0,cd=9,spd=11,turn=1.3,cap=0,cost={cr=130,hull=18,metal=50},time=14},
  freighter={name="Freighter",hp=260,sh=60,dmg=0,rng=0,cd=9,spd=9,turn=.9,cap=0,cost={cr=180,hull=40,metal=40},time=16},
- hauler={name="Hauler",desc="A freighter with a second spine of cargo. Moves twice as much.",hp=620,sh=160,dmg=0,rng=0,cd=9,spd=8.5,turn=.75,cap=0,cost={cr=900,hull=220,metal=260,circuits=40},time=40,home=3},
- bulk={name="Bulk carrier",desc="A long train of holds. Moves four times as much, and nobody hurries her.",hp=1500,sh=380,dmg=0,rng=0,cd=9,spd=7.5,turn=.5,cap=0,cost={cr=3200,hull=760,metal=900,circuits=160},time=90,home=5},
+ hauler={name="Hauler",desc="A freighter with a second spine of cargo. Moves twice as much.",hp=620,sh=160,dmg=0,rng=0,cd=9,spd=8.5,turn=.75,cap=0,cost={cr=900,hull=220,metal=260,circuits=40,parts=14,engine=1},time=40,home=3},
+ bulk={name="Bulk carrier",desc="A long train of holds. Moves four times as much, and nobody hurries her.",hp=1500,sh=380,dmg=0,rng=0,cd=9,spd=7.5,turn=.5,cap=0,cost={cr=3200,hull=760,metal=900,circuits=160,parts=40,engine=4},time=90,home=5},
  quarry={name="Quarry ship",desc="Bigger cutters and a bigger hold. Twice what a Mining ship carries.",hp=560,sh=130,dmg=0,rng=0,cd=9,spd=10,turn=1.0,cap=0,cost={cr=340,hull=60,metal=130},time=26,home=2}}
 const CIV=["freighter","miner","salvager","barge","surveyor","hauler","bulk","quarry"]
 const FREIGHT={freighter=1,hauler=2,bulk=4}   # how much each carries
@@ -110,7 +120,7 @@ const CREW={
  voss={name="Voss",role="Disgraced commander",fx="Ships hit 2% harder for each rank, and every second rank finds a berth."},
  nyra={name="Nyra",role="Secretive salvager",fx="10% more salvage for each rank."},
  orin={name="Orin",role="Eccentric scientist",fx="Research Worlds make 3% more for each rank."}}
-const PRICE={food=3.0,water=2.5,energy=2.5,ore=2.0,metal=4.0,crystal=9.0,circuits=14.0,hull=9.0,ammo=5.0}
+const PRICE={food=3.0,water=2.5,energy=2.5,ore=2.0,metal=4.0,crystal=9.0,circuits=14.0,hull=9.0,ammo=5.0,glass=6.0,parts=13.0,cloth=7.0,brandy=12.0,instr=36.0,engine=80.0,oil=22.0,cogs=22.0,chitin=22.0,chime=22.0,pearl=22.0,black=26.0}
 
 # ---- the areas and how they connect. Beating an area unseals the wormholes to everything in "to".
 const DIFF=["","Easy","Medium","Medium","Hard","Hard","Deadly"]
@@ -355,6 +365,7 @@ static func make(seed_:int,big_=false)->Array:
 	laneof={}
 	if big: wilds(A,r)
 	AREAS=A
+	sort_goods()
 	return A
 static var AREAS=make(-1)
 static func gkey(a,b): return "%d-%d"%[mini(a,b),maxi(a,b)]

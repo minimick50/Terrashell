@@ -61,6 +61,7 @@ var ph=Photo.new()
 var vy=Vey.new()
 var tr=Trade.new()
 var fn=Front.new()
+var ind=Industry.new()
 var ax_t=0.0
 var ng=0
 var routes={}
@@ -188,6 +189,7 @@ func _ready():
 	vy.g=self
 	tr.g=self
 	fn.g=self
+	ind.g=self
 	op.g=self
 	op.load_()
 	eco.g=self
@@ -401,7 +403,10 @@ func clear():
 	routes={}
 	res_t=1500.0
 	gd.reset()
-	res={cr=320.0,food=90.0,water=90.0,energy=70.0,ore=70.0,metal=190.0,crystal=20.0,circuits=24.0,hull=20.0,ammo=40.0,rp=0.0}
+	res={cr=320.0,food=90.0,water=90.0,energy=70.0,ore=70.0,metal=190.0,crystal=20.0,circuits=24.0,hull=20.0,ammo=40.0,rp=0.0,glass=90.0,parts=6.0}
+	for k in Data.RES:
+		if not res.has(k):
+			res[k]=0.0
 	for k in Data.PRICE:
 		price[k]=Data.PRICE[k]
 	eco.reset()
@@ -421,6 +426,7 @@ func clear():
 	vy.reset()
 	tr.reset()
 	fn.reset()
+	ind.reset()
 	st.found={}
 	st.clear()
 	fl.best={}
@@ -940,6 +946,8 @@ func why_sealed(to):
 	if not exit_ready(cur,to) and not gt.opened(cur,to):
 		var k_=Data.gal_of(cur)
 		return "The way out of %s opens when every place in it is yours: %d of %d so far."%[Data.GAL[k_].name,gal_held(k_),Data.GAL[k_].areas.size()]
+	if ind.barred(cur,to):
+		return "The expedition isn't ready. It's %d%% provisioned."%int(100.0*ind.ready(mini(Data.gal_of(cur),Data.gal_of(to))))
 	if not gt.open(cur,to):
 		return "%s holds this gate."%Gates.INFO[gt.holder(cur,to)][0]
 	return ""
@@ -986,7 +994,7 @@ func warp_tick(dt):
 	if warp.t>=1.0:
 		warp={}
 func pack(s):
-	return {pnt=s.get_meta("paint",""),trm=s.get_meta("trim",""),dm=s.get_meta("domes",[]),sg=s.stage,c=s.cls,s=s.side,p=v3(s.position),h=v3(s.home),hp=s.hp,sh=s.sh,g=s.group,t=s.title,r=v3(s.rotation),ld=s.load,lk=s.lk,hu=s.hush,nm=s.nm,xp=s.xp,kl=s.kl,rk=s.rk,tr=s.tr,rt=v3(s.ret) if s.ret!=null else null,od=s.order if s.order=="repair" else "",pt=s.parts,cw=s.crew,of=s.officer,lc=s.local,du=s.duty,wy=s.way,cgo=tr.note(s,"cg"),jbo=tr.note(s,"jb"),mde=s.get_meta("made",0.0),gar=int(s.has_meta("gar")),uid=int(s.get_meta("uid",0)),mm=[s.maxhp,s.maxsh,s.dmgk,s.spdk,s.rngk,s.dk,s.fx.get("run",5.0)],mx=[s.maxhp,s.maxsh,s.dmgk] if s.side!=0 else null}
+	return {jm=int(s.get_meta("hj",0)),pnt=s.get_meta("paint",""),trm=s.get_meta("trim",""),dm=s.get_meta("domes",[]),sg=s.stage,c=s.cls,s=s.side,p=v3(s.position),h=v3(s.home),hp=s.hp,sh=s.sh,g=s.group,t=s.title,r=v3(s.rotation),ld=s.load,lk=s.lk,hu=s.hush,nm=s.nm,xp=s.xp,kl=s.kl,rk=s.rk,tr=s.tr,rt=v3(s.ret) if s.ret!=null else null,od=s.order if s.order=="repair" else "",pt=s.parts,cw=s.crew,of=s.officer,lc=s.local,du=s.duty,wy=s.way,cgo=tr.note(s,"cg"),jbo=tr.note(s,"jb"),mde=s.get_meta("made",0.0),gar=int(s.has_meta("gar")),uid=int(s.get_meta("uid",0)),mm=[s.maxhp,s.maxsh,s.dmgk,s.spdk,s.rngk,s.dk,s.fx.get("run",5.0)],mx=[s.maxhp,s.maxsh,s.dmgk] if s.side!=0 else null}
 func arrive(to,list,fly_):
 	var lead=pilot if pilot and is_instance_valid(pilot) else null
 	if lead:
@@ -1725,7 +1733,7 @@ func build(k,par=null):
 		notify("%s already anchors %d specialists."%[par.title,slot_max(par)]+(" Found another Home City." if cur==0 else " Raise its level for more room."),"ff9a7a")
 		return null
 	var cost=build_cost(k)
-	if not can(cost):
+	if not can_here(cost):
 		notify("Not enough resources for "+Data.CITY[k].name+".","ff9a7a")
 		return null
 	var p=spot(par,72.0 if k=="home" else 33.0)
@@ -1737,9 +1745,11 @@ func build(k,par=null):
 	if p==null:
 		notify("No clear space beside "+par.title+".","ff9a7a")
 		return null
-	pay(cost)
+	pay(cost if cur==0 else {cr=cost.get("cr",0)})
 	gr.gain("mara",8)
 	var c=add_city(k,p,0)
+	if cur!=0:
+		ind.order(c,cost,false)
 	c.parent_i=par.id
 	c.grow=1.0
 	c.scale=Vector3.ONE*.05
@@ -1748,8 +1758,14 @@ func build(k,par=null):
 	play("build")
 	if k=="home":
 		c.title=["Cinderwick","Ashgate","Lanternfall","Brasshaven","Kilnmoor","Coalreach","Amberlock","Gearholt","Tallowmere","Sootspire","Hearthdeep","Rivetrow","Glassmere","Copperlea"][(mine().filter(func(q): return q.kind=="home").size()-2)%14]
-	notify(c.title+" founded.","f2c46d")
+	if cur!=0 and not c.need.is_empty():
+		notify("%s is laid out. It opens when everything has been delivered."%c.title,"f2c46d")
+	else:
+		c.all={}
+		notify(c.title+" founded.","f2c46d")
 	return c
+func can_here(cost):
+	return can(cost) if cur==0 else res.cr>=cost.get("cr",0)
 func up_cost(c):
 	var o={}
 	for q in Data.CITY[c.kind].cost:
@@ -1765,6 +1781,18 @@ func up_cost(c):
 		if c.level>=3:
 			o.energy=int(o.get("energy",0)+mt*.22*c.level)
 			o.water=int(o.get("water",0)+mt*.18*c.level)
+	# past the first few levels a city is made of finer things
+	var fk=pow(1.42,c.level-1)*pace*cost_k()*fm("upgrade")*max(.5,1.0+gr.v("up")+gr.cv(c,"l_up"))
+	if c.level>=2:
+		o.parts=int(3.0*fk)
+	if c.level>=3:
+		o.glass=int(o.get("glass",0)+4.0*fk)
+	if c.level>=5:
+		o.instr=maxi(1,int(.5*fk))
+	if c.level>=8:
+		var nk=ind.foreign(c)
+		if nk!="":
+			o[nk]=int(1.1*fk)
 	return o
 func level_max():
 	return 6+maxi(0,mini(4,gals_reached()-1))
@@ -1773,11 +1801,26 @@ func upgrade(c):
 		return
 	if gr.dist_open(c):
 		return notify("Choose a district for "+c.title+" first.","ff9a7a")
+	if not c.need.is_empty():
+		return
+	var no=ind.grow_why(c)
+	if no!="":
+		return notify(no,"ff9a7a")
 	var k=up_cost(c)
-	if not can(k):
+	if not can_here(k):
 		notify("Not enough resources to upgrade.","ff9a7a")
 		return
-	pay(k)
+	if cur==0:
+		pay(k)
+	else:
+		pay({cr=k.get("cr",0)})
+		ind.order(c,k,true)
+		if not c.need.is_empty():
+			return notify("%s will grow when everything has been delivered."%c.title,"f2c46d")
+		c.all={}
+		c.up=false
+	grown(c)
+func grown(c):
 	var hf=c.hp/c.maxhp
 	c.level+=1
 	gr.gain("mara",5+2*c.level)
@@ -1820,6 +1863,7 @@ func mult(c):
 		m+=.02*kinds_of(c).size()
 	elif h:
 		m+=.02*h.level+(.03 if kinds_of(h).has("garden") else 0.0)
+	m+=.04*c.comf
 	if c.kind=="research":
 		m*=(1.0+cf("orin",.03))*fm("rp")
 	if c.mechs>0 and c.kind in ["mining","farm","ice","research","foundry"]:
@@ -1898,6 +1942,7 @@ func slow_beat(d):
 	nb.tick(d)
 	vy.tick(d)
 	fn.tick(d)
+	ind.tick(d)
 	if won and eco.ending=="" and ev==null:
 		ev={e=throne_choice(),c=seat(),done=""}
 		hud.show_event()
@@ -1911,21 +1956,29 @@ func area_econ(dt,asleep=false):
 		if c.hp<=0:
 			c.eff=0
 			continue
+		if not c.up and not c.need.is_empty():
+			continue
 		gr.keep(c)
-		var d=Data.CITY[c.kind]
+		var out_=ind.outs(c,cur)
+		var use_=ind.uses(c)
+		c.fit=maxf(0.0,c.fit-dt)
+		if c.fit>0.0 or ind.idle(c,cur):
+			out_={}
+			use_={}
 		var m=mult(c)
 		var e=1.0
 		var S_=tr.store(cur)
-		for k in d.use:
-			if S_.get(k,0.0)<d.use[k]*m*minf(dt,2.0)*2:
-				e=min(e,.35 if c.kind!="foundry" else .1)
+		for k in use_:
+			if S_.get(k,0.0)<use_[k]*m*minf(dt,2.0)*2:
+				e=min(e,.35 if c.kind!="foundry" and c.line==0 else .1)
 		c.eff=lerpf(c.eff,e,.3)
-		for k in d.use:
-			var u=d.use[k]*m*c.eff*max(.4,1.0+gr.v("use")+gr.cv(c,"use"))
+		for k in use_:
+			var u=use_[k]*m*c.eff*max(.4,1.0+gr.v("use")+gr.cv(c,"use"))
 			r[k]-=u
 		var am=A_().mul
-		for k in d.out:
-			r[k]+=d.out[k]*m*c.eff*(1.0+bon.get(k,0.0)+gr.v("r_"+k)+gr.cv(c,"r_"+k))*Data.PAY[tier_()]*am.get(k,1.0)*am.get("all",1.0)*eco.res_k(k)
+		for k in out_:
+			r[k]+=out_[k]*m*c.eff*(1.0+bon.get(k,0.0)+gr.v("r_"+k)+gr.cv(c,"r_"+k))*Data.PAY[tier_()]*am.get(k,1.0)*am.get("all",1.0)*eco.res_k(k)
+		ind.serve(c,r,S_,dt)
 		for e2 in gr.city_fx(c):
 			for k in e2:
 				if k.begins_with("x_"):
@@ -1933,7 +1986,7 @@ func area_econ(dt,asleep=false):
 		gr.gov_tick(c,dt)
 		if c.gov.get("t","")=="tinkerer":
 			r.rp+=.02*c.level
-		var mt=60.0+eco.mood()+fn.mood(cur)+gr.v("mood")+gr.cv(c,"mood")-(18.0 if c.hp<c.maxhp*.5 else 0.0)+A_().get("mood",0)+fm0("mood")+{farm=3.0,garden=6.0}.get(c.kind,0.0)*c.mechs+sg.mood()+({beloved=14,grumbler=-10}.get(c.gov.get("t",""),0))-(22 if c.eff<.8 else 0)
+		var mt=60.0+3.0*c.comf+eco.mood()+fn.mood(cur)+gr.v("mood")+gr.cv(c,"mood")-(18.0 if c.hp<c.maxhp*.5 else 0.0)+A_().get("mood",0)+fm0("mood")+{farm=3.0,garden=6.0}.get(c.kind,0.0)*c.mechs+sg.mood()+({beloved=14,grumbler=-10}.get(c.gov.get("t",""),0))-(22 if c.eff<.8 else 0)
 		c.mood=move_toward(c.mood,clampf(mt,5,95),dt*.06)
 	gr.keep(null)
 	kin=null
@@ -1968,7 +2021,7 @@ func empire_econ(dt,r):
 		if f.pact:
 			r.cr+=(1.5+f.rel*.03)*tk
 	for k in r:
-		res[k]=max(0.0,res[k]+r[k]*dt)
+		res[k]=max(0.0,res[k]+r[k]*dt if k in ["cr","rp"] or r[k]<=0.0 else maxf(res[k],minf(res[k]+r[k]*dt,ind.room.get(k,1e9))))
 		rate[k]=r[k]+tr.inn.get(k,0.0)
 	eco.tick(dt)
 	if rp_target!="":
@@ -2214,7 +2267,7 @@ func diplomacy(f,a):
 				return notify("They would want relations of 60 before lending a hand.","ff9a7a")
 			f.aid=T+420.0
 			f.rel-=10
-			var lo=Econ.K.duplicate()
+			var lo=Data.K.duplicate()
 			lo.sort_custom(func(a,b): return eco.worth(a)<eco.worth(b))
 			var n=int((120+total_bubbles()*22)*Data.PAY[tier_()]*6.0/Data.PRICE[lo[0]])
 			res[lo[0]]+=n
@@ -4412,7 +4465,7 @@ func late_game():
 		crew[k]=2
 	gd.step=99
 	for k in Data.RES:
-		res[k]={cr=60000,metal=14000,hull=6200,circuits=2400,crystal=2600,ammo=2600,rp=1240}.get(k,3800)
+		res[k]={cr=60000,metal=14000,hull=6200,circuits=2400,crystal=2600,ammo=2600,rp=1240,glass=2600,parts=900,cloth=700,brandy=400,instr=160,engine=60,oil=160,cogs=160,chitin=160,chime=160,pearl=160,black=60}.get(k,3800)
 	for k in ["mark2","mark3","mark4","capital","flagship","market_halls","laboratories","greenhouses","turret_battery","refineries","orbital_docks"]:
 		tech[k]=true
 	for s in rl.nodes(0).slice(0,4):
@@ -4534,7 +4587,7 @@ func v3(v):
 	return [snappedf(v.x,.01),snappedf(v.y,.01),snappedf(v.z,.01)]
 func snap(list):
 	var d={known=known_nem,nem=nem.duplicate(true),cur=cur}
-	d.c=cities.filter(func(c): return not (c.owner_id==1 and c.title=="Hidden yard")).map(func(c): return {k=c.kind,l=c.level,o=c.owner_id,p=v3(c.position),i=c.id,par=c.parent_i,t=c.title,hp=c.hp,dead=c.dead,q=c.queue,gov=c.gov,mood=c.mood,x=c.extra,ds=c.dist,fx=c.fix,rp=c.rep,fm=c.form,mk=c.mechs,bl=c.blds,mxh=c.maxhp,rad=c.radius(),rok=rd2.k(c) if c.owner_id==0 else 1.0})
+	d.c=cities.filter(func(c): return not (c.owner_id==1 and c.title=="Hidden yard")).map(func(c): return {k=c.kind,l=c.level,o=c.owner_id,p=v3(c.position),i=c.id,par=c.parent_i,t=c.title,hp=c.hp,dead=c.dead,q=c.queue,gov=c.gov,mood=c.mood,x=c.extra,ds=c.dist,fx=c.fix,rp=c.rep,fm=c.form,mk=c.mechs,ln=c.line,nd=c.need,na=c.all,nu=c.up,cm=c.comf,bl=c.blds,mxh=c.maxhp,rad=c.radius(),rok=rd2.k(c) if c.owner_id==0 else 1.0})
 	d.links=links.map(func(l): return [l.a.id,l.b.id])
 	d.s=list.filter(func(s): return s.boss==null and s.drone==null and s.side!=4 and s.order!="scout" and not s.duty.get("k","") in ["convoy","feat"] and not s.has_meta("feat")).map(pack)
 	d.wr=sv.snap()
@@ -4558,6 +4611,8 @@ func vet(s,q):
 		s.set_meta("domes",q.dm)
 	if int(q.get("gar",0))>0:
 		s.set_meta("gar",1)
+	if int(q.get("jm",0))>0:
+		s.set_meta("hj",int(q.jm))
 	if int(q.get("uid",0))>0:
 		s.set_meta("uid",int(q.uid))
 	if q.get("cgo",null)!=null:
@@ -4622,6 +4677,11 @@ func unsnap(d):
 			c.fix=q.get("fx",0.0)
 			c.rep=q.get("rp",false)
 			c.mechs=int(q.get("mk",0))
+			c.line=int(q.get("ln",0))
+			c.need=q.get("nd",{}).duplicate()
+			c.all=q.get("na",{}).duplicate()
+			c.up=q.get("nu",false)
+			c.comf=float(q.get("cm",0.0))
 			c.blds=Array(q.get("bl",[])).map(func(x): return str(x))
 			c.reform(int(q.get("fm",0)))
 		apply_city(c)
@@ -4694,7 +4754,7 @@ func save(quietly=false):
 		areas[i].s=wd.Z[i].s
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}
-	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),big=Data.big,evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=Data.big,evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	if quietly:
 		var cp=d.duplicate(true)
@@ -4869,6 +4929,7 @@ func load_game(path=SAVE):
 	vy.undump(d.get("vy",{}))
 	tr.undump(d.get("trd",{}))
 	fn.undump(d.get("fnt",{}))
+	ind.undump(d.get("ind",{}))
 	sg.undump(d.get("sg",{}))
 	gr.recount()
 	wd.apply_all()

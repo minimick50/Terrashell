@@ -62,6 +62,8 @@ func next():
 	if g.rp_target=="" and Data.TECH.keys().any(func(k): return not g.tech.has(k) and g.why_locked(k)==""): return ["Pick a research project","The laboratories have nothing to save up for.","research",""]
 	for c in g.mine():
 		if c.blds.size()<Builds.SLOTS and Builds.T.keys().any(func(id): return g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id))): return ["Put a building in %s"%c.title,"It has room for %d more, and you can afford one."%(Builds.SLOTS-c.blds.size()),"city_"+str(c.id),""]
+	var iw=g.ind.word()
+	if iw.size()>0: return iw
 	var fw=front_word()
 	if fw.size()>0: return fw
 	var k=Data.gal_of(g.view)

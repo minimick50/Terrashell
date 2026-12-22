@@ -24,6 +24,66 @@ func auto_research():
 		if not g.tech.has(k) and g.why_locked(k)=="":
 			g.rp_target=k
 			return
+func auto_lines():
+	# the test player's idea of running an economy: see what's short, put a spare city to it, and take it off again when there's plenty
+	var I=g.ind
+	var want_={}
+	for k in Data.K:
+		if not k in Data.BAR:
+			want_[k]=I.room.get(k,400.0)*.12
+	for q in I.cx.values():
+		for k in q.need:
+			want_[k]=want_.get(k,0.0)+minf(q.need[k],I.room.get(k,1e6)*.8)
+	for k in ["glass","parts","cloth","brandy","instr","engine"]:
+		if g.res.cr>3000.0 and g.res[k]<want_[k]*.6 and k!="engine":
+			g.eco.auto[k]=["buy",want_[k]*.6]
+		else:
+			g.eco.auto.erase(k)
+	# nobody sits and starves: what's nearly gone is bought, and somebody is set to making it
+	for k in ["food","water","energy","ore","crystal"]:
+		var lo=g.res[k]<minf(250.0,I.room.get(k,400.0)*.1) and g.rate.get(k,0.0)<.15
+		if lo:
+			g.eco.auto[k]=["buy",I.room.get(k,400.0)*.15]
+		elif g.res[k]>I.room.get(k,400.0)*.14 and g.eco.auto.get(k,["",0])[0]=="buy":
+			g.eco.auto.erase(k)
+	var o_=g.cur
+	var moved=0
+	for i in g.wd.W.keys():
+		g.wd.enter(i)
+		for c in g.mine():
+			var L=I.lines(c)
+			if L.size()<2 or c.dead or not c.need.is_empty() or c.fit>0.0:
+				continue
+			var bs_=Data.CITY[c.kind].out.keys()[0]
+			if c.line>0 and g.res.get(bs_,0.0)<150.0 and g.rate.get(bs_,0.0)<0.0:
+				I.set_line(c,0)
+				continue
+			if c.line>0:
+				var k=I.outs(c).keys()[0]
+				if g.res.get(k,0.0)>maxf(want_.get(k,0.0)*1.6,I.room.get(k,1e6)*.5):
+					I.set_line(c,0)
+				continue
+			if moved>1:
+				continue
+			var base=Data.CITY[c.kind].out.keys()[0]
+			if g.rate.get(base,0.0)<.35 and g.res.get(base,0.0)<I.room.get(base,1e6)*.5:
+				continue
+			var best=-1
+			var bv=.0
+			for j in range(1,L.size()):
+				if I.line_why(c,j)!="":
+					continue
+				var k=I.native(i) if L[j].has("nat") else L[j].out.keys()[0]
+				if k=="crystal" or k=="circuits":
+					want_[k]=want_.get(k,I.room.get(k,400.0)*.1)
+				var lack=1.0-g.res.get(k,0.0)/maxf(1.0,want_.get(k,1.0))-g.rate.get(k,0.0)*120.0/maxf(60.0,want_.get(k,60.0))
+				if lack>bv+.1:
+					bv=lack
+					best=j
+			if best>0:
+				I.set_line(c,best)
+				moved+=1
+	g.wd.enter(o_)
 func auto_planets(did):
 	if did:
 		return true
@@ -903,6 +963,9 @@ func _ready():
 		while g.T<float(OS.get_environment("MINS") if OS.has_environment("MINS") else "420")*60.0*maxf(1.0,g.pace) and not g.won:
 			g.T+=1.0
 			g.economy(1.0)
+			g.ind.tick(1.0)
+			if tick%45==0:
+				auto_lines()
 			g.outer(1.0)
 			g.event_tick(1.0)
 			g.hg.tick(1.0)
@@ -941,7 +1004,8 @@ func _ready():
 			var did=false
 			if g.res.cr>2500 and g.res.metal>400:
 				did=auto_planets(false)
-				did=auto_blds(did)
+				if g.res.metal>1200.0*g.cost_k() or randf()<.25:
+					did=auto_blds(did)
 			if g.res.cr>4000:
 				g.eco.auto.metal=["buy",900.0*g.cost_k()]
 				g.eco.auto.circuits=["buy",120.0*g.cost_k()]
@@ -953,6 +1017,9 @@ func _ready():
 			var o_=g.cur
 			for a in g.wd.W.keys():
 				g.wd.enter(a)
+				for c in g.mine():
+					while g.gr.dist_open(c):
+						g.gr.grow(c,(c.id+c.dist.size())%2)
 				var m=g.mine()
 				var homes=m.filter(func(c): return c.kind=="home")
 				for h in homes:
@@ -960,12 +1027,12 @@ func _ready():
 					var allow=ord if a==0 else ord.filter(func(k): return k in Data.place(a).kinds)
 					var miss_=allow.filter(func(k): return not k in have)
 					if miss_.size()>0:
-						if not did and g.can(g.build_cost(miss_[0])):
+						if not did and g.can_here(g.build_cost(miss_[0])):
 							g.build(miss_[0],h)
 							did=true
 						continue
 					h.set_meta("full_kinds",1)
-				if a==0 and not did and homes.size()<8 and homes.all(func(h): return g.slots(h)>=g.slot_max(h)) and g.can(g.build_cost("home")):
+				if a==0 and not did and homes.size()<8 and homes.all(func(h): return g.slots(h)>=g.slot_max(h)) and g.can_here(g.build_cost("home")):
 					g.build("home",homes[-1])
 					did=true
 				if not did:
@@ -981,19 +1048,27 @@ func _ready():
 					for h in homes:
 						if not did and h.has_meta("full_kinds") and g.slots(h)<g.slot_max(h):
 							for k in short_:
-								if not did and (a==0 or k in Data.place(a).kinds) and g.can(g.build_cost(k)):
+								if not did and (a==0 or k in Data.place(a).kinds) and g.can_here(g.build_cost(k)):
 									g.build(k,h)
 									did=true
 				if Data.big and a>0 and not did and homes.size()>0 and g.slots(homes[0])<g.slot_max(homes[0]):
 					var ks=Data.place(a).kinds
 					var kk=ks[g.slots(homes[0])%ks.size()]
 					var bc=g.build_cost(kk)
-					if g.can(bc) and g.res.cr>bc.get("cr",0)*2.5:
+					if g.can_here(bc) and g.res.cr>bc.get("cr",0)*2.5:
 						g.build(kk,homes[0])
 						did=true
-				var low=m.filter(func(c): return c.level<g.level_max())
+				if not did and homes.size()>0:
+					for q in [["food","farm"],["water","ice"],["energy","energy"]]:
+						if did or g.res[q[0]]>400.0 or g.rate.get(q[0],0.0)>.4*g.wd.W.size()**.5:
+							continue
+						for h in homes:
+							if not did and g.slots(h)<g.slot_max(h) and (a==0 or q[1] in Data.place(a).kinds) and g.can_here(g.build_cost(q[1])):
+								g.build(q[1],h)
+								did=true
+				var low=m.filter(func(c): return c.level<g.level_max() and c.need.is_empty() and g.ind.grow_why(c)=="" and not g.gr.dist_open(c) and g.can_here(g.up_cost(c)))
 				low.sort_custom(func(x,y): return x.level<y.level)
-				if not did and low.size() and m.size()>=6 and g.can(g.up_cost(low[0])) and randf()<.5:
+				if not did and low.size() and m.size()>=(6 if a==0 else 2) and g.can_here(g.up_cost(low[0])):
 					g.upgrade(low[0])
 					did=true
 				if g.mine().any(func(c): return c.kind=="shipyard") and m.all(func(c): return c.queue.is_empty()):
@@ -1101,7 +1176,7 @@ func _ready():
 				for a in g.wd.W.keys():
 					g.wd.enter(a)
 					for q in g.portals:
-						if g.gt.open(a,q.to) or not g.exit_ready(a,q.to):
+						if g.gt.open(a,q.to) or not g.exit_ready(a,q.to) or g.ind.barred(a,q.to):
 							continue
 						var rec=g.gt.rec(a,q.to)
 						var b=g.gt.for_gate(q.to)
@@ -1118,6 +1193,19 @@ func _ready():
 				if q[1] and not mk.has(q[0]):
 					mk[q[0]]=g.T
 					print("%5.1f min  ** %s  bubbles %d planets %d jobs %d research %d" %[g.T/60,q[0],g.total_bubbles(),g.rl.owned(),g.rl.sites.reduce(func(x,y): return x+g.rl.built(y).size(),0),g.tech.size()])
+			if g.T>nlog:
+				var fg=[]
+				for k in Data.K:
+					if not k in Data.BAR:
+						fg.append("%s %d/%d %+.1f"%[k,g.res[k],g.ind.room.get(k,0.0),g.rate.get(k,0.0)])
+				var ln={}
+				for c in g.wd.bubbles():
+					if c.line>0:
+						ln[g.ind.lines(c)[c.line].n]=ln.get(g.ind.lines(c)[c.line].n,0)+1
+				var wl=g.wd.bubbles().filter(func(c): return g.ind.wants(c).size()>0)
+				print("%5.1f min  GOODS %s | lines %s | wanting %d content %d | sites %d | levels %s"%[g.T/60,", ".join(fg),ln,wl.size(),wl.filter(func(c): return g.ind.content(c)).size(),g.wd.bubbles().filter(func(c): return not c.need.is_empty()).size(),str(range(1,11).map(func(q): return g.wd.bubbles().filter(func(c): return c.level==q).size()))])
+				for k in g.ind.cx:
+					print("%5.1f min  CROSSING %s %d%% still needs %s"%[g.T/60,k,int(100*g.ind.ready(k)),g.ind.cx[k].need])
 			if g.T>nlog:
 				nlog=g.T+1200
 				var st2=g.hud.strength(g.wd.fleet())
@@ -1341,6 +1429,8 @@ func _ready():
 					g.patch(c)
 				elif c.level<4 and have.size()>=8 and g.can(g.up_cost(c)):
 					g.upgrade(c)
+			if int(g.T)%40<5:
+				auto_lines()
 			for l in g.rd2.broken():
 				g.rd2.fix(l)
 			for k in ["miner","salvager"]:
@@ -3439,7 +3529,7 @@ func _ready():
 		print("HAUL standing orders: metal %d -> %d, food %d -> %d"%[m0,g.res.metal,f0,g.res.food])
 		g.eco.auto={}
 		var i=W.W.keys().filter(func(x): return x!=0 and W.hub(x)!=null)[0]
-		for k in Econ.K:
+		for k in Data.K:
 			R.store(i)[k]=20.0
 		R.store(i).crystal=900.0
 		g.areas[i].rate={crystal=.4,food=-.5,water=-.4}
@@ -4006,6 +4096,175 @@ func _ready():
 		print("CONVOY done ",B.done," lost ",B.lost)
 		if g.T-took>600.0:
 			printerr("SCRIPT ERROR: the convoy got stuck")
+		print("DONE")
+	if "chain" in want:
+		# the longer economy, piece by piece: lines, wants, room, deliveries, the crossing, haulers' orders, and all of it through a save
+		var no_=func(w):
+			printerr("SCRIPT ERROR: CHAIN ",w)
+		var calm=func():
+			g.ev_t=9e9
+			g.sg.sky_t=9e9
+			g.sg.fest_t=9e9
+			g.rv.next=9e9
+			g.bj.next=9e9
+			g.party=9e9
+			g.nest_t=9e9
+			g.fn.next=9e9
+		g.hud.menu(false)
+		g.late_game()
+		calm.call()
+		run(4.0)
+		var I=g.ind
+		print("CHAIN goods ",Data.K.size()," natives ",I.natives()," room at home for metal ",int(I.room.metal)," engines ",int(I.room.engine))
+		# lines
+		for q in [["foundry",1,"glass"],["foundry",2,"parts"],["foundry",3,"engine"],["farm",1,"cloth"],["farm",2,"brandy"],["ice",1,"crystal"],["research",1,"circuits"],["research",2,"instr"]]:
+			var c=g.mine().filter(func(x): return x.kind==q[0])[0]
+			c.level=6
+			for k in g.res:
+				g.res[k]=minf(3000.0,I.room.get(k,9e9)*.5)
+			g.res.cr=9e5
+			I.set_line(c,q[1])
+			c.fit=0.0
+			c.eff=1.0
+			g.economy(.5)
+			var r1=g.local_rate.get(q[2],0.0)
+			c.line=0
+			g.economy(.5)
+			var r0=g.local_rate.get(q[2],0.0)
+			print("CHAIN line %s %s: %s %+.2f a second"%[q[0],I.lines(c)[q[1]].n,q[2],r1-r0])
+			if r1-r0<=0.0:
+				no_.call("line makes nothing "+q[2])
+		# wants
+		var h=g.seat()
+		h.level=5
+		h.dist=[0,0]
+		h.comf=0.0
+		for k in ["cloth","brandy","instr"]:
+			g.res[k]=0.0
+		for i in 60:
+			g.economy(.5)
+		print("CHAIN wants ",I.wants(h)," content ",I.content(h)," why not grow: ",I.grow_why(h))
+		if I.grow_why(h)=="":
+			no_.call("grew without what it wants")
+		g.res.cloth=600.0
+		g.res.brandy=300.0
+		for i in 120:
+			g.economy(.5)
+		print("CHAIN with cloth and brandy: comfort ",snappedf(h.comf,.01)," why not grow: '",I.grow_why(h),"' used cloth ",int(600-g.res.cloth))
+		if I.grow_why(h)!="":
+			no_.call("still won't grow")
+		# room
+		I.measure()
+		g.res.ore=I.room.ore*1.2
+		var mn=g.mine().filter(func(x): return x.kind=="mining")[0]
+		var o0=g.res.ore
+		g.economy(.5)
+		print("CHAIN full of ore: mine idle ",I.idle(mn,0)," stock moved ",snappedf(g.res.ore-o0,.1))
+		if not I.idle(mn,0):
+			no_.call("a mine with no room went on")
+		g.res.ore=500.0
+		# deliveries
+		var pl=-1
+		for i in g.wd.all():
+			if i>0 and pl<0 and g.wd.hub(i)!=null and g.areas[i].won:
+				pl=i
+		g.wd.look(pl)
+		var hub=g.wd.hub(pl)
+		hub.level=8
+		var S=g.tr.store(pl)
+		for k in S:
+			S[k]=minf(S[k],70.0)
+		S.metal=0.0
+		S.glass=0.0
+		for k in g.res:
+			g.res[k]=I.room.get(k,9e9)*.6
+		g.res.cr=9e5
+		var kd=Data.place(pl).kinds[0]
+		var nb_=g.mine().size()
+		var c2=g.build(kd,hub)
+		print("CHAIN site in ",Data.AREAS[pl].name,": needs ",c2.need if c2!=null else "nothing built"," credits only")
+		if c2==null or c2.need.is_empty():
+			no_.call("built from thin air")
+		g.hud.show_panel("city")
+		g.select(c2)
+		g.focus(c2,c2.radius()*4.0)
+		run(.3)
+		settle()
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("chain_site")
+		var id=c2.id
+		g.wd.look(0)
+		var t=0
+		while t<900:
+			run(5.0,.25)
+			t+=5
+			calm.call()
+			var x=g.wd.city(id)
+			if x==null or x.need.is_empty():
+				break
+		var x2=g.wd.city(id)
+		print("CHAIN delivered after ",t," s, needs now ",x2.need if x2!=null else "gone"," awake ",g.wd.W.has(pl))
+		if x2==null or not x2.need.is_empty():
+			no_.call("never delivered")
+		# the crossing
+		var e=Data.GAL[1].exit
+		I.begin(1,e[0],e[1])
+		run(2.0)
+		print("CHAIN crossing ",I.cx["1"].all," barred ",I.barred(e[0],e[1])," gate open ",g.gt.open(e[0],e[1]))
+		if g.gt.open(e[0],e[1]):
+			no_.call("open before it's provisioned")
+		g.hud.gsel=1
+		g.hud.sel_area=e[0]
+		g.hud.show_panel("paths")
+		run(.3)
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("chain_cross")
+		var mid=I.ready(1)
+		g.save()
+		g.load_game()
+		calm.call()
+		I=g.ind
+		run(1.0)
+		print("CHAIN after a save: ready ",snappedf(mid,.01)," -> ",snappedf(I.ready(1),.01)," goods ",Data.K.size()," lines kept")
+		if absf(I.ready(1)-mid)>.05:
+			no_.call("the crossing was lost in the save")
+		t=0
+		while I.cx.has("1") and t<3000:
+			for k in g.res:
+				g.res[k]=maxf(g.res[k],I.room.get(k,9e9)*.6)
+			run(10.0,.25)
+			t+=10
+			calm.call()
+		print("CHAIN crossing done after ",t," s, next galaxy known ",g.gal_known(2)," place open ",g.wd.has(e[1]))
+		if not g.wd.has(e[1]):
+			no_.call("the crossing never opened the way")
+		# the market's pages, and a city's
+		I.keep=6
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		for q in ["goods","prices","haulers","stock"]:
+			g.hud.ktab=q
+			g.hud.show_panel("market")
+			run(.3)
+			g.hud.toasts=[]
+			await shot("chain_"+q)
+		var fc=g.mine().filter(func(x): return x.kind=="foundry")[0]
+		fc.level=5
+		g.select(fc)
+		g.focus(fc,fc.radius()*4.0)
+		g.hud.btab="grow"
+		g.hud.show_panel("city")
+		run(.3)
+		settle()
+		g.hud.toasts=[]
+		await shot("chain_city")
+		await get_tree().process_frame
+		g.hud.side.get_child(0).get_node("S").scroll_vertical=420
+		run(.1)
+		await shot("chain_city2")
+		print("CHAIN next card ",g.ind.word())
 		print("DONE")
 	if "levels" in want:
 		# city levels past six, and the last step of research

@@ -2,7 +2,8 @@ class_name Trade
 extends RefCounted
 # goods are somewhere, and ships move them. every place has its own stock: home's is g.res, an outpost's is areas[i].st, and the two
 # neighbours have theirs. prices come from how much a place has. haulers buy where there's plenty, carry it, and sell where it's short
-const MAKES=[["ore","metal","energy","ammo"],["food","water","circuits","crystal"]]   # what each neighbour turns out. it uses up the rest
+const MAKES=[["ore","metal","energy","ammo","parts","engine"],["food","water","circuits","crystal","glass","cloth","brandy","instr"]]   # what each neighbour turns out. it uses up the rest
+const JOBS=[["Whatever's needed","Supplies your own places first, then trades."],["Your own places","Only ever carries between your places, and home."],["Trade","Only buys and sells with the neighbours."]]
 const HOLD=120.0
 var g
 var st=[{},{}]        # the neighbours' stock
@@ -20,7 +21,7 @@ func reset():
 	earned=0.0
 	lost=0.0
 	ct=0.0
-	for f in 2: for k in Econ.K: st[f][k]=level(k)*(1.5 if k in MAKES[f] else .5)
+	for f in 2: for k in Data.K: st[f][k]=level(k)*(1.5 if k in MAKES[f] else .5)
 func dump(): return {st=st,far=far,e=earned,l=lost}
 func undump(d):
 	reset()
@@ -45,20 +46,20 @@ func store(i):
 	var a=g.areas[i]
 	if not a.has("st"):
 		a.st={}
-		for k in Econ.K: a.st[k]=120.0
+		for k in Data.K: a.st[k]=0.0 if not k in Data.BAR else 120.0
 	return a.st
 func most(i): return 400.0+260.0*maxi(1,int(g.areas[i].n))*Data.PAY[Data.AREAS[i].t]
 func want(i,k):
 	# how much a place likes to have by: five minutes of whatever it uses
 	var r=float(g.areas[i].get("rate",{}).get(k,0.0))
-	return maxf(60.0,-r*300.0) if r<-.005 else 0.0
+	return (maxf(60.0*g.ind.size_of(k),-r*300.0) if r<-.005 else 0.0)+(float(g.areas[i].get("nd",{}).get(k,0.0)) if i!=0 else 0.0)
 func spare(i,k): return maxf(0.0,store(i).get(k,0.0)-want(i,k)-20.0)
 func short(i,k): return maxf(0.0,want(i,k)-store(i).get(k,0.0))
 func bank(i,r,dt):
 	# an outpost keeps what it makes, and lives on what it has, until a ship comes
 	var S=store(i)
 	var top=most(i)
-	for k in Econ.K: S[k]=clampf(S.get(k,0.0)+float(r.get(k,0.0))*dt,0.0,maxf(top,S.get(k,0.0)))
+	for k in Data.K: S[k]=clampf(S.get(k,0.0)+float(r.get(k,0.0))*dt,0.0,maxf(top*g.ind.size_of(k),S.get(k,0.0)))
 func land(k,n):
 	landed[k]=landed.get(k,0.0)+n
 func push(k,n):
@@ -68,11 +69,11 @@ func push(k,n):
 func on_offer(k): return maxf(0.0,maxf(st[0][k],st[1][k])-level(k)*.12)
 func tick(dt):
 	for f in 2:
-		for k in Econ.K:
+		for k in Data.K:
 			var L=level(k)
 			var goal=L*(1.7 if k in MAKES[f] else .32)
 			st[f][k]=move_toward(st[f][k],goal,L/420.0*dt)
-	for k in Econ.K:
+	for k in Data.K:
 		inn[k]=inn.get(k,0.0)*exp(-dt/90.0)+landed.get(k,0.0)/90.0
 		landed[k]=0.0
 	for i in g.wd.all():
@@ -87,20 +88,21 @@ func flow(i,b,dt):
 	var v=1.8*(1.0+.5*Data.AREAS[i].t)*dt
 	var A=store(i)
 	var B=store(b)
-	for k in Econ.K:
+	for k in Data.K:
 		var n=minf(short(i,k),minf(v,maxf(0.0,B.get(k,0.0)-want(b,k)*.5)))
 		if n>0.0:
 			B[k]-=n
 			A[k]+=n
 	for k in by_worth(i):
 		var n=minf(spare(i,k),v)
+		if b==0: n=minf(n,g.ind.space(k))
 		if n<=0.0: continue
 		A[k]-=n
 		v-=n
 		B[k]=B.get(k,0.0)+n
 		if b==0: land(k,n)
 func by_worth(i):
-	var L=Econ.K.duplicate()
+	var L=Data.K.duplicate()
 	L.sort_custom(func(a,c): return spare(i,a)*Data.PRICE[a]>spare(i,c)*Data.PRICE[c])
 	return L
 # ---- the supply convoys carry real goods too
@@ -108,7 +110,7 @@ func fill(from,to,cap):
 	# what somebody going from here to there ought to take
 	var o={}
 	var A=store(from)
-	for k in by_worth(to) if from==0 else Econ.K:
+	for k in by_worth(to) if from==0 else Data.K:
 		if cap<=0.0: break
 		var n=minf(cap,minf(short(to,k),maxf(0.0,A.get(k,0.0)-want(from,k)*.5)))
 		if n>1.0:
@@ -244,7 +246,9 @@ func sell(s,j):
 func home_spare(k):
 	# you say what may be sold from home, with a standing order
 	var a=g.eco.auto.get(k,["",0])
-	return maxf(0.0,g.res[k]-float(a[1])) if a[0]=="sell" else 0.0
+	if a[0]=="sell": return maxf(0.0,g.res[k]-float(a[1]))
+	# nothing said: what there's hardly room for may go
+	return maxf(0.0,g.res[k]-g.ind.room.get(k,1e9)*.85) if a[0]=="" else 0.0
 func home_short(k):
 	var a=g.eco.auto.get(k,["",0])
 	return maxf(0.0,float(a[1])-g.res[k]) if a[0]=="buy" else 0.0
@@ -263,9 +267,10 @@ func plan(s):
 		if x>top.v:
 			top.v=x
 			top.j={a=a,b=b,k=k,n=n,ph=0}
+	var job=int(s.get_meta("hj",0))
 	var here=s.ar
 	if here!=0:
-		for k in Econ.K: try_.call(["a",here],["a",0],k,minf(cap,spare(here,k)),minf(cap,spare(here,k))*Data.PRICE[k],60.0)
+		for k in Data.K: try_.call(["a",here],["a",0],k,minf(cap,spare(here,k)),minf(cap,spare(here,k))*Data.PRICE[k],60.0)
 		return top.j
 	var P=[]
 	for f in 2:
@@ -273,7 +278,7 @@ func plan(s):
 		P.append(c.position if c!=null else Vector3.ZERO)
 	var h=g.wd.hub(0)
 	if h==null: return top.j
-	for k in Econ.K:
+	for k in Data.K if job!=1 else []:
 		for f in 2:
 			var o=1-f
 			var n=minf(cap,maxf(0.0,st[f][k]-level(k)*.12))
@@ -291,15 +296,15 @@ func plan(s):
 			try_.call(["a",0],["n",f],k,hn,deal(f,k,-hn)*hn*1.3,(s.position.distance_to(h.position)+h.position.distance_to(P[f]))/sp+8.0)
 			var bn=minf(full,home_short(k))
 			try_.call(["n",f],["a",0],k,bn,(Data.PRICE[k]*2.4-price(f,k))*bn*1.5,(s.position.distance_to(P[f])+h.position.distance_to(P[f]))/sp+8.0)
-	for i in g.wd.all():
+	for i in g.wd.all() if job!=2 else []:
 		if i==0 or g.wd.hub(i)==null: continue
 		var r=g.wd.route(0,i)
 		if r==null: continue
 		var tm=30.0+80.0*r.size()
-		for k in Econ.K:
+		for k in Data.K:
 			var sn=minf(cap,minf(short(i,k),maxf(0.0,g.res[k]-60.0)))
 			try_.call(["a",0],["a",i],k,sn,Data.PRICE[k]*sn*4.0,tm)
-			var up_=minf(cap,spare(i,k))
+			var up_=minf(minf(cap,spare(i,k)),g.ind.space(k))
 			try_.call(["a",i],["a",0],k,up_,Data.PRICE[k]*up_*1.6,tm*1.6)
 	return top.j
 # ---- crossing places that are asleep
