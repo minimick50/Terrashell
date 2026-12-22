@@ -943,6 +943,8 @@ func why_sealed(to):
 		return ""
 	if not (to in A_().to or to in parents_of(cur)):
 		return "There's no gate from here. Try from %s."%" or ".join((Data.AREAS[to].to+parents_of(to)).filter(func(q): return areas[q].won).map(func(q): return Data.AREAS[q].name)) if (Data.AREAS[to].to+parents_of(to)).any(func(q): return areas[q].won) else "You can't reach it yet."
+	if Data.big and to==13 and not throne_ready() and not gt.opened(cur,to):
+		return "The Throne's gate stays shut until every other place in %s is yours."%Data.GAL[4].name
 	if not exit_ready(cur,to) and not gt.opened(cur,to):
 		var k_=Data.gal_of(cur)
 		return "The way out of %s opens when every place in it is yours: %d of %d so far."%[Data.GAL[k_].name,gal_held(k_),Data.GAL[k_].areas.size()]
@@ -5087,8 +5089,24 @@ func gal_state(k):
 		return 2
 	return 1 if gal_done(k) else 0
 func exit_ready(a,b):
+	if Data.big and (a==13 or b==13):
+		return throne_ready()
 	return not Data.is_exit(a,b) or gal_done(mini(Data.gal_of(a),Data.gal_of(b)))
+func throne_ready():
+	return Data.GAL[Data.gal_of(13)].areas.all(func(i): return i==13 or areas[i].won)
 func gal_check():
+	if Data.big and not gal_said.has("throne") and throne_ready() and gal_known(4) and not areas[13].won:
+		gal_said["throne"]=1
+		hud.big("Only the Throne is left")
+		play("victory")
+		notify("Everything in %s is yours but the Throne itself, and it knows. What keeps its gate is awake."%Data.GAL[4].name,"f2c46d")
+		var ot=cur
+		for i in wd.all():
+			if i==13 or not (13 in Data.AREAS[i].to or i in Data.AREAS[13].to):
+				continue
+			wd.enter(i)
+			gt.place()
+		wd.enter(ot)
 	# a galaxy whose places are all yours wakes the thing at its door
 	for k in 5:
 		if gal_said.has(str(k)) or not gal_done(k) or Data.GAL[k].exit==null:

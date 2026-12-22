@@ -95,8 +95,12 @@ func base(k):
 		if n.k==k:
 			r*=n.m
 	return Data.PRICE[k]*r
+var dp=[-1.0,1.0]
 func depth():
-	return 1.0+g.total_bubbles()/26.0*Data.PAY[g.tier_()]
+	# asked for with every price there is, so the counting is only done once a moment
+	if dp[0]!=g.T:
+		dp=[g.T,1.0+g.total_bubbles()/26.0*Data.PAY[g.tier_()]]
+	return dp[1]
 func push(k,n):
 	g.tr.push(k,n)
 func quote(k,buying):

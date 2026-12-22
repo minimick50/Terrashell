@@ -86,6 +86,22 @@ func survey():
 		for k in Data.K:
 			var s=maxf(0.0,own_want(i,k)-store(i).get(k,0.0))+past.get(i,{}).get(k,0.0)
 			if s>0.0: past[b][k]=past[b].get(k,0.0)+s
+	# and what's wanted and what's over, everywhere, for the haulers to choose from: worked out once for all of them
+	needs=[]
+	overs=[]
+	hops={0:0}
+	q.reverse()
+	for i in q:
+		if i==0: continue
+		hops[i]=int(hops.get(up_[i],0))+1
+		for k in Data.K:
+			var s=short(i,k)
+			if s>=8.0: needs.append([i,k,s])
+			var o=spare(i,k)
+			if o>=8.0: overs.append([i,k,o])
+var needs=[]
+var overs=[]
+var hops={}
 func busy(i): return 1.0+.6*(int(behind.get(i,1))-1)      # a road with a whole galaxy at the end of it has more ships on it
 func want(i,k): return own_want(i,k)+(float(past.get(i,{}).get(k,0.0)) if i!=0 else 0.0)
 func own_want(i,k):
@@ -376,6 +392,7 @@ func plan(s):
 		if x>top.v:
 			top.v=x
 			top.j={a=a,b=b,k=k,n=n,ph=0}
+	if hops.is_empty(): survey()
 	var job=int(s.get_meta("hj",0))
 	var here=s.ar
 	if here!=0:
@@ -413,9 +430,8 @@ func plan(s):
 			try_.call(["n",f],["a",0],k,bn,(Data.PRICE[k]*2.4-price(f,k))*bn*1.5,(s.position.distance_to(P[f])+h.position.distance_to(P[f]))/sp+8.0)
 	# the long hauls: out to a free port with something it hasn't got, or back with what it has
 	for p in (open_ports() if job!=1 else []):
-		var r=g.wd.route(0,port_at(p))
-		if r==null: continue
-		var tm=50.0+80.0*r.size()
+		if not hops.has(port_at(p)): continue
+		var tm=50.0+80.0*hops[port_at(p)]
 		for k in Data.K:
 			var hn=minf(cap,home_spare(k))
 			if hn>=8.0: try_.call(["a",0],["p",p],k,hn,port_price(p,k,-hn)*hn*1.3,tm)
@@ -427,16 +443,13 @@ func plan(s):
 				var n1=minf(cap,maxf(0.0,st[f][k]-level(k)*.12))
 				if n1>=8.0: try_.call(["n",f],["p",p],k,n1,(port_price(p,k,-n1)*.96-deal(f,k,n1)*1.04)*n1,tm+20.0)
 				if sn>=8.0: try_.call(["p",p],["n",f],k,sn,(deal(f,k,-sn)*.96-port_price(p,k,sn)*1.04)*sn,tm*2.0+20.0)
-	for i in g.wd.all() if job!=2 else []:
-		if i==0 or g.wd.hub(i)==null: continue
-		var r=g.wd.route(0,i)
-		if r==null: continue
-		var tm=30.0+80.0*r.size()
-		for k in Data.K:
-			var sn=minf(cap,minf(short(i,k),maxf(0.0,g.res[k]-60.0)))
-			try_.call(["a",0],["a",i],k,sn,Data.PRICE[k]*sn*4.0,tm)
-			var up_=minf(minf(cap,spare(i,k)),g.ind.space(k))
-			try_.call(["a",i],["a",0],k,up_,Data.PRICE[k]*up_*1.6,tm*1.6)
+	if job!=2:
+		for q in needs:
+			var sn=minf(cap,minf(q[2],maxf(0.0,g.res.get(q[1],0.0)-60.0)))
+			if sn>=8.0: try_.call(["a",0],["a",q[0]],q[1],sn,Data.PRICE[q[1]]*sn*4.0,30.0+80.0*hops[q[0]])
+		for q in overs:
+			var up_=minf(minf(cap,q[2]),g.ind.space(q[1]))
+			if up_>=8.0: try_.call(["a",q[0]],["a",0],q[1],up_,Data.PRICE[q[1]]*up_*1.6*(2.0 if g.ind.waiting(q[1]) else 1.0),(30.0+80.0*hops[q[0]])*1.6)
 	return top.j
 # ---- crossing places that are asleep
 func afar(s,to):

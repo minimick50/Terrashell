@@ -38,6 +38,7 @@ var ct=0.0
 var full_said={}
 var guilds=false     # they decide who works on what
 var gt_=0.0
+var stale={}         # sleeping places whose books need doing again
 func reset():
 	room={}
 	cx={}
@@ -45,6 +46,7 @@ func reset():
 	kt=0.0
 	ct=0.0
 	full_said={}
+	stale={}
 	guilds=false
 	gt_=0.0
 func dump(): return {cx=cx,keep=keep,gu=guilds}
@@ -74,7 +76,9 @@ func line(c):
 func outs(c,i=-1):
 	var l=line(c)
 	if not l.has("out"): return Data.CITY[c.kind].out
-	return {native(g.cur if i<0 else i):l.out.nat} if l.has("nat") else l.out
+	if not l.has("nat"): return l.out
+	var nv=native(g.cur if i<0 else i)
+	return {nv:l.out.nat} if nv!="" else {}
 func uses(c):
 	var l=line(c)
 	return l.use if l.has("use") else Data.CITY[c.kind].use
@@ -159,6 +163,18 @@ func one_fewer(k):
 	if worst.s>=1e9: return false
 	return put_on(worst.i,worst.id,0)
 func put_on(i,id,j):
+	if g.wd.Z.has(i):
+		# asleep: it's changed in the books, and what the place makes is worked out again, without waking anybody
+		for c in g.wd.Z[i].c:
+			if c.id!=id or c.line==j: continue
+			var k={cr=int(120*Data.COST[Data.AREAS[i].t]*g.pace)}
+			if c.level<int(lines(c)[j].get("lv",1)) or not g.can(k): return false
+			g.pay(k)
+			c.line=j
+			c.q.ln=j
+			stale[i]=1
+			return true
+		return false
 	var o=g.cur
 	var ok=false
 	g.wd.enter(i)
@@ -373,6 +389,10 @@ func tick(dt):
 	load_up(dt)
 	if ct>0.0: return
 	ct=2.0
+	if stale.size()>0:
+		var i=stale.keys()[0]
+		stale.erase(i)
+		if g.wd.Z.has(i): g.wd.dream(i,.5)
 	measure()
 	sites()
 	gt_-=2.0

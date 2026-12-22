@@ -3974,8 +3974,28 @@ func _ready():
 		g.ev_t=9e9
 		g.op.v.keep_n=float(OS.get_environment("KEEPN") if OS.has_environment("KEEPN") else "5")
 		run(2.0)
+		if OS.has_environment("HUGE"):
+			# an empire the size of a long campaign's: HUGE is how many bubbles to add to every place. KEEPN is how many places run at once
+			for i in g.wd.W.keys():
+				g.wd.enter(i)
+				var hs=g.mine().filter(func(c): return c.kind=="home")
+				if hs.is_empty():
+					continue
+				for q in int(OS.get_environment("HUGE")):
+					var c=g.raw(Data.SPECIAL[q%Data.SPECIAL.size()],hs[q%hs.size()],33.0+4.0*(q/9))
+					if c==null:
+						continue
+					c.level=5
+					c.line=1 if q%2==1 and c.kind in ["foundry","farm","ice","research"] else 0
+				g.wd.sums(i)
+				g.wd.store()
+			g.wd.enter(0)
+			for i in g.wd.W.keys():
+				if i>4:
+					g.wd.doze(i)
+			run(4.0)
 		print("PERF places ",g.wd.all().size()," awake ",g.wd.W.size()," bubbles ",g.wd.bubbles().size()," ships ",g.wd.fleet().size()," nodes ",Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
-		var C=[["economy",func(): g.economy(.5)],["world slow",func(): g.wd.slow(.5)],["world works",func(): g.wd.works_tick(.5)],["outer",func(): g.outer(.5)],["sights",func(): g.st.tick(.5)],["rival",func(): g.rv.tick(.5)],["hangar",func(): g.hg.tick(.5)],["jobs",func(): g.jb.tick(.5)],["saga",func(): g.sg.tick(.5)],["feats",func(): g.bj.tick(.5)],["neigh",func(): g.nb.tick(.5)],["vey",func(): g.vy.tick(.5)],["front",func(): g.fn.tick(.5)],["guide",func(): g.gd.tick(.5)],["events",func(): g.event_tick(.5)],
+		var C=[["economy",func(): g.economy(.5)],["world slow",func(): g.wd.slow(.5)],["world works",func(): g.wd.works_tick(.5)],["outer",func(): g.outer(.5)],["sights",func(): g.st.tick(.5)],["rival",func(): g.rv.tick(.5)],["hangar",func(): g.hg.tick(.5)],["jobs",func(): g.jb.tick(.5)],["saga",func(): g.sg.tick(.5)],["feats",func(): g.bj.tick(.5)],["neigh",func(): g.nb.tick(.5)],["vey",func(): g.vy.tick(.5)],["front",func(): g.fn.tick(.5)],["guide",func(): g.gd.tick(.5)],["ind measure",func(): g.ind.measure()],["ind sites",func(): g.ind.sites()],["ind guilds",func(): g.ind.arrange()],["ind tick",func(): g.ind.ct=0.0; g.ind.tick(.5)],["survey",func(): g.tr.survey()],["trade tick",func(): g.tr.pt=9.0; g.tr.tick(.5)],["home alone",func(): g.area_econ(.5,true)],["hauler plan",func(): for x in g.tr.mine_(): if not x is Mem: g.tr.plan(x)],["h mine",func(): g.tr.mine_()],["h spots",func(): g.tr.spot(["n",0]); g.tr.spot(["n",1]); g.wd.hub(0)],["h ports",func(): g.tr.open_ports()],["h lists",func(): print("lists ",g.tr.needs.size()," ",g.tr.overs.size()," haulers ",g.tr.mine_().size())],["h waits",func(): for q in g.tr.overs: g.ind.waiting(q[1])],["h deals",func(): for k in Data.K: for f in 2: for q in 10: g.tr.deal(f,k,50.0)],["events",func(): g.event_tick(.5)],
 			["* area_step",func(): g.area_step(.016)],["* others",func(): g.wd.others(.016)],["* fx",func(): g.fx_tick(.016)],["* fauna",func(): g.fa.tick(.016)],["* city view",func(): for c in g.cities: c.update_view(g.cam.global_position,.016,0)],["* ship view",func(): for s in g.ships: s.view(g.cam.global_position)],["* chatter",func(): g.chatter(.016)],["* cosmos",func(): g.cosmos.update(g.cd,0)],["* annexes",func(): g.ax_t=0.0; g._process(.0001)],["* hud",func(): g.hud._process(.016)],["hud refresh",func(): g.hud.refresh()],["next card",func(): g.gd.next()],["badges",func(): g.hud.badges()],["trams",func(): var k=g.tram_data; g.tram_data=[]; var a=Time.get_ticks_usec(); g._process(.0001); a=Time.get_ticks_usec()-a; g.tram_data=k; g._process(.0001); g.set_meta("tr",a)],["save",func(): g.save()]]
 		for q in C:
 			var w=0.0
@@ -4342,6 +4362,25 @@ func _ready():
 		var w_={}
 		for k in Data.FINE:
 			w_[k]=I.made_by(k)
+		# a sleeping city changes over in its sleep, and makes the new thing
+		var zz=g.wd.Z.keys().filter(func(q): return g.wd.Z[q].c.any(func(c): return c.kind in ["foundry","farm","ice"] and c.line==0 and c.level>0))
+		if zz.size()>0:
+			var zi=zz[0]
+			var zc=g.wd.Z[zi].c.filter(func(c): return c.kind in ["foundry","farm","ice"] and c.line==0)[0]
+			zc.level=6
+			zc.q.l=6
+			g.res.cr=9e5
+			var kz=I.LINE[zc.kind][1].out.keys()[0]
+			var ok_=I.put_on(zi,zc.id,1)
+			run(6.0,.25)
+			print("CHAIN asleep in ",Data.AREAS[zi].name,", a ",zc.kind," goes over to ",kz,": ",ok_,", still asleep ",g.wd.Z.has(zi),", makes ",snappedf(g.areas[zi].rate.get(kz,0.0),.01))
+			if not ok_ or g.areas[zi].rate.get(kz,0.0)==0.0:
+				no_.call("a sleeping city didn't change over")
+			g.wd.enter(zi)
+			var wl=g.cities.filter(func(c): return c.id==zc.id)[0].line
+			g.wd.enter(0)
+			if wl!=1:
+				no_.call("it forgot when it woke")
 		print("CHAIN the guilds put to work: ",w_," still plain ",I.plain())
 		if w_.values().reduce(func(x,y): return x+y,0)<3:
 			no_.call("the guilds sat on their hands")
