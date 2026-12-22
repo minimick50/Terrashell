@@ -616,6 +616,7 @@ func count(id):
 		"x": return S.get("capts",0)
 		"t": return told()
 		"j": return g.bj.total()
+		"h": return g.nb.told()
 	return 0
 func deed_tick():
 	for q in Stories.DEEDS:

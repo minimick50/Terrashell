@@ -58,6 +58,8 @@ var env:Environment
 var skym
 var sg=Saga.new()
 var bj=Feats.new()
+var nb=Neigh.new()
+var ph=Photo.new()
 var ax_t=0.0
 var ng=0
 var routes={}
@@ -181,6 +183,7 @@ func _ready():
 	add_child(we)
 	sg.g=self
 	bj.g=self
+	nb.g=self
 	op.g=self
 	op.load_()
 	eco.g=self
@@ -226,6 +229,8 @@ func _ready():
 	var cl=CanvasLayer.new()
 	add_child(cl)
 	cl.add_child(hud)
+	ph.g=self
+	add_child(ph)
 	City.statics()
 	var home=add_city("home",Vector3.ZERO,0)
 	home.title="Emberhold"
@@ -404,6 +409,7 @@ func clear():
 	rl.reset()
 	sg.reset()
 	bj.reset()
+	nb.reset()
 	st.found={}
 	st.clear()
 	fl.best={}
@@ -3551,6 +3557,7 @@ func _process(dt):
 			jb.tick(sim_acc)
 			sg.tick(sim_acc)
 			bj.tick(sim_acc)
+			nb.tick(sim_acc)
 			if won and eco.ending=="" and ev==null:
 				ev={e=throne_choice(),c=seat(),done=""}
 				hud.show_event()
@@ -3606,9 +3613,11 @@ func _process(dt):
 			s.node.rotate_y(dt*.02)
 		else:
 			s.node.rotate_y(dt*.15)
+	ph.tick(dt)
 	for s in ships:
 		s.view(cp)
 	st.view(cp)
+	nb.turn(dt)
 	if cd>260 and cd<17000 and not pilot:
 		for j in wd.W:
 			if j==view or not wd.near(j,view):
@@ -3693,7 +3702,7 @@ func camera(dt):
 	if room.on:
 		return room.tick(dt)
 	shake=max(0.0,shake-dt*1.6)
-	if pilot and valid(pilot):
+	if pilot and valid(pilot) and not ph.on:
 		fl.camera(dt)
 	else:
 		cine_tick(dt)
@@ -3718,12 +3727,12 @@ func camera(dt):
 			hud.toast("You are back where you started. It was always this big.","f2c46d")
 		cyaw=lerp_angle(cyaw,cy_g,k)
 		cpitch=lerpf(cpitch,cp_g,k)
-		cam.fov=lerpf(cam.fov,38.0,k)
+		cam.fov=lerpf(cam.fov,ph.fov() if ph.on else 38.0,k)
 		if not started:
 			cy_g+=dt*.045
 		var dir=Vector3(sin(cyaw)*cos(cpitch),sin(cpitch),cos(cyaw)*cos(cpitch))
-		var ph=cosmos.place(cd,ct)
-		cam.position=cosmos.F+dir*ph
+		var pl=cosmos.place(cd,ct)
+		cam.position=cosmos.F+dir*pl
 		cam.look_at(cosmos.F)
 		if not started and hud.founder_ui==null:
 			cam.translate(Vector3(-5.2,0,0))
@@ -3758,7 +3767,7 @@ func leave_pilot():
 func fly(dt):
 	fl.tick(dt)
 func _input(e):
-	if e is InputEventMouseMotion:
+	if e is InputEventMouseMotion and not ph.on:
 		fl.input(e)
 var bump=-9.0
 var pdist=1.0
@@ -4047,6 +4056,9 @@ func what(mp):
 	var rk=rx.pick(mp)
 	if rk!=null:
 		return {p=rk.p,r=rx.size(rk)*1.1,n=rx.name_of(rk),s="%d %s%s"%[rk.left,Data.RNAME[rk.k].to_lower(),". There's something inside" if rk.find!="" else ""],a=("Right click to mine" if mn else ("Mining ships can work this" if rk.s<=4.6 else "Needs a Rock breaker")),c=Color(Data.RCOL[rk.k])}
+	var ny=nb.pick(mp)
+	if ny!=null:
+		return {p=ny.p,r=ny.r,n=Stories.NEAR[ny.i].built,s="A present from the %s"%factions[ny.i].name,a="",c=Color(factions[ny.i].col)}
 	var sq=st.pick(mp)
 	if sq!=null:
 		return {p=sq.p,r=sq.r*.7,n=st.name_of(sq),s=Sights.KIND[sq.k].set if st.known(sq) else "Nobody has been close enough to say",a="Right click to go and look" if has else "",c=Color(1,.85,.62)}
@@ -4075,7 +4087,9 @@ func _unhandled_input(e):
 		return bay.input(e)
 	if room.on:
 		return room.input(e)
-	if pilot and e is InputEventKey and fl.input(e):
+	if ph.on and ph.input(e):
+		return
+	if pilot and not ph.on and e is InputEventKey and fl.input(e):
 		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
@@ -4124,6 +4138,8 @@ func _unhandled_input(e):
 				get_window().mode=Window.MODE_WINDOWED if get_window().mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 			KEY_G:
 				select_all()
+			KEY_O:
+				ph.open()
 			KEY_ESCAPE:
 				if pilot:
 					leave_pilot()
@@ -4460,7 +4476,7 @@ func save():
 		areas[i].s=snap(ships)
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}
-	d.merge({v=8,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	d.merge({v=8,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
 	if f==null:
@@ -4624,6 +4640,7 @@ func load_game(path=SAVE):
 		factions[i].merge(d.f[i],true)
 		factions[i].cities=factions[i].cities.map(func(x): return int(x))
 	bj.undump(d.get("bj",{}))
+	nb.undump(d.get("nb",[]))
 	sg.undump(d.get("sg",{}))
 	gr.recount()
 	wd.apply_all()
@@ -5161,6 +5178,8 @@ func choose(i):
 		txt="They spread out a blanket."
 	if o.has("saga"):
 		sg.choose(o.saga)
+	if o.has("near"):
+		nb.choose(o.near)
 	if o.has("fest"):
 		sg.hold(o.fest)
 	ev.done=txt

@@ -181,6 +181,8 @@ func places():
 			l.append({p=w.pos,n=g.sv.name_of(w),c=Color(.85,.72,.55),r=5.0})
 	for q in g.st.nodes:
 		l.append({p=q.p,n=g.st.name_of(q),c=Color(1,.85,.62),r=q.r})
+	for q in g.nb.nodes:
+		l.append({p=q.p,n=Stories.NEAR[q.i].built,c=Color(1,.85,.62),r=q.r})
 	if run==null:
 		l.append({p=course(g.view)[0],n="The %s Run"%Data.AREAS[g.view].name,c=Color(.45,1,.8),r=6.0})
 	return l

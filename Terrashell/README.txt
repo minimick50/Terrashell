@@ -14,9 +14,15 @@ Big jobs. Three kinds of battle you choose to take on, offered under Missions wi
   the other side will be. Walk a convoy of five freighters home through an ambush. Stand in front of one of your
   bubbles through four waves. Or break a half-built Dominion yard before it packs up and goes. Each kind you
   win gives you a little something for good, up to five times. Say no and nothing happens to you.
+Neighbours worth knowing. The Meridian Combine and the Halcyon Accord each have a story in three parts. Get them
+  to like you and they send somebody, under Missions. Help, and each one ends by building something of theirs in
+  your own sky, with a bonus you choose and keep. Diplomacy shows where each story has got to.
+Photo mode. Press O, or choose Take a picture from the Esc menu. Everything clears off the screen but the world.
+  Stop time or slow it right down, change the lens, the colours and the shape, blur the background, and press
+  Enter. Pictures are saved in a Terrashell folder with your other pictures.
 The greenhouse grows things now: tall leaves, rosettes and staked vines with fruit on. The workshop outside your
   bubbles has walls and windows on every side. The sun no longer burns out whatever stands in front of it.
-Two more deeds in the Journal.
+Four more deeds in the Journal.
 
 WHAT'S NEW IN 8.1
 Your crew have stories. Each of the six has something they're carrying, told in three parts. They come to you
@@ -187,7 +193,7 @@ Wheel zoom   Right-drag turn   WASD move   Q/E turn   Page Up / Page Down change
 Left click select, drag a box to select ships
 Right click: move / attack / guard / explore / salvage / mine / go and look
 J missions   G all warships   Ctrl+1..9 save group, 1..9 recall   M map   H home   Space last trouble
-P pause   Esc menu   F5 save   F11 fullscreen
+P pause   O photo mode   Esc menu   F5 save   F11 fullscreen
 
 FLYING  (F flies the selected ship or the Wayfarer)
 Mouse look      she turns to follow. Settings has mouse speed and flipped up and down.

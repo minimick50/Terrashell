@@ -1329,7 +1329,8 @@ func p_works():
 func p_diplomacy():
 	ptitle.text="Diplomacy"
 	for f in g.factions:
-		card(f.name,f.seed,"Part of your network." if f.get("join",false) else "Relations %d of 100%s%s"%[f.rel,", trade pact" if f.pact else "",", allied" if f.ally else ""],"",Callable())
+		var fi=g.factions.find(f)
+		card(f.name,g.nb.seed_(fi),"Part of your network." if f.get("join",false) else "Relations %d of 100%s%s"%[f.rel,", trade pact" if f.pact else "",", allied" if f.ally else ""],"",Callable(),false,g.nb.line(fi))
 		if not f.get("join",false):
 			row([btn("Gift %d"%g.gift_cost(),func(): g.diplomacy(f,"gift"); refresh(),g.res.cr<g.gift_cost()),btn("Trade pact",func(): g.diplomacy(f,"pact"); refresh(),f.pact),btn("Alliance",func(): g.diplomacy(f,"ally"); refresh(),f.ally)])
 		row([btn("Ask for aid",func(): g.diplomacy(f,"aid"); refresh(),g.T<f.get("aid",0.0)),btn("Invite to join",func(): g.diplomacy(f,"join"); refresh(),f.get("join",false)),btn("View",func(): if g.cur==0: g.focus(g.city(f.cities[0]),130),g.cur!=0)])
@@ -1511,6 +1512,7 @@ func menu(on):
 		if g and g.started:
 			L.append(["Resume",func(): menu(false); g.speed=1.0; refresh()])
 			L.append(["Save",func(): g.save(); toast("Saved.")])
+			L.append(["Take a picture",func(): g.ph.open(1.0)])
 		L.append(["New game",func(): founder_screen()])
 		if FileAccess.file_exists(g.SAVE) if g else false:
 			L.append(["Load last save",func(): menu(false); g.load_game(); refresh()])
@@ -1704,7 +1706,7 @@ func _process(dt):
 				a[0]+=", %s, %d kills"%[Yard.RANK[g.sel[0].rk].to_lower(),g.sel[0].kl]
 			sellab.text="[b]%s[/b]   strength %d%%   %s"%[", ".join(a),100*hp/max(1,mh),{"idle":"mining" if g.sel[0].cls=="miner" else "holding","move":"moving","attack":"attacking","guard":"guarding","survey":"exploring","repair":"in dock" if g.sel[0].docked else "heading for repairs"}.get(g.sel[0].order,"")]
 		hint.visible=not g.room.on
-		hint.text=("W S throttle   A D slide   Shift boost   Q dodge   E special   T target   G autopilot   V view   F leave" if g.pilot else "Click a marked world to see it   wheel zoom   right drag orbit   Page Up and Page Down change level   H home" if g.cd>9500 else "Left click select   right click order   right drag turn   wheel zoom   WASD move   F fly   J missions   G warships   Space trouble" if help_t>0 else "") if menu_n==null and not g.bay.on else ""
+		hint.text=("W S throttle   A D slide   Shift boost   Q dodge   E special   T target   G autopilot   V view   F leave" if g.pilot else "Click a marked world to see it   wheel zoom   right drag orbit   Page Up and Page Down change level   H home" if g.cd>9500 else "Left click select   right click order   right drag turn   wheel zoom   WASD move   F fly   J missions   G warships   O photo   Space trouble" if help_t>0 else "") if menu_n==null and not g.bay.on else ""
 	var vr=get_viewport_rect().size
 	if size!=vr:
 		position=Vector2.ZERO
@@ -1902,6 +1904,8 @@ func show_event():
 		nm="Survey team"
 	if e.get("who","")=="vey":
 		nm=Rival.WHO
+	if e.has("nm"):
+		nm=e.nm
 	if e.has("face"):
 		nm=Data.CREW[e.face].name
 		m.add_child(face(e.face,nm,170))

@@ -451,7 +451,8 @@ func p_works():
 func p_diplomacy():
 	ptitle.text="Diplomacy"
 	for f in g.factions:
-		card(f.name,f.seed,"Part of your network." if f.get("join",false) else "Relations %d of 100%s%s"%[f.rel,", trade pact" if f.pact else "",", allied" if f.ally else ""],"",Callable())
+		var fi=g.factions.find(f)
+		card(f.name,g.nb.seed_(fi),"Part of your network." if f.get("join",false) else "Relations %d of 100%s%s"%[f.rel,", trade pact" if f.pact else "",", allied" if f.ally else ""],"",Callable(),false,g.nb.line(fi))
 		if not f.get("join",false): row([btn("Gift %d"%g.gift_cost(),func(): g.diplomacy(f,"gift"); refresh(),g.res.cr<g.gift_cost()),btn("Trade pact",func(): g.diplomacy(f,"pact"); refresh(),f.pact),btn("Alliance",func(): g.diplomacy(f,"ally"); refresh(),f.ally)])
 		row([btn("Ask for aid",func(): g.diplomacy(f,"aid"); refresh(),g.T<f.get("aid",0.0)),btn("Invite to join",func(): g.diplomacy(f,"join"); refresh(),f.get("join",false)),btn("View",func(): if g.cur==0: g.focus(g.city(f.cities[0]),130),g.cur!=0)])
 	body.add_child(lab("Contracts, under Missions, are the surest way to be liked. A gift to one side is noticed by the other.",DIM,16))
@@ -519,7 +520,7 @@ func menu(on):
 		if g and g.started: g.speed=0.0
 		menu_n=Control.new(); add_child(menu_n); menu_n.set_anchors_and_offsets_preset(PRESET_FULL_RECT); var bd_=TextureRect.new(); var gt=GradientTexture2D.new(); var gd=Gradient.new(); gd.set_color(0,Color(.02,.018,.02,.9)); gd.set_color(1,Color(.02,.018,.02,0)); gd.set_offset(0,.45); gt.gradient=gd; bd_.texture=gt; bd_.set_anchors_and_offsets_preset(PRESET_FULL_RECT); bd_.anchor_right=.52; bd_.offset_right=0; bd_.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bd_.stretch_mode=TextureRect.STRETCH_SCALE; bd_.mouse_filter=MOUSE_FILTER_IGNORE; menu_n.add_child(bd_); var v=VBoxContainer.new(); menu_n.add_child(v); v.position=Vector2(90,clampf(get_viewport_rect().size.y*.145,40,130)); v.custom_minimum_size=Vector2(390,0); v.add_theme_constant_override("separation",9)
 		var t=lab("TERRASHELL",ACC,76,true); t.autowrap_mode=TextServer.AUTOWRAP_OFF; v.add_child(t); var s=lab("Miniature civilisations under glass, adrift in the dark. Start with one.",INK,21); s.custom_minimum_size.x=390; v.add_child(s); var gap=Control.new(); gap.custom_minimum_size.y=14; v.add_child(gap); var L=[]
-		if g and g.started: L.append(["Resume",func(): menu(false); g.speed=1.0; refresh()]); L.append(["Save",func(): g.save(); toast("Saved.")])
+		if g and g.started: L.append(["Resume",func(): menu(false); g.speed=1.0; refresh()]); L.append(["Save",func(): g.save(); toast("Saved.")]); L.append(["Take a picture",func(): g.ph.open(1.0)])
 		L.append(["New game",func(): founder_screen()]); if FileAccess.file_exists(g.SAVE) if g else false: L.append(["Load last save",func(): menu(false); g.load_game(); refresh()])
 		L.append(["Late-game sandbox",func(): g.shelve(); menu(false); g.late_game(); help_t=25.0; show_panel("")])
 		L.append(["Settings",settings]);  L.append(["Quit",func(): g.leave()])
@@ -577,7 +578,7 @@ func _process(dt):
 			;if n==1 and g.sel[0].rk>0: a[0]+=", %s, %d kills"%[Yard.RANK[g.sel[0].rk].to_lower(),g.sel[0].kl]
 			;sellab.text="[b]%s[/b]   strength %d%%   %s"%[", ".join(a),100*hp/max(1,mh),{"idle":"mining" if g.sel[0].cls=="miner" else "holding","move":"moving","attack":"attacking","guard":"guarding","survey":"exploring","repair":"in dock" if g.sel[0].docked else "heading for repairs"}.get(g.sel[0].order,"")]
 		hint.visible=not g.room.on
-		hint.text=("W S throttle   A D slide   Shift boost   Q dodge   E special   T target   G autopilot   V view   F leave" if g.pilot else "Click a marked world to see it   wheel zoom   right drag orbit   Page Up and Page Down change level   H home" if g.cd>9500 else "Left click select   right click order   right drag turn   wheel zoom   WASD move   F fly   J missions   G warships   Space trouble" if help_t>0 else "") if menu_n==null and not g.bay.on else ""
+		hint.text=("W S throttle   A D slide   Shift boost   Q dodge   E special   T target   G autopilot   V view   F leave" if g.pilot else "Click a marked world to see it   wheel zoom   right drag orbit   Page Up and Page Down change level   H home" if g.cd>9500 else "Left click select   right click order   right drag turn   wheel zoom   WASD move   F fly   J missions   G warships   O photo   Space trouble" if help_t>0 else "") if menu_n==null and not g.bay.on else ""
 	var vr=get_viewport_rect().size
 	if size!=vr: position=Vector2.ZERO; size=vr
 	if fitw!=vr.x: fitw=vr.x; fitx=(vr.x-470.0-ladder.size.x)/top.size(); var se=clampf(fitx*.2,4,22); topbar.get_child(0).add_theme_constant_override("separation",int(se)); for k in top: top[k].custom_minimum_size.x=clampf(fitx-se,40,78); top[k].add_theme_font_size_override("font_size",17 if fitx>=80 else 14); top[k].get_parent().get_child(0).clip_text=fitx<80; top[k].get_parent().get_child(0).add_theme_font_size_override("font_size",14 if fitx>=80 else 12)
@@ -644,6 +645,7 @@ func show_event():
 	if g.ev==null: card_ev.hide(); return
 	var e=g.ev.e; var c=g.ev.c; var m=HBoxContainer.new(); m.add_theme_constant_override("separation",14); card_ev.add_child(m); var gv=e.get("who","")=="gov"; var nm=c.gov.n if gv else "Unknown caller"; if e.get("id","")=="rep": nm="Survey team"
 	if e.get("who","")=="vey": nm=Rival.WHO
+	if e.has("nm"): nm=e.nm
 	if e.has("face"): nm=Data.CREW[e.face].name; m.add_child(face(e.face,nm,170))
 	elif e.get("id","")!="rep": m.add_child(face(g.ev.crew,Data.CREW[g.ev.crew].name,170) if g.ev.has("crew") else face("g%d"%(abs(hash(nm))%10) if gv else "vey" if e.get("who","")=="vey" else "stranger",nm if gv else "?",150))
 	var v=VBoxContainer.new(); v.custom_minimum_size.x=390; v.add_theme_constant_override("separation",7); m.add_child(v); v.add_child(wl(g.fill(e.h,c),ACC,24,true)); v.add_child(wl("%s, %s"%[nm,c.title] if gv else c.title,DIM,16))

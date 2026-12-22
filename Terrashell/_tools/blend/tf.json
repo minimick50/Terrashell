@@ -32,5 +32,7 @@
  "p_drone": {"env": "city", "size": 0.92},
  "p_lantern": {"env": "city", "size": 0.41},
  "p_ring2": {"env": "city", "size": 1.48},
- "p_wheel": {"env": "city", "size": 1.74}
+ "p_wheel": {"env": "city", "size": 1.74},
+ "y_exchange": {"env": "city", "size": 30.0},
+ "y_orchard": {"env": "city", "size": 24.0}
 }

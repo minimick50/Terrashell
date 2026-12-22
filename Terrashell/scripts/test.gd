@@ -3031,6 +3031,148 @@ func _ready():
 		run(1)
 		print("FEATS after a save in the middle: on ",g.bj.on!=null," done ",g.bj.total()," yards ",g.nem_cities().size()," strays ",g.ships.filter(func(s): return s.side==1 and s.local).size()," next in ",int(g.bj.next))
 		print("DONE")
+	if "near" in want:
+		# the neighbours: both stories end to end, what they build, and a save half way
+		g.hud.menu(false)
+		g.late_game()
+		g.party=9e9
+		g.sg.sky_t=9e9
+		g.sg.fest_t=9e9
+		g.rv.next=9e9
+		g.ev_t=9e9
+		g.nest_t=9e9
+		g.res_t=9e9
+		run(1)
+		var N=g.nb
+		g.bd.items=[]
+		for i in 2:
+			g.factions[i].rel=20.0
+		g.T+=3000.0
+		for k in 3:
+			g.ev_t=9e9
+			run(2)
+		print("NEAR nobody comes while they don't like you: ",N.q.map(func(x): return x.w))
+		g.hud.show_panel("diplomacy")
+		g.hud.toasts=[]
+		run(.2)
+		await shot("near_panel")
+		g.hud.show_panel("")
+		var g0=g.gr.sum.duplicate()
+		for i in 2:
+			g.factions[i].rel=90.0
+			for s in 3:
+				var t=0
+				while N.q[i].w!="card" and t<400:
+					g.crew={}
+					g.bd.items=g.bd.items.filter(func(x): return str(x.e.get("id","")).begins_with("near_%d"%i))
+					g.ev_t=9e9
+					g.bj.next=9e9
+					run(1.0)
+					t+=1
+					g.T+=5.0
+				var it=g.bd.items.filter(func(x): return x.e.get("id","")=="near_%d"%i)
+				if it.is_empty():
+					print("NEAR no card ",i," ",s," ",N.q[i])
+					break
+				g.bd.open(it[0].id)
+				run(.1)
+				if s==0 or s==2:
+					g.hud.toasts=[]
+					await shot("near_card%d%d"%[i,s])
+				var tx=g.ev.e.o.map(func(o): return o.l)
+				g.choose(i)
+				g.close_event()
+				print("NEAR ",i," part ",s+1," after ",t,"s ",tx," -> ",N.q[i].w," ",N.line(i))
+				if s==0 and i==0:
+					g.save()
+					g.load_game()
+					run(1)
+					print("NEAR after a save: ",N.q[0])
+				if N.q[i].w=="task":
+					var tk=Stories.NEAR[i].ch[s].task
+					g.stats_[tk.k]=g.stats_.get(tk.k,0)+tk.n
+					if tk.k=="deals":
+						g.eco.done_n+=tk.n
+		run(2)
+		print("NEAR told ",N.told()," nodes ",N.nodes.map(func(x): return [x.i,x.p.round()])," gifts ",N.gifts()," deeds ",g.sg.count("h1"))
+		var near_=N.nodes.map(func(x): var m=9e9; for c in g.cities: m=minf(m,c.position.distance_to(x.p)-c.radius()); return int(m))
+		print("NEAR clear of the nearest bubble by ",near_)
+		for x in N.nodes:
+			g.follow=null
+			g.ct_g=x.p
+			g.cd_g=44.0
+			g.cp_g=.3
+			settle()
+			g.hud.toasts=[]
+			g.hud.bigt.l=0.0
+			await shot("near_built%d"%x.i)
+		if N.nodes.size()>0:
+			g.ct_g=N.nodes[0].p*.6
+			g.cd_g=190.0
+			settle()
+			g.hud.toasts=[]
+			g.hud.bigt.l=0.0
+			await shot("near_wide")
+		g.save()
+		g.load_game()
+		run(3)
+		print("NEAR reloaded: told ",g.nb.told()," standing ",g.nb.nodes.filter(func(x): return is_instance_valid(x.n)).size())
+		print("DONE")
+	if "photo" in want:
+		g.hud.menu(false)
+		g.late_game()
+		g.party=9e9
+		g.ev_t=9e9
+		g.sg.sky_t=9e9
+		g.sg.fest_t=9e9
+		run(2)
+		var c=g.mine()[1]
+		g.hud.show_panel("")
+		g.focus(c,c.radius()*3.4)
+		g.cp_g=.28
+		settle()
+		var P=g.ph
+		var sp=g.speed
+		var key=func(k):
+			var e=InputEventKey.new()
+			e.keycode=k
+			e.pressed=true
+			g._unhandled_input(e) if g.has_method("_unhandled_input") else g._input(e)
+		key.call(KEY_O)
+		print("PHOTO open ",P.on," time ",g.speed," interface ",g.hud.visible)
+		P.idle=0.0
+		P.tick(.01)
+		settle()
+		await shot("photo_bar")
+		for L in Photo.LOOK.size():
+			P.i=[L%4,0,L,L%4]
+			P.soft=float(L%3)
+			P.idle=9.0
+			P.apply()
+			for k in 30:
+				P.tick(.03)
+			settle()
+			await shot("photo_%d"%L)
+		var p1=await P.take()
+		var p2=await P.take()
+		print("PHOTO saved ",p1," and ",p2," note ",P.note.text.left(20))
+		if p1!="":
+			var im=Image.load_from_file(p1)
+			print("PHOTO size ",im.get_size())
+		key.call(KEY_ESCAPE)
+		print("PHOTO closed ",not P.on," time back ",g.speed==sp," interface ",g.hud.visible," colours off ",not g.env.adjustment_enabled," blur off ",g.cam.attributes==null," menu shut ",g.hud.menu_n==null)
+		g.enter_pilot()
+		run(1)
+		if g.pilot!=null:
+			P.open()
+			P.tick(.01)
+			settle()
+			print("PHOTO from the cockpit: following ",g.follow==g.pilot," time ",g.speed)
+			await shot("photo_ship")
+			P.close()
+			run(1)
+			print("PHOTO still flying ",g.pilot!=null," time ",g.speed)
+		print("DONE")
 	if "saw" in want:
 		g.hud.menu(false)
 		g.late_game()

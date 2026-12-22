@@ -56,6 +56,26 @@ const CREW={
 			task={k="found",n=5,d="Search five signals. Somebody has been listening to all of them."}},
 		{h="Louder",t="He's got it. The bubbles hold because people are inside them. He can show it: empty glass fails in a year, and one family with an argument going keeps it up for a century. He's rather put out. It isn't the sort of answer he likes.",
 			o=[{l="Tell everybody",gift={mood=4,out=.03},r="They hold a choir practice that night in every bubble you own. Something outside keeps time."},{l="Publish it properly",gift={r_rp=.08},r="It's three hundred pages long. The last line says: \"The author was wrong, and is glad.\""}]}]}}
+# the two neighbours, in the order they stand in main.gd: Meridian Combine, Halcyon Accord. need is how well they must think of you
+const NEAR=[
+	{n="The long ledger",who="A clerk of the Combine",built="The Open Book",after="Merchant houses. The books are open now, and people come from three systems to read them.",ch=[
+		{h="An old debt",t="A clerk with ink on his nose has come eleven days by barge. He's found a line in the big ledger. The Combine owes Emberhold for forty crates of lamps, delivered a week before the glass broke. He's been told, firmly, not to mention it.",
+			o=[{l="Take what's owed",fx={cr=160},r="He counts it out himself, to the penny, and looks ten years younger. \"There are other lines,\" he says."},{l="Tell him to write it off",fx={mood=3},r="He doesn't know the form for that. There isn't one. He stays up all night and invents it."}],
+			task={k="deals",n=3,d="Fill three contracts. He wants to show them what an honest page looks like."}},
+		{h="Page four hundred",t="He's back, by night, with the ledger itself under his coat. Somebody at the top table has been selling hull plate to the Dominion and writing it down as soup. He would like to know what you'd do. He would also like to sit down.",
+			o=[{l="Read it out in the market square",fx={rp=20},r="It takes an hour. By the end the only sound is somebody, somewhere, quietly putting down a spoon."},{l="Give them a week to put it right",fx={metal=70},r="They use six days of it. On the seventh, two of the great houses change their locks and a barge of plate turns up at your dock, unlabelled."}],
+			task={k="kills",n=15,d="Destroy fifteen enemy ships. Some of that plate is flying about out there."}},
+		{h="The new sign",t="The top table has gone, rather quickly, on holiday. The clerk runs the Combine now. He didn't ask to. He'd like to build an exchange where everybody can see the prices, and he'd like it to be over your city, because yours was the first honest page.",
+			o=[{l="A fair price for everybody",gift={trade=.05,r_cr=.04},r="There's a clock on every side of it, so nobody can say they didn't know the time. He's put his desk where people can lean on it."},{l="A counter for the small workshops",gift={r_metal=.05,r_circuits=.06},r="On the first morning there's a queue right round the deck. A woman sells a single hinge. He writes it down, and underlines it."}]}]},
+	{n="The last warship",who="A gardener of the Accord",built="The Long Orchard",after="Garden worlds with one warship between them. There are roses growing on it, and nobody has the heart to prune them.",ch=[
+		{h="A tin of seeds",t="She's walked in with mud to the knees and a rusty tin. It's all that's left of the seed vault they sent away before they scrapped their fleet. The ship that carried the rest never landed. Nobody has liked to say so, for thirty years.",
+			o=[{l="Plant what's in the tin",fx={food=60},r="Eleven of them come up. Nobody can say what they are. One of them smells of rain."},{l="Ask where the ship was going",fx={rp=15},r="\"Away,\" she says. \"That was the plan. It was that sort of plan.\" She draws you a map of away."}],
+			task={k="found",n=4,d="Search four signals. One of them may be thirty years old and full of seeds."}},
+		{h="Under the roses",t="The vault's been found, dry as the day it was shut. But the Accord have had raiders over the terraces twice this week, and there's something they never told anybody. They scrapped every warship but one. It's under the rose garden. They're voting on whether to dig.",
+			o=[{l="Dig it up",fx={hull=40},r="It passes by one vote. They lift the roses first, every one, and label them. Then they lift the ship."},{l="Leave it. We'll stand guard",fx={mood=4},r="It fails by one vote. She laughs until she has to sit on the steps. Then she gives you the key, just in case."}],
+			task={k="kills",n=20,d="Destroy twenty enemy ships, so nobody has to decide in a hurry."}},
+		{h="What they grew",t="They dug it up in the end, for the look of the thing. It flies with roses growing out of the gun ports. It has never fired. Now they've got more seeds than ground, and they've asked if they might borrow some of your sky.",
+			o=[{l="Plant it to feed people",gift={r_food=.08,r_water=.05},r="It climbs round a water tower, two and a half times. You can walk up it in the dark by the smell. There's fruit by the second bend."},{l="Plant it to sit in",gift={mood=3,repair=.08},r="Engineers go up there on their breaks and come back down with ideas. Somebody has put a bench at the top. There's always somebody on it."}]}]}]
 # one for each kind of enemy. they come with a raid, and go home if you let them
 const CAPT={
 	raiders={n="Redhand Marl",c="frigate",hp=2.6,dmg=1.3,sp=1.15,col="a8321e",d="Robs a bubble while the rest keep you busy. Everything taken comes back if you catch him.",
@@ -83,7 +103,8 @@ const DEEDS=[
 	["p6","Landlord","Hold 6 planets.",6,1200],["s8","Seen some things","Find 8 strange places.",8,900],["s20","Nothing surprises you","Find 20 strange places.",20,4000],
 	["y5","Fluent in flying","Fly by hand for 5 minutes.",300,200],["m10","Umbrella","Shoot down 10 meteors.",10,400],["x1","Wanted, found","Bring in a captain with a grudge.",1,800],["x4","Rogues' gallery","Bring in 4 captains with grudges.",4,5000],
 	["t1","A good listener","See one of your crew's stories to the end.",1,600],["t6","Everyone's story","See all six of your crew's stories to the end.",6,6000],
-	["j1","Volunteered","Finish one of the big jobs.",1,700],["j9","Somebody had to","Finish 9 big jobs.",9,7000]]
+	["j1","Volunteered","Finish one of the big jobs.",1,700],["j9","Somebody had to","Finish 9 big jobs.",9,7000],
+	["h1","Good neighbours","See one neighbour's story to the end.",1,1800],["h2","Both sides of the fence","See both neighbours' stories to the end.",2,5000]]
 const SKY={
 	meteors={n="Meteor shower",warn="Rocks are coming in across %s. Warships and bubble guns can shoot them down.",over="The last of the rocks has gone by."},
 	storm={n="Solar storm",warn="A solar storm is about to reach %s. Shields will thin out, and every Reactor World there will run hot.",over="The storm has blown itself out."},
