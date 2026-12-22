@@ -10,6 +10,7 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
 - Settled: five galaxies, no universes or multiverse. They were dropped because each level came out as a simple place with nothing to do with the others. The scale goes inside the five galaxies instead.
 - **The test for every new place:** it must affect the others. What it makes, what it needs, who attacks it and what is lost with it should change things elsewhere. A place that would not be missed does not count towards the size.
 - [ ] Many more places in each galaxy, with fronts to hold and ground that can be lost and retaken
+- [ ] No fixed limit on bubbles. The 150 in `main.gd` (`build`) is per place, not for the whole empire. Once sectors sleep, take it out and let the place you're in be limited only by what runs smoothly. What really keeps empires small is the price: each bubble in a place adds 26% to the next (`build_cost`), and a home city takes nine (`slot_max`). Rework both or lifting the limit changes nothing
 - [ ] Fleets of dozens, then hundreds, commanded in groups
 - [ ] An empire that looks its size: busy traffic, whole regions to run
 - [ ] A calmer interface: fewer cards and badges, more of the screen for the world. The owner says it feels like a mobile game
