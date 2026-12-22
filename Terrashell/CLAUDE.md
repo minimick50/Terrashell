@@ -18,8 +18,8 @@ The standard list takes 30 to 60 minutes without a graphics card. Run long comma
 
 ## Layout
 - `_tools/src/*.gd` is the source for most of the game, written compactly. `_tools/gdfmt.py` (run by `chk.sh`) expands it into `scripts/*.gd`. **Never edit a file in `scripts/` that also exists in `_tools/src/`**, it gets overwritten.
-- Edited directly in `scripts/`: data, people, talk, sheet, shot, import_meshes, std_in, glb_in.
-- main.gd runs everything and draws the network. hud.gd is all the interface. city.gd draws a bubble. econ.gd money and goods. world.gd the areas and which is live. gates.gd bosses. rival.gd the Dominion. ship.gd and flight.gd ships and flying. cosmos.gd the star system and galaxy views. realm.gd planets and their jobs. blds.gd city buildings, room.gd their interiors. jobs.gd, board.gd events and missions. guide.gd the tutorial and the Next card. hangar.gd, yard.gd ships and parts. roads.gd tram lines. audio.gd sound. test.gd every test. data.gd all the tables.
+- Edited directly in `scripts/`: data, people, talk, stories, sheet, shot, import_meshes, std_in, glb_in.
+- main.gd runs everything and draws the network. hud.gd is all the interface. city.gd draws a bubble. econ.gd money and goods. world.gd the areas and which is live. gates.gd bosses. rival.gd the Dominion. ship.gd and flight.gd ships and flying. cosmos.gd the star system and galaxy views. realm.gd planets and their jobs. blds.gd city buildings, room.gd their interiors. jobs.gd, board.gd events and missions. guide.gd the tutorial and the Next card. hangar.gd, yard.gd ships and parts. roads.gd tram lines. audio.gd sound. saga.gd crew stories, captains, weather and deeds. test.gd every test. data.gd all the tables.
 - `meshes/` finished models, `meshes/x_std/` the newer ones, which win when both exist. `README.txt` ships with the game: keep its "what's new" up to date, in plain words for players.
 
 ### The compact source has traps
@@ -57,21 +57,13 @@ Last measured campaign, normal pace and danger: second galaxy at 72 minutes, thi
 
 Run again on 22 December: the whole standard list passed, and the campaign came out exactly the same.
 
-**Do first**: the faults below. They were reported from the test pictures by reviewers but **not yet double-checked**, so confirm each one before fixing it. Only the boss, ship, hangar and panel pictures were reviewed: city close-ups, roads, rooms, annexes and the wide space views still need looking at.
-- Hulls of the smaller warships look inside out (`_warships.js`, `K.loft` winding). See `bay2`, `fly_corvette`.
-- Wrecks are plain grey: `salvage.gd` `add()` puts the old material over new models.
-- Fitted parts never show on the new ship models (`ship.gd` `dress()`), and the hangar's mount rings hang in a line in empty air (`bay.gd` `refresh()`).
-- The Dead, Machines and Swarm ships hardly show their own colours (paint in `std.gdshader` is multiplied by a dark hull).
-- Too white: the sun, tram roofs and road lamps close up, the Keeper's lamp and beams, the Long Rib.
-- Cathedral bell and rose window float as loose lanterns; outpost guns hang in the air.
-- The top bar's credits per second leaves out standing orders. The Galaxies view opens too close. A race ring can sit across a road. Flying labels print twice.
-- The Lantern hulk has no light, and killing the Brood mother doesn't scatter the rest, though the text says both.
-- Mechs can't be seen in the five city designs that have no road path (Mining, Agri, Ice, Ice 2, Reactor 2).
+**Version 8.1 (22 December)** fixed what the first picture review found and added crew stories, captains with a grudge, weather and deeds (`saga.gd`, words in `scripts/stories.gd`, test `saga`). What to build next is in `_tools/PLAN.md`.
 
 **Never tested:** Windows, a real graphics card (so no real frame rates), the sound by ear, and whether it's fun. All of it was built on a machine with no screen, card or speakers.
 
 **Known problems**
 - Godot 4.4 can hang for ever when it closes with shaders still queued to build. Always close through `g.leave()`, never `get_tree().quit()` directly. `OLDWAY=1 tests.sh quit 60` shows the hang.
+- Where fitted parts sit on the newer hulls is a table in ship.gd (`MOUNT`), measured from the models. If a hull changes shape, measure it again.
 - A panel or node freed in a long loop isn't really gone until a frame passes: `await get_tree().process_frame` now and then or memory grows without end.
 
 ## Rules for this repository

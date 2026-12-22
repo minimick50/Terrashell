@@ -1139,6 +1139,12 @@ func p_missions():
 	for l in br.slice(0,3):
 		var f=g.rd2.fix_cost(l)
 		card("Road cut","Between %s and %s."%[l.a.title,l.b.title],costs(f) if l.cut<=0 else "","Being mended" if l.cut>0 else "Mend",func(): g.rd2.fix(l); refresh(),l.cut>0 or not g.can(f))
+	var Wt=g.sg.wanted()
+	if Wt.size()>0:
+		head("Wanted")
+		for w in Wt:
+			card(w.n,w.d,"","Show me" if w.here else "",func(): if g.sg.here!=null and is_instance_valid(g.sg.here.s): g.focus(g.sg.here.s,90.0)
+		,false,("Out there now, in %s. "%Data.AREAS[g.sg.here.a].name if w.here else "")+w.s)
 	if g.bd.items.size():
 		head("Waiting for an answer")
 		for q in g.bd.items:
@@ -1355,6 +1361,8 @@ func p_crew():
 		var rk=g.crew[k]
 		var x=g.gr.xp.get(k,0.0)
 		person_row(k,"%s, rank %d"%[c.name,rk],c.role+". "+c.fx,"Learns from: "+X[0].to_lower())
+		if g.sg.line(k)!="":
+			body.add_child(lab(g.sg.line(k),Color("e8d5b0"),16))
 		if rk<5:
 			body.add_child(hbar((x-Grow.XPN[rk])/(Grow.XPN[rk+1]-Grow.XPN[rk]),"Experience  %d of %d"%[x,Grow.XPN[rk+1]],ACC))
 		var pk=g.gr.perk.get(k,[])
@@ -1407,8 +1415,11 @@ func p_journal():
 			head("Strange places")
 		var K=Sights.KIND[k]
 		card(K.set,K.did if n>=K.n.size() else "%d of %d found."%[n,K.n.size()],"","",Callable(),false,g.gr.fx_text(K.gift)+("" if n>=K.n.size() else ", when you've found them all"))
-	if any:
-		head("What's happened")
+	head("Deeds  %d of %d"%[g.sg.deeds.size(),Stories.DEEDS.size()])
+	for q in Stories.DEEDS:
+		var dn=g.sg.deeds.has(q[0])
+		body.add_child(lab(("✓  " if dn else "·  ")+q[1]+": "+q[2]+("" if dn else "  %d of %d"%[mini(g.sg.count(q[0]),q[3]),q[3]]),Color("8fd07a") if dn else DIM,15))
+	head("What's happened")
 	for j in g.journal:
 		body.add_child(lab("%02d:%02d  %s"%[int(j.t)/60,int(j.t)%60,j.s],Color(j.c),17))
 func toast(t,c="e8d5b0"):
@@ -2670,6 +2681,11 @@ func cine_draw(vs):
 	if B.size()>0:
 		txt(Vector2(vs.x/2,vs.y-bar-20),"  ·  ".join(B.map(func(b): return Builds.T[b].name)),Color(Color("8fc8e8"),tc*.85),16)
 func draw_toasts(vs):
+	var wt=g.sg.words()
+	if wt!="" and g.gt.f==null and g.cd<9000.0:
+		var ww=F.get_string_size(wt,0,-1,18).x
+		draw_rect(Rect2(vs.x/2-ww/2-14,94,ww+28,28),Color(.03,.028,.03,.7))
+		txt(Vector2(vs.x/2,114),wt,Color("8fe0d4"),18)
 	# long messages go on to a second line instead of under the side panel
 	var y=84.0+24
 	for i in range(toasts.size()-1,-1,-1):

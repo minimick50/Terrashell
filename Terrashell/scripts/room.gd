@@ -122,20 +122,26 @@ func build(rn):
 	var c=Builds.GUN[G][4] if G!="" and G!="battery" else Color(1,.75,.4)
 	mat.set_shader_parameter("emit_tint",Vector3(c.r,c.g,c.b)*1.3 if G!="" and G!="battery" else Vector3.ONE)
 	for e in extra:
-		e.m.set_shader_parameter("col",Vector3(c.r,c.g,c.b))
+		e.m.set_shader_parameter("col",Vector3(c.r,c.g,c.b)*.4)
 	foc=Vector3.ZERO
+func on_track(u):
+	# the camera stays where the scene opens and sways a little, looking from one thing to the next. walking it through put it inside the furniture
+	var n=cam_pts.size()/2
+	var i=mini(int(u),n-2)
+	var f=u-i
+	return [cam_pts[0]+Vector3(sin(t*.11)*.9,sin(t*.07)*.35,cos(t*.09)*.5-.5),cam_pts[i*2+1].lerp(cam_pts[i*2+3],f)]
 func glow_at(p):
 	var m=ShaderMaterial.new()
 	m.shader=load("res://shaders/sprite.gdshader")
-	m.set_shader_parameter("col",Vector3(1.0,.75,.4))
-	m.set_shader_parameter("core",.18)
+	m.set_shader_parameter("col",Vector3(1.0,.75,.4)*.4)
+	m.set_shader_parameter("core",.03)
 	var q=QuadMesh.new()
 	q.size=Vector2(2,2)
 	var n=MeshInstance3D.new()
 	n.mesh=q
 	n.material_override=m
 	n.position=p
-	n.scale=Vector3.ONE*.55
+	n.scale=Vector3.ONE*.4
 	n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 	extra.append({n=n,m=m,p=p,ph=randf()*6.0})
@@ -152,20 +158,17 @@ func tick(dt):
 		# a slow drift from one keyframe to the next, eased, looping
 		# along the chain of keyframes and back again, eased at each one
 		var n=cam_pts.size()/2
-		var T_=8.0
+		var T_=11.0
 		var m=maxi(1,2*(n-1))
-		var u=fmod((t+T_*mini(2,n-1))/T_,float(m))
+		var u=fmod(t/T_,float(m))
 		var i=int(u)
 		var f=u-i
 		f=f*f*(3.0-2.0*f)
 		var i0=i if i<n-1 else m-i
 		var i1=i+1 if i<n-1 else m-i-1
-		var a=cam_pts[i0*2]
-		var b=cam_pts[i1*2]
-		var la=cam_pts[i0*2+1]
-		var lb=cam_pts[i1*2+1]
-		cpos=a.lerp(b,f)
-		look=la.lerp(lb,f)
+		var tk_=on_track(lerpf(i0,i1,f))
+		cpos=tk_[0]
+		look=tk_[1]
 		var d=cpos-look
 		dist=d.length()
 		yaw=atan2(d.x,d.z)

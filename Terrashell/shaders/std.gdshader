@@ -47,7 +47,7 @@ void fragment() {
 		float h = dot(t.rgb, vec3(0.333));
 		vec3 dpx = dFdx(wp), dpy = dFdy(wp); float dhx = dFdx(h), dhy = dFdy(h);
 		vec3 r1 = cross(dpy, n), r2 = cross(n, dpx); float det = dot(dpx, r1);
-		n = normalize(abs(det) * n - bump * 0.35 * sign(det) * (dhx * r1 + dhy * r2));
+		if (abs(det) > 1e-9) n = normalize(abs(det) * n - bump * 0.35 * sign(det) * (dhx * r1 + dhy * r2));   // seen edge-on or very small there is nothing to divide by, and one bad pixel blooms white
 		r_ = clamp(r_ + (0.45 - h) * 0.5, 0.1, 1.0);
 	}
 	vec3 v = normalize(CAMERA_POSITION_WORLD - wp); float nv = clamp(dot(n, v), 0.0, 1.0); vec3 r = reflect(-v, n);
@@ -59,5 +59,5 @@ void fragment() {
 	vec3 e = emis * emis_e * (has_etex ? texture(emis_tex, UV).rgb : (has_tex ? t.rgb : vec3(1.0))) * (role == 3 ? glow : 1.0) * 0.55;
 	// a lit surface never burns out to white: above this it eases off and keeps its colour. windows and lamps still glow
 	vec3 lit = dif + spec; float top = max(lit.r, max(lit.g, lit.b)); if (top > 0.72) lit *= (0.72 + (top - 0.72) / (1.0 + (top - 0.72) * 2.6)) / top;
-	ALBEDO = lit + e * tint;
+	vec3 out_c = lit + e * tint; ALBEDO = any(isnan(out_c)) || any(isinf(out_c)) ? alb * 0.4 : out_c;
 }

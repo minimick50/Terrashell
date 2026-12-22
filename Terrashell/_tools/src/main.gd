@@ -11,12 +11,12 @@ var res={}; var rate={}; var cities=[]; var ships=[]; var signals=[]; var links=
 var T=0.0; var speed=1.0; var started=false; var nid=1; var rp_target=""; var known_nem=false; var nem={power=0.0,next=240.0,raid=600.0,res=0.0}; var won=false; var stats_={kills=0,lost=0,built=0,found=0}
 var cam:Camera3D; var ct=Vector3.ZERO; var cd=34.0; var cyaw=0.0; var cpitch=.44; var ct_g=Vector3.ZERO; var cd_g=34.0; var cy_g=0.0; var cp_g=.5; var pilot=null; var pv=Vector2.ZERO; var throttle=0.0; var pcam=Basis.IDENTITY; var pfire=0.0; var shake=0.0; var follow=null
 var sel_city=null; var sel=[]; var drag0=null; var orbit=false; var rmb0=Vector2.ZERO; var rmbm=0.0; var hud; var env:Environment; var skym
-var ax_t=0.0; var ng=0; var routes={}; var gd=Guide.new(); var hired=0; var cine={}; var bl=Builds.new(); var sel_gal=-1; var room; var risen_q=[]; var gal_said={}; var goods_h=1.0; var ws=7; var sel_star=-1; var tram_mi; var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var goods={}; var tram_data=[]; var booms=[]; var snd={}; var link_mat; var dyn=0; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
+var sg=Saga.new(); var ax_t=0.0; var ng=0; var routes={}; var gd=Guide.new(); var hired=0; var cine={}; var bl=Builds.new(); var sel_gal=-1; var room; var risen_q=[]; var gal_said={}; var goods_h=1.0; var ws=7; var sel_star=-1; var tram_mi; var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var goods={}; var tram_data=[]; var booms=[]; var snd={}; var link_mat; var dyn=0; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
 func _ready():
 	get_tree().auto_accept_quit=false; cam=Camera3D.new(); cam.fov=38; cam.near=.15; cam.far=600000; add_child(cam)
 	env=Environment.new(); var sky=Sky.new(); skym=ShaderMaterial.new(); skym.shader=load("res://shaders/sky.gdshader"); sky.sky_material=skym; sky.radiance_size=Sky.RADIANCE_SIZE_32; sky.process_mode=Sky.PROCESS_MODE_QUALITY; env.background_mode=Environment.BG_SKY; env.sky=sky; env.ambient_light_source=Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED; env.tonemap_mode=Environment.TONE_MAPPER_ACES; env.tonemap_exposure=1.05; env.glow_enabled=true; env.glow_intensity=.5; env.glow_bloom=.03; env.glow_hdr_threshold=1.0; env.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
 	var we=WorldEnvironment.new(); we.environment=env; add_child(we)
-	op.g=self; op.load_(); eco.g=self; rv.g=self; gt.g=self; hg.g=self; sv.g=self; rd2.g=self; yd.g=self; fa.g=self; jb.g=self; gr.g=self; bd.g=self; rad.g=self; au=Sound.new(); au.g=self; add_child(au)
+	sg.g=self; op.g=self; op.load_(); eco.g=self; rv.g=self; gt.g=self; hg.g=self; sv.g=self; rd2.g=self; yd.g=self; fa.g=self; jb.g=self; gr.g=self; bd.g=self; rad.g=self; au=Sound.new(); au.g=self; add_child(au)
 	glob=Node3D.new(); add_child(glob); net=glob; wd.g=self; rl.g=self; fl.g=self; st.g=self; bl.g=self; gd.g=self; build_space(); link_mat_ready(); cosmos=Cosmos.new(); cosmos.g=self; add_child(cosmos); rl.make_sites()
 	bay.g=self; add_child(bay); bay.visible=false; room=Room.new(); room.g=self; add_child(room); room.visible=false; wd.reset(); hud=load("res://scripts/hud.gd").new(); hud.g=self; var cl=CanvasLayer.new(); add_child(cl); cl.add_child(hud)
 	City.statics(); var home=add_city("home",Vector3.ZERO,0); home.title="Emberhold"; ct_g=Vector3(0,-.4,0)
@@ -58,7 +58,7 @@ func clear():
 	wipe_area(); wd.reset(); rocks_clear(); free=false; areas=[]; for i in Data.AREAS.size(): areas.append({seen=i==0,won=i==0,s=null,rate={},cap=0,used=0,n=0,pow=0.0})
 	tech={}; crew={}; journal=[]; won=false; nid=1; T=0; rp_target=""; known_nem=false; nem={power=0.0,next=300.0,raid=1100.0,res=0.0}; stats_={kills=0,lost=0,built=0,found=0}; speed=1.0; founder={}; ev=null; ev_t=75.0; ev_last=[]; boosts=[]; debt=0.0; sel_site=null; unlocked=3; bon={}; flat=0.0; said=[]; risen_q=[]; gal_said={}; hired=0; ng=0; routes={}; res_t=1500.0; gd.reset()
 	res={cr=320.0,food=90.0,water=90.0,energy=70.0,ore=70.0,metal=190.0,crystal=20.0,circuits=24.0,hull=20.0,ammo=40.0,rp=0.0}; for k in Data.PRICE: price[k]=Data.PRICE[k]
-	eco.reset(); rv.reset(); gt.reset(); hg.reset(); sv.reset(); yd.reset(); jb.reset(); gr.reset(); bd.reset(); rad.reset(); rl.reset(); st.found={}; st.clear(); fl.best={}; fl.run=null; fl.rings_down(); sig_t=200.0
+	eco.reset(); rv.reset(); gt.reset(); hg.reset(); sv.reset(); yd.reset(); jb.reset(); gr.reset(); bd.reset(); rad.reset(); rl.reset(); sg.reset(); st.found={}; st.clear(); fl.best={}; fl.run=null; fl.rings_down(); sig_t=200.0
 	factions=[{name="Meridian Combine",rel=20.0,pact=false,ally=false,pos=Vector3(250,8,170),seed="Merchant houses. They buy anything and remember every debt.",col="e0b560",kinds=["home","mining","energy"]},{name="Halcyon Accord",rel=30.0,pact=false,ally=false,pos=Vector3(-260,-6,120),seed="Garden worlds that outlawed warships, then regretted it.",col="8fd07a",kinds=["garden","farm","research"]}]
 func new_game(f={},seed_=-2):
 	Data.make(randi()%1000000 if seed_==-2 else seed_); cosmos.galaxies(); clear(); areas[0].sup=1e12; var h=add_city("home",Vector3.ZERO,0); h.title="Emberhold"; sel_city=h; founder=f; start_with(f)
@@ -346,6 +346,7 @@ func foe_ai(s,dt):
 	# the ordinary ships of each galaxy have habits too
 	if s.side!=2 or s.boss!=null: return false
 	if s.has_meta("sig") and sig_ai(s,dt): return true
+	if s.has_meta("capt") and sg.here!=null and sg.here.s==s: sg.ai(s,dt)
 	if theme_here()=="shard" and s.maxsh>0:
 		# hit and run: when its shield is down it backs off to let it grow back
 		if s.sh<=0.0 and s.order=="raid" and not s.has_meta("back"): s.set_meta("back",T+12.0); s.order="flee"; s.fl=T+12.0; s.goal=s.home
@@ -529,7 +530,7 @@ func mult(c):
 	if c.mechs>0 and c.kind in ["mining","farm","ice","research","foundry"]: m*=1.0+.10*c.mechs
 	m*=fm("out")*(.85+.3*c.mood/100.0)*(1.0+bon.get("all",0.0))*{tireless=1.04,grumbler=1.06}.get(c.gov.get("t",""),1.0)
 	for b in boosts: m*=b[0]
-	return m*eco.out_k(c)*health(c)*maxf(rd2.k(c),fm0("roadfloor"))*rv.tax(cur)*(1.0 if areas[cur].get("fed",true) else .5)
+	return m*eco.out_k(c)*sg.out_k(c)*sg.fest_k(c)*health(c)*maxf(rd2.k(c),fm0("roadfloor"))*rv.tax(cur)*(1.0 if areas[cur].get("fed",true) else .5)
 func economy(dt):
 	var tot={}
 	for k in Data.RES: tot[k]=0.0
@@ -552,7 +553,7 @@ func area_econ(dt):
 		for e2 in gr.city_fx(c): for k in e2: if k.begins_with("x_"): r[k.substr(2)]+=e2[k]*Data.PAY[tier_()]*c.eff*health(c)
 		gr.gov_tick(c,dt)
 		if c.gov.get("t","")=="tinkerer": r.rp+=.02*c.level
-		var mt=60.0+eco.mood()+gr.v("mood")+gr.cv(c,"mood")-(18.0 if c.hp<c.maxhp*.5 else 0.0)+A_().get("mood",0)+fm0("mood")+{farm=3.0,garden=6.0}.get(c.kind,0.0)*c.mechs+({beloved=14,grumbler=-10}.get(c.gov.get("t",""),0))-(22 if c.eff<.8 else 0); c.mood=move_toward(c.mood,clampf(mt,5,95),dt*.06)
+		var mt=60.0+eco.mood()+gr.v("mood")+gr.cv(c,"mood")-(18.0 if c.hp<c.maxhp*.5 else 0.0)+A_().get("mood",0)+fm0("mood")+{farm=3.0,garden=6.0}.get(c.kind,0.0)*c.mechs+sg.mood()+({beloved=14,grumbler=-10}.get(c.gov.get("t",""),0))-(22 if c.eff<.8 else 0); c.mood=move_toward(c.mood,clampf(mt,5,95),dt*.06)
 	local_rate=r; areas[cur].rate=r.duplicate()
 	area_work(dt)
 	return r
@@ -860,6 +861,7 @@ func raiders_ai(dt):
 	else: var m=mine().filter(func(c): return c.hp>0 and c.kind!="home"); tg=m.pick_random() if m.size()>0 else seat()
 	if th_=="abyss" and (tg!=null or road!=null): var tp_=tg.position if tg!=null else road.pts[road.pts.size()/2]; from=tp_+Vector3(randf_range(-1,1),randf_range(-.2,.2),randf_range(-1,1)).normalized()*70.0
 	if SIG.has(th_) and Data.gal_of(cur)>0 and randf()<[.25,.45,.55,.7][diff]: spawn_sig(from+Vector3(0,6,0),tg,road)
+	sg.join_raid(from,tg,road)
 	if th_=="undead" and Data.gal_of(cur)>0 and diff>=1: for i in diff: risen_q.append({c="corvette",p=from+Vector3(randf_range(-20,20),0,randf_range(-20,20)),t=T+40.0+i*3.0,a=cur,h=from,o="raid",gd=tg})
 	for i in n:
 		var cl=band(i); var s=add_ship(cl,2,from+Vector3(randf_range(-9,9),randf_range(-3,3),randf_range(-9,9)),th_=="abyss" and cl in Ship.HM); s.home=from; s.order="raid"; s.guard=tg; s.road=road; s.fl=T+42.0+from.distance_to(tg.position if tg!=null else road.pts[0])/9.0; s.goal=tg.position if tg!=null else road.pts[road.pts.size()/2]
@@ -1122,6 +1124,7 @@ func hurt(t,d,by):
 		if t.side!=0 and (by==null or (is_instance_valid(by) and by.side==0)): stats_.kills+=1; yd.credit(by,t); gr.gain("voss",.5+t.size()*.35); if by!=null and by==pilot: gr.gain("iona",3)
 			;rad.call_("kill",by); if t.side==1: rv.P=max(0.0,rv.P-.02*Data.SHIP[t.cls].cap); if t.title=="Dominion scout": rv.rel-=3
 		sv.died(t,by)
+		if t.has_meta("capt"): sg.fell(t)
 		if str(t.get_meta("sig",""))=="swarm":
 			var ran=0
 			for o in ships: if o!=t and o.side==2 and o.boss==null and o.hp>0 and not o.has_meta("sig") and o.position.distance_to(t.position)<220.0: o.order="flee"; o.tgt=null; o.road=null; o.local=true; o.fl=T+26.0; o.goal=o.position+(o.position-t.position).normalized()*160.0+Vector3(randf_range(-30,30),randf_range(-20,20),randf_range(-30,30)); ran+=1
@@ -1163,7 +1166,7 @@ var _bq:QuadMesh; var _bm
 var spark=0
 func boom(p,r,small=false):
 	if cur!=view: return
-	if _bq==null: City.statics(); _bq=QuadMesh.new(); _bm=City.smoke_mat.duplicate(); _bm.blend_mode=BaseMaterial3D.BLEND_MODE_ADD; _bm.proximity_fade_enabled=false; _bm.albedo_color=Color(.62,.62,.62); _bq.material=_bm
+	if _bq==null: City.statics(); _bq=QuadMesh.new(); _bm=City.smoke_mat.duplicate(); _bm.blend_mode=BaseMaterial3D.BLEND_MODE_ADD; _bm.proximity_fade_enabled=false; _bm.albedo_color=Color(.4,.38,.36); _bq.material=_bm
 	var e=GPUParticles3D.new(); var m=ParticleProcessMaterial.new(); m.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; m.emission_sphere_radius=r*.25; m.spread=180; m.gravity=Vector3.ZERO; m.initial_velocity_min=r*.3; m.initial_velocity_max=r*1.9; m.damping_min=r*.5; m.damping_max=r*1.2; m.scale_min=r*.1; m.scale_max=r*.55; var ct_=CurveTexture.new(); var cv=Curve.new(); cv.add_point(Vector2(0,1)); cv.add_point(Vector2(1,.15)); ct_.curve=cv; m.scale_curve=ct_; var g=GradientTexture1D.new(); var gr=Gradient.new(); gr.set_color(0,Color(1,.95,.8,1)); gr.add_point(.18,Color(1,.6,.2,.9)); gr.add_point(.5,Color(.7,.15,.04,.5)); gr.set_color(gr.get_point_count()-1,Color(.1,.02,.01,0)); g.gradient=gr; m.color_ramp=g
 	e.process_material=m; e.draw_pass_1=_bq; e.amount=6 if small else int(clampf(14+r*3,14,46)); e.lifetime=.9+r*.09; e.one_shot=true; e.explosiveness=.92; e.position=p; net.add_child(e); e.emitting=true; get_tree().create_timer(e.lifetime+1.0).timeout.connect(e.queue_free)
 	var d=cam.global_position.distance_to(p); if d<220 and not small: play("bigboom" if r>6 else "boom"); shake=min(1.0,shake+r/(d+5.0))
@@ -1217,11 +1220,13 @@ func _process(dt):
 			rv.tick(sim_acc)
 			hg.tick(sim_acc)
 			jb.tick(sim_acc)
+			sg.tick(sim_acc)
 			if won and eco.ending=="" and ev==null: ev={e=throne_choice(),c=seat(),done=""}; hud.show_event()
 			event_tick(sim_acc)
 			sim_acc=0.0
 		area_step(sd)
 		wd.others(sd)
+		sg.step(sd)
 		autosave+=dt; if autosave>60: autosave=0; save()
 	sim_bolts(sd if started else dt); camera(dt)
 	cosmos.slide_tick(dt)
@@ -1569,7 +1574,7 @@ func save():
 	for i in wd.live():
 		wd.enter(i); areas[i].s=snap(ships)
 	wd.enter(o_)
-	var d={known=known_nem,nem=nem,cur=view}; d.merge({v=8,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	var d={known=known_nem,nem=nem,cur=view}; d.merge({v=8,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE); if f==null: return
 	f.store_string(JSON.stringify(d)); f.close(); if FileAccess.file_exists(SAVE): DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE),ProjectSettings.globalize_path(SAVE+".bak"))
@@ -1626,6 +1631,7 @@ func load_game(path=SAVE):
 	if d.get("v",3)<7: one_world(d,v_)
 	eco.undump(d.get("eco",{})); diff=int(d.get("diff",1)); gt.undump(d.get("gt",{})); rv.undump(d.get("rv",{})); hg.undump(d.get("hg",{})); sv.undump(d.get("sv",{})); yd.undump(d.get("yd",{})); jb.undump(d.get("jb",{})); gr.undump(d.get("gr",{})); rl.undump(d.get("rl",{})); fl.undump(d.get("fl",{})); st.found=d.get("sig_",{}); st.allies=d.get("sal_",{}); st.clear(); bd.undump(d.get("bd",{})); wake_all(); gr.recount(); wd.apply_all(); nid=max(nid,int(d.nid))
 	for i in 2: factions[i].merge(d.f[i],true); factions[i].cities=factions[i].cities.map(func(x): return int(x))
+	sg.undump(d.get("sg",{})); gr.recount(); wd.apply_all()
 	rebonus(); rl.deco(); started=true; wd.look(v_ if wd.has(v_) else 0); wd.slow(.01); sel_city=seat(); focus(sel_city,60)
 func wake_all():
 	# every place you have opened comes back at once
@@ -1863,6 +1869,8 @@ func choose(i):
 		bd.done(ev.id)
 	if o.has("sight"): txt=st.choose(ev.e.sight,o.sight)
 	if o.has("shop"): txt="They spread out a blanket."
+	if o.has("saga"): sg.choose(o.saga)
+	if o.has("fest"): sg.hold(o.fest)
 	ev.done=txt; ev.g=", ".join(gains); say(fill(ev.e.h,c)+". "+txt); play("good" if good else "click"); hud.show_event()
 func close_event(): var fin=ev!=null and ev.e.id=="throne"; ev=null; bd.open_id=-1; hud.show_event(); if fin: save(); hud.epilogue()
 func chatter(dt):

@@ -56,6 +56,7 @@ var rmbm=0.0
 var hud
 var env:Environment
 var skym
+var sg=Saga.new()
 var ax_t=0.0
 var ng=0
 var routes={}
@@ -177,6 +178,7 @@ func _ready():
 	var we=WorldEnvironment.new()
 	we.environment=env
 	add_child(we)
+	sg.g=self
 	op.g=self
 	op.load_()
 	eco.g=self
@@ -398,6 +400,7 @@ func clear():
 	bd.reset()
 	rad.reset()
 	rl.reset()
+	sg.reset()
 	st.found={}
 	st.clear()
 	fl.best={}
@@ -1269,6 +1272,8 @@ func foe_ai(s,dt):
 		return false
 	if s.has_meta("sig") and sig_ai(s,dt):
 		return true
+	if s.has_meta("capt") and sg.here!=null and sg.here.s==s:
+		sg.ai(s,dt)
 	if theme_here()=="shard" and s.maxsh>0:
 		# hit and run: when its shield is down it backs off to let it grow back
 		if s.sh<=0.0 and s.order=="raid" and not s.has_meta("back"):
@@ -1750,7 +1755,7 @@ func mult(c):
 	m*=fm("out")*(.85+.3*c.mood/100.0)*(1.0+bon.get("all",0.0))*{tireless=1.04,grumbler=1.06}.get(c.gov.get("t",""),1.0)
 	for b in boosts:
 		m*=b[0]
-	return m*eco.out_k(c)*health(c)*maxf(rd2.k(c),fm0("roadfloor"))*rv.tax(cur)*(1.0 if areas[cur].get("fed",true) else .5)
+	return m*eco.out_k(c)*sg.out_k(c)*sg.fest_k(c)*health(c)*maxf(rd2.k(c),fm0("roadfloor"))*rv.tax(cur)*(1.0 if areas[cur].get("fed",true) else .5)
 func economy(dt):
 	var tot={}
 	for k in Data.RES:
@@ -1791,7 +1796,7 @@ func area_econ(dt):
 		gr.gov_tick(c,dt)
 		if c.gov.get("t","")=="tinkerer":
 			r.rp+=.02*c.level
-		var mt=60.0+eco.mood()+gr.v("mood")+gr.cv(c,"mood")-(18.0 if c.hp<c.maxhp*.5 else 0.0)+A_().get("mood",0)+fm0("mood")+{farm=3.0,garden=6.0}.get(c.kind,0.0)*c.mechs+({beloved=14,grumbler=-10}.get(c.gov.get("t",""),0))-(22 if c.eff<.8 else 0)
+		var mt=60.0+eco.mood()+gr.v("mood")+gr.cv(c,"mood")-(18.0 if c.hp<c.maxhp*.5 else 0.0)+A_().get("mood",0)+fm0("mood")+{farm=3.0,garden=6.0}.get(c.kind,0.0)*c.mechs+sg.mood()+({beloved=14,grumbler=-10}.get(c.gov.get("t",""),0))-(22 if c.eff<.8 else 0)
 		c.mood=move_toward(c.mood,clampf(mt,5,95),dt*.06)
 	local_rate=r
 	areas[cur].rate=r.duplicate()
@@ -2576,6 +2581,7 @@ func raiders_ai(dt):
 		from=tp_+Vector3(randf_range(-1,1),randf_range(-.2,.2),randf_range(-1,1)).normalized()*70.0
 	if SIG.has(th_) and Data.gal_of(cur)>0 and randf()<[.25,.45,.55,.7][diff]:
 		spawn_sig(from+Vector3(0,6,0),tg,road)
+	sg.join_raid(from,tg,road)
 	if th_=="undead" and Data.gal_of(cur)>0 and diff>=1:
 		for i in diff:
 			risen_q.append({c="corvette",p=from+Vector3(randf_range(-20,20),0,randf_range(-20,20)),t=T+40.0+i*3.0,a=cur,h=from,o="raid",gd=tg})
@@ -3279,6 +3285,8 @@ func hurt(t,d,by):
 				if t.title=="Dominion scout":
 					rv.rel-=3
 		sv.died(t,by)
+		if t.has_meta("capt"):
+			sg.fell(t)
 		if str(t.get_meta("sig",""))=="swarm":
 			var ran=0
 			for o in ships:
@@ -3401,7 +3409,7 @@ func boom(p,r,small=false):
 		_bm=City.smoke_mat.duplicate()
 		_bm.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
 		_bm.proximity_fade_enabled=false
-		_bm.albedo_color=Color(.62,.62,.62)
+		_bm.albedo_color=Color(.4,.38,.36)
 		_bq.material=_bm
 	var e=GPUParticles3D.new()
 	var m=ParticleProcessMaterial.new()
@@ -3538,6 +3546,7 @@ func _process(dt):
 			rv.tick(sim_acc)
 			hg.tick(sim_acc)
 			jb.tick(sim_acc)
+			sg.tick(sim_acc)
 			if won and eco.ending=="" and ev==null:
 				ev={e=throne_choice(),c=seat(),done=""}
 				hud.show_event()
@@ -3545,6 +3554,7 @@ func _process(dt):
 			sim_acc=0.0
 		area_step(sd)
 		wd.others(sd)
+		sg.step(sd)
 		autosave+=dt
 		if autosave>60:
 			autosave=0
@@ -4446,7 +4456,7 @@ func save():
 		areas[i].s=snap(ships)
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}
-	d.merge({v=8,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	d.merge({v=8,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
 	if f==null:
@@ -4609,6 +4619,9 @@ func load_game(path=SAVE):
 	for i in 2:
 		factions[i].merge(d.f[i],true)
 		factions[i].cities=factions[i].cities.map(func(x): return int(x))
+	sg.undump(d.get("sg",{}))
+	gr.recount()
+	wd.apply_all()
 	rebonus()
 	rl.deco()
 	started=true
@@ -5141,6 +5154,10 @@ func choose(i):
 		txt=st.choose(ev.e.sight,o.sight)
 	if o.has("shop"):
 		txt="They spread out a blanket."
+	if o.has("saga"):
+		sg.choose(o.saga)
+	if o.has("fest"):
+		sg.hold(o.fest)
 	ev.done=txt
 	ev.g=", ".join(gains)
 	say(fill(ev.e.h,c)+". "+txt)

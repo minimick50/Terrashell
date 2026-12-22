@@ -2705,6 +2705,193 @@ func _ready():
 			print("DONE closing the old way")
 			get_tree().quit()
 			return
+	if "saga" in want:
+		# crew stories to the end, every captain met three times and beaten, the weather, and deeds
+		g.hud.menu(false)
+		g.late_game()
+		g.ev_t=9e9
+		g.sg.sky_t=9e9
+		g.party=9e9
+		g.nest_t=9e9
+		g.rv.next=9e9
+		run(2)
+		g.hud.show_panel("")
+		for k in Data.CREW:
+			g.crew[k]=3
+			g.gr.xp[k]=g.gr.xp.get(k,0.0)
+		for k in Data.RES:
+			g.res[k]=90000.0
+		for k in Data.CREW:
+			g.bd.items=[]
+			var g0=g.gr.sum.duplicate()
+			var steps=0
+			while (not g.sg.crew.has(k) or g.sg.crew[k].w!="end") and steps<40:
+				steps+=1
+				for o in Data.CREW:
+					if o!=k and g.sg.crew.has(o):
+						g.sg.crew[o].nt=9e9
+				if g.sg.crew.has(k):
+					g.sg.crew[k].nt=0.0
+					if g.sg.crew[k].w=="task":
+						g.sg.crew[k].b=-9999
+				g.sg.crew_tick()
+				for q in g.bd.items.duplicate():
+					if q.e.id=="saga_"+k:
+						g.bd.open(q.id)
+						if g.sg.crew[k].s==2 and k in ["iona","voss"]:
+							await shot("saga_"+k)
+					g.choose(g.ev.e.o.size()-1 if k!="voss" else 0)
+					if k=="mara":
+						await shot("saga_mara%d"%g.sg.crew[k].s)
+					g.close_event()
+			var d=[]
+			for f in g.gr.sum:
+				if absf(g.gr.sum[f]-g0.get(f,0.0))>.0001:
+					d.append("%s %+.2f"%[f,g.gr.sum[f]-g0.get(f,0.0)])
+			print("SAGA story ",k," steps ",steps," end ",g.sg.crew[k].w," kept ",d," | ",g.sg.line(k))
+		g.hud.show_panel("crew")
+		g.hud.toasts=[]
+		run(.3)
+		await shot("saga_people")
+		g.hud.show_panel("")
+		g.save()
+		g.load_game()
+		run(1)
+		print("SAGA after load told ",g.sg.told()," gifts ",g.sg.gifts().size())
+		g.hud.show_panel("")
+		g.ev_t=9e9
+		g.sg.sky_t=9e9
+		g.party=9e9
+		g.nest_t=9e9
+		g.rv.next=9e9
+		g.T=maxf(g.T,5000.0)
+		for th in Stories.CAPT:
+			Data.GAL[0].theme=th
+			var out=[]
+			for m in 3:
+				for x in g.ships.duplicate():
+					if x.side==2:
+						g.gone(x)
+						g.ships.erase(x)
+						x.queue_free()
+				g.sg.here=null
+				for x in g.ships:
+					if x.side==0:
+						x.position=Vector3(-900,0,900)
+						x.home=x.position
+						x.tgt=null
+						x.order="idle"
+				g.sg.arrive(th,g.seat().position+Vector3(230,30,190),g.mine()[1])
+				var cs=g.sg.here.s
+				run(2.0)
+				if m==0:
+					g.follow=null
+					g.ct_g=cs.position
+					g.ct=g.ct_g
+					g.cd_g=30.0
+					g.cd=30.0
+					g.cp_g=.3
+					cs.cloak=false
+					cs.view(g.cam.global_position)
+					g.hud.bigt.l=0.0
+					await shot("capt_"+th)
+				var c0=g.res.cr
+				if m<2:
+					g.hurt(cs,cs.maxsh+cs.maxhp*.7,null)
+					run(1.0)
+					out.append(cs.order if is_instance_valid(cs) else "gone")
+					g.gone(cs)
+					g.ships.erase(cs)
+					cs.queue_free()
+					run(.6)
+					run(.6)
+				else:
+					g.hurt(cs,1e9,null)
+					run(.6)
+					if g.sg.here!=null:
+						for i in 70:
+							run(.1)
+						if g.sg.here!=null and g.sg.here.s!=null:
+							out.append("rose again")
+							g.hurt(g.sg.here.s,1e9,null)
+							run(.6)
+					out.append("dead %s, +%d credits"%[g.sg.capt[th].dead,g.res.cr-c0])
+			print("SAGA captain ",Stories.CAPT[th].n," ",out)
+		print("SAGA captains beaten ",g.stats_.get("capts",0))
+		Data.GAL[0].theme="raiders"
+		g.sg.capt.swarm.dead=false
+		g.hud.show_panel("missions")
+		run(.3)
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("saga_wanted")
+		g.hud.show_panel("journal")
+		await shot("saga_deeds")
+		g.hud.show_panel("")
+		g.focus(g.seat(),150)
+		g.cp_g=.3
+		settle()
+		g.follow=null
+		for k in ["meteors","storm","lights"]:
+			g.sg.start(k,0,1.0)
+			run(13.0 if k!="meteors" else 9.5)
+			g.ct_g=g.seat().position+(Vector3(40,30,-20) if k=="meteors" else Vector3(0,30,0))
+			g.cd_g=150.0
+			g.cp_g=.12 if k!="meteors" else .3
+			settle()
+			g.hud.toasts=[]
+			g.hud.bigt.l=0.0
+			await shot("sky_"+k)
+			var w=g.sg.words()
+			for i in 100:
+				if g.sg.sky!=null:
+					run(1.0)
+			print("SAGA sky ",k," said '",w,"' ended ",g.sg.sky==null," meteors down ",g.stats_.get("meteors",0)," left behind ",g.sg.rocks.size()+g.sg.veils.size())
+		# a festival in every kind of city
+		g.sg.sky_t=9e9
+		g.sg.fest_t=9e9
+		for k in Stories.FEST:
+			var L=g.mine().filter(func(c): return c.kind==k and not c.dead)
+			if L.is_empty():
+				print("SAGA no ",k)
+				continue
+			L[0].hp=L[0].maxhp
+			g.bd.items=[]
+			g.sg.invite(L[0])
+			g.bd.open(g.bd.items[0].id)
+			if k=="home":
+				await shot("fest_card")
+			var m0=g.mult(L[0])
+			g.choose(0)
+			g.close_event()
+			g.cine={}
+			g.hud.show_panel("")
+			var ok_=g.sg.fest!=null
+			print("SAGA festival ",k," on ",ok_," output x",snappedf(g.mult(L[0])/m0,.01))
+			if k in ["home","garden","shipyard","ice"]:
+				g.follow=null
+				g.focus(L[0],L[0].radius()*4.2)
+				g.cp_g=.22
+				g.cy_g=.8
+				settle()
+				for i in 26:
+					g._process(.1)
+					await get_tree().process_frame
+				g.hud.toasts=[]
+				g.hud.bigt.l=0.0
+				await shot("fest_"+k)
+			g.sg.fest.t=9e9
+			g.sg.fest_tick(.1)
+			if g.sg.lamps.size()>0 or g.sg.fest!=null:
+				print("SAGA festival left something behind")
+		g.sg.acc=9.0
+		for i in 60:
+			g.sg.deed_tick()
+		print("SAGA deeds ",g.sg.deeds.size()," of ",Stories.DEEDS.size())
+		g.save()
+		g.load_game()
+		print("SAGA deeds after load ",g.sg.deeds.size()," captains ",g.sg.capt.size())
+		print("DONE")
 	if "saw" in want:
 		g.hud.menu(false)
 		g.late_game()

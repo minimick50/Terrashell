@@ -1,4 +1,4 @@
-TERRASHELL - version 8: five galaxies (Claude build)
+TERRASHELL - version 8.1: grudges, stories and weather (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,32 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 8.1
+Your crew have stories. Each of the six has something they're carrying, told in three parts. They come to you
+  under Missions as they rise in rank, ask something of you in between, and the way you end it leaves you
+  something for good. People shows where each story has got to.
+Captains with a grudge. Every kind of enemy has a named captain who joins its raids, each with a trick of their
+  own. Beat them up and they run for it, and come back stronger with something to say about it. Finish them for
+  the bounty. The ones still loose are listed as Wanted, under Missions.
+Weather. Meteor showers fall on your bubbles unless warships or bubble guns shoot them down, and one always
+  stays behind to be mined. Solar storms thin out shields and make Reactor Worlds run hot. And some nights the
+  sky lights up, and everybody's happier for it.
+Festivals. Now and then a city wants a night of its own: lanterns under the glass, fireworks over it, and
+  better work from everybody while it lasts. Ten kinds, one for each kind of city.
+Deeds. Twenty-six things worth doing, each with a payout, in the Journal.
+What you fit to a ship now shows on it: guns on the deck, plating down the sides, engines at the back. The
+  hangar's rings sit on the real parts.
+Ships look right again. The smaller warships were inside out. Wrecks keep their own colours, scorched.
+Every enemy's ships now wear their own colours clearly.
+Nothing burns out to white any more: ship decks, trams, lamps, fires, explosions, boss beams and the sun.
+Bosses are put together properly. The Cathedral faces the way it fights, with its bell between its towers. The
+  Keeper's beam comes from its lamp. Dominion guns are bolted to their towers. The Lantern hulk has its lantern.
+Looking inside a building works properly: the camera stays where you can see the room, and nobody turns into
+  a ball of light. The random white flashes in cities are gone as well.
+Killing a Brood mother really does scatter the rest.
+The top bar counts what your standing orders buy and sell. The Galaxies view shows all five galaxies.
+Working mechs can be seen in every kind of city.
 
 WHAT'S NEW: FIRST FIXES AFTER THE REVIEW
 Hiring crews now really does let you build more than eight warships.
