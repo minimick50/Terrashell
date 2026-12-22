@@ -391,6 +391,8 @@ func _ready():
 		settle()
 		await shot("map")
 		var f=g.ships.filter(func(s): return s.side==0 and s.cls!="freighter")
+		for i in 16:
+			g.rv.one(["cruiser","frigate","corvette","fighter"][i%4],Vector3.ZERO,i)
 		var e=g.ships.filter(func(s): return s.side==1)
 		for i in e.size():
 			e[i].position=Vector3(60,10,-60)+Vector3(i%7*6,i/7*4,-i/7*8)
@@ -523,6 +525,7 @@ func _ready():
 		g.save()
 		g.load_game()
 		print("after load done ",g.jb.done(0))
+		g.wd.open_area(1)
 		g.arrive(1,g.fleet_for("all"),false)
 		run(1)
 		g.hud.show_panel("jobs")
@@ -876,11 +879,14 @@ func _ready():
 				if "Dominion" in j.s or "dark" in j.s or "sacked" in j.s:
 					print("  R %d:%02d %s"%[int(j.t)/60,int(j.t)%60,j.s])
 		print("events ",evs," actions ",act," at ",int(g.T/60)," res ",g.res)
-	if "long" in want:
-		# the whole game as an economy: build, research, claim planets, settle every place, beat each gate once the fleet is strong enough
+	if "road" in want or "long" in want:
+		# the whole campaign as an economy: build, research, claim planets, settle every place, beat each gate once the fleet is strong enough.
+		# PACE and DIFF set the game up, SEED its luck, GSEED its map, MINS how long to play
 		g.hud.menu(false)
 		seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 3)
+		g.diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1
 		g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"},int(OS.get_environment("GSEED")) if OS.has_environment("GSEED") else 31)
+		g.pace=float(OS.get_environment("PACE")) if OS.has_environment("PACE") else 1.0
 		g.set_process(false)
 		g.hud.set_process(false)
 		for s in g.ships.duplicate():
@@ -894,7 +900,7 @@ func _ready():
 		var colon={}
 		var gates_t=[]
 		print("map ",Data.GAL.map(func(G): return "%s:%s"%[G.theme,G.areas]))
-		while g.T<float(OS.get_environment("MINS") if OS.has_environment("MINS") else "420")*60.0 and not g.won:
+		while g.T<float(OS.get_environment("MINS") if OS.has_environment("MINS") else "420")*60.0*maxf(1.0,g.pace) and not g.won:
 			g.T+=1.0
 			g.economy(1.0)
 			g.outer(1.0)
@@ -1220,6 +1226,8 @@ func _ready():
 				print("objects ",Performance.get_monitor(Performance.OBJECT_COUNT)," nodes ",Performance.get_monitor(Performance.OBJECT_NODE_COUNT)," orphans ",Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)," mem ",int(Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.0))
 			run(4)
 			g.res.merge({cr=g.res.cr+14,metal=g.res.metal+9,circuits=g.res.circuits+2,hull=g.res.hull+5,crystal=g.res.crystal+3,energy=g.res.energy+4,rp=g.res.rp+3,ammo=g.res.ammo+3},true)
+			if g.mine().is_empty():
+				g.wd.look(0)
 			choose_all()
 			var m=g.mine()
 			var hh=m[0]
@@ -1504,7 +1512,7 @@ func _ready():
 			var to=(n.position-w.position).normalized()
 			F_.ay+=wrapf(atan2(to.x,to.z)-F_.ay,-PI,PI)*.2
 			F_.ap+=(asin(to.y)-F_.ap)*.2
-			g.throttle=1.0
+			g.throttle=1.0 if w.global_basis.orthonormalized().z.dot(to)>.9 else .3
 			run(.033,.033)
 			t3+=.033
 			if t3>12 and t3<12.034:
@@ -1610,220 +1618,6 @@ func _ready():
 					if rep==0:
 						out.push_front("str %d rec %d ships %d"%[g_str,Gates.REC[int(n)],L.size()])
 				print("S",n," %-10s "%k,out)
-	if "road" in want:
-		g.hud.menu(false)
-		g.diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1
-		g.new_game({name="Elias Vale",look="elias",mods={build=.85},contact="mara"})
-		g.set_process(false)
-		g.hud.set_process(false)
-		g.pace=float(OS.get_environment("PACE")) if OS.has_environment("PACE") else 1.0
-		var ord=["mining","foundry","energy","ice","farm","shipyard","research","garden","military"]
-		var tick=0
-		var nsig=120.0
-		var nlog=0.0
-		var H=g.hg
-		var salv=0.0
-		var strip=func():
-			for s in g.ships.duplicate():
-				if s.side!=0 and s.side!=3 and s.boss==null:
-					g.ships.erase(s)
-					s.queue_free()
-		strip.call()
-		g.set_meta("dt",0.0)
-		while g.T<57600.0 and not g.won:
-			g.T+=1.0
-			g.economy(1.0)
-			g.outer(1.0)
-			g.event_tick(1.0)
-			g.explore()
-			H.tick(1.0)
-			g.rd2.tick(1.0)
-			tick+=1
-			for x in g.ships:
-				if x.cls=="miner" and x.side==0:
-					for z in 4:
-						g.miner_ai(x,.25)
-			g.rv.tick(1.0)
-			if int(g.T)%600==0:
-				await get_tree().process_frame
-			if int(g.T)%1800==0:
-				print("MEM t=%d obj %d nodes %d orphans %d static %dMB ships %d signals %d"%[g.T,Performance.get_monitor(Performance.OBJECT_COUNT),Performance.get_monitor(Performance.OBJECT_NODE_COUNT),Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),Performance.get_monitor(Performance.MEMORY_STATIC)/1048576,g.ships.size(),g.signals.size()])
-			if g.rv.here:
-				var me=g.hud.strength(g.fleet_for("all"))
-				if me>=g.rv.strength_*.7:
-					strip.call()
-				else:
-					g.areas[g.cur].lost=0.0
-					g.res.metal*=.8
-					strip.call()
-					print("   hit by wave ",int(g.rv.strength_)," mine ",int(me))
-			if g.rv.posts.has(g.cur) and g.hud.strength(g.fleet_for("all"))>2500*g.rv.posts[g.cur].n:
-				g.rv.post_down(Vector3.ZERO)
-				strip.call()
-			if g.ev==null and g.bd.items.size()>0 and int(g.T)%45==0:
-				g.bd.open(g.bd.items[0].id)
-			if g.ev and g.ev.done=="":
-				for i in g.ev.e.o.size():
-					var o=g.ev.e.o[i]
-					if g.ev.done=="" and not (o.has("crew") and not g.crew.has(o.crew)) and not (o.has("c") and not g.can(o.c)):
-						g.choose(i)
-				g.close_event()
-			if g.T>nsig:
-				nsig=g.T+170.0
-				for s in g.ships:
-					if s.side==0 and Hangar.SLOTS.has(s.cls):
-						g.yd.earn(s,.18)
-				for s in g.signals:
-					if s.seen and not s.done and s.type!="raiders":
-						g.claim(s)
-						break
-				if g.T>600:
-					var nb=int(130*Data.PAY[g.tier_()]*pow(g.cost_k(),.6))
-					if randf()<.22:
-						g.res.cr+=nb
-						if randf()<.55:
-							H.found(H.roll(H.drop_tier(),.1))
-				if g.ships.any(func(x): return x.cls=="salvager"):
-					var c_=Data.SHIP[["corvette","corvette","frigate","frigate","cruiser","cruiser","cruiser"][g.tier_()]].cost
-					g.res.metal+=c_.hull*.5
-					g.res.hull+=c_.hull*.3
-					g.res.circuits+=c_.circuits*.3
-					salv+=1
-					if randf()<.14:
-						H.found(H.roll(H.drop_tier()))
-			if tick%5:
-				continue
-			for c in g.mine():
-				if c.hp<c.maxhp*.9:
-					g.patch(c)
-				if c.dead and c.fix<=0:
-					g.relight(c)
-			for s in g.ships:
-				if s.side==0 and s.hp<s.maxhp*.95 and s.order!="repair":
-					g.send_repair(s)
-					s.position=s.goal if s.goal!=null else s.position
-			var m=g.mine()
-			var E=g.eco
-			var t_=g.tier_()
-			for d in E.deals.duplicate():
-				if g.res[d.k]>=d.q and (E.worth(d.k)-d.q*Data.PRICE[d.k])*1.6>E.worth(d.pk)*.5:
-					E.fill(d)
-			for k in ["food","water","energy","ore","crystal","hull","ammo"]:
-				var kp=800.0*g.cost_k()*(3.0 if k=="hull" else 1.0)
-				if g.res[k]>kp*1.5:
-					E.auto[k]=["sell",kp]
-				else:
-					E.auto.erase(k)
-			if g.res.metal<600*g.cost_k():
-				E.auto.metal=["buy",600*g.cost_k()]
-			if g.res.circuits<60*g.cost_k():
-				E.auto.circuits=["buy",60*g.cost_k()]
-			if tick%60==0:
-				for w in Econ.WORKS:
-					E.start(w)
-				if g.rp_target=="" and g.gr.pick.size()>=25:
-					for k in E.refs:
-						E.refine(k)
-			choose_all()
-			auto_research()
-			if g.T-float(g.get_meta("dt"))>9000.0*maxf(1.0,g.pace) and not g.has_meta("dx"):
-				g.set_meta("dx",1)
-				print("STALL at ",int(g.T/60)," area ",g.cur," have ",m.map(func(c): return "%s%d q%d%s"%[c.kind,c.level,c.queue.size()," DEAD" if c.dead else ""])," cap ",g.cap_used(),"/",g.cap_max()," str ",g.hud.strength(g.fleet_for("all"))," res ",g.RESLINE())
-				return
-			var did=false
-			did=auto_planets(did)
-			did=auto_blds(did)
-			var h=m.filter(func(c): return c.kind=="home")[0]
-			var have=g.specialists(h).map(func(c): return c.kind)
-			for k in ord:
-				if not did and not k in have and g.can(g.build_cost(k)):
-					g.build(k,h)
-					did=true
-				elif not k in have:
-					break
-			if not did and have.size()>=6 and have.has("shipyard"):
-				for k in ["miner","salvager"]:
-					if not did and g.ships.filter(func(x): return x.cls==k).size()<2 and not m.any(func(c): return c.queue.any(func(x): return x.c==k)) and g.can(Data.SHIP[k].cost):
-						g.order_ship(k)
-						did=true
-				var W=g.ships.filter(func(x): return x.side==0 and Hangar.SLOTS.has(x.cls) and x.cls!="scout")
-				for s in W:
-					for i in s.parts.size():
-						var b=H.best_for(s,i)
-						if b.size()>0 and not b[0].get("dm",false) and (s.parts[i]==null or H.score(b[0])>H.score(s.parts[i])+.02):
-							s.position=h.position+Vector3(0,0,18)
-							H.fit(s,i,b[0])
-				for p in H.stash.duplicate():
-					if p.get("dm",false):
-						if g.can(H.mend_cost(p)):
-							H.mend(p)
-					elif p.q<4 and p.t<H.top_tier():
-						H.break_down(p)
-				if H.queue.is_empty() and not did:
-					for s in W:
-						for i in s.parts.size():
-							if H.queue.is_empty():
-								var sl=Hangar.slots(s)[i]
-								var cur=s.parts[i]
-								if cur==null or cur.t<H.top_tier():
-									if g.can(H.cost(sl,H.top_tier())):
-										H.craft(sl,Hangar.KIND[sl].keys().pick_random(),H.top_tier())
-										did=true
-				for s in W:
-					if not did and Hangar.NEXT.has(s.cls) and H.grow_why(s,Hangar.NEXT[s.cls][0])=="" and g.can(H.grow_cost(s,Hangar.NEXT[s.cls][0])):
-						s.position=h.position+Vector3(0,0,18)
-						H.grow(s,Hangar.NEXT[s.cls][0])
-						did=true
-						break
-				if not did:
-					for k in ["flagship","cruiser","frigate","corvette"]:
-						var d=Data.SHIP[k]
-						if did or (d.has("tech") and not g.tech.has(d.tech)) or g.cap_used()+d.cap>g.cap_max() or not g.can(d.cost):
-							continue
-						g.order_ship(k)
-						did=true
-			var low=m.filter(func(c): return c.level<6)
-			low.sort_custom(func(a,b): return a.level-(2 if a.kind in ["military","shipyard"] else 0)<b.level-(2 if b.kind in ["military","shipyard"] else 0))
-			if not did and low.size() and have.size()>=9 and g.can(g.up_cost(low[0])):
-				g.upgrade(low[0])
-				did=true
-			if not did and have.size()>=9 and tick%30==0:
-				for l in g.links:
-					if g.rd2.info(l).lv<3 and g.can(g.rd2.cost(l)) and g.res.cr>g.rd2.cost(l).cr*4:
-						g.rd2.upgrade(l)
-						break
-			if g.T>nlog:
-				nlog=g.T+900*g.pace
-				print("%5.0f min A%d lv%s cap %d/%d str %d crew %d cr %d +%.0f res %s picks %d %s | rival P%d %d areas %d met %s w%d"%[g.T/60,g.cur,m.map(func(c): return c.level),g.cap_used(),g.cap_max(),g.hud.strength(g.fleet_for("all")),H.hands,g.res.cr,g.rate.cr,g.RESLINE(),g.gr.pick.size(),g.tech.keys(),g.rv.P,g.rv.held.size(),g.rv.power(),g.rv.met,g.rv.wave])
-			# a gate, when the fleet is ready for one
-			var G=g.portals.filter(func(q): return not g.gt.open(g.cur,q.to))
-			G.sort_custom(func(a,b): return Data.AREAS[a.to].t>Data.AREAS[b.to].t)
-			var fl=g.fleet_for("all")
-			var st=g.hud.strength(fl)
-			var to=-1
-			if g.cur==13:
-				if st>=Gates.REC[6]*1.05:
-					print("%5.0f min  THRONE  strength %d"%[g.T/60,st])
-					g.rv.fallen()
-				continue
-			for q in g.portals:
-				if g.gt.open(g.cur,q.to) and not g.areas[q.to].won and Data.AREAS[q.to].t>t_:
-					to=q.to
-			if to<0 and G.size()>0 and Data.AREAS[G[0].to].t>t_ and st>=g.gt.rec(g.cur,G[0].to)*1.08:
-				to=G[0].to
-				print("%5.0f min  GATE %s (%s) strength %d  ships %s  bubbles %d  salv %d"%[g.T/60,Data.AREAS[to].name,g.gt.holder(g.cur,to),st,fl.map(func(s): return s.cls.left(3)+str(s.parts.map(func(p): return p.t if p else 0))),g.total_bubbles(),salv])
-				var b=g.gt.for_gate(to)
-				g.gt.won(b,b.c)
-				for p in g.sv.wrecks[-1].parts:
-					H.found(p)
-				g.sv.clear()
-				for s in fl:
-					s.hp*=.45
-			if to>=0:
-				g.set_meta("dt",g.T)
-				g.arrive(to,g.fleet_for("all")+g.ships.filter(func(x): return x.side==0 and x.cls in ["miner","salvager"]),false)
-				strip.call()
-		print("end ",int(g.T/60)," min won ",g.won," over ",g.rv.over," works ",g.eco.works.keys()," contracts ",g.eco.done_n," res ",g.RESLINE())
 	if "dbg" in want:
 		g.hud.menu(false)
 		g.diff=1
@@ -2006,13 +1800,15 @@ func _ready():
 		run(3)
 		print("save ",a0," load ",[g.wd.live().size(),g.total_bubbles(),g.all_ships().size(),g.wd.W[1].cities.size()]," view ",g.view)
 		print("after ",g.all_ships().map(func(s): return [s.ar,s.cls,s.order,s.duty.get("k",""),s.hp>0]))
-		for e in [[1,4],[4,8]]:
+		var X=Data.GAL[0].exit
+		var far_=Data.GAL[1].areas[1]
+		for e in [[0,X[0]],[X[0],X[1]],[X[1],far_]]:
 			g.gt.st[Gates.key(e[0],e[1])]={dead=true,by=0}
 			g.wd.open_area(e[1])
 			g.wd.settle(e[1])
 			run(3)
-		print("live ",g.wd.live()," route ",g.wd.route(0,8))
-		g.wd.go_look(8)
+		print("live ",g.wd.live()," route to ",far_," is ",g.wd.route(0,far_))
+		g.wd.go_look(far_)
 		for i in 220:
 			g._process(.05)
 		print("view ",g.view," cd ",g.cd," trip ",g.wd.trip)
@@ -2206,10 +2002,10 @@ func _ready():
 			g.hud.toasts=[]
 			await shot("line_"+k_)
 		var l0=g.links.filter(func(l): return l.a.owner_id==0 and l.a is City)[3]
-		g.ct_g=l0.pts[0]
-		g.cd_g=22.0
-		g.cp_g=.4
-		g.cy_g=atan2((l0.pts[4]-l0.pts[0]).x,(l0.pts[4]-l0.pts[0]).z)+2.4
+		g.ct_g=l0.pts[0]+Vector3(0,.6,0)
+		g.cd_g=9.0
+		g.cp_g=.22
+		g.cy_g=atan2((l0.pts[4]-l0.pts[0]).x,(l0.pts[4]-l0.pts[0]).z)+.6
 		run(1.0)
 		g.hud.toasts=[]
 		await shot("door")

@@ -320,6 +320,8 @@ func hint(b)->String:
 			return "Glass while its copies live: kill the %d cop%s first."%[n,"y" if n==1 else "ies"]
 		"cathedral":
 			return "Stop the great bell first."
+		"rib":
+			return "Break its ribs: %d left. Each one opens the head a little more."%(n+alive(b,"tail").size())
 		"choir":
 			return "The guard singer is shielding it: silence her first."
 		"cantor":

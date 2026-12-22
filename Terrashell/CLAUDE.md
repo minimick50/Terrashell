@@ -10,7 +10,7 @@ A space game made in Godot 4.4.1 (GDScript): miniature industrial cities sealed 
 |---|---|
 | `chk.sh` | Formats the source, imports anything new, parse-checks every script. No output means fine. **Run it after every code change and before any test**: tests run the formatted scripts, not the source. |
 | `tests.sh "menu early"` | Runs tests in a real window (virtual if there's no screen). `--list` shows them all, `all` runs the standard list. Logs and pictures go to `$TS_OUT` (default `/tmp/terrashell`): `q_<test>.log`, `t_<picture>.png`. Look at the pictures: most faults in this game are things you see. |
-| `HEADLESS=1 PACE=1 DIFF=1 tests.sh road 900` | Plays a whole campaign by itself, without a window, and prints when each galaxy falls. For balance. |
+| `HEADLESS=1 PACE=1 DIFF=1 tests.sh road 900` | Plays a whole campaign by itself, without a window, and prints when each galaxy falls. For balance. `SEED` changes the luck, `GSEED` the map. |
 | `model.sh name ...` | Rebuilds models and puts them in the game. |
 | `pack.sh` | Exports to `build/` beside this folder: a Windows zip and a Linux build. `tests.sh --exe PROGRAM "menu early"` tests an exported build. |
 
@@ -50,14 +50,23 @@ Rules: change a model in place, keeping its size, footing and place. Nothing flo
 - Each city has three building slots; research unlocks what can go in them, and each building has its own interior scene.
 - Old saves must keep loading. `_tools/saves/` has one from each version and the `old` test loads them all. Seed -1 is the original map, for those saves.
 
-## Where things stand (21 December 2026)
+## Where things stand (22 December 2026)
 Version 8 is complete and playable from start to finish. The last work was a review of every model: 34 rebuilt in Blender, sizes and glows corrected.
 
 Last measured campaign, normal pace and danger: second galaxy at 72 minutes, third 151, fourth 186, fifth 239, won at 347. Credits level off by about 150,000. Guardian tables in gates.gd: HP 4000, 10000, 20000, 34000, 52000, 78000 and DPS 15, 35, 65, 105, 150, 210.
 
-**Do first**
-1. Run the whole standard test list. Since the model review only menu, early, world, econ, late, gal, rooms, cine, bosses, foes, guide, snd and annex have passed. Still to run: ending, held, old, reskin, roads, lines, review, bay, domes, fly, sights, mech. Then the road simulation to the end.
-2. Fix what that finds, then `pack.sh` for a new Windows zip.
+Run again on 22 December: the whole standard list passed, and the campaign came out exactly the same.
+
+**Do first**: the faults below. They were reported from the test pictures by reviewers but **not yet double-checked**, so confirm each one before fixing it. Only the boss, ship, hangar and panel pictures were reviewed: city close-ups, roads, rooms, annexes and the wide space views still need looking at.
+- Hulls of the smaller warships look inside out (`_warships.js`, `K.loft` winding). See `bay2`, `fly_corvette`.
+- Wrecks are plain grey: `salvage.gd` `add()` puts the old material over new models.
+- Fitted parts never show on the new ship models (`ship.gd` `dress()`), and the hangar's mount rings hang in a line in empty air (`bay.gd` `refresh()`).
+- The Dead, Machines and Swarm ships hardly show their own colours (paint in `std.gdshader` is multiplied by a dark hull).
+- Too white: the sun, tram roofs and road lamps close up, the Keeper's lamp and beams, the Long Rib.
+- Cathedral bell and rose window float as loose lanterns; outpost guns hang in the air.
+- The top bar's credits per second leaves out standing orders. The Galaxies view opens too close. A race ring can sit across a road. Flying labels print twice.
+- The Lantern hulk has no light, and killing the Brood mother doesn't scatter the rest, though the text says both.
+- Mechs can't be seen in the five city designs that have no road path (Mining, Agri, Ice, Ice 2, Reactor 2).
 
 **Never tested:** Windows, a real graphics card (so no real frame rates), the sound by ear, and whether it's fun. All of it was built on a machine with no screen, card or speakers.
 

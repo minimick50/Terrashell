@@ -77,6 +77,7 @@ func move_props(dt):
 	for p in smoke: if p.has_meta("flick"): p.emitting=sin(pt*1.3+p.get_meta("flick"))>-.1
 # old models with no design of their own wear the nearest new one, so old and new never stand side by side
 const TRUCK_K=1.45   # trucks came out of the redesign smaller than the people beside them
+static func truck_k(m): return Vector3(minf(TRUCK_K,.53/m.get_aabb().size.x),TRUCK_K,TRUCK_K)   # that tall and long, but no wider than their half of the road
 const RESKIN={tram3="tram2",mech0="w_mining",mech1="w_foundry",mech2="w_farm",w_energy="w_foundry",w_garden="w_farm",w_research="w_ice",w_military="w_mining",w_shipyard="w_foundry"}
 static func mesh(n):
 	if not cache.has(n):
@@ -206,15 +207,17 @@ func set_near(b):
 		var p=GPUParticles3D.new(); var pm=ParticleProcessMaterial.new(); pm.direction=Vector3(.25,1,0); pm.spread=9; pm.initial_velocity_min=.35; pm.initial_velocity_max=.6; pm.gravity=Vector3(.05,.04,0); pm.scale_min=.5*v[3]; pm.scale_max=.9*v[3]; var sc=CurveTexture.new(); var cv=Curve.new(); cv.max_value=3.0; cv.add_point(Vector2(0,.6)); cv.add_point(Vector2(1,2.4)); sc.curve=cv; pm.scale_curve=sc; var gt=GradientTexture1D.new(); var gr=Gradient.new(); gr.set_color(0,Color(.3,.2,.15,0)); gr.add_point(.12,Color(.20,.17,.155,.26)); gr.set_color(gr.get_point_count()-1,Color(.1,.1,.11,0)); gt.gradient=gr; pm.color_ramp=gt
 		p.process_material=pm; p.draw_pass_1=smoke_mesh; p.amount=14; p.lifetime=3.6; p.preprocess=3.5; p.local_coords=true; p.position=Vector3(v[0],v[1],v[2]); p.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(p); smoke.append(p)
 	for path in info.paths:
+		if path.pts.size()<4: continue   # a marker for a ship's engine, not a road
 		var pts=PackedVector3Array(); for q in path.pts: pts.append(Vector3(q[0],q[1],q[2]))
 		var L=pts.size()-1; var loop=path.closed; var ground=kind!="home"
 		# one speed and even spacing in each lane, so nothing drives or walks through anything else. the joining road stays quiet
 		if path.name!="left":
+			var lane_=.01+.5*(.625 if shape()=="shipyard" or (kind=="home" and path.name=="ring") else .575 if kind=="home" else .55)
 			for dir in [1,-1]: var n=maxi(1,int(L/24.0*(.35+.9*fill()))); if dir<0 and fill()<.3: continue
 				; var v=r.randf_range(2.0,2.6)*dir; var o=r.randf()*L; if not loop and dir<0: continue
-				;for i in n: add_mover("truck%d"%([0,1,2,4,5,3][r.randi_range(0,5 if kind=="military" else 4)]),pts,loop,fposmod(o+i*float(L)/n,float(L)),v,.38,0.0,0); movers[-1].sc=TRUCK_K
+				;for i in n: add_mover("truck%d"%([0,1,2,4,5,3][r.randi_range(0,5 if kind=="military" else 4)]),pts,loop,fposmod(o+i*float(L)/n,float(L)),v,lane_,0.0,0); movers[-1].sc=truck_k(movers[-1].node.mesh)
 		if ground or path.name=="street":
-			for lane in [[1,.80],[-1,.98],[1,-.98],[-1,-.80]].slice(0,1+int(round(fill()*3.0))): var v=r.randf_range(.85,1.2)*lane[0]; var o=r.randf()*L
+			for lane in [[1,.80],[-1,.98],[1,-.98],[-1,-.80]].slice(0,mini(2 if mechs>0 else 4,1+int(round(fill()*3.0)))): var v=r.randf_range(.85,1.2)*lane[0]; var o=r.randf()*L
 				;for i in 1+int(fill()>.55): add_mover("person%d"%r.randi_range(1,8),pts,loop,clampf(fposmod(o+i*L*.5,float(L)),L*.14,L*.86) if not loop else fposmod(o+i*L*.5,float(L)),v,lane[1],-.22,2)
 	add_mechs(); add_statues(info)
 func add_statues(info):
@@ -225,7 +228,7 @@ static func figures(parent,info,seed_)->Array:
 	for q in info.get("spots",[]):
 		var k=str(q[0]); var nm="person%d"%r.randi_range(1,11) if k=="person" else "truck%d"%(int(q[6])%6) if k=="truck" else "mech%d"%clampi(int(q[6])%3,0,2)
 		var n=MeshInstance3D.new(); n.mesh=mesh(nm+"_0"); n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; skin(n,mvm(0)); parent.add_child(n)
-		n.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(q[4]))).scaled(Vector3.ONE*float(q[5])*(TRUCK_K if k=="truck" else 1.0)),Vector3(q[1],q[2],q[3])); out.append(n)
+		n.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(q[4])))*Basis.from_scale((truck_k(n.mesh) if k=="truck" else Vector3.ONE)*float(q[5])),Vector3(q[1],q[2],q[3])); out.append(n)
 		if k=="person": n.set_meta("who",true)
 	return out
 func add_mechs():
@@ -233,7 +236,8 @@ func add_mechs():
 	var info=mesh(shape()+"_0").get_meta("info"); if info.paths.is_empty(): return
 	var path=info.paths[0]; var pts=PackedVector3Array(); for q in path.pts: pts.append(Vector3(q[0],q[1],q[2]))
 	var L=pts.size()-1; if L<2: return
-	for i in mechs: add_mover("w_"+kind,pts,path.closed,fposmod(L*(.25+.5*i),float(L)),.45*(1 if i==0 else -1),.0,0.0,1); movers[-1].sc=.55
+	# they walk beside the road, on the side the people leave free, so trucks don't drive through them
+	for i in mechs: add_mover("w_"+kind,pts,path.closed,fposmod(L*(.25+.5*i),float(L)),.45,-.84,-.22,1); movers[-1].sc=.5
 static func mvm(t):
 	if not mvmat.has(t):
 		var m=city_mat(); m.set_shader_parameter("gain",.85); m.set_shader_parameter("detail",0.0)
@@ -254,4 +258,4 @@ func animate(dt):
 			;m.t=clampf(m.t,0,L-.001)
 		elif m.t<0 or m.t>=L: m.v=-m.v; m.t=clampf(m.t,0,L-.001)
 		var i=int(m.t); var f=m.t-i; var a:Vector3=m.pts[i]; var b:Vector3=m.pts[min(i+1,L)]; var d=(b-a).normalized()*(1 if m.v>0 else -1); var s=Vector3(-d.z,0,d.x)
-		m.node.transform=Transform3D(Basis.looking_at(-d,Vector3.UP).scaled(Vector3.ONE*m.get("sc",1.0)),a.lerp(b,f)+s*(abs(m.off) if m.dy==0.0 else m.off*(1 if m.v>0 else -1))+Vector3(0,m.dy,0))
+		m.node.transform=Transform3D(Basis.looking_at(-d,Vector3.UP)*Basis.from_scale(Vector3.ONE*m.get("sc",1.0)),a.lerp(b,f)+s*(abs(m.off) if m.dy==0.0 else m.off*(1 if m.v>0 else -1))+Vector3(0,m.dy,0))

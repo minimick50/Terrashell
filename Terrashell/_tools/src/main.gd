@@ -390,8 +390,9 @@ func add_link(a,b):
 		var p0:Vector3=pts[e[0]]; var dir:Vector3=(pts[e[1]]-p0); dir.y=0; dn.transform=Transform3D(Basis.looking_at(dir.normalized(),Vector3.UP).scaled(Vector3.ONE*.9),p0-Vector3(0,.12,0)); node.add_child(dn)
 	# the gantry near each end names the place you're heading for
 	if n>19:
-		for e in [[7,8,b],[n-7,n-8,a]]:
-			var p0:Vector3=pts[e[0]]; var dir:Vector3=(pts[e[1]]-p0); dir.y=0; dir=dir.normalized()
+		for e in [[7,1,b],[n-7,-1,a]]:
+			# the same direction link_mesh gives the board, so the words lie flat on it
+			var p0:Vector3=pts[e[0]]; var dir:Vector3=(pts[e[0]+1]-pts[e[0]-1])*e[1]; dir.y=0; dir=dir.normalized()
 			var lb=Label3D.new(); lb.text=str(e[2].title) if "title" in e[2] else ""; lb.font_size=46; lb.pixel_size=minf(.0042,1.1/(maxf(1.0,lb.text.length())*.55*46.0)); lb.modulate=Color(1,.88,.6); lb.outline_size=0; lb.no_depth_test=false; lb.double_sided=false
 			lb.transform=Transform3D(Basis.looking_at(dir,Vector3.UP),p0+Vector3.UP*2.12-dir*.02); node.add_child(lb)
 	for i in max(1,int(n/13)): tram_data.append({l=l,t=randf()*n,v=(1 if i%2 else -1)*randf_range(2.6,3.8),gd=false})
@@ -1515,7 +1516,7 @@ func late_game():
 		wd.open_area(j)
 		if wd.hub(j)==null: wd.settle(j)
 	unlocked=3
-	journal=[]; say("Four home clusters, a small good fleet, and a rival two gates away."); focus(cities[0],150); cp_g=.5; cy_g=.35; ct_g=Vector3(22,0,20)
+	journal=[]; say("Four home clusters, a small good fleet, and a rival two gates away."); focus(cities[0],150); cp_g=.5; cy_g=.35; ct_g=Vector3(22,0,20); hud.bigt.l=0.0; hud.toasts=[]
 func raw(k,par,r): var p=spot(par,r); if p==null: return null
 	;var c=add_city(k,p,0); c.parent_i=par.id; add_link(par,c); return c
 func v3(v): return [snappedf(v.x,.01),snappedf(v.y,.01),snappedf(v.z,.01)]

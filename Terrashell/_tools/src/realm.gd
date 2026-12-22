@@ -184,7 +184,7 @@ func build(s,id):
 	if fac_why(s,id)!="" or not g.can(c): return
 	g.pay(c); built(s).append({id=id,lv=1})
 	recount(); deco(); g.gr.changed(); g.play("build"); g.gr.gain("mara",6)
-	g.notify("%s: %s are working."%[s.name,FAC[id].name.to_lower()],"f2c46d"); g.hud.refresh()
+	g.notify("%s has a new job: %s."%[s.name,FAC[id].name.to_lower()],"f2c46d"); g.hud.refresh()
 func up_cost(s,j): var f=built(s)[j]; return fac_cost(s,f.id,int(f.lv)+1)
 func upgrade(s,j):
 	var f=built(s)[j]

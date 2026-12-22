@@ -9,6 +9,15 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
 
+WHAT'S NEW: FIRST FIXES AFTER THE REVIEW
+Hiring crews now really does let you build more than eight warships.
+Boss fights: messages from your ships no longer cover the warning about the next attack, the advice line has
+  a row of its own, and the Long Rib tells you to break its ribs from the start.
+Trucks stay on their own side of the road instead of hanging over the kerb. Working mechs walk beside the
+  road, so trucks no longer drive through them, and trucks no longer shake about under the ships in Shipyards.
+Road signs show the whole name. Long messages go on to a second line instead of hiding under the panel.
+The late-game sandbox opens at home, without another place's name across the screen.
+
 WHAT'S NEW: VISUAL REVIEW
 Every model was checked on its own and alongside the things it appears with. What didn't match was rebuilt
   in Blender in the design pack's own materials:

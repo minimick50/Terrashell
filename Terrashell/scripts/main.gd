@@ -1385,9 +1385,10 @@ func add_link(a,b):
 		node.add_child(dn)
 	# the gantry near each end names the place you're heading for
 	if n>19:
-		for e in [[7,8,b],[n-7,n-8,a]]:
+		for e in [[7,1,b],[n-7,-1,a]]:
+			# the same direction link_mesh gives the board, so the words lie flat on it
 			var p0:Vector3=pts[e[0]]
-			var dir:Vector3=(pts[e[1]]-p0)
+			var dir:Vector3=(pts[e[0]+1]-pts[e[0]-1])*e[1]
 			dir.y=0
 			dir=dir.normalized()
 			var lb=Label3D.new()
@@ -4256,6 +4257,8 @@ func late_game():
 	cp_g=.5
 	cy_g=.35
 	ct_g=Vector3(22,0,20)
+	hud.bigt.l=0.0
+	hud.toasts=[]
 func raw(k,par,r):
 	var p=spot(par,r)
 	if p==null:

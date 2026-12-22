@@ -932,8 +932,8 @@ func p_yard():
 		var own=g.all_ships().filter(func(s): return s.cls==k and s.duty.is_empty()).size()
 		var lock=g.why_ship(k)
 		var full_=g.cap_used()+d.cap>g.cap_max()
-		card(d.name+("  x%d"%own if own else ""),d.get("desc",DE_.get(k,"")),costs(d.cost) if lock=="" else lock,"Build",func(): g.order_ship(k); refresh(),lock!="" or full_ or (d.cap>0 and g.hulls()>=g.HULLS) or not g.can(d.cost),("%d berth%s, crew of %d"%[d.cap,"" if d.cap==1 else "s",Hangar.CREW[k]] if d.cap>0 else "crew of %d"%Hangar.CREW[k])+(". No berth free" if full_ and d.cap>0 else ""))
-	body.add_child(lab("Berths come from Citadels, and a little from Shipyards. You can build up to eight warships. Any you rescue come on top of that. One good ship beats three new ones, and you can give any ship a bigger hull later.",DIM,16))
+		card(d.name+("  x%d"%own if own else ""),d.get("desc",DE_.get(k,"")),costs(d.cost) if lock=="" else lock,"Build",func(): g.order_ship(k); refresh(),lock!="" or full_ or (d.cap>0 and g.hulls()>=g.hull_max()) or not g.can(d.cost),("%d berth%s, crew of %d"%[d.cap,"" if d.cap==1 else "s",Hangar.CREW[k]] if d.cap>0 else "crew of %d"%Hangar.CREW[k])+(". No berth free" if full_ and d.cap>0 else ""))
+	body.add_child(lab("Berths come from Citadels, and a little from Shipyards. You can build up to %d warships, and one more for every second crew you hire. Any you rescue come on top of that. One good ship beats three new ones, and you can give any ship a bigger hull later."%g.hull_max(),DIM,16))
 var rtab_="projects"
 func p_research():
 	ptitle.text="Research"
@@ -954,7 +954,7 @@ func p_research():
 				if not g.gr.pick.has(t[0]):
 					var why=g.gr.locked(t)
 					if why!="":
-						body.add_child(lab("Next step: "+why.to_lower()+".",Color(.5,.47,.43),16))
+						body.add_child(lab("Next step: "+why.left(1).to_lower()+why.substr(1)+".",Color(.5,.47,.43),16))
 						break
 					var c=g.gr.tcost(t)
 					pick_card("%d research"%c,[t[3],t[4]],func(i): g.gr.learn(t[0],i); refresh(),g.res.rp<c)
@@ -992,7 +992,7 @@ func proj_section(title,ids,col=INK):
 		var t=Data.TECH[k]
 		var why=g.why_locked(k)
 		if why!="":
-			later.append("%s (%s)"%[t.name,why.to_lower().trim_suffix(".")])
+			later.append("%s (%s)"%[t.name,(why.left(1).to_lower()+why.substr(1)).trim_suffix(".")])
 			continue
 		var c=g.tech_cost(k)
 		card(t.name,t.desc,"%d research"%c,"Saving up" if g.rp_target==k else "Choose",func(): g.rp_target=k; refresh(),g.rp_target==k,"%d%%"%mini(100,int(100*g.res.rp/maxf(1.0,c))) if g.rp_target==k else "")
@@ -1317,7 +1317,7 @@ func p_diplomacy():
 		if not f.get("join",false):
 			row([btn("Gift %d"%g.gift_cost(),func(): g.diplomacy(f,"gift"); refresh(),g.res.cr<g.gift_cost()),btn("Trade pact",func(): g.diplomacy(f,"pact"); refresh(),f.pact),btn("Alliance",func(): g.diplomacy(f,"ally"); refresh(),f.ally)])
 		row([btn("Ask for aid",func(): g.diplomacy(f,"aid"); refresh(),g.T<f.get("aid",0.0)),btn("Invite to join",func(): g.diplomacy(f,"join"); refresh(),f.get("join",false)),btn("View",func(): if g.cur==0: g.focus(g.city(f.cities[0]),130),g.cur!=0)])
-	body.add_child(lab("Contracts in the Market are the surest way to be liked. A gift to one side is noticed by the other.",DIM,16))
+	body.add_child(lab("Contracts, under Missions, are the surest way to be liked. A gift to one side is noticed by the other.",DIM,16))
 	pass
 func strength(a):
 	var t=0.0
@@ -2600,7 +2600,7 @@ func _draw():
 			var t=(R.w+":  " if R.w!="" else "")+R.t
 			var a=clampf(min(R.l,3.2-R.l)*5.0,0,1)
 			var w=F.get_string_size(t,0,-1,18).x
-			var ry=76.0 if g.gt.f!=null else 0.0
+			var ry=134.0 if g.gt.f!=null else 0.0
 			draw_rect(Rect2(vs.x/2-w/2-14,62+ry,w+28,28),Color(.03,.028,.03,.7*a))
 			txt(Vector2(vs.x/2,82+ry),t,Color(.78,.9,1,a),18)
 	if menu_n==null and g.started and g.pilot==null and not far and not g.orbit and g.drag0==null and not over_ui():
@@ -2668,15 +2668,26 @@ func cine_draw(vs):
 	if B.size()>0:
 		txt(Vector2(vs.x/2,vs.y-bar-20),"  ·  ".join(B.map(func(b): return Builds.T[b].name)),Color(Color("8fc8e8"),tc*.85),16)
 func draw_toasts(vs):
+	# long messages go on to a second line instead of under the side panel
 	var y=84.0+24
 	for i in range(toasts.size()-1,-1,-1):
 		var t=toasts[i]
 		var a=clampf(t.l*1.5,0,1)
-		var w=F.get_string_size(t.t,0,-1,19).x
-		draw_rect(Rect2(vs.x-w-44,y-21,w+28,30),Color(.03,.028,.03,.82*a))
-		draw_rect(Rect2(vs.x-w-44,y-21,3,30),Color(t.c,a))
-		txt(Vector2(vs.x-w-32,y),t.t,Color(t.c,a),19,false)
-		y+=35
+		var L=[""]
+		for q in str(t.t).split(" "):
+			if L[-1]!="" and F.get_string_size(L[-1]+" "+q,0,-1,19).x>vs.x*.5:
+				L.append(q)
+			else:
+				L[-1]=(L[-1]+" "+q).strip_edges()
+		var w=0.0
+		for q in L:
+			w=maxf(w,F.get_string_size(q,0,-1,19).x)
+		var h=30.0+24.0*(L.size()-1)
+		draw_rect(Rect2(vs.x-w-44,y-21,w+28,h),Color(.03,.028,.03,.82*a))
+		draw_rect(Rect2(vs.x-w-44,y-21,3,h),Color(t.c,a))
+		for j in L.size():
+			txt(Vector2(vs.x-w-32,y+24*j),L[j],Color(t.c,a),19,false)
+		y+=h+5.0
 func boss_bar(vs,cam):
 	var b=g.gt.f
 	var w=560.0
@@ -2684,7 +2695,7 @@ func boss_bar(vs,cam):
 	var red_=b.kind in ["throne","post","fort"]
 	var op=b.get("open",0.0)>0.0
 	var cc=Color("f2c46d") if op else Color("ff6a50") if red_ else Color("a58cff")
-	draw_rect(Rect2(o-Vector2(12,10),Vector2(w+24,62)),Color(.03,.028,.035,.82))
+	draw_rect(Rect2(o-Vector2(12,10),Vector2(w+24,82)),Color(.03,.028,.035,.82))
 	txt(Vector2(vs.x/2,o.y+10),Gates.INFO[b.kind][0],Color("e8deff") if not red_ else Color("ffc4b8"),26,true,FB)
 	if b.has("final"):
 		txt(Vector2(vs.x/2,o.y-14),"Keeper of the way out of %s"%Data.GAL[int(b.final)].name,Color(Data.THEMES[Data.GAL[int(b.final)].theme].col),15)
@@ -2695,7 +2706,7 @@ func boss_bar(vs,cam):
 		draw_rect(Rect2(o+Vector2(w*q-1,18),Vector2(2,15)),Color(.9,.85,.8,.7))
 	if b.s.maxsh>0 and b.s.sh>0:
 		draw_rect(Rect2(o+Vector2(0,33),Vector2(w*b.s.sh/b.s.maxsh,4)),Color(.5,.7,1))
-	txt(Vector2(vs.x/2,o.y+48),"OPEN  %.0f"%ceil(b.open) if op else g.gt.hint(b) if g.gt.hint(b)!="" else "It can't be hurt yet" if b.s.res<=0.0 else "Hardly a scratch" if b.s.res<.6 else "",Color("f2c46d") if op else Color("ffd27a") if g.gt.hint(b)!="" else Color("9a9288"),17 if g.gt.hint(b)!="" else 15,true,FB)
+	txt(Vector2(vs.x/2,o.y+(66 if g.gt.hint(b)!="" and not op else 48)),"OPEN  %.0f"%ceil(b.open) if op else g.gt.hint(b) if g.gt.hint(b)!="" else "It can't be hurt yet" if b.s.res<=0.0 else "Hardly a scratch" if b.s.res<.6 else "",Color("f2c46d") if op else Color("ffd27a") if g.gt.hint(b)!="" else Color("9a9288"),17 if g.gt.hint(b)!="" else 15,true,FB)
 	var K_=g.gt.key_parts(b) if g.gt.hint(b)!="" else []
 	for s in b.parts:
 		if not g.valid(s) or s.role in ["core","ghost"] or cam.is_position_behind(s.position):
@@ -2730,8 +2741,8 @@ func boss_bar(vs,cam):
 			inc={ball="Something is landing: get out of the circle",line="A beam is coming: get off the line",cone="A blast is coming: get out of the cone",wave="A wave is coming: get behind a rock or out of reach"}.get(m.k,"")
 	if inc!="":
 		var fl=.6+.4*absf(sin(g.T*8.0))
-		draw_rect(Rect2(Vector2(vs.x/2-250,o.y+60),Vector2(500,26)),Color(.25,.04,.02,.75*fl))
-		txt(Vector2(vs.x/2,o.y+79),"%s  %.1f"%[inc,soon],Color(1,.7,.55,fl),17,true,FB)
+		draw_rect(Rect2(Vector2(vs.x/2-250,o.y+80),Vector2(500,26)),Color(.25,.04,.02,.75*fl))
+		txt(Vector2(vs.x/2,o.y+99),"%s  %.1f"%[inc,soon],Color(1,.7,.55,fl),17,true,FB)
 
 func draw_talk(cam,vs):
 	if g.cd>70 or g.pilot:

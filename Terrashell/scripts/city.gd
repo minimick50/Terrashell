@@ -236,6 +236,8 @@ func move_props(dt):
 			p.emitting=sin(pt*1.3+p.get_meta("flick"))>-.1
 # old models with no design of their own wear the nearest new one, so old and new never stand side by side
 const TRUCK_K=1.45
+static func truck_k(m):
+	return Vector3(minf(TRUCK_K,.53/m.get_aabb().size.x),TRUCK_K,TRUCK_K)
 const RESKIN={tram3="tram2",mech0="w_mining",mech1="w_foundry",mech2="w_farm",w_energy="w_foundry",w_garden="w_farm",w_research="w_ice",w_military="w_mining",w_shipyard="w_foundry"}
 static func mesh(n):
 	if not cache.has(n):
@@ -545,6 +547,8 @@ func set_near(b):
 		add_child(p)
 		smoke.append(p)
 	for path in info.paths:
+		if path.pts.size()<4:
+			continue
 		var pts=PackedVector3Array()
 		for q in path.pts:
 			pts.append(Vector3(q[0],q[1],q[2]))
@@ -553,6 +557,7 @@ func set_near(b):
 		var ground=kind!="home"
 		# one speed and even spacing in each lane, so nothing drives or walks through anything else. the joining road stays quiet
 		if path.name!="left":
+			var lane_=.01+.5*(.625 if shape()=="shipyard" or (kind=="home" and path.name=="ring") else .575 if kind=="home" else .55)
 			for dir in [1,-1]:
 				var n=maxi(1,int(L/24.0*(.35+.9*fill())))
 				if dir<0 and fill()<.3:
@@ -562,10 +567,10 @@ func set_near(b):
 				if not loop and dir<0:
 					continue
 				for i in n:
-					add_mover("truck%d"%([0,1,2,4,5,3][r.randi_range(0,5 if kind=="military" else 4)]),pts,loop,fposmod(o+i*float(L)/n,float(L)),v,.38,0.0,0)
-					movers[-1].sc=TRUCK_K
+					add_mover("truck%d"%([0,1,2,4,5,3][r.randi_range(0,5 if kind=="military" else 4)]),pts,loop,fposmod(o+i*float(L)/n,float(L)),v,lane_,0.0,0)
+					movers[-1].sc=truck_k(movers[-1].node.mesh)
 		if ground or path.name=="street":
-			for lane in [[1,.80],[-1,.98],[1,-.98],[-1,-.80]].slice(0,1+int(round(fill()*3.0))):
+			for lane in [[1,.80],[-1,.98],[1,-.98],[-1,-.80]].slice(0,mini(2 if mechs>0 else 4,1+int(round(fill()*3.0)))):
 				var v=r.randf_range(.85,1.2)*lane[0]
 				var o=r.randf()*L
 				for i in 1+int(fill()>.55):
@@ -587,7 +592,7 @@ static func figures(parent,info,seed_)->Array:
 		n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		skin(n,mvm(0))
 		parent.add_child(n)
-		n.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(q[4]))).scaled(Vector3.ONE*float(q[5])*(TRUCK_K if k=="truck" else 1.0)),Vector3(q[1],q[2],q[3]))
+		n.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(q[4])))*Basis.from_scale((truck_k(n.mesh) if k=="truck" else Vector3.ONE)*float(q[5])),Vector3(q[1],q[2],q[3]))
 		out.append(n)
 		if k=="person":
 			n.set_meta("who",true)
@@ -605,9 +610,10 @@ func add_mechs():
 	var L=pts.size()-1
 	if L<2:
 		return
+	# they walk beside the road, on the side the people leave free, so trucks don't drive through them
 	for i in mechs:
-		add_mover("w_"+kind,pts,path.closed,fposmod(L*(.25+.5*i),float(L)),.45*(1 if i==0 else -1),.0,0.0,1)
-		movers[-1].sc=.55
+		add_mover("w_"+kind,pts,path.closed,fposmod(L*(.25+.5*i),float(L)),.45,-.84,-.22,1)
+		movers[-1].sc=.5
 static func mvm(t):
 	if not mvmat.has(t):
 		var m=city_mat()
@@ -656,5 +662,5 @@ func animate(dt):
 		var b:Vector3=m.pts[min(i+1,L)]
 		var d=(b-a).normalized()*(1 if m.v>0 else -1)
 		var s=Vector3(-d.z,0,d.x)
-		m.node.transform=Transform3D(Basis.looking_at(-d,Vector3.UP).scaled(Vector3.ONE*m.get("sc",1.0)),a.lerp(b,f)+s*(abs(m.off) if m.dy==0.0 else m.off*(1 if m.v>0 else -1))+Vector3(0,m.dy,0))
+		m.node.transform=Transform3D(Basis.looking_at(-d,Vector3.UP)*Basis.from_scale(Vector3.ONE*m.get("sc",1.0)),a.lerp(b,f)+s*(abs(m.off) if m.dy==0.0 else m.off*(1 if m.v>0 else -1))+Vector3(0,m.dy,0))
 

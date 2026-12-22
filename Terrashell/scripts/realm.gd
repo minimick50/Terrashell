@@ -273,7 +273,7 @@ func build(s,id):
 	g.gr.changed()
 	g.play("build")
 	g.gr.gain("mara",6)
-	g.notify("%s: %s are working."%[s.name,FAC[id].name.to_lower()],"f2c46d")
+	g.notify("%s has a new job: %s."%[s.name,FAC[id].name.to_lower()],"f2c46d")
 	g.hud.refresh()
 func up_cost(s,j):
 	var f=built(s)[j]
