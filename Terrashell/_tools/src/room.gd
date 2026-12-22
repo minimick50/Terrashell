@@ -45,7 +45,7 @@ func close():
 	g.hud.refresh()
 func build(rn):
 	var mn="room_%s_0"%rn
-	if not ResourceLoader.exists("res://meshes/%s.res"%mn) and not ResourceLoader.exists("res://meshes/x_std/%s.res"%mn): mn="hall_0"
+	if not City.has_mesh(mn): mn="hall_0"
 	position=AT_
 	if mn!=mesh_name:
 		mesh_name=mn
@@ -66,7 +66,7 @@ func build(rn):
 		if cam_pts.size()<4: cam_pts=[Vector3(10,5,26),Vector3(0,2,0),Vector3(-8,3,8),Vector3(0,2,-10),Vector3(6,7,-20),Vector3(0,1,0)]
 		var n_=clampi(walk.size()/2,6,16)
 		for i in n_:
-			var pk=[2,5,7,8,9,10,11][(i*5+3)%7]; var n=MeshInstance3D.new(); n.mesh=City.mesh("person%d_0"%pk if ResourceLoader.exists("res://meshes/x_std/person%d.res"%pk) or ResourceLoader.exists("res://meshes/person%d_0.res"%pk) else "person1_0")
+			var pk=[2,5,7,8,9,10,11][(i*5+3)%7]; var n=MeshInstance3D.new(); n.mesh=City.mesh("person%d_0"%pk if City.has_mesh("person%d_0"%pk) else "person1_0")
 			City.skin(n,City.mvm(2)); var h=n.mesh.get_aabb().size.y; n.scale=Vector3.ONE*(1.75/maxf(.01,h)); add_child(n)
 			if City.std(n.mesh): n.set_instance_shader_parameter("gain",.5); n.set_instance_shader_parameter("glow",.12)
 			var wi=(i*walk.size())/n_; n.position=walk[wi]

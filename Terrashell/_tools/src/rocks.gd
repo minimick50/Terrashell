@@ -67,7 +67,7 @@ func build(area,st={}):
 			if l.is_empty(): continue
 			var mm=MultiMesh.new()
 			mm.transform_format=MultiMesh.TRANSFORM_3D
-			mm.mesh=City.mesh("rock%d_0"%v if ResourceLoader.exists("res://meshes/rock%d_0.res"%v) else "asteroid_1")
+			mm.mesh=City.mesh("rock%d_0"%v if City.has_mesh("rock%d_0"%v) else "asteroid_1")
 			mm.instance_count=l.size()
 			var mi=MultiMeshInstance3D.new()
 			mi.multimesh=mm

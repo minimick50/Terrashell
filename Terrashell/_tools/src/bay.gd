@@ -46,7 +46,7 @@ func build():
 		if e.name=="plinth": pl=e.pts
 	for i in 14:
 		var n=MeshInstance3D.new()
-		n.mesh=City.mesh("person%d_0"%(1+i%4) if ResourceLoader.exists("res://meshes/person%d_0.res"%(1+i%4)) else "person1_0")
+		n.mesh=City.mesh("person%d_0"%(1+i%4) if City.has_mesh("person%d_0"%(1+i%4)) else "person1_0")
 		City.skin(n,City.mvm(2))
 		var h=n.mesh.get_aabb().size.y
 		n.scale=Vector3.ONE*(1.75/max(.01,h))
@@ -57,7 +57,7 @@ func build():
 		folk.append({n=n,a=a,b=spot_(up),w=randf()*4.0,up=up})
 	for i in 3:
 		var n=MeshInstance3D.new()
-		n.mesh=City.mesh("truck%d_0"%i if ResourceLoader.exists("res://meshes/truck%d_0.res"%i) else "truck1_0")
+		n.mesh=City.mesh("truck%d_0"%i if City.has_mesh("truck%d_0"%i) else "truck1_0")
 		City.skin(n,City.mvm(0))
 		n.scale=Vector3.ONE*(4.6/max(.01,n.mesh.get_aabb().size.z))
 		room.add_child(n)

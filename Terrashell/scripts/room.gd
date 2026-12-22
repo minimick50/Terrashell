@@ -63,7 +63,7 @@ func close():
 	g.hud.refresh()
 func build(rn):
 	var mn="room_%s_0"%rn
-	if not ResourceLoader.exists("res://meshes/%s.res"%mn) and not ResourceLoader.exists("res://meshes/x_std/%s.res"%mn):
+	if not City.has_mesh(mn):
 		mn="hall_0"
 	position=AT_
 	if mn!=mesh_name:
@@ -106,7 +106,7 @@ func build(rn):
 		for i in n_:
 			var pk=[2,5,7,8,9,10,11][(i*5+3)%7]
 			var n=MeshInstance3D.new()
-			n.mesh=City.mesh("person%d_0"%pk if ResourceLoader.exists("res://meshes/x_std/person%d.res"%pk) or ResourceLoader.exists("res://meshes/person%d_0.res"%pk) else "person1_0")
+			n.mesh=City.mesh("person%d_0"%pk if City.has_mesh("person%d_0"%pk) else "person1_0")
 			City.skin(n,City.mvm(2))
 			var h=n.mesh.get_aabb().size.y
 			n.scale=Vector3.ONE*(1.75/maxf(.01,h))

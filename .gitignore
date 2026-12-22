@@ -1,5 +1,6 @@
 # made by the tools, never committed
 Terrashell/.godot/
+Terrashell/packed/
 build/
 __pycache__/
 *.so

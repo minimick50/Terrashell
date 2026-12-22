@@ -241,19 +241,30 @@ static func truck_k(m):
 const RESKIN={tram3="tram2",mech0="w_mining",mech1="w_foundry",mech2="w_farm",w_energy="w_foundry",w_garden="w_farm",w_research="w_ice",w_military="w_mining",w_shipyard="w_foundry"}
 static func mesh(n):
 	if not cache.has(n):
-		# a design from the redesign pack replaces every distance of the old model
-		var b=n.substr(0,n.length()-2) if n.length()>2 and n[n.length()-2]=="_" else n
+		# a design from the redesign pack stands in for every distance of the old model
+		var b=base_of(n)
 		b=RESKIN.get(b,b)
-		var sp="res://meshes/x_std/"+b+".res"
-		var op="res://meshes/"+n+".res"
-		if not ResourceLoader.exists(sp) and not ResourceLoader.exists(op):
-			# a missing distance falls back to the nearest one that exists
-			for l in ["_1","_0"]:
-				if ResourceLoader.exists("res://meshes/"+b+l+".res"):
-					op="res://meshes/"+b+l+".res"
-					break
-		cache[n]=load(sp) if ResourceLoader.exists(sp) else load(op)
+		cache[n]=model("x_std/"+b) if there("x_std/"+b) else plain(n)
 	return cache[n]
+static func base_of(n):
+	return n.substr(0,n.length()-2) if n.length()>2 and n[n.length()-2]=="_" else n
+static func plain(n):
+	# the model by that very name. a missing distance falls back to the nearest one that exists
+	if not there(n):
+		for l in ["_1","_0"]:
+			if there(base_of(n)+l):
+				return model(base_of(n)+l)
+	return model(n)
+static func there(p):
+	return Packed.has(p) or ResourceLoader.exists("res://meshes/"+p+".res")
+static func has_mesh(n):
+	var b=base_of(n)
+	return there("x_std/"+RESKIN.get(b,b)) or there(n)
+static func model(p):
+	if not models.has(p):
+		models[p]=Packed.mesh(p) if Packed.has(p) else load("res://meshes/"+p+".res")
+	return models[p]
+static var models={}
 static func std(m):
 	return m!=null and m.has_meta("std")
 # std meshes carry their own materials: hand the override's look over as per-instance values instead

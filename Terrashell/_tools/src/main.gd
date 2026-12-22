@@ -36,11 +36,11 @@ func notify(t,c="e8d5b0"):
 	t=here_(t); say(t,c); hud.toast(t,c)
 func build_space():
 	var m=City.city_mat(); m.set_shader_parameter("tscale",.09); m.set_shader_parameter("gain",.55)
-	gate=MeshInstance3D.new(); gate.mesh=load("res://meshes/gate_0.res"); gate.material_override=m; gate.position=Vector3(-70,20,-330); gate.rotation=Vector3(.25,.5,.35); gate.scale=Vector3.ONE*1.7; net.add_child(gate)
+	gate=MeshInstance3D.new(); gate.mesh=City.plain("gate_0"); gate.material_override=m; gate.position=Vector3(-70,20,-330); gate.rotation=Vector3(.25,.5,.35); gate.scale=Vector3.ONE*1.7; net.add_child(gate)
 	bmm=MultiMesh.new(); bmm.transform_format=MultiMesh.TRANSFORM_3D; bmm.use_custom_data=true; var q=QuadMesh.new(); q.size=Vector2(1,1); bmm.mesh=q; bmm.instance_count=500; bmm.visible_instance_count=0; var bi=MultiMeshInstance3D.new(); bi.multimesh=bmm; var bm=ShaderMaterial.new(); bm.shader=load("res://shaders/bolt.gdshader"); bi.material_override=bm; bi.custom_aabb=AABB(Vector3.ONE*-5000,Vector3.ONE*10000); net.add_child(bi)
-	trams=MultiMesh.new(); trams.transform_format=MultiMesh.TRANSFORM_3D; trams.mesh=load("res://meshes/tram_0.res"); trams.instance_count=700; trams.visible_instance_count=0; var ti=MultiMeshInstance3D.new(); tram_mi=ti; ti.multimesh=trams; City.skin(ti,City.mvm(0)); ti.custom_aabb=AABB(Vector3.ONE*-5000,Vector3.ONE*10000); net.add_child(ti)
-	goods_h=(load("res://meshes/goods_mining_0.res").get_aabb().end.y*.56+.02)*2.0
-	goods={}; for k_ in GOODS: var gm=MultiMesh.new(); gm.transform_format=MultiMesh.TRANSFORM_3D; gm.mesh=load("res://meshes/goods_%s_0.res"%k_); gm.instance_count=120; gm.visible_instance_count=0; var gi=MultiMeshInstance3D.new(); gi.multimesh=gm; City.skin(gi,City.mvm(0)); gi.custom_aabb=ti.custom_aabb; net.add_child(gi); goods[k_]=gm
+	trams=MultiMesh.new(); trams.transform_format=MultiMesh.TRANSFORM_3D; trams.mesh=City.plain("tram_0"); trams.instance_count=700; trams.visible_instance_count=0; var ti=MultiMeshInstance3D.new(); tram_mi=ti; ti.multimesh=trams; City.skin(ti,City.mvm(0)); ti.custom_aabb=AABB(Vector3.ONE*-5000,Vector3.ONE*10000); net.add_child(ti)
+	goods_h=(City.plain("goods_mining_0").get_aabb().end.y*.56+.02)*2.0
+	goods={}; for k_ in GOODS: var gm=MultiMesh.new(); gm.transform_format=MultiMesh.TRANSFORM_3D; gm.mesh=City.plain("goods_%s_0"%k_); gm.instance_count=120; gm.visible_instance_count=0; var gi=MultiMeshInstance3D.new(); gi.multimesh=gm; City.skin(gi,City.mvm(0)); gi.custom_aabb=ti.custom_aabb; net.add_child(gi); goods[k_]=gm
 func link_mat_ready(): link_mat=City.city_mat(); link_mat.set_shader_parameter("tscale",.5)
 # ------------------------------------------------------------ game setup
 func wipe_area():
@@ -279,8 +279,8 @@ func add_signal(s):
 			;h.plumes=[]; var m=City.city_mat(); m.set_shader_parameter("gain",.35); m.set_shader_parameter("glow",.0); City.skin(h.mi,m); if City.std(h.mi.mesh): h.mi.set_instance_shader_parameter("gain",.35); h.mi.set_instance_shader_parameter("glow",0.0)
 			;s.node=h
 		"anomaly": var n=MeshInstance3D.new(); n.mesh=City.sph[1]; var gm=ShaderMaterial.new(); gm.shader=load("res://shaders/glass.gdshader"); gm.set_shader_parameter("power",2.6); gm.set_shader_parameter("tint",Color(.6,.4,1)); n.material_override=gm; n.scale=Vector3.ONE*.45; n.position=s.pos; net.add_child(n); s.node=n
-		"distress": var n=MeshInstance3D.new(); n.mesh=load("res://meshes/s_freighter_1.res"); var m3=City.city_mat(); m3.set_shader_parameter("gain",.7); m3.set_shader_parameter("glow",1.2); n.material_override=m3; n.scale=Vector3.ONE*.55; n.position=s.pos; n.rotation=Vector3(.5,2,.3); net.add_child(n); s.node=n; var fl=City.burn(4.0); n.add_child(fl)
-		"cache": var n=MeshInstance3D.new(); n.mesh=load("res://meshes/s_freighter_1.res"); var m2=City.city_mat(); m2.set_shader_parameter("gain",.4); m2.set_shader_parameter("glow",.3); n.material_override=m2; n.scale=Vector3.ONE*.5; n.position=s.pos; n.rotation=Vector3(.3,1,.5); net.add_child(n); s.node=n
+		"distress": var n=MeshInstance3D.new(); n.mesh=City.plain("s_freighter_1"); var m3=City.city_mat(); m3.set_shader_parameter("gain",.7); m3.set_shader_parameter("glow",1.2); n.material_override=m3; n.scale=Vector3.ONE*.55; n.position=s.pos; n.rotation=Vector3(.5,2,.3); net.add_child(n); s.node=n; var fl=City.burn(4.0); n.add_child(fl)
+		"cache": var n=MeshInstance3D.new(); n.mesh=City.plain("s_freighter_1"); var m2=City.city_mat(); m2.set_shader_parameter("gain",.4); m2.set_shader_parameter("glow",.3); n.material_override=m2; n.scale=Vector3.ONE*.5; n.position=s.pos; n.rotation=Vector3(.3,1,.5); net.add_child(n); s.node=n
 		"raiders": if not s.has("spawned"): 
 			s.spawned=true
 			for k in 2+s.v+tier_()/2+int(T>1200): var e=add_ship(band(k),2,s.pos+Vector3(randf_range(-14,14),randf_range(-4,4),randf_range(-14,14))); e.home=s.pos

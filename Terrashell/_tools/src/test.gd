@@ -1182,6 +1182,49 @@ func _ready():
 				print("GARFIGHT odds %.2f side %d  %d ships %d against %d ships %d: %s in %ds, ours left %d (hull %d%%), theirs left %d"%[odds,g.fn.side(j),n0,int(a0),f0,int(v),"WON" if fa.is_empty() else "LOST" if la.is_empty() else "undecided",t,la.size(),int(100.0*la.map(func(s): return s.hp/s.maxhp).reduce(func(x,y): return x+y,0.0)/maxf(1.0,la.size())),fa.size()])
 				await get_tree().process_frame
 		print("DONE")
+	if "lineup" in want:
+		# every model on a plain stage, 20 to a picture, nothing moving: to compare one build with another. NAMES is a file with one name a line
+		g.hud.menu(false)
+		var nm=FileAccess.get_file_as_string(OS.get_environment("NAMES")).split("\n",false)
+		var sv=SubViewport.new()
+		sv.size=Vector2i(1500,1200)
+		sv.own_world_3d=true
+		sv.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+		add_child(sv)
+		var cm=Camera3D.new()
+		cm.projection=Camera3D.PROJECTION_ORTHOGONAL
+		cm.size=4.0*1.15
+		cm.position=Vector3(0,0,30)
+		sv.add_child(cm)
+		cm.current=true
+		var us=0
+		var pg=0
+		while pg*20<nm.size():
+			var L=[]
+			for q in nm.slice(pg*20,pg*20+20):
+				var t0=Time.get_ticks_usec()
+				var me=City.model(q)
+				us+=Time.get_ticks_usec()-t0
+				var n=MeshInstance3D.new()
+				n.mesh=me
+				var mt=City.city_mat()
+				mt.set_shader_parameter("tscale",.1)
+				City.skin(n,mt)
+				var bb=me.get_aabb()
+				var k=1.0/maxf(.001,bb.size.length())
+				n.scale=Vector3.ONE*k
+				n.rotation=Vector3(.45,.6,0)
+				var c=L.size()
+				n.position=Vector3((c%5-2)*1.14,(1.5-c/5)*1.14,0)-n.basis*bb.get_center()
+				sv.add_child(n)
+				L.append(n)
+			for i in 6: await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			sv.get_texture().get_image().save_png(OS.get_environment("TS_OUT")+"/t_line%02d.png"%pg)
+			for n in L: n.queue_free()
+			pg+=1
+		print("LINEUP models ",nm.size()," loaded in ",us/1000," ms")
+		print("DONE")
 	if "levels" in want:
 		# city levels past six, and the last step of research
 		g.hud.menu(false); g.late_game(); run(1); var c=g.mine().filter(func(x): return x.kind=="garden")[0]; print("LEVELS top now ",g.level_max()," galaxies reached ",g.gals_reached())
