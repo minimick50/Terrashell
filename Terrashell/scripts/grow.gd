@@ -128,6 +128,8 @@ func recount():
 		add(g.sg.gifts())
 		add(g.bj.gifts())
 		add(g.nb.gifts())
+		if g.eco.ending=="vey":
+			add({dmg=.06})
 func add(fx):
 	for k in fx:
 		sum[k]=sum.get(k,0.0)+fx[k]

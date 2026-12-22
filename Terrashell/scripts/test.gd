@@ -44,7 +44,7 @@ func auto_blds(did):
 	for c in g.wd.bubbles():
 		if g.bl.list(c).size()>=Builds.SLOTS:
 			continue
-		for id in ["workshop","market","lab","greenhouse","refinery","reactor","battery","archive","chapel","lantern","arc","flak","prism","depth","spire"]:
+		for id in ["workshop","market","lab","greenhouse","refinery","reactor","battery","archive","chapel","observatory","bathhouse","theatre","lantern","arc","flak","prism","depth","spire"]:
 			if g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id)):
 				g.bl.build(c,id)
 				return true
@@ -2301,7 +2301,7 @@ func _ready():
 		g.new_game({name="Elias Vale",look="elias",mods={}},777)
 		run(1)
 		var h=g.cities[0]
-		var only=OS.get_environment("ROOMS").split(",") if OS.has_environment("ROOMS") else ["workshop","market","lab","greenhouse","refinery","reactor","chapel","archive","battery","lantern"]
+		var only=OS.get_environment("ROOMS").split(",") if OS.has_environment("ROOMS") else ["workshop","market","lab","greenhouse","refinery","reactor","chapel","archive","battery","lantern","observatory","bathhouse","theatre"]
 		for id in only:
 			g.room.open(h,id)
 			for i in 25:
@@ -2633,7 +2633,7 @@ func _ready():
 		g.ev_t=9e9
 		g.hud.show_panel("")
 		g.hud.toasts=[]
-		var sets=[["workshop","market","lab"],["greenhouse","refinery","reactor"],["chapel","archive","battery"],["lantern","arc","flak"],["prism","depth","spire"]]
+		var sets=[["workshop","market","lab"],["greenhouse","refinery","reactor"],["chapel","archive","battery"],["lantern","arc","flak"],["prism","depth","spire"]] if not OS.has_environment("NEWAX") else [["observatory","bathhouse","theatre"],["theatre"],["bathhouse"],["observatory"],["lab"]]
 		var L=g.mine().filter(func(c): return c.kind!="home").slice(0,4)
 		L.push_front(g.seat())
 		for i in L.size():
@@ -3172,6 +3172,301 @@ func _ready():
 			P.close()
 			run(1)
 			print("PHOTO still flying ",g.pilot!=null," time ",g.speed)
+		print("DONE")
+	if "pics" in want:
+		# the photographs on the interface's cards, taken in the game: _tools/pics.sh
+		var only=OS.get_environment("PICS").split(",",false)
+		var D="res://icons/pic/"
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(D))
+		g.hud.menu(false)
+		g.late_game()
+		g.ev_t=9e9
+		g.sg.sky_t=9e9
+		g.sg.fest_t=9e9
+		g.party=9e9
+		g.nest_t=9e9
+		g.rv.next=9e9
+		g.res_t=9e9
+		g.hud.visible=false
+		var snap=func(n):
+			for i in 4:
+				await RenderingServer.frame_post_draw
+			var im=get_viewport().get_texture().get_image()
+			im.resize(960,540,Image.INTERPOLATE_LANCZOS)
+			im=im.get_region(Rect2i(48,0,864,540))
+			im.resize(480,300,Image.INTERPOLATE_LANCZOS)
+			im.save_jpg(ProjectSettings.globalize_path(D+n+".jpg"),.88)
+			print("pic ",n)
+		var far=Vector3(260,330,-200)
+		for k in ["home","mining","foundry","ice","farm","energy","garden","research","shipyard","military"]:
+			if only.size()>0 and not "c_"+k in only:
+				continue
+			var c=g.add_city(k,far,0,4)
+			run(3)
+			g.follow=null
+			g.focus(c,c.radius()*3.15)
+			g.cp_g=.36
+			g.cy_g=.7
+			g.ct_g=c.position+Vector3(0,-c.radius()*.06,0)
+			settle()
+			run(.4)
+			await snap.call("c_"+k)
+			g.cities.erase(c)
+			c.queue_free()
+		for k in Data.SHIP:
+			if k in ["core","node","gun"] or (only.size()>0 and not "s_"+k in only):
+				continue
+			var s=g.add_ship(k,0,far)
+			s.order="idle"
+			run(.3)
+			s.position=far
+			g.speed=0.0
+			g.follow=null
+			g.ct_g=far
+			g.cd_g=s.size()*(1.12 if k!="carrier" else .95)
+			g.cp_g=.34
+			g.cy_g=2.5
+			for i in 4:
+				s.position=far
+				s.rotation=Vector3(0,1.7,0)
+				settle()
+				await get_tree().process_frame
+			await snap.call("s_"+k)
+			g.speed=1.0
+			g.gone(s)
+			g.ships.erase(s)
+			s.queue_free()
+		for k in ["lock","mirror","reed","choir","cantor","rib","unheard","cathedral","throne","fort","post"]:
+			if only.size()>0 and not "g_"+k in only:
+				continue
+			g.gt.wipe()
+			g.gt.clear()
+			for s in g.ships.duplicate():
+				if s.side==4 or s.boss!=null:
+					g.ships.erase(s)
+					s.queue_free()
+			var b=g.gt.wake_body(k,"0-1",4,Vector3(-260,60,-120),g.portals[0])
+			if k in ["rib","unheard"]:
+				g.gt.wake(b)
+				b.hid=false
+				run(9.0 if k=="rib" else 3.0)
+				b.s.cloak=false
+			g.follow=null
+			g.cinematic=0
+			g.ct_g=b.s.position
+			g.cd_g={rib=48,cathedral=74,throne=96,reed=27,choir=60,cantor=84,lock=64,mirror=25,unheard=50,fort=56,post=52}[k]
+			g.cp_g=.24
+			g.cy_g=.7
+			g.ct=g.ct_g
+			g.cd=g.cd_g
+			g.cine={}
+			settle()
+			run(.2)
+			g.ct_g=b.s.position
+			settle()
+			await snap.call("g_"+k)
+		g.gt.wipe()
+		g.gt.clear()
+		for id in Builds.T:
+			if only.size()>0 and not "b_"+id in only:
+				continue
+			var c=g.mine().filter(func(x): return x.kind=="garden")[0]
+			if Builds.T[id].has("gun"):
+				# guns are photographed from outside, on their deck
+				c.blds=[id]
+				run(1)
+				var dk=c.ax[0]
+				g.follow=null
+				g.ct_g=dk.global_transform*Vector3(10.1,-4.1,0)
+				g.cd_g=c.radius()*.42
+				g.cp_g=.24
+				g.cy_g=-dk.rotation.y-c.rotation.y+PI/2+.55
+				settle()
+				run(.3)
+				await snap.call("b_"+id)
+				c.blds=[]
+				continue
+			g.room.open(c,id)
+			for i in int({archive=205,greenhouse=205,market=205,workshop=205,lab=25,observatory=25,bathhouse=25,theatre=25}.get(id,15)):
+				g._process(.1)
+			await snap.call("b_"+id)
+			g.room.close()
+		print("DONE")
+	if "tales" in want:
+		# events that need a building, and ones that come back for a second part
+		g.hud.menu(false)
+		g.late_game()
+		run(1)
+		var c=g.mine().filter(func(x): return x.kind=="garden")[0]
+		g.bd.items=[]
+		for id in ["theatre","observatory","bathhouse","archive","market","greenhouse","reactor"]:
+			c.blds=[id]
+			var seen={}
+			for i in 260:
+				g.ev_last=[]
+				g.bd.items=[]
+				g.ev_t=0.0
+				g.event_tick(.1)
+				for q in g.bd.items:
+					if q.e.id.begins_with("b_"):
+						seen[q.e.id]=q.c==c.id
+			print("TALES ",id," brings ",seen)
+		c.blds=[]
+		var none=0
+		for i in 200:
+			g.ev_last=[]
+			g.bd.items=[]
+			g.ev_t=0.0
+			g.event_tick(.1)
+			for q in g.bd.items:
+				if q.e.id.begins_with("b_") or q.e.has("wait"):
+					none+=1
+		print("TALES without buildings, or before their time: ",none)
+		for e in People.EVENTS:
+			for i in e.o.size():
+				if not e.o[i].has("then"):
+					continue
+				g.bd.items=[]
+				g.stats_.later=[]
+				for k in g.res:
+					g.res[k]=9000.0
+				g.ev={e=g.scaled(e),c=c,done=""}
+				g.choose(i)
+				g.close_event()
+				g.save()
+				g.load_game()
+				c=g.mine().filter(func(x): return x.kind=="garden")[0]
+				g.T+=900.0
+				g.ev_t=0.0
+				g.bd.items=[]
+				g.event_tick(.1)
+				print("TALES ",e.id," choice ",i," then ",g.bd.items.map(func(q): return [q.e.id,q.c==c.id])," left ",g.stats_.later.size())
+		var bad=0
+		for e in People.EVENTS:
+			for o in e.o:
+				if o.has("then") and People.EVENTS.filter(func(x): return x.id==o.then and x.has("wait")).size()!=1:
+					bad+=1
+		c.blds=["theatre"]
+		g.bd.items=[]
+		g.bd.add("event",g.scaled(People.EVENTS.filter(func(e): return e.id=="b_understudy")[0]),c,900.0)
+		g.bd.open(g.bd.items[-1].id)
+		run(.2)
+		g.hud.toasts=[]
+		await shot("tale")
+		g.close_event()
+		print("TALES loose ends ",bad," events in all ",People.EVENTS.size())
+		print("DONE")
+	if "vey" in want:
+		# her letters, the duel at the Throne won and lost to a stray shot, and the ending it opens
+		g.hud.menu(false)
+		g.late_game()
+		g.crew={voss=3}
+		run(1)
+		var V=g.vy
+		g.rv.stage=3
+		g.rv.P=60.0
+		g.known_nem=true
+		g.bd.items=[]
+		var calm=func():
+			g.ev_t=9e9
+			g.sg.sky_t=9e9
+			g.sg.fest_t=9e9
+			g.party=9e9
+			g.nest_t=9e9
+			g.rv.next=9e9
+			g.res_t=9e9
+			g.bj.next=9e9
+		calm.call()
+		g.sg.crew={voss={s=0,w="wait",b=0,nt=9e9,gift=-1}}
+		run(6)
+		print("VEY none before Voss has spoken: ",V.w)
+		for i in 3:
+			g.sg.crew.voss={s=mini(i+1,2),w="end" if i==2 else "wait",b=0,nt=9e9,gift=0}
+			g.T+=400.0
+			calm.call()
+			var t=0
+			while V.w!="card" and t<30:
+				run(1.0)
+				t+=1
+			var it=g.bd.items.filter(func(x): return x.e.get("id","")=="veyl")
+			if it.is_empty():
+				print("VEY no letter ",i)
+				break
+			g.bd.open(it[0].id)
+			run(.1)
+			if i==1:
+				g.hud.toasts=[]
+				await shot("vey_letter")
+			g.choose(0)
+			g.close_event()
+			print("VEY letter ",i+1," answered, s ",V.s," warm ",V.warm)
+			if i==1:
+				g.save()
+				g.load_game()
+				run(1)
+				g.rv.stage=3
+				print("VEY after a save s ",g.vy.s," warm ",g.vy.warm," log ",g.vy.log_.size())
+		g.hud.ctab="rival"
+		g.hud.show_panel("council")
+		await shot("vey_log")
+		g.hud.show_panel("")
+		for how in ["fair","burst"]:
+			calm.call()
+			V.spared=0
+			g.gt.wipe()
+			g.gt.clear()
+			for s in g.ships.duplicate():
+				if s.side in [1,2,4] or s.boss!=null:
+					g.ships.erase(s)
+					s.queue_free()
+			var b=g.gt.wake_body("throne","",4,Vector3(-260,20,-120),null)
+			var F=g.fleet_for("all")
+			for i in F.size():
+				F[i].position=b.c+Vector3(-20+i*9,0,96)
+				F[i].hp=F[i].maxhp
+			g.gt.wake(b)
+			print("VEY duel ",b.get("duel",false)," parts ",b.parts.map(func(s): return s.title)," hint ",g.gt.hint(b).left(40))
+			var t=0.0
+			var seen={}
+			var shotd=0
+			while g.gt.f!=null and b.ph<1 and t<140.0:
+				run(.2)
+				t+=.2
+				for q in F:
+					if g.valid(q):
+						q.hp=maxf(q.hp,q.maxhp*.5)
+				seen[b.get("dk","circle")]=1
+				var D=g.gt.alive(b,"duel")
+				if D.size()>0 and how=="fair" and b.get("dk","")=="line" and shotd<1 and t>4.0:
+					shotd=1
+					g.follow=null
+					g.ct_g=D[0].position
+					g.cd_g=95.0
+					g.cp_g=.5
+					g.ct=g.ct_g
+					g.cd=95.0
+					settle()
+					g.hud.toasts=[]
+					g.hud.bigt.l=0.0
+					await shot("vey_duel")
+				if D.size()>0 and t>16.0:
+					g.hurt(D[0],D[0].maxhp*(.04 if how=="fair" else 3.0)/maxf(.1,D[0].res),F[0])
+			print("VEY ",how," took ",int(t),"s states ",seen.keys()," spared ",V.spared," phase ",b.ph," core open ",b.s.res>0.0," left standing ",g.ships.filter(func(s): return s.nm=="Red Argument").map(func(s): return [s.side,s.boss==null]))
+			if how=="fair":
+				settle()
+				await shot("vey_aside")
+			run(3.0)
+			for s in g.ships.duplicate():
+				if s.nm=="Red Argument":
+					g.ships.erase(s)
+					s.queue_free()
+		V.spared=1
+		print("VEY endings ",g.throne_choice().o.map(func(o): return o.fx.ending))
+		g.won=true
+		var c0=g.eco.cap()
+		g.eco.ending="vey"
+		g.gr.changed()
+		print("VEY ending cap +",g.eco.cap()-c0," mood ",g.eco.mood()," deed ",g.sg.count("v1"))
 		print("DONE")
 	if "saw" in want:
 		g.hud.menu(false)

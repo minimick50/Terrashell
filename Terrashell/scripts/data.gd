@@ -88,6 +88,9 @@ static func _tech()->Dictionary:
 	 market_halls={name="Market halls",desc="Cities can build a Market hall: credits, and a happier street.",cost=90,when=[0,3],bld="market"},
 	 laboratories={name="Laboratories",desc="Cities can build a Laboratory: research from any bubble.",cost=160,when=[0,4],bld="lab"},
 	 greenhouses={name="Greenhouses",desc="Cities can build a Greenhouse: food, water and somewhere green to sit.",cost=220,when=[0,5],bld="greenhouse"},
+	 bathhouses={name="Bathhouses",desc="Cities can build a Bathhouse: a warm pool, happier people and quicker repairs.",cost=300,when=[0,7],bld="bathhouse"},
+	 observatories={name="Observatories",desc="Cities can build an Observatory: research, and faster surveys everywhere.",cost=560,reach=1,bld="observatory"},
+	 theatres={name="Theatres",desc="Cities can build a Theatre: credits, and a night out.",cost=760,reach=1,bld="theatre"},
 	 refineries={name="Refineries",desc="Cities can build a Refinery: metal and circuits from scrap.",cost=420,reach=1,bld="refinery"},
 	 reactor_cores={name="Reactor cores",desc="Cities can build a Reactor core: energy, and the city runs on less.",cost=650,reach=1,bld="reactor"},
 	 chapels={name="Chapels",desc="Cities can build a Chapel: much happier people, and glass that holds.",cost=900,reach=2,bld="chapel"},
@@ -135,8 +138,8 @@ const BASE=[
  {name="Colossus Deep",t=4,x=.5,to=[11],foe="The Undertow",rule="Another galaxy, in the shadow of a giant. Energy +80%.",mul={energy=1.8},planet=4,at=[3,0],sun=[1.0,.4,.1,1.0,.8,.5],neb=[.034,.020,.034],hot=[.40,.10,.10]},
  {name="The Shipwreck Sea",t=4,x=1.5,to=[11,12],foe="The Grave Robbers",rule="The last great battle happened here. Wrecks everywhere, some of them large.",mul={hull=1.5},wreck=8,planet=3,at=[3,1],sun=[.7,.5,.4,1.0,.85,.7],neb=[.020,.028,.034],hot=[.30,.10,.06]},
  {name="Lantern Cluster",t=4,x=2.5,to=[12],foe="The Moth Cartel",stars=90,rule="A thousand young stars. Research and credits +60%.",mul={rp=1.6,cr=1.6},planet=5,at=[3,3],sun=[.9,.5,1.0,1.0,.9,1.0],neb=[.052,.026,.056],hot=[.45,.15,.40]},
- {name="The Cold Mirror",t=5,x=1,to=[13],foe="The Other Raiders",rule="Another universe, and almost yours. Everything costs 20% less.",mul={},cheap=.8,planet=2,at=[4,0],sun=[.2,.8,.9,.8,1.0,1.0],neb=[.010,.048,.048],hot=[.05,.36,.34]},
- {name="The Iron Age",t=5,x=2,to=[13],foe="The Rustbound",rule="A universe that never stopped building. Metal, hull and ammunition +80%.",mul={metal=1.8,hull=1.8,ammo=1.8},planet=0,at=[4,1],sun=[1.0,.35,.12,1.0,.65,.35],neb=[.048,.030,.018],hot=[.50,.20,.08]},
+ {name="The Cold Mirror",t=5,x=1,to=[13],foe="The Other Raiders",rule="A place you'd swear you've been before, the wrong way round. Everything costs 20% less.",mul={},cheap=.8,planet=2,at=[4,0],sun=[.2,.8,.9,.8,1.0,1.0],neb=[.010,.048,.048],hot=[.05,.36,.34]},
+ {name="The Iron Age",t=5,x=2,to=[13],foe="The Rustbound",rule="Nobody here ever stopped building. Metal, hull and ammunition +80%.",mul={metal=1.8,hull=1.8,ammo=1.8},planet=0,at=[4,1],sun=[1.0,.35,.12,1.0,.65,.35],neb=[.048,.030,.018],hot=[.50,.20,.08]},
  {name="The Crimson Throne",t=6,x=1.5,to=[],foe="The Red Deserters",rule="Where the red light comes from.",mul={},planet=4,at=[4,2],sun=[1.0,.04,.03,1.0,.32,.2],neb=[.062,.008,.012],hot=[.90,.06,.06]}]
 
 const DEP={ore="Ore asteroid",metal="Metal-rich asteroid",crystal="Crystal cluster",water="Ice body",energy="Plasma geode"}

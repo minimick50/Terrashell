@@ -18,7 +18,7 @@ The standard list takes 30 to 60 minutes without a graphics card. Run long comma
 
 ## Layout
 - `_tools/src/*.gd` is the source for most of the game, written compactly. `_tools/gdfmt.py` (run by `chk.sh`) expands it into `scripts/*.gd`. **Never edit a file in `scripts/` that also exists in `_tools/src/`**, it gets overwritten.
-- Edited directly in `scripts/`: data, people, talk, stories, sheet, shot, import_meshes, std_in, glb_in.
+- Edited directly in `scripts/`: data, people, talk, stories, icons, sheet, shot, import_meshes, std_in, glb_in.
 - main.gd runs everything and draws the network. hud.gd is all the interface. city.gd draws a bubble. econ.gd money and goods. world.gd the areas and which is live. gates.gd bosses. rival.gd the Dominion. ship.gd and flight.gd ships and flying. cosmos.gd the star system and galaxy views. realm.gd planets and their jobs. blds.gd city buildings, room.gd their interiors. jobs.gd, board.gd events and missions. guide.gd the tutorial and the Next card. hangar.gd, yard.gd ships and parts. roads.gd tram lines. audio.gd sound. saga.gd crew stories, captains, weather and deeds. test.gd every test. data.gd all the tables.
 - `meshes/` finished models, `meshes/x_std/` the newer ones, which win when both exist. `README.txt` ships with the game: keep its "what's new" up to date, in plain words for players.
 
@@ -44,6 +44,7 @@ Rules: change a model in place, keeping its size, footing and place. Nothing flo
 - Life in space must be inside a Terrashell. Leave plenty of room between bubbles.
 - Start with one Home City and grow a network, up to about 150 player bubbles. No fiddly city-building chores: a few meaningful choices, never lists of tiny ones.
 - Upgrades have to be visible. Every boss is its own thing, with attacks you can see coming. Discoveries need a purpose. What people say should fit their world.
+- The interface is brushed dark plate with brass edges. Use what hud.gd already has: `plate()` for boxes, `card()` for anything you can look at or do, `chip()` and `cost_chips()` for numbers, `tabs_row()`, `banner()`. Icons are line drawings in `scripts/icons.gd`. Photographs are in `icons/pic` and taken in the game by `pics.sh`: retake one when what it shows changes. The main menu keeps its own plainer look.
 - The Foundry 2, Home City, Shipyards, Mining World 2 and hangar looks are settled: don't change them. Keep the menu's look and colours.
 - Never paint, generate or alter character portraits. Voss, Nyra, Orin and the governors still need pictures supplied by the owner.
 - Exactly five galaxies a game, no universe or multiverse. The first belongs to raiders, three come from undead, machines, swarm, shard and abyss at random, the Dominion is always last. A galaxy is finished by holding every place in it **and** beating its exit guardian, and everything built before keeps working.
@@ -57,7 +58,7 @@ Last measured campaign, normal pace and danger: second galaxy at 72 minutes, thi
 
 Run again on 22 December: the whole standard list passed, and the campaign came out exactly the same.
 
-**Version 8.1 (22 December)** fixed what the first picture review found and added crew stories, captains with a grudge, weather and deeds (`saga.gd`, words in `scripts/stories.gd`, test `saga`). **8.2** added big jobs, the battles you choose (`feats.gd`, `g.bj`, test `feats`; ships it sends carry the meta `feat`), the neighbours' stories (`neigh.gd`, `g.nb`, words in `Stories.NEAR`, models `y_*`, test `near`) and photo mode (`photo.gd`, `g.ph`, test `photo`). What to build next is in `_tools/PLAN.md`.
+**Version 8.1 (22 December)** fixed what the first picture review found and added crew stories, captains with a grudge, weather and deeds (`saga.gd`, words in `scripts/stories.gd`, test `saga`). **8.2** added big jobs, the battles you choose (`feats.gd`, `g.bj`, test `feats`; ships it sends carry the meta `feat`), the neighbours' stories (`neigh.gd`, `g.nb`, words in `Stories.NEAR`, models `y_*`, test `near`) and photo mode (`photo.gd`, `g.ph`, test `photo`). **8.3** rebuilt the interface and added Vey's letters and duel (`vey.gd`, `g.vy`, words in `Stories.VEY`, test `vey`), three buildings and events tied to buildings (`bld`, `then`, `wait` in people.gd, test `tales`). What to build next is in `_tools/PLAN.md`.
 
 **Never tested:** Windows, a real graphics card (so no real frame rates), the sound by ear, and whether it's fun. All of it was built on a machine with no screen, card or speakers.
 

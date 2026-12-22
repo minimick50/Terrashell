@@ -215,7 +215,7 @@ func settle():
 	# you've walked into land it holds
 	if not held.has(g.cur) or over!="": return
 	var r=RandomNumberGenerator.new(); r.seed=randi(); var q=g.portals.filter(func(x): return held.has(x.to)); var d=q[0].pos.normalized() if q.size()>0 else Vector3(cos(1.0),0,sin(1.0)); var c0=null
-	if g.cur==13: g.gt.wake_body("throne","",5 if P<250 else 6,d*-230.0+Vector3(0,20,0),null); d=-d
+	if g.cur==13: g.gt.wake_body("throne","",5 if P<250 else 6,d*-230.0+Vector3(0,20,0),null); d=-d; if g.vy.duel(): tell("One ship has come out in front of the Throne with its lamps lit. It's the Red Argument. She's waiting.","ffb08a")
 	for i in mini(6,bubbles(g.cur)):
 		var p=d*190.0*Data.SP+Vector3(0,r.randf_range(-20,30)*Data.SP,0) if c0==null else g.spot(c0 if i<4 else g.nem_cities()[1],38.0); if p==null: continue
 		var c=g.add_city("nemesis",p,1,1+int(g.tier_()>3)); c.title="Dominion "+["Seat","Yard","Spire","Forge","Garden","Watch"][i]; if c0==null: c0=c
@@ -225,7 +225,7 @@ func lost_ground():
 	# the last of its bubbles here has gone out
 	if not held.has(g.cur) or g.cur==13: return
 	held.erase(g.cur); P=max(0.0,P-9.0); rel-=12; g.hud.big(name_(g.cur)+" is yours"); tell("The Dominion has been pushed out of %s."%name_(g.cur),"f2c46d"); g.play("victory")
-func fallen(): over="fallen"; here=false; target=-1; posts={}; g.won=true; tell("The Throne is dark. It's over.","f2c46d"); g.hud.big("The throne falls"); g.play("victory"); g.ev={e=People.THRONE,c=g.seat(),done=""}; g.hud.show_panel(""); g.hud.show_event()
+func fallen(): over="fallen"; here=false; target=-1; posts={}; g.won=true; tell("The Throne is dark. It's over.","f2c46d"); g.hud.big("The throne falls"); g.play("victory"); g.ev={e=g.throne_choice(),c=g.seat(),done=""}; g.hud.show_panel(""); g.hud.show_event()
 # ---- talking
 func mood_(): return "would like to be friends" if rel>60 else "polite" if rel>25 else "watching you" if rel>-15 else "annoyed" if rel>-45 else "finished with you"
 func why(a):

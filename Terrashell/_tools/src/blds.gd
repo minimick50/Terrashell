@@ -13,6 +13,9 @@ const T={
 	reactor={name="Reactor core",d="A small sun in a cage, and a crew who never look straight at it. Energy, and the city runs on less.",fx={x_energy=.65,use=-.15},room="reactor",cost={cr=380,metal=200,crystal=40},need="reactor_cores"},
 	chapel={name="Chapel",d="Candles, a bell, and somewhere to be quiet. People are much happier, and the glass holds better.",fx={mood=9,l_hp=.15},room="chapel",cost={cr=420,metal=160,crystal=30},need="chapels"},
 	archive={name="Archive",d="Every logbook ever kept here, and a lamp to read them by. Research, and crews everywhere learn faster.",fx={x_rp=.10,xp=.04},room="archive",cost={cr=520,metal=180,circuits=40},need="archives"},
+	bathhouse={name="Bathhouse",d="A long warm pool under paper lanterns. Nobody has ever left one angry. Happier people, and crews who mend faster for it.",fx={mood=7,repair=.03},room="bathhouse",cost={cr=300,metal=110,water=90},need="bathhouses"},
+	observatory={name="Observatory",d="A brass telescope on a gear as big as a house, and somebody asleep underneath it. Research, and surveys go quicker everywhere.",fx={x_rp=.12,survey=.05},room="observatory",cost={cr=460,metal=190,crystal=60},need="observatories"},
+	theatre={name="Theatre",d="Red seats, brass lamps and a moon on a string. Two shows a night. Credits, and something to talk about.",fx={x_cr=.95,mood=4},room="theatre",cost={cr=560,metal=150,circuits=30},need="theatres"},
 	# turrets: each galaxy teaches you its own
 	battery={name="Gun battery",d="A heavy gun on a turntable, and a crew who love it.",fx={},gun="battery",room="battery",cost={cr=240,metal=150,ammo=40},need="turret_battery"},
 	lantern={name="Lantern battery",d="Burning lamps on the glass. Double damage against the dead, and what it kills stays down.",fx={mood=2},gun="lantern",room="battery",cost={cr=900,metal=520,crystal=80},need="turret_lantern"},

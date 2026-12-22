@@ -38,7 +38,7 @@ var done_n=0
 var nodes={}
 var lot=20
 var sold=0.0
-const ENDS={free=["You gave it back","Every world +6% and mood +6, for good"],keep=["You kept it","Credits +10% and four more berths, mood -4, for good"],listen=["You listened","Research +8%, for good"],peace=["One map","Every world +3%, trade with the Dominion, and no more waves"],rule=["You took the fleet","Raids come half as often, for good"],crew=["You handed it on","Two more berths and repairs 25% faster, for good"],lamps=["You lit them all","Every world +8%, for good"]}
+const ENDS={free=["You gave it back","Every world +6% and mood +6, for good"],keep=["You kept it","Credits +10% and four more berths, mood -4, for good"],listen=["You listened","Research +8%, for good"],peace=["One map","Every world +3%, trade with the Dominion, and no more waves"],rule=["You took the fleet","Raids come half as often, for good"],crew=["You handed it on","Two more berths and repairs 25% faster, for good"],lamps=["You lit them all","Every world +8%, for good"],vey=["She put them out herself","Mood +4, ships hit 6% harder and three more berths, for good"]}
 var ending=""
 var refs={out=0,hull=0,guns=0}
 const REF={out=["Finer tolerances","Every world",1],hull=["Denser plate","Ship hulls",1],guns=["Hotter coils","Ship damage",1]}
@@ -235,13 +235,13 @@ func set_plan(p):
 	g.gr.changed()
 	g.notify("New plan: %s."%PLAN[p].name,"f2c46d")
 func out_k(c):
-	return (1.08 if ending=="lamps" else 1.0)*PLAN[plan].k.get(c.kind,1.0)*(1.0+g.jb.perk("all")+(.10 if has("halo") else 0.0)+(.15 if has("ark") else 0.0)+(.25 if has("spire") and c.kind=="research" else 0.0)+(.30 if has("forge") and c.kind in ["foundry","shipyard"] else 0.0)+.01*refs.out+(.06 if ending=="free" else .03 if ending=="peace" else 0.0))
+	return {lamps=1.08,free=1.06,peace=1.03}.get(ending,1.0)*PLAN[plan].k.get(c.kind,1.0)*(1.0+g.jb.perk("all")+(.10 if has("halo") else 0.0)+(.15 if has("ark") else 0.0)+(.25 if has("spire") and c.kind=="research" else 0.0)+(.30 if has("forge") and c.kind in ["foundry","shipyard"] else 0.0)+.01*refs.out+(.06 if ending=="free" else .03 if ending=="peace" else 0.0))
 func res_k(k):
 	return (1.0+g.jb.perk(k))*(TAX[tax][2] if k=="cr" else 1.0)*(1.08 if k=="rp" and ending=="listen" else 1.1 if k=="cr" and ending=="keep" else 1.0)
 func mood():
-	return (6.0 if ending=="free" else -4.0 if ending=="keep" else 0.0)+(4.0 if g.factions[1].get("join",false) else 0.0)+TAX[tax][3]+PLAN[plan].mood+(8.0 if has("ark") else 0.0)
+	return {free=6.0,keep=-4.0,vey=4.0}.get(ending,0.0)+(4.0 if g.factions[1].get("join",false) else 0.0)+TAX[tax][3]+PLAN[plan].mood+(8.0 if has("ark") else 0.0)
 func cap():
-	return (4 if has("muster") else 0)+(4 if ending=="keep" else 0)+(2 if ending=="crew" else 0)
+	return (4 if has("muster") else 0)+(4 if ending=="keep" else 0)+(3 if ending=="vey" else 2 if ending=="crew" else 0)
 # ---- great works
 func has(id):
 	return works.has(id) and works[id].st>=4

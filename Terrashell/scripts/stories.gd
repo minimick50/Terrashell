@@ -56,6 +56,14 @@ const CREW={
 			task={k="found",n=5,d="Search five signals. Somebody has been listening to all of them."}},
 		{h="Louder",t="He's got it. The bubbles hold because people are inside them. He can show it: empty glass fails in a year, and one family with an argument going keeps it up for a century. He's rather put out. It isn't the sort of answer he likes.",
 			o=[{l="Tell everybody",gift={mood=4,out=.03},r="They hold a choir practice that night in every bubble you own. Something outside keeps time."},{l="Publish it properly",gift={r_rp=.08},r="It's three hundred pages long. The last line says: \"The author was wrong, and is glad.\""}]}]}}
+# letters from Castellan Vey. need is how much of his own story Voss has told by then
+const VEY=[
+	{need=1,h="In the same red ink",t="\"I hear you have an old man with you who stands very straight. Tell him his handwriting never improved. He taught me to fence with a ruler, on a bridge, during a siege. I have never told anybody I enjoyed it. V.\"",
+		o=[{l="Read it to him",fx={mood=2,vrel=4},warm=1,r="He listens with his eyes shut. \"She drops her shoulder before she lunges,\" he says. \"I never told her. I was saving it.\""},{l="Ask what she wants",fx={rp=15,vrel=-2},r="\"To be understood by somebody who isn't paid to,\" says the next post. \"Failing that, your ore.\""}]},
+	{need=2,h="A page from a ship's log",t="It's a page cut from a log with a very sharp knife. \"Day 88. The Admiral has turned the fleet round. Two hundred ships. I said nothing. They have asked me since what my silence meant, and they made me Castellan for the answer I gave.\" Under it, in fresh ink: \"I lied.\"",
+		o=[{l="Write: he knows",fx={mood=3,vrel=8},warm=1,r="Nothing comes for a week. Then a parcel: his old sword knot, cleaned and pressed, and no note at all."},{l="Write: then turn round now",fx={rp=25,vrel=-4},r="\"With what fleet?\" she writes. \"They count me every morning. I'm the most closely guarded person I have ever met.\""}]},
+	{need=3,h="About the chair",t="\"You'll be coming for the chair. Everybody does. I should tell you it's cold, and it's bolted down, and there are five lamps round it that answer to nobody, not even me. If he has told you everything, then you know I won't let them do my fighting. I'd like it to be a proper bout. Just the once.\"",
+		o=[{l="Accept. A fair fight, ship to ship",fx={vrel=6},warm=1,r="\"Then I'll have the lamps put out,\" she writes. \"They'll say it's a fault in the wiring.\" Voss reads it twice and goes to look for his gloves."},{l="Tell her we're coming either way",fx={ammo=40,vrel=-6},r="\"Good,\" she writes. \"I'd have thought less of you.\" The lamps will be out. She wants to see your face."}]}]
 # the two neighbours, in the order they stand in main.gd: Meridian Combine, Halcyon Accord. need is how well they must think of you
 const NEAR=[
 	{n="The long ledger",who="A clerk of the Combine",built="The Open Book",after="Merchant houses. The books are open now, and people come from three systems to read them.",ch=[
@@ -104,7 +112,8 @@ const DEEDS=[
 	["y5","Fluent in flying","Fly by hand for 5 minutes.",300,200],["m10","Umbrella","Shoot down 10 meteors.",10,400],["x1","Wanted, found","Bring in a captain with a grudge.",1,800],["x4","Rogues' gallery","Bring in 4 captains with grudges.",4,5000],
 	["t1","A good listener","See one of your crew's stories to the end.",1,600],["t6","Everyone's story","See all six of your crew's stories to the end.",6,6000],
 	["j1","Volunteered","Finish one of the big jobs.",1,700],["j9","Somebody had to","Finish 9 big jobs.",9,7000],
-	["h1","Good neighbours","See one neighbour's story to the end.",1,1800],["h2","Both sides of the fence","See both neighbours' stories to the end.",2,5000]]
+	["h1","Good neighbours","See one neighbour's story to the end.",1,1800],["h2","Both sides of the fence","See both neighbours' stories to the end.",2,5000],
+	["v1","En garde","Beat Castellan Vey ship to ship, and let her stand aside.",1,6000]]
 const SKY={
 	meteors={n="Meteor shower",warn="Rocks are coming in across %s. Warships and bubble guns can shoot them down.",over="The last of the rocks has gone by."},
 	storm={n="Solar storm",warn="A solar storm is about to reach %s. Shields will thin out, and every Reactor World there will run hot.",over="The storm has blown itself out."},

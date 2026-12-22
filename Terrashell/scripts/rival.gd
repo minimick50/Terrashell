@@ -507,6 +507,8 @@ func settle():
 	if g.cur==13:
 		g.gt.wake_body("throne","",5 if P<250 else 6,d*-230.0+Vector3(0,20,0),null)
 		d=-d
+		if g.vy.duel():
+			tell("One ship has come out in front of the Throne with its lamps lit. It's the Red Argument. She's waiting.","ffb08a")
 	for i in mini(6,bubbles(g.cur)):
 		var p=d*190.0*Data.SP+Vector3(0,r.randf_range(-20,30)*Data.SP,0) if c0==null else g.spot(c0 if i<4 else g.nem_cities()[1],38.0)
 		if p==null:
@@ -549,7 +551,7 @@ func fallen():
 	tell("The Throne is dark. It's over.","f2c46d")
 	g.hud.big("The throne falls")
 	g.play("victory")
-	g.ev={e=People.THRONE,c=g.seat(),done=""}
+	g.ev={e=g.throne_choice(),c=g.seat(),done=""}
 	g.hud.show_panel("")
 	g.hud.show_event()
 # ---- talking

@@ -60,6 +60,7 @@ var sg=Saga.new()
 var bj=Feats.new()
 var nb=Neigh.new()
 var ph=Photo.new()
+var vy=Vey.new()
 var ax_t=0.0
 var ng=0
 var routes={}
@@ -184,6 +185,7 @@ func _ready():
 	sg.g=self
 	bj.g=self
 	nb.g=self
+	vy.g=self
 	op.g=self
 	op.load_()
 	eco.g=self
@@ -410,6 +412,7 @@ func clear():
 	sg.reset()
 	bj.reset()
 	nb.reset()
+	vy.reset()
 	st.found={}
 	st.clear()
 	fl.best={}
@@ -1919,6 +1922,8 @@ func throne_choice():
 		e.o.append({l="Take their fleet and keep it flying",fx={ending="rule"},r="Every hull the Dominion built turns round at once. Somewhere a raider looks at the new flags and decides to farm instead."})
 	if hired>=4:
 		e.o.append({l="Hand the chair to your crews",fx={ending="crew"},r="They argue about it for a week. Then they paint the chair, and get on with it."})
+	if vy.spared>0:
+		e.o.append({l="Ask Vey to put the lamps out herself",fx={ending="vey"},r="She does it one at a time, with her thumb. When it's dark she says she'd quite like some supper. Voss has already put the pan on."})
 	var st_=0
 	for k in 5:
 		st_+=int(rl.gp.get(k,0))
@@ -3558,6 +3563,7 @@ func _process(dt):
 			sg.tick(sim_acc)
 			bj.tick(sim_acc)
 			nb.tick(sim_acc)
+			vy.tick(sim_acc)
 			if won and eco.ending=="" and ev==null:
 				ev={e=throne_choice(),c=seat(),done=""}
 				hud.show_event()
@@ -4126,8 +4132,9 @@ func _unhandled_input(e):
 					visit(s)
 				elif pilot and near_wreck()!=null:
 					sv.strip(pilot,near_wreck())
-			KEY_J:
-				hud.show_panel("" if hud.panel=="missions" else "missions")
+			KEY_J,KEY_B,KEY_C,KEY_N,KEY_U,KEY_T,KEY_K,KEY_L,KEY_I,KEY_Y:
+				if not pilot:
+					hud.key_panel(OS.get_keycode_string(e.keycode))
 			KEY_P:
 				speed=0.0 if speed>0 else 1.0
 				hud.refresh()
@@ -4476,7 +4483,7 @@ func save():
 		areas[i].s=snap(ships)
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}
-	d.merge({v=8,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	d.merge({v=8,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
 	if f==null:
@@ -4641,6 +4648,7 @@ func load_game(path=SAVE):
 		factions[i].cities=factions[i].cities.map(func(x): return int(x))
 	bj.undump(d.get("bj",{}))
 	nb.undump(d.get("nb",[]))
+	vy.undump(d.get("vy",{}))
 	sg.undump(d.get("sg",{}))
 	gr.recount()
 	wd.apply_all()
@@ -5040,14 +5048,29 @@ func event_tick(dt):
 	ev_t=randf_range(170,280)
 	if bd.items.filter(func(q): return q.k=="event").size()>=3:
 		return
+	# the second half of something you started comes first
+	var lt=stats_.get("later",[])
+	for q in lt:
+		if T<float(q[1]) or bd.has(q[0]):
+			continue
+		var e2=People.EVENTS.filter(func(e): return e.id==q[0])
+		var c2=wd.city(int(q[2]))
+		lt.erase(q)
+		if e2.is_empty():
+			return
+		if c2==null or c2.dead:
+			c2=seat()
+		bd.add("event",scaled(e2[0]),c2,700.0)
+		quiet("%s, at %s."%[fill(e2[0].h,c2),c2.title],"f2c46d",true)
+		return
 	var opts=[]
 	for e in People.EVENTS:
-		if e.id in ev_last or bd.has(e.id) or e.get("tier",0)>unlocked or (e.has("area") and not cur in e.area) or (e.has("hush") and gt.beaten()==0):
+		if e.has("wait") or e.id in ev_last or bd.has(e.id) or e.get("tier",0)>unlocked or (e.has("area") and not cur in e.area) or (e.has("hush") and gt.beaten()==0):
 			continue
-		var cs=mine().filter(func(c): return not c.dead and (e.at.is_empty() or c.kind in e.at))
+		var cs=mine().filter(func(c): return not c.dead and (e.at.is_empty() or c.kind in e.at) and (not e.has("bld") or e.bld in c.blds))
 		if cs.is_empty():
 			continue
-		for w in (4 if e.has("area") else 2 if e.has("hush") else 1):
+		for w in (4 if e.has("area") else 3 if e.has("bld") else 2 if e.has("hush") else 1):
 			opts.append([e,cs.pick_random()])
 	if opts.is_empty():
 		ev_last=[]
@@ -5176,10 +5199,14 @@ func choose(i):
 		txt=st.choose(ev.e.sight,o.sight)
 	if o.has("shop"):
 		txt="They spread out a blanket."
+	if o.has("then"):
+		stats_.later=stats_.get("later",[])+[[o.then,T+randf_range(420,800),c.id]]
 	if o.has("saga"):
 		sg.choose(o.saga)
 	if o.has("near"):
 		nb.choose(o.near)
+	if o.has("vey"):
+		vy.choose(o.vey)
 	if o.has("fest"):
 		sg.hold(o.fest)
 	ev.done=txt

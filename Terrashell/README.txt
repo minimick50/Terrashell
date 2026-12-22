@@ -1,4 +1,4 @@
-TERRASHELL - version 8.2: grudges, stories and weather (Claude build)
+TERRASHELL - version 8.3: a new face, and a duel (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,21 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 8.3
+A new interface. Everything is on a bar down the left side now, always one click away, with a number on anything
+  that wants you. Press TERRASHELL in the corner to hide it. Goods have their own icons everywhere, costs turn
+  red when you can't afford them, and every bubble, building, ship and gate guardian has its own photograph on
+  its card. Long lists are split into tabs. Rest the mouse on any icon to see what it means.
+Every part of the game has a key: J missions, B build, C bubble, N fleet, U empire, T research, K market,
+  L council, I people, Y journal. Settings has a page listing every key.
+The Build list in Fleet shows every ship. Salvagers, freighters and other working ships had been missing from it.
+Letters from Castellan Vey. She was Voss's pupil. Hear his story and she starts writing to you, and if you hear
+  it out she meets you at the Throne in her own ship. Beat her fairly and there's a new way to end the game.
+Three new buildings, each with a place to look round: a bathhouse, an observatory and a theatre.
+Twenty new events. Some only happen where you've built the right thing, and some choices come back to you later.
+The extra endings you earn by how you play now really do appear when the Throne falls, and giving the Throne back
+  or making peace pays the bonus it always promised.
 
 WHAT'S NEW IN 8.2
 Big jobs. Three kinds of battle you choose to take on, offered under Missions with what they pay and how strong
@@ -192,7 +207,8 @@ COMMAND VIEW
 Wheel zoom   Right-drag turn   WASD move   Q/E turn   Page Up / Page Down change level
 Left click select, drag a box to select ships
 Right click: move / attack / guard / explore / salvage / mine / go and look
-J missions   G all warships   Ctrl+1..9 save group, 1..9 recall   M map   H home   Space last trouble
+J missions   B build   C bubble   N fleet   U empire   T research   K market   L council   I people   Y journal
+G all warships   Ctrl+1..9 save group, 1..9 recall   M map   H home   Space last trouble
 P pause   O photo mode   Esc menu   F5 save   F11 fullscreen
 
 FLYING  (F flies the selected ship or the Wayfarer)

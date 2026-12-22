@@ -79,7 +79,7 @@ func place():
 			# a halo in the galaxy's colour, so you know this one is the door out
 			var m=ShaderMaterial.new(); m.shader=load("res://shaders/sprite.gdshader"); m.set_shader_parameter("col",Vector3(T.glow[0],T.glow[1],T.glow[2])); m.set_shader_parameter("core",.06); m.set_shader_parameter("rays",.6); m.set_shader_parameter("fade",.55)
 			var q=QuadMesh.new(); q.size=Vector2(2,2); var n=MeshInstance3D.new(); n.mesh=q; n.material_override=m; n.scale=Vector3.ONE*b.s.size()*2.2; n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.s.add_child(n)
-const BL={b_mirror=46,b_cbell=26.0,b_cvoice=10.0,b_post=40,b_fort=36,b_pylon=10.0,nemesis=34.0,b_keeper=44.0,b_lamp=8.0,b_reed=38.0,b_bell=26.0,b_voice=10.0,b_riba=26.0,b_ribs=15.0,b_ribt=20.0,b_manta=38.0,b_cath=78.0,b_throne=70.0}
+const BL={n_flagship=60.0,b_mirror=46,b_cbell=26.0,b_cvoice=10.0,b_post=40,b_fort=36,b_pylon=10.0,nemesis=34.0,b_keeper=44.0,b_lamp=8.0,b_reed=38.0,b_bell=26.0,b_voice=10.0,b_riba=26.0,b_ribs=15.0,b_ribt=20.0,b_manta=38.0,b_cath=78.0,b_throne=70.0}
 func part(b,cls,role,hp,off,vis=1.0,side=4,body=""):
 	var s=g.add_ship(cls,side,b.c+off,true)
 	if body!="": s.body=body; s.blen=BL[body]; s.remodel()
@@ -114,14 +114,20 @@ func wake_body(k,key_,n,c,portal):
 			b.s=part(b,"flagship","core",H*.54,Vector3.ZERO,1.35,4,"b_cath")
 			part(b,"gun","port",H*.10,Vector3(9.6,-6.0,0),1.5); part(b,"gun","star",H*.10,Vector3(-9.6,-6.0,0),1.5); part(b,"node","heart",H*.14,Vector3(0,8.5,11.6),1.3,4,"b_lamp"); part(b,"node","rose",H*.12,Vector3(0,2.5,13.6),1.0,4,"b_lamp")
 		"throne":
-			b.s=part(b,"core","core",H*.56,Vector3.ZERO,2.6,1,"b_throne"); for i in 5: part(b,"node","lamp",H*.07,Vector3(cos(i*TAU/5)*72,(i%3-1)*16.0,sin(i*TAU/5)*72),2.4,1,"b_lamp")
+			b.s=part(b,"core","core",H*.56,Vector3.ZERO,2.6,1,"b_throne")
+			if g.vy.duel() and key_=="":
+				# she has had the lamps put out, and come to meet you herself
+				b.duel=true
+				var v=part(b,"flagship","duel",H*.36,Vector3(0,6,64),1.0,1,"n_flagship")
+				v.nm="Red Argument"
+			else: for i in 5: part(b,"node","lamp",H*.07,Vector3(cos(i*TAU/5)*72,(i%3-1)*16.0,sin(i*TAU/5)*72),2.4,1,"b_lamp")
 		"fort":
 			b.s=part(b,"core","core",H*.40,Vector3.ZERO,1.9,1,"b_fort"); for i in 2: part(b,"node","lamp",H*.15,Vector3(30 if i else -30,2,0),1.4,1,"b_pylon")
 			for i in 4: part(b,"gun","gun",H*.065,[Vector3(14,5.4,6),Vector3(-6,5.4,14),Vector3(-14,5.4,-6),Vector3(6,5.4,-14)][i],1.1,1)
 		"post":
 			b.s=part(b,"core","core",H*.5,Vector3.ZERO,1.5,1,"b_post"); for i in 2: part(b,"node","lamp",H*.14,Vector3(24 if i else -24,2,0),1.1,1,"b_pylon")
 			for i in 3: part(b,"gun","gun",H*.07,[Vector3(-8,6.6,0),Vector3(7.5,5.8,7.5),Vector3(-1,6.0,-9)][i],.9,1)
-	for s in b.parts: s.title=INFO[k][0] if s.role=="core" else {lamp="Shield generator" if k in ["post","fort"] else "Lamp",gun="Battery",heart="The great bell",rose="The rose window",port="Port guns",star="Starboard guns",rib="Rib",tail="Tail",voice="Voice"}[s.role] if s.role!="voice" else ("The Cantor" if k=="cantor" else "The voice that "+{guard="guards",mend="mends",call="calls",slow="slows",shout="shouts"}[s.song]); s.face(-c if c.length()>1 else Vector3.FORWARD,1,99)
+	for s in b.parts: s.title=INFO[k][0] if s.role=="core" else {lamp="Shield generator" if k in ["post","fort"] else "Lamp",gun="Battery",heart="The great bell",rose="The rose window",port="Port guns",star="Starboard guns",rib="Rib",tail="Tail",voice="Voice",duel="Castellan Vey"}[s.role] if s.role!="voice" else ("The Cantor" if k=="cantor" else "The voice that "+{guard="guards",mend="mends",call="calls",slow="slows",shout="shouts"}[s.song]); s.face(-c if c.length()>1 else Vector3.FORWARD,1,99)
 	b.full=b.parts.map(func(s): return s.maxhp).reduce(func(a,x): return a+x,0.0); sleepers.append(b); shut(b); return b
 func alive(b,role): return b.parts.filter(func(s): return g.valid(s) and s.role==role)
 const SONG=["guard","mend","call","slow","shout"]
@@ -145,7 +151,7 @@ func shut(b):
 # what has to go first, so the fleet isn't left shooting at something it can't hurt
 const KEY={post="lamp",fort="lamp",lock="lamp",throne="lamp",mirror="copy",cathedral="heart",choir="voice",cantor="voice",rib="rib"}
 func key_parts(b):
-	var l=alive(b,KEY.get(b.kind,"")).filter(func(q): return not q.get_meta("out",false))
+	var l=alive(b,"duel" if b.get("duel",false) else KEY.get(b.kind,"")).filter(func(q): return not q.get_meta("out",false))
 	if b.kind in ["choir","cantor"]:
 		var gd=l.filter(func(v): return v.get("song")=="guard"); if gd.size()>0: return gd
 	return l
@@ -160,7 +166,7 @@ func hint(b)->String:
 	match b.kind:
 		"post","fort": return "Shielded: put out the %d generator%s first."%[n,"" if n==1 else "s"]
 		"lock": return "Put out all the lamps together: %d still lit."%n
-		"throne": return "Put out the lamps first: %d still lit."%n
+		"throne": return "She draws a line before she lunges. Get off it, and hit her while she turns." if b.get("duel",false) else "Put out the lamps first: %d still lit."%n
 		"mirror": return "Glass while its copies live: kill the %d cop%s first."%[n,"y" if n==1 else "ies"]
 		"cathedral": return "Stop the great bell first."
 		"rib": return "Break its ribs: %d left. Each one opens the head a little more."%(n+alive(b,"tail").size())
@@ -854,6 +860,7 @@ func do_throne(b,dt,N):
 	for q in b.parts:
 		if g.valid(q) and q.role=="lamp": q.position=s.position+q.off.rotated(Vector3.UP,b.t*.12)
 	var L=alive(b,"lamp").size()
+	if b.ph<1 and b.get("duel",false): return do_duel(b,dt,N)
 	if b.ph<1:
 		b.ang+=dt*.26
 		beam(b,dt,N,1+int(L<4),120.0,4.0,Color(1.0,.25,.15))
@@ -893,6 +900,75 @@ func do_throne(b,dt,N):
 			var e=g.add_ship(["frigate","corvette","lancer"][i],1,s.position+Vector3(randf_range(-30,30),12,randf_range(-30,30)))
 			e.order="idle"
 			e.home=s.position
+func do_duel(b,dt,N):
+	# ship to ship: she circles, draws the line, lunges down it, and is slow to turn afterwards. that's when to hit her
+	var D=alive(b,"duel")
+	if D.is_empty():
+		phase(b,1,"The Red Argument is gone. Behind her, the Throne has stood up.")
+		opened_(b,6.0,"The Throne is open. Hit it while it's rising.")
+		return
+	var v=D[0]
+	var f_=v.hp/v.maxhp
+	if f_<.22:
+		b.parts.erase(v)
+		v.boss=null
+		v.role=""
+		v.side=3
+		v.res=0.0
+		v.order="move"
+		v.goal=b.s.position+(v.position-b.s.position).normalized()*230.0
+		v.home=v.goal
+		for x in g.ships: if x.tgt==v: x.tgt=null
+		for m in marks.duplicate():
+			if m.n: m.n.queue_free()
+			marks.erase(m)
+		g.vy.stood_aside()
+		phase(b,1,"She has stood aside. The Throne hasn't.")
+		opened_(b,8.0,"The Throne is open. Hit it while it's rising.")
+		return
+	if N.is_empty(): return
+	b.dt=b.get("dt",2.5)-dt
+	match b.get("dk","circle"):
+		"circle":
+			v.res=.55
+			b.ang+=dt*.5
+			go(v,N[0].position+Vector3(cos(b.ang)*46.0,5.0,sin(b.ang)*46.0),dt,15.0,1.8)
+			gun(v,b,.45,1.1,64.0,N,3)
+			if b.dt<=0.0:
+				# the further she's pushed, the more lines she draws. only the last is the one she takes
+				var t=N[randi()%mini(3,N.size())]
+				b.ld=flat_dir(t.position+t.vel*.7-v.position)
+				var n=1 if f_>.66 else 2
+				for i in n:
+					var a=0.0 if i==n-1 else [-.5,.5].pick_random()
+					mark("line",v.position,1.5,b.dps*(3.6 if i==n-1 else 1.6),{d=b.ld.rotated(Vector3.UP,a),r=105.0,w=7.0,c=Color(1.0,.2,.14)})
+				b.dk="line"
+				b.dt=1.5*[1.4,1.0,.85,.75][g.diff]
+				if n>1 and not b.get("said",false):
+					b.said=true
+					say(b,"She's drawing two. Watch both.","ff9a7a")
+		"line":
+			v.res=.35
+			v.face(b.ld,dt,6.0)
+			v.vel*=1.0-minf(1.0,dt*4.0)
+			if b.dt<=0.0:
+				b.dk="lunge"
+				b.dt=.75
+				g.play("warp")
+		"lunge":
+			v.res=.35
+			v.position+=b.ld*dt*112.0
+			v.face(b.ld,dt,9.0)
+			if b.dt<=0.0:
+				b.dk="turn"
+				b.dt=3.4 if f_>.4 else 2.6
+				say(b,"She's off balance. Now.","f2c46d")
+		"turn":
+			v.res=1.7
+			go(v,N[0].position,dt,3.0,.45)
+			if b.dt<=0.0:
+				b.dk="circle"
+				b.dt=randf_range(2.4,3.6)
 func go(s,p,dt,sp,turn=1.6):
 	var w=p-s.position; if w.length()<1.0: return
 	s.face(w,dt,turn); var fw=s.basis.z; s.vel=s.vel.lerp((w.normalized()*.5+fw*.5)*sp*clampf(w.length()/14.0,.15,1.0),min(1.0,dt*1.4)); s.position+=s.vel*dt
@@ -912,7 +988,7 @@ func soften(t,d,by):
 		if n>0: g.hud.toast("A lamp goes out. %d to go, before it relights."%n,"f2c46d")
 		return 0.0
 	return d*k
-const FALL={lamp="A lamp goes out.",gun="One battery gone.",heart="The great bell has stopped.",rose="The rose window is dark.",port="The port guns are gone.",star="The starboard guns are gone.",rib="A rib breaks. It's slower now.",tail="The tail is gone.",voice="One voice fewer.",ghost="That one was only light."}
+const FALL={duel="The Red Argument breaks in two.",lamp="A lamp goes out.",gun="One battery gone.",heart="The great bell has stopped.",rose="The rose window is dark.",port="The port guns are gone.",star="The starboard guns are gone.",rib="A rib breaks. It's slower now.",tail="The tail is gone.",voice="One voice fewer.",ghost="That one was only light."}
 func part_down(t):
 	var b=t.boss; g.boom(t.position,t.size()*.8); g.ring(t.position,t.size()*1.6); shut(b)
 	if t.role=="voice" and b.kind=="cantor": b.rv=20.0; say(b,"The Cantor is silent. Twenty seconds until it sings again.")

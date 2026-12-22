@@ -146,7 +146,11 @@ def hush():
         if i>=14 and i%4==2: s.put(brass(c[0]+12,bar*1.4),i*bar,.6,-.2,.6); s.put(clang(98),i*bar,.5,.4,.9)
     s.done('m_hush',5.)
 # ---------------- city soundscapes, mono, seamless
-def loop(n,x,g=.6): k=int(1.2*SR); x=x.copy(); f=np.linspace(0,1,k); y=x[k:].copy(); y[-k:]=y[-k:]*(1-f)+x[:k]*f; y=np.tanh(y/np.percentile(np.abs(y),99.6)*.7); wr(n,y/np.abs(y).max()*g,.6)
+ONLY=[q for q in os.environ.get('ONLY','').split(',') if q]     # make just these sounds: ONLY=r_theatre,r_lab music.py feel
+def loop(n,x,g=.6):
+    if ONLY and n not in ONLY: return
+    if callable(x): x=x()
+    k=int(1.2*SR); x=x.copy(); f=np.linspace(0,1,k); y=x[k:].copy(); y[-k:]=y[-k:]*(1-f)+x[:k]*f; y=np.tanh(y/np.percentile(np.abs(y),99.6)*.7); wr(n,y/np.abs(y).max()*g,.6)
 def amb():
     D_=17.2; n=int(D_*SR); t=np.arange(n)/SR; N=lambda:R.standard_normal(n); slow=lambda f,d=.5:1-d+d*np.interp(t,np.arange(0,D_+1/f,1/f),R.random(len(np.arange(0,D_+1/f,1/f))))
     def hits(fn,k,g=1.,lo=.3):
@@ -175,7 +179,9 @@ def amb():
     loop('a_nemesis',rv(hum(41)*.4+hum(43.5)*.35+lp(N(),140)*1.2*slow(.6,.7)+hits(lambda:clang(96),5,2.2)+hits(steam,4,.6),3.2))
     loop('a_space',rv(lp(N(),95,3)*3*slow(.3,.6)+hum(36)*.18+bp(N(),900,1300)*.05*slow(.2,.98),3))
     e=hum(64)*.5+lp(N(),420)*1.3+bp(N(),700,1600)*.2*slow(6,.4); loop('l_engine',e); loop('l_mine',hum(150)*.4+bp(N(),1500,4200)*.6*(np.sin(2*np.pi*31*t)*.4+.6)+hum(301)*.15); loop('l_gate',sum(np.sin(2*np.pi*f*t+3*np.sin(2*np.pi*.2*t*k))*.4 for k,f in enumerate((82,123.5,165,247)))*slow(1,.4)+bp(N(),300,900)*.4*slow(.5,.8))
-def one(n,x,g=.8): x=x/np.abs(x).max()*g; x[-400:]*=np.linspace(1,0,400); wr(n,x,.5)
+def one(n,x,g=.8):
+    if ONLY and n not in ONLY: return
+    x=x/np.abs(x).max()*g; x[-400:]*=np.linspace(1,0,400); wr(n,x,.5)
 def sfx():
     v=lambda x,r=1.4,g=.05:np.pad(x,(0,int(r*SR)))+g*np.pad(fftconvolve(x,R.standard_normal(int(r*SR))*np.exp(-np.arange(int(r*SR))/SR*6/r)),(0,1))[:len(x)+int(r*SR)]
     q=np.arange(int(2.6*SR))/SR; w=sum(np.sin(2*np.pi*np.cumsum(f*(1+2.2*(q/2.6)**2))/SR) for f in (70,104,141))*np.sin(np.pi*q/2.6)**1.3+bp(R.standard_normal(len(q)),200,3000)*np.sin(np.pi*q/2.6)**3*1.5; one('warp',v(w,2.))
@@ -256,6 +262,12 @@ def amb2():
     loop('r_chapel',rv(hits(lambda:bell(R.choice([55,60,62,67]),6)*.5,3,.6)+choir(55,D_-1,3)[:n]*.25*slow(.2,.5)+choir(62,D_-1,3)[:n]*.18+lp(N(),300)*.15+hits(page,3,.4),4))
     loop('r_archive',rv(clock()*.5+hits(page,10,.35)+lp(N(),250)*.3+hits(lambda:talk()*.4,3,.4)+hum(70,.3)*.05,2.2))
     loop('r_battery',rv(hits(load,6,1.)+hits(servo,10,.8)+hits(talk,8,.6)+lp(N(),180)*.8+hum(52)*.1+hits(lambda:brass(45,.4)*.4,2,.6),1.8))
+    def clap(): m=int(R.uniform(2.5,4.5)*SR); x=np.zeros(m+int(.05*SR)); q=np.arange(int(.03*SR))/SR; [x.__setitem__(slice(i,i+len(q)),x[i:i+len(q)]+bp(R.standard_normal(len(q)),700,3200)*np.exp(-q*150)*R.uniform(.2,.6)) for i in R.integers(0,m,int(m/SR*70))]; return x[:m]*np.sin(np.pi*np.arange(m)/m)**.6
+    def tune(): m_=R.choice([57,62,69,74]); return strings(m_,R.uniform(1.2,2.6),.5,.9)[:int(3.4*SR)]*.8
+    def cog(): return np.concatenate([tick_()*R.uniform(.5,1) if j%2==0 else np.zeros(int(.09*SR)) for j in range(16)])
+    loop('r_observatory',lambda:rv(clock()*.35+hits(cog,7,.7)+hits(page,5,.35)+hits(lambda:bell(R.choice([74,79,86]),4)*.35,4,.6)+hum(48,.4)*.07+lp(N(),180)*.4+hits(lambda:talk()*.35,3,.4),3.2))
+    loop('r_bathhouse',lambda:rv(bp(N(),350,2600)*.42*slow(.5,.25)+hits(drip,34,.7)+hits(bubble,18,.4)+hits(talk,9,.4)+lp(N(),300)*.35+hits(lambda:pluck(R.choice([62,65,69,72,74]),1.6)*.7,9,.5),4))
+    loop('r_theatre',lambda:rv(murm*.55+hits(tune,11,.5)+hits(clap,3,.55,.7)+hits(talk,9,.4)+hits(lambda:piano(R.choice([60,64,67,72]),2.)*.8,7,.5)+lp(N(),220)*.25,2.6))
     # turrets
     v=lambda x,r=.9,g=.05:np.pad(x,(0,int(r*SR)))+g*np.pad(fftconvolve(x,R.standard_normal(int(r*SR))*np.exp(-np.arange(int(r*SR))/SR*6/r)),(0,1))[:len(x)+int(r*SR)]
     q=np.arange(int(.7*SR))/SR

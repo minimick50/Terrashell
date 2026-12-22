@@ -53,6 +53,12 @@ var spd_b
 var shop=""
 var drop=false
 var droppan
+const RAIL=[["missions","Missions","What wants doing","J"],["build","Build","Add bubbles to the network","B"],["city","Bubble","The bubble you've picked: grow it, build in it, join it up","C"],["fleet","Fleet","Your ships, their parts and the yard","N"],["paths","Empire","The map of places and the gates between them","U"],["site","Beyond","Planets, suns and galaxies",""],["research","Research","What your laboratories are working on","T"],["market","Market","Buy, sell and standing orders","K"],["council","Council","Taxes, neighbours, the Dominion and great works","L"],["crew","People","Your crew and what they've learned","I"],["journal","Journal","Deeds, strange places and what's happened","Y"]]
+func top_plate():
+	var st=plate(Color(.105,.090,.082,.97),Color(.045,.040,.042,.95),Color(0,0,0,0),6,1).duplicate()
+	st.content_margin_left=14
+	st.content_margin_right=12
+	return st
 const LADN=["City","Network","System","Galaxies"]
 const ACC=Color("d9a25c")
 const INK=Color("ece3d4")
@@ -66,25 +72,290 @@ func sb(c,b=Color(0,0,0,0),r=3,m=8,bw=1):
 	s.set_corner_radius_all(r)
 	s.set_content_margin_all(m)
 	return s
+var plates={}
+var menu_theme
+var rail_off=false
+var badge={}
+var res_b={}
+var pause_b
+var mtab="now"
+var btab="grow"
+var jtab="deeds"
+var stab="view"
+var picrow
+var lused=[]
+func knob(c):
+	var im=Image.create(20,20,false,Image.FORMAT_RGBA8)
+	for y in 20:
+		for x in 20:
+			var d=Vector2(x-9.5,y-9.5).length()
+			im.set_pixel(x,y,Color(c.lightened(clampf((10.0-y)*.03,0.0,.3)) if d<6.8 else Color(.05,.04,.03),clampf(9.3-d,0.0,1.0)))
+	return ImageTexture.create_from_image(im)
+func plate(top_,bot,edge_,pad=8,rad=5,riv=false,w=48):
+	# one piece of the interface, made as a small picture and stretched: lit from above, a brass edge, and rivets on the big ones
+	var key="%s%s%s%d%d%s"%[top_,bot,edge_,pad,rad,riv]
+	if plates.has(key):
+		return plates[key]
+	var im=Image.create(w,w,false,Image.FORMAT_RGBA8)
+	for y in w:
+		for x in w:
+			var dx=maxf(0.0,maxf(rad-x-.5,x+.5-(w-rad)))
+			var dy=maxf(0.0,maxf(rad-y-.5,y+.5-(w-rad)))
+			var d=rad-Vector2(dx,dy).length() if dx>0.0 and dy>0.0 else minf(minf(x+.5,w-x-.5),minf(y+.5,w-y-.5))
+			if d<=0.0:
+				im.set_pixel(x,y,Color(edge_,0.0))
+				continue
+			var c=top_.lerp(bot,float(y)/w)
+			if d<1.6 and edge_.a>0.0:
+				c=c.blend(edge_)
+			elif d<2.7:
+				c=c.lightened(.09) if y<w/2 else c.darkened(.22)
+			c.a*=clampf(d,0.0,1.0)
+			im.set_pixel(x,y,c)
+	if riv:
+		for q in [Vector2(8,8),Vector2(w-8,8),Vector2(8,w-8),Vector2(w-8,w-8)]:
+			for y in range(-3,4):
+				for x in range(-3,4):
+					var l=Vector2(x,y).length()
+					if l<2.7:
+						im.set_pixel(int(q.x)+x,int(q.y)+y,Color(.52,.40,.25).lightened(clampf(-(x+y)*.09,0.0,.4)).darkened(clampf((x+y)*.12,0.0,.6)))
+					elif l<3.5:
+						im.set_pixel(int(q.x)+x,int(q.y)+y,Color(.02,.018,.018,.9))
+	var st=StyleBoxTexture.new()
+	st.texture=ImageTexture.create_from_image(im)
+	st.set_texture_margin_all(14 if riv else rad+4)
+	st.set_content_margin_all(pad)
+	plates[key]=st
+	return st
+const EDGE=Color(.36,.28,.19)
+func p_panel(pad=14):
+	return plate(Color(.092,.080,.074,.96),Color(.044,.040,.042,.96),EDGE,pad,5,true)
+func p_card(pad=10,on=false):
+	return plate(Color(.150,.122,.092,.97) if on else Color(.130,.113,.103,.97),Color(.105,.085,.064,.97) if on else Color(.088,.077,.071,.97),ACC if on else Color(.25,.20,.155),pad,4)
+func p_btn(k,pad=7):
+	match k:
+		"hover":
+			return plate(Color(.36,.27,.17),Color(.22,.165,.11),Color("f0bd78"),pad,4)
+		"down":
+			return plate(Color(.16,.11,.06),Color(.30,.205,.11),ACC,pad,4)
+		"off":
+			return plate(Color(.082,.076,.074,.9),Color(.070,.065,.064,.9),Color(.17,.155,.145),pad,4)
+		"on":
+			return plate(Color(.44,.30,.14),Color(.29,.195,.09),Color("f0bd78"),pad,4)
+		"go":
+			return plate(Color(.36,.245,.115),Color(.225,.15,.07),ACC,pad,4)
+	return plate(Color(.215,.178,.146),Color(.128,.108,.092),Color(.42,.325,.22),pad,4)
+func dress_btn(b,kind="",pad=7):
+	b.add_theme_stylebox_override("normal",p_btn(kind,pad))
+	b.add_theme_stylebox_override("hover",p_btn("hover",pad))
+	b.add_theme_stylebox_override("pressed",p_btn("down",pad))
+	b.add_theme_stylebox_override("disabled",p_btn("off",pad))
+	return b
+func ico(k,sz=18,c=INK,tip=""):
+	var r=TextureRect.new()
+	r.texture=Icons.tex(k)
+	r.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.custom_minimum_size=Vector2(sz,sz)
+	r.size_flags_vertical=SIZE_SHRINK_CENTER
+	r.modulate=c
+	r.tooltip_text=tip
+	r.mouse_filter=MOUSE_FILTER_PASS if tip!="" else MOUSE_FILTER_IGNORE
+	return r
+func ico_btn(k,t,f,tip="",sz=20):
+	var b=btn(t,f)
+	b.icon=Icons.tex(k)
+	b.expand_icon=false
+	b.add_theme_constant_override("icon_max_width",sz)
+	b.add_theme_constant_override("h_separation",7)
+	b.tooltip_text=tip
+	return b
+func nice(n):
+	# 12345 reads as 12,345
+	var t=str(absi(int(n)))
+	var o=""
+	while t.length()>3:
+		o=","+t.right(3)+o
+		t=t.left(t.length()-3)
+	return ("-" if n<0 else "")+t+o
+func tag(t,x):
+	var h=HBoxContainer.new()
+	h.add_theme_constant_override("separation",6)
+	var l=lab(t,Color(.55,.52,.47),14)
+	l.size_flags_horizontal=SIZE_SHRINK_BEGIN
+	l.size_flags_vertical=SIZE_SHRINK_CENTER
+	l.autowrap_mode=TextServer.AUTOWRAP_OFF
+	l.custom_minimum_size.x=38
+	h.add_child(l)
+	h.add_child(x)
+	return h
+func chip(k,t,c=INK,tip="",ic=null):
+	var p=PanelContainer.new()
+	p.add_theme_stylebox_override("panel",sb(Color(.045,.04,.04,.75),Color(0,0,0,0),4,3))
+	p.tooltip_text=tip if tip!="" else Data.RNAME.get(k,"")
+	var h=HBoxContainer.new()
+	h.add_theme_constant_override("separation",4)
+	h.mouse_filter=MOUSE_FILTER_IGNORE
+	p.add_child(h)
+	h.add_child(ico(k,16,ic if ic!=null else Color(Data.RCOL[k]) if Data.RCOL.has(k) else ACC))
+	var l=Label.new()
+	l.text=t
+	l.add_theme_font_override("font",FB)
+	l.add_theme_font_size_override("font_size",16)
+	l.add_theme_color_override("font_color",c)
+	h.add_child(l)
+	return p
+func chips(L):
+	var h=HFlowContainer.new()
+	h.add_theme_constant_override("h_separation",5)
+	h.add_theme_constant_override("v_separation",4)
+	h.size_flags_horizontal=SIZE_EXPAND_FILL
+	for x in L:
+		h.add_child(x)
+	return h
+func cost_chips(c):
+	# what it costs, each in its own colour, red where you haven't enough
+	var L=[]
+	for k in c:
+		if c[k]<=0:
+			continue
+		var ok=g.res.get(k,0.0)>=c[k]
+		L.append(chip(k,nice(c[k]),INK if ok else Color("ff8a6a"),Data.RNAME[k]+("" if ok else ": %s short"%nice(ceili(c[k]-g.res.get(k,0.0))))))
+	return chips(L)
+func rate_chips(out_,use_):
+	var L=[]
+	for k in out_:
+		L.append(chip(k,"+%.2f"%out_[k],Color("9fdc86"),"Makes %s, a second"%Data.RNAME[k].to_lower()))
+	for k in use_:
+		L.append(chip(k,"-%.2f"%use_[k],Color("e0a888"),"Uses %s, a second"%Data.RNAME[k].to_lower()))
+	return L
+func photo_(k,sz,rad=3):
+	# a photograph in a thin brass frame. nothing at all if there isn't one
+	var t=Icons.pic(k)
+	if t==null:
+		return null
+	var p=PanelContainer.new()
+	p.add_theme_stylebox_override("panel",sb(Color(.02,.02,.025),Color(.40,.31,.21),rad,2))
+	p.size_flags_vertical=SIZE_SHRINK_BEGIN
+	p.mouse_filter=MOUSE_FILTER_IGNORE
+	var r=TextureRect.new()
+	r.texture=t
+	r.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	r.custom_minimum_size=sz
+	r.mouse_filter=MOUSE_FILTER_IGNORE
+	p.add_child(r)
+	return p
+func banner(k,title,sub,h=128,c=INK):
+	# the top of a panel: the thing itself, with its name across the bottom
+	var p=photo_(k,Vector2(0,h))
+	if p==null:
+		body.add_child(lab(sub,ACC,18))
+		return
+	var o=VBoxContainer.new()
+	o.alignment=BoxContainer.ALIGNMENT_END
+	o.add_theme_constant_override("separation",-3)
+	o.mouse_filter=MOUSE_FILTER_IGNORE
+	var sh=TextureRect.new()
+	var gt=GradientTexture2D.new()
+	var gd=Gradient.new()
+	gd.set_color(0,Color(.02,.018,.02,0.0))
+	gd.set_color(1,Color(.02,.018,.02,.93))
+	gd.set_offset(0,.35)
+	gt.gradient=gd
+	gt.fill_to=Vector2(0,1)
+	sh.texture=gt
+	sh.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	sh.stretch_mode=TextureRect.STRETCH_SCALE
+	sh.mouse_filter=MOUSE_FILTER_IGNORE
+	p.add_child(sh)
+	var m=MarginContainer.new()
+	for q in ["left","right"]:
+		m.add_theme_constant_override("margin_"+q,10)
+	m.add_theme_constant_override("margin_bottom",5)
+	m.mouse_filter=MOUSE_FILTER_IGNORE
+	p.add_child(m)
+	m.add_child(o)
+	if title!="":
+		o.add_child(lab(title,c,24,true))
+	o.add_child(lab(sub,ACC,17))
+	body.add_child(p)
+func slim(f,col,h=6,w=0):
+	var c=Control.new()
+	c.custom_minimum_size=Vector2(w,h)
+	c.size_flags_horizontal=SIZE_EXPAND_FILL
+	c.size_flags_vertical=SIZE_SHRINK_CENTER
+	c.mouse_filter=MOUSE_FILTER_IGNORE
+	c.draw.connect(func():
+		c.draw_rect(Rect2(0,0,c.size.x,h),Color(.03,.027,.027))
+		c.draw_rect(Rect2(1,1,maxf(0.0,(c.size.x-2)*clampf(f,0.0,1.0)),h-2),col)
+		c.draw_rect(Rect2(1,1,maxf(0.0,(c.size.x-2)*clampf(f,0.0,1.0)),1),col.lightened(.35)))
+	return c
+func good(f):
+	return Color("8fd07a") if f>.66 else Color("e8c05a") if f>.33 else Color("ff7a5c")
+func tabs_row(L,cur,f):
+	# [key, words, number] along the top of a panel
+	var h=HBoxContainer.new()
+	h.add_theme_constant_override("separation",4)
+	for q in L:
+		var b=btn(q[1]+("  %d"%q[2] if q.size()>2 and q[2]>0 else ""),func(): f.call(q[0]); refresh())
+		dress_btn(b,"on" if q[0]==cur else "",6)
+		b.size_flags_horizontal=SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size",17)
+		if q[0]==cur:
+			b.add_theme_color_override("font_color",Color("ffe3b0"))
+		h.add_child(b)
+	body.add_child(h)
+	return h
 func _ready():
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	size=get_viewport_rect().size
 	mouse_filter=MOUSE_FILTER_IGNORE
 	F=load("res://tex/BarlowCondensed-Medium.ttf")
 	FB=load("res://tex/BarlowCondensed-SemiBold.ttf")
+	texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var ft=Theme.new()
+	ft.default_font=F
+	ft.default_font_size=18
+	ft.set_color("font_color","Label",INK)
+	ft.set_stylebox("normal","Button",sb(Color(.13,.11,.10,.95),Color(.36,.28,.2),3,7))
+	ft.set_stylebox("hover","Button",sb(Color(.24,.18,.12,.98),ACC,3,7))
+	ft.set_stylebox("pressed","Button",sb(Color(.35,.24,.13),ACC,3,7))
+	ft.set_stylebox("disabled","Button",sb(Color(.07,.065,.065,.9),Color(.16,.15,.14),3,7))
+	ft.set_stylebox("focus","Button",StyleBoxEmpty.new())
+	ft.set_color("font_color","Button",INK)
+	ft.set_color("font_hover_color","Button",Color.WHITE)
+	menu_theme=ft
 	var t=Theme.new()
 	t.default_font=F
 	t.default_font_size=18
 	t.set_color("font_color","Label",INK)
-	t.set_stylebox("normal","Button",sb(Color(.13,.11,.10,.95),Color(.36,.28,.2),3,7))
-	t.set_stylebox("hover","Button",sb(Color(.24,.18,.12,.98),ACC,3,7))
-	t.set_stylebox("pressed","Button",sb(Color(.35,.24,.13),ACC,3,7))
-	t.set_stylebox("disabled","Button",sb(Color(.07,.065,.065,.9),Color(.16,.15,.14),3,7))
+	t.set_stylebox("normal","Button",p_btn(""))
+	t.set_stylebox("hover","Button",p_btn("hover"))
+	t.set_stylebox("pressed","Button",p_btn("down"))
+	t.set_stylebox("disabled","Button",p_btn("off"))
 	t.set_stylebox("focus","Button",StyleBoxEmpty.new())
 	t.set_color("font_color","Button",INK)
 	t.set_color("font_hover_color","Button",Color.WHITE)
 	t.set_color("font_disabled_color","Button",Color(.42,.4,.38))
-	t.set_stylebox("panel","PanelContainer",sb(BG,Color(.3,.24,.18,.8),4,12))
+	t.set_stylebox("panel","PanelContainer",p_panel())
+	t.set_stylebox("panel","TooltipPanel",plate(Color(.12,.10,.09,.98),Color(.07,.062,.058,.98),ACC,8,4))
+	t.set_color("font_color","TooltipLabel",INK)
+	t.set_font("font","TooltipLabel",F)
+	t.set_font_size("font_size","TooltipLabel",17)
+	t.set_stylebox("scroll","VScrollBar",sb(Color(.03,.028,.028,.7),Color(0,0,0,0),4,3))
+	t.set_stylebox("grabber","VScrollBar",sb(Color(.42,.32,.21),Color(0,0,0,0),4,3))
+	t.set_stylebox("grabber_highlight","VScrollBar",sb(ACC,Color(0,0,0,0),4,3))
+	t.set_stylebox("grabber_pressed","VScrollBar",sb(ACC,Color(0,0,0,0),4,3))
+	t.set_stylebox("normal","LineEdit",sb(Color(.04,.036,.036),Color(.36,.28,.19),4,8))
+	t.set_stylebox("focus","LineEdit",sb(Color(.05,.045,.042),ACC,4,8))
+	t.set_stylebox("slider","HSlider",sb(Color(.03,.027,.027),Color(.3,.24,.17),4,4))
+	t.set_stylebox("grabber_area","HSlider",sb(Color(.55,.39,.2),Color(0,0,0,0),4,4))
+	t.set_stylebox("grabber_area_highlight","HSlider",sb(ACC,Color(0,0,0,0),4,4))
+	var kb=knob(Color("d9a25c"))
+	t.set_icon("grabber","HSlider",kb)
+	t.set_icon("grabber_highlight","HSlider",knob(Color("ffdca0")))
+	t.set_icon("grabber_disabled","HSlider",kb)
 	t.set_font("normal_font","RichTextLabel",F)
 	t.set_font("bold_font","RichTextLabel",FB)
 	t.set_font_size("normal_font_size","RichTextLabel",18)
@@ -92,93 +363,130 @@ func _ready():
 	t.set_color("default_color","RichTextLabel",INK)
 	theme=t
 	topbar=PanelContainer.new()
-	topbar.add_theme_stylebox_override("panel",sb(Color(.03,.028,.03,.86),Color(0,0,0,0),0,8))
+	topbar.add_theme_stylebox_override("panel",top_plate())
 	add_child(topbar)
 	topbar.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
 	var h=HBoxContainer.new()
-	h.add_theme_constant_override("separation",22)
+	h.add_theme_constant_override("separation",14)
 	topbar.add_child(h)
 	logo=Button.new()
 	logo.text="TERRASHELL"
 	logo.flat=true
 	logo.focus_mode=FOCUS_NONE
+	logo.tooltip_text="Hide or show the bar down the side"
 	logo.add_theme_font_override("font",FB)
 	logo.add_theme_font_size_override("font_size",24)
 	for st in ["font_color","font_pressed_color","font_focus_color"]:
 		logo.add_theme_color_override(st,ACC)
 	logo.add_theme_color_override("font_hover_color",Color("ffdca0"))
-	logo.pressed.connect(func(): g.play("click"); drop=not drop; refresh())
+	logo.pressed.connect(func(): g.play("click"); rail_off=not rail_off; refresh())
 	logo.mouse_entered.connect(func(): g.play("hover"))
 	h.add_child(logo)
 	for k in Data.RES:
+		var r=HBoxContainer.new()
+		r.add_theme_constant_override("separation",5)
+		r.mouse_filter=MOUSE_FILTER_STOP
+		r.mouse_default_cursor_shape=CURSOR_HELP
+		var ri=ico(k,22,Color(Data.RCOL[k]))
+		r.add_child(ri)
 		var v=VBoxContainer.new()
-		v.add_theme_constant_override("separation",-4)
+		v.add_theme_constant_override("separation",-6)
+		v.mouse_filter=MOUSE_FILTER_IGNORE
+		r.add_child(v)
 		var a=Label.new()
-		a.text=Data.RNAME[k]
-		a.add_theme_font_size_override("font_size",14)
-		a.add_theme_color_override("font_color",Color(Data.RCOL[k]))
+		a.add_theme_font_override("font",FB)
 		var b=Label.new()
-		b.add_theme_font_override("font",FB)
-		b.custom_minimum_size.x=78
+		b.add_theme_font_size_override("font_size",14)
 		v.add_child(a)
 		v.add_child(b)
-		h.add_child(v)
-		top[k]=b
+		h.add_child(r)
+		top[k]=a
+		res_b[k]={r=r,rate=b,i=ri}
 	var sp=Control.new()
 	sp.size_flags_horizontal=SIZE_EXPAND_FILL
 	h.add_child(sp)
 	ladder=HBoxContainer.new()
-	ladder.add_theme_constant_override("separation",2)
+	ladder.add_theme_constant_override("separation",0)
 	h.add_child(ladder)
-	var bb=btn("Building",func(): g.look_inside())
-	bb.custom_minimum_size=Vector2(0,30)
-	bb.add_theme_font_size_override("font_size",14)
-	bb.add_theme_stylebox_override("normal",sb(Color(.13,.11,.10,.95),Color(.36,.28,.2),3,5))
+	var bb=ico_btn("inside","",func(): g.look_inside(),"Look inside a building",19)
+	dress_btn(bb,"",6)
 	ladder.add_child(bb)
 	for i in 4:
-		var b=btn(LADN[i],func(): g.jump(i))
-		b.custom_minimum_size=Vector2(0,30)
-		b.add_theme_font_size_override("font_size",14)
-		b.add_theme_stylebox_override("normal",sb(Color(.13,.11,.10,.95),Color(.36,.28,.2),3,5))
+		var b=ico_btn(["city","network","system","galaxy"][i],"",func(): g.jump(i),["Close to the city","The whole network","The star system","All five galaxies"][i]+"   Page Up and Page Down step through these",19)
+		dress_btn(b,"",6)
+		b.add_theme_font_size_override("font_size",16)
 		ladder.add_child(b)
 		lad.append(b)
-	for q in [["Pause",func(): g.speed=0.0 if g.speed>0 else 1.0; refresh()],["1x",func(): g.speed=3.0 if g.speed==1.0 else 1.0; refresh()],["Menu",func(): menu(true)]]:
-		var b=btn(q[0],q[1])
-		h.add_child(b)
-		if q[0]=="1x":
-			spd_b=b
+	var sg=HBoxContainer.new()
+	sg.add_theme_constant_override("separation",0)
+	h.add_child(sg)
+	pause_b=ico_btn("pause","",func(): g.speed=0.0 if g.speed>0 else 1.0; refresh(),"Pause, or carry on   P",19)
+	dress_btn(pause_b,"",6)
+	sg.add_child(pause_b)
+	spd_b=ico_btn("play","1x",func(): g.speed=3.0 if g.speed==1.0 else 1.0; refresh(),"How fast time goes",16)
+	dress_btn(spd_b,"",6)
+	sg.add_child(spd_b)
+	var ph_=ico_btn("photo","",func(): g.ph.open(),"Take a picture   O",19)
+	dress_btn(ph_,"",6)
+	sg.add_child(ph_)
+	var mb=ico_btn("menu","",func(): menu(true),"Menu   Esc",19)
+	dress_btn(mb,"",6)
+	sg.add_child(mb)
+	# the bar down the side: every part of the game, always one click away
 	droppan=PanelContainer.new()
-	droppan.add_theme_stylebox_override("panel",sb(Color(.03,.028,.03,.94),Color(.36,.28,.2),4,8))
+	droppan.add_theme_stylebox_override("panel",plate(Color(.092,.080,.074,.94),Color(.044,.040,.042,.94),EDGE,5,5))
 	add_child(droppan)
-	droppan.position=Vector2(10,52)
+	droppan.position=Vector2(8,60)
 	tabbar=VBoxContainer.new()
 	droppan.add_child(tabbar)
-	tabbar.add_theme_constant_override("separation",4)
-	for q in [["missions","Missions"],["build","Build"],["city","Bubble"],["fleet","Fleet"],["paths","Empire"],["site","Beyond"],["research","Research"],["market","Market"],["council","Council"],["crew","People"],["journal","Journal"]]:
-		var b=btn(q[1],func(): drop=false; show_panel("" if panel==q[0] else q[0]))
-		b.custom_minimum_size=Vector2(150,36)
-		b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	tabbar.add_theme_constant_override("separation",3)
+	for q in RAIL:
+		var b=ico_btn(q[0],q[1],func(): show_panel("" if panel==q[0] else q[0]),q[2]+("   "+q[3] if q[3]!="" else ""),24)
+		b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+		b.add_theme_font_size_override("font_size",14)
+		b.add_theme_constant_override("h_separation",0)
+		dress_btn(b,"",4)
+		b.custom_minimum_size=Vector2(68,50)
 		tabbar.add_child(b)
 		tabs[q[0]]=b
+		b.set_meta("w",q[1])
+		var bd=Label.new()
+		bd.add_theme_font_override("font",FB)
+		bd.add_theme_font_size_override("font_size",13)
+		bd.add_theme_color_override("font_color",Color(.1,.06,.02))
+		bd.add_theme_stylebox_override("normal",sb(Color("f0b45a"),Color(.12,.08,.04),9,0,1))
+		bd.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		bd.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		bd.size=Vector2(20,18)
+		bd.position=Vector2(46,2)
+		bd.mouse_filter=MOUSE_FILTER_IGNORE
+		bd.hide()
+		b.add_child(bd)
+		badge[q[0]]=bd
 	side=PanelContainer.new()
 	add_child(side)
-	side.position=Vector2(14,60)
-	side.custom_minimum_size=Vector2(372,0)
+	side.position=Vector2(94,60)
+	side.custom_minimum_size=Vector2(418,0)
 	var sv=VBoxContainer.new()
 	side.add_child(sv)
 	ptitle=Label.new()
 	ptitle.add_theme_font_override("font",FB)
-	ptitle.add_theme_font_size_override("font_size",26)
+	ptitle.add_theme_font_size_override("font_size",28)
+	ptitle.add_theme_color_override("font_color",ACC)
 	ptitle.size_flags_horizontal=SIZE_EXPAND_FILL
 	var th=HBoxContainer.new()
 	sv.add_child(th)
 	th.add_child(ptitle)
-	var cx=btn("Close",func(): show_panel(""))
-	cx.add_theme_font_size_override("font_size",15)
+	var cx=ico_btn("close","",func(): show_panel(""),"Close   Esc",15)
 	th.add_child(cx)
+	var tl_=ColorRect.new()
+	tl_.color=Color(ACC,.35)
+	tl_.custom_minimum_size=Vector2(0,1)
+	sv.add_child(tl_)
 	var sc=ScrollContainer.new()
 	sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	sc.custom_minimum_size=Vector2(372,560)
+	sc.custom_minimum_size=Vector2(418,560)
 	sc.name="S"
 	sv.add_child(sc)
 	body=VBoxContainer.new()
@@ -195,6 +503,9 @@ func _ready():
 	selbox.offset_top=-44
 	var vb=VBoxContainer.new()
 	selbox.add_child(vb)
+	picrow=HFlowContainer.new()
+	picrow.add_theme_constant_override("h_separation",5)
+	vb.add_child(picrow)
 	sellab=RichTextLabel.new()
 	sellab.bbcode_enabled=true
 	sellab.fit_content=true
@@ -227,7 +538,7 @@ func _ready():
 var fitw=0.0
 var fitx=100.0
 func short(n):
-	return "%.2fm"%(n/1e6) if n>=1e6 else "%.1fk"%(n/1e3) if n>=(1e5 if fitx>=100 else 1e4) else "%d"%n
+	return "%.2fm"%(n/1e6) if n>=1e6 else "%.1fk"%(n/1e3) if n>=1e4 else "%d"%n
 func btn(t,f,dis=false):
 	var b=Button.new()
 	b.mouse_entered.connect(func(): if not b.disabled: g.play("hover"))
@@ -254,8 +565,8 @@ func over_ui():
 func tab(t,f,on):
 	var b=btn(t,f)
 	if on:
-		b.add_theme_stylebox_override("normal",sb(Color(.30,.21,.11,.98),ACC,3,7))
-		b.add_theme_color_override("font_color",Color("ffdca0"))
+		dress_btn(b,"on")
+		b.add_theme_color_override("font_color",Color("ffe3b0"))
 	return b
 func short_of(c):
 	# what's missing, in so many words, so a greyed-out button always says why
@@ -270,25 +581,55 @@ func costs(c):
 		if c[k]>0:
 			a.append("%s %d"%[Data.RNAME[k].to_lower(),c[k]])
 	return ", ".join(a)
-func card(title,desc,cost,btext,f,dis=false,extra=""):
+func card(title,desc,cost,btext,f,dis=false,extra="",pic=null,sel_=false):
+	# one thing you can look at or do. cost is a table of goods, or plain words
 	var p=PanelContainer.new()
-	p.add_theme_stylebox_override("panel",sb(Color(.085,.076,.072,.95),Color(.22,.18,.15),3,9))
+	p.add_theme_stylebox_override("panel",p_card(9,sel_))
+	var o=HBoxContainer.new()
+	o.add_theme_constant_override("separation",10)
+	p.add_child(o)
+	if pic is String:
+		var ph=photo_(pic,Vector2(96,74))
+		if ph!=null:
+			o.add_child(ph)
+	elif pic is Array:
+		# [icon, colour] on a small plate
+		var ip=PanelContainer.new()
+		ip.add_theme_stylebox_override("panel",sb(Color(.045,.04,.04,.8),Color(.30,.235,.17),4,7))
+		ip.size_flags_vertical=SIZE_SHRINK_BEGIN
+		ip.add_child(ico(pic[0],26,pic[1]))
+		o.add_child(ip)
 	var v=VBoxContainer.new()
-	v.add_theme_constant_override("separation",2)
-	p.add_child(v)
+	v.add_theme_constant_override("separation",3)
+	v.size_flags_horizontal=SIZE_EXPAND_FILL
+	o.add_child(v)
 	var h=HBoxContainer.new()
+	h.add_theme_constant_override("separation",5)
 	v.add_child(h)
 	h.add_child(lab(title,INK,20,true))
 	if btext!="":
-		h.add_child(btn(btext,f,dis))
+		var b=btn(btext,f,dis)
+		dress_btn(b,"go")
+		b.size_flags_vertical=SIZE_SHRINK_BEGIN
+		h.add_child(b)
 	if desc!="":
-		v.add_child(lab(desc,DIM,16))
-	if cost!="":
-		v.add_child(lab(cost,ACC,16))
+		v.add_child(lab(desc,Color("aaa195"),16))
 	if extra!="":
 		v.add_child(lab(extra,Color("8fc8e8"),16))
+	if cost is Dictionary:
+		if not cost.is_empty():
+			v.add_child(tag("Costs",cost_chips(cost)))
+	elif cost!="":
+		v.add_child(lab(cost,ACC,16))
+	p.set_meta("v",v)
+	p.set_meta("h",h)
 	body.add_child(p)
 	return p
+func key_panel(k):
+	for q in RAIL:
+		if q[3]==k and tabs[q[0]].visible:
+			g.play("click")
+			return show_panel("" if panel==q[0] else q[0])
 func show_panel(n):
 	if g!=null and g.bay.on and n!="fleet":
 		g.bay.close()
@@ -310,7 +651,7 @@ func flow(c):
 	return s+"per second"
 func guide_box():
 	gbox=PanelContainer.new()
-	gbox.add_theme_stylebox_override("panel",sb(Color(.06,.052,.05,.9),Color(ACC,.6),4,10))
+	gbox.add_theme_stylebox_override("panel",plate(Color(.125,.105,.088,.96),Color(.060,.052,.050,.96),Color(ACC,.8),12,5))
 	add_child(gbox)
 	var v=VBoxContainer.new()
 	v.add_theme_constant_override("separation",3)
@@ -330,14 +671,15 @@ func guide_box():
 	mb.custom_minimum_size=Vector2(26,22)
 	mb.pressed.connect(func(): gmin=not gmin; mb.text="+" if gmin else "–"; guide_upd())
 	h.add_child(mb)
-	gtitle=lab("",INK,19,true)
+	gtitle=lab("",INK,20,true)
+	gtitle.autowrap_mode=TextServer.AUTOWRAP_OFF
 	v.add_child(gtitle)
-	gtext=lab("",DIM,15)
+	gtext=lab("",Color("aaa195"),16)
 	gtext.custom_minimum_size.x=330
 	v.add_child(gtext)
 	var r=HBoxContainer.new()
 	v.add_child(r)
-	gshow=btn("Show me",func(): g.gd.go(gwhat))
+	gshow=dress_btn(btn("Show me",func(): g.gd.go(gwhat)),"go")
 	r.add_child(gshow)
 	r.add_child(btn("Skip the tutorial",func(): g.gd.off=true; guide_upd()))
 	r.get_child(1).name="skip"
@@ -353,6 +695,7 @@ func guide_upd():
 	var n=g.gd.next()
 	gtitle.text=n[0]
 	gtext.text=n[1]
+	gtext.custom_minimum_size=Vector2(330,F.get_multiline_string_size(n[1],HORIZONTAL_ALIGNMENT_LEFT,328,16).y+3)
 	gwhat=n[2]
 	gstep.text=n[3]
 	gshow.visible=n[2]!="" and not gmin
@@ -378,7 +721,8 @@ func refresh():
 			else:
 				tabs[k].hide()
 	for k in tabs:
-		tabs[k].modulate=Color(1.35,1.1,.8) if k==panel else Color.WHITE
+		dress_btn(tabs[k],"on" if k==panel else "",4)
+		tabs[k].add_theme_color_override("font_color",Color("ffe3b0") if k==panel else INK)
 	if g.started:
 		badges()
 	var on=g.started and g.pilot==null and menu_n==null and not g.room.on
@@ -388,17 +732,9 @@ func refresh():
 		add_child(room_b)
 		room_b.position=Vector2(24,20)
 	room_b.visible=g.room.on
-	droppan.visible=on and drop
-	if droppan.visible:
-		droppan.move_to_front()
-	var nt=0
-	for k in tabs:
-		if tabs[k].visible:
-			var w=tabs[k].text.split("  ")
-			if w.size()>1:
-				nt+=int(w[1])
-	if logo!=null:
-		logo.text="TERRASHELL  %s"%("▴" if drop else "▾")+("   %d"%nt if nt>0 and not drop else "")
+	droppan.visible=on and not rail_off and not g.bay.on
+	droppan.reset_size()
+	side.position.x=12.0 if rail_off or g.bay.on else 94.0
 	side.visible=on and panel!=""
 	ladder.visible=on and not g.bay.on
 	card_ev.visible=on and g.ev!=null
@@ -415,8 +751,9 @@ func refresh():
 	for c in order_row.get_children():
 		order_row.remove_child(c)
 		c.queue_free()
+	sel_pics()
 	if n>0:
-		order_row.add_child(btn("Fly this ship  F",func(): g.enter_pilot(g.sel[0])))
+		order_row.add_child(dress_btn(btn("Fly this ship  F",func(): g.enter_pilot(g.sel[0])),"go"))
 		if n==1 and g.sel[0].side==0 and Hangar.SLOTS.has(g.sel[0].cls):
 			order_row.add_child(btn("Hangar",func(): g.bay.open(g.sel[0])))
 		order_row.add_child(btn("Stop",do_stop))
@@ -437,8 +774,11 @@ func p_build():
 		par=g.seat()
 	ptitle.text="Build"
 	var sp=g.specialists(par)
-	body.add_child(lab("New bubbles join %s. It has room for %d more."%[par.title,g.slot_max(par)-g.slots(par)],INK,17))
-	body.add_child(lab("Every different kind beside it adds 2% to its output.",DIM,15))
+	var room_=g.slot_max(par)-g.slots(par)
+	if room_>0:
+		body.add_child(lab("New bubbles join %s, which has room for %d more. Every different kind beside it adds 2%% to its output."%[par.title,room_],Color("aaa195"),16))
+	else:
+		card("%s is full"%par.title,"Pick another Home City, or build a new one: nine more bubbles can join it.","","",Callable(),false,"",["home",Color("ffb08a")])
 	if g.cur!=0 and not g.wd.supplied(g.cur):
 		body.add_child(lab("Supplies aren't getting through. Nothing can be built here until a convoy arrives.",Color("ff9a7a"),17))
 	# what the empire is running short of, so the right card is obvious
@@ -462,22 +802,22 @@ func p_build():
 	if g.cur==0:
 		head("A new capital")
 		var hc=g.build_cost("home")
-		card("Home City","A second capital. Nine more bubbles can join it.",costs(hc),"Build",func(): g.build("home",par); refresh(),not g.can(hc),short_of(hc))
+		card("Home City","A second capital. Nine more bubbles can join it.",hc,"Build",func(): g.build("home",par); refresh(),not g.can(hc),"","c_home")
 	body.add_child(lab("%d of 150 bubbles here, %d in all"%[g.mine().size(),g.total_bubbles()],DIM,15))
 func build_card(k,par,sp):
 	var c=g.build_cost(k)
 	var d=Data.CITY[k]
 	var has=sp.filter(func(q): return q.kind==k).size()
 	var pay=Data.PAY[g.tier_()]*(1.0+g.gr.v("out"))
-	var mk=[]
+	var mk={}
 	for q in d.out:
-		mk.append("+%.2f %s"%[d.out[q]*pay,Data.RNAME[q].to_lower()])
-	var us=[]
-	for q in d.use:
-		us.append("%.2f %s"%[d.use[q],Data.RNAME[q].to_lower()])
-	var line_="Makes "+", ".join(mk)+" a second"+(". Uses "+", ".join(us) if us.size()>0 else "")+"."
+		mk[q]=d.out[q]*pay
 	var full=g.slots(par)>=g.slot_max(par)
-	card(d.name+("   %d here"%has if has else ""),d.desc,costs(c),"Build",func(): g.build(k,par); refresh(),full or not g.can(c),line_+(" "+short_of(c) if not g.can(c) else "")+(" %s is full."%par.title if full else ""))
+	var p=card(d.name+("   %d here"%has if has else ""),d.desc,c,"Build",func(): g.build(k,par); refresh(),full or not g.can(c),"","c_"+k)
+	var v=p.get_meta("v")
+	var r=tag("Makes",chips(rate_chips(mk,d.use)))
+	v.add_child(r)
+	v.move_child(r,v.get_child_count()-2)
 func p_found(i):
 	ptitle.text="Build"
 	body.add_child(lab(Data.AREAS[i].name,INK,24,true))
@@ -490,7 +830,7 @@ func found_card(i):
 	var ks=", ".join(P.get("kinds",[]).map(func(k): return Data.CITY[k].name))
 	if w=="You're already there.":
 		return
-	card("Outpost","A colony ship flies there through the gates. Raiders will notice it, so send an escort if the road is rough.",costs(c),"Send",func(): g.wd.found(i); refresh(),w!="" or not g.can(c),w)
+	card("Outpost","A colony ship flies there through the gates. Raiders will notice it, so send an escort if the road is rough.",c,"Send",func(): g.wd.found(i); refresh(),w!="" or not g.can(c),w)
 	if ks!="":
 		body.add_child(lab("What can be built there: %s."%ks,DIM,16))
 	if P.get("nm","")!="":
@@ -508,7 +848,7 @@ func great_work(i):
 		card(P.nm,P.d,"","",Callable(),false,"%d%% built"%(u*100))
 		return
 	var c=g.wd.work_cost(i)
-	card(P.nm,"Can only be built here. "+P.d,costs(c),"Build",func(): g.wd.work(i); refresh(),why!="" or not g.can(c),why)
+	card(P.nm,"Can only be built here. "+P.d,c,"Build",func(): g.wd.work(i); refresh(),why!="" or not g.can(c),why)
 func unveil(i):
 	# a gate has fallen: the map just got bigger
 	sel_area=i
@@ -524,49 +864,78 @@ func p_city():
 		return
 	var d=Data.CITY[c.kind]
 	ptitle.text=c.title
-	body.add_child(lab("%s, level %d%s"%[d.name,c.level,{0:"",1:", Crimson Dominion",3:", independent"}.get(c.owner_id,"")],ACC))
-	body.add_child(lab(d.desc,DIM,17))
-	body.add_child(hbar(c.hp/c.maxhp,"Health  %d of %d"%[c.hp,c.maxhp]))
-	if c.owner_id==0:
-		person_row("g%d"%(abs(hash(c.gov.n))%10),c.gov.n,"Governor, rank %d. %s: %s"%[g.gr.gov_rank(c),People.TRAIT[c.gov.t][0],People.TRAIT[c.gov.t][1]],"Mood %d%%, %s"%[c.mood,"thriving" if c.mood>75 else "content" if c.mood>50 else "restless" if c.mood>30 else "miserable"])
-	var zr=row([btn("Zoom in",func(): g.focus(c))])
-	if c.owner_id==0 and Data.FORMS.has(c.kind) and not c.dead:
-		zr.add_child(btn("Rebuild it the other way",func(): c.reform(); g.play("build"); refresh()))
+	banner("c_"+c.kind if c.owner_id!=1 else "","","%s, level %d%s"%[d.name,c.level,{0:"",1:", Crimson Dominion",3:", independent"}.get(c.owner_id,"")],118)
+	var r=row([])
+	r.add_child(ico("heart",16,good(c.hp/c.maxhp),"Health"))
+	r.add_child(slim(c.hp/c.maxhp,good(c.hp/c.maxhp),8))
+	var hl=lab("%d of %d"%[c.hp,c.maxhp],INK,16)
+	hl.size_flags_horizontal=SIZE_SHRINK_END
+	hl.autowrap_mode=TextServer.AUTOWRAP_OFF
+	r.add_child(hl)
 	if c.owner_id!=0:
+		body.add_child(lab(d.desc,Color("aaa195"),17))
+		body.add_child(btn("Go to it",func(): g.focus(c)))
 		return
 	if c.fix>0:
-		body.add_child(lab("Being rebuilt. About %d seconds to go."%(c.fix/g.mend_rate()),ACC))
+		card("Being rebuilt","About %d seconds to go."%(c.fix/g.mend_rate()),"","",Callable(),false,"",["tools",ACC])
 		return
 	if c.dead:
 		var rc=g.relight_cost(c)
-		card("Gone dark","The glass held, but nobody lives here now. Rebuilding takes about %d seconds."%((40+14*c.level)/g.mend_rate()),costs(rc),"Rebuild",func(): g.relight(c); refresh(),not g.can(rc))
+		card("Gone dark","The glass held, but nobody lives here now. Rebuilding takes about %d seconds."%((40+14*c.level)/g.mend_rate()),rc,"Rebuild",func(): g.relight(c); refresh(),not g.can(rc),"",["warn",Color("ff8a6a")])
 		return
 	if c.hp<c.maxhp*.995:
 		var pc=g.patch_cost(c)
-		card("Cracked glass","Damage slows everything inside, and it won't mend by itself.%s"%(" Output is at %d%%."%(100*g.health(c))),"" if c.rep else costs(pc),"Crews at work" if c.rep else "Repair",func(): g.patch(c); refresh(),c.rep or not g.can(pc),"Waiting for the shooting to stop." if c.rep and g.T-c.hit_at<8 else "")
-	body.add_child(lab(flow(c)))
-	blds_section(c)
+		card("Cracked glass","Damage slows everything inside, and it won't mend by itself.%s"%(" Output is at %d%%."%(100*g.health(c))),{} if c.rep else pc,"Crews at work" if c.rep else "Repair",func(): g.patch(c); refresh(),c.rep or not g.can(pc),"Waiting for the shooting to stop." if c.rep and g.T-c.hit_at<8 else "",["warn",Color("ffb08a")])
+	var mk={}
+	var us={}
+	var m=g.mult(c)
+	for k in d.out:
+		mk[k]=d.out[k]*m*c.eff
+	for k in d.use:
+		us[k]=d.use[k]*m*c.eff
+	var rl=rate_chips(mk,us)
+	rl.append(chip("mood","%d%%"%c.mood,good(c.mood/100.0),"Mood: "+("thriving" if c.mood>75 else "content" if c.mood>50 else "restless" if c.mood>30 else "miserable"),good(c.mood/100.0)))
+	body.add_child(chips(rl))
 	if c.eff<.95:
-		body.add_child(lab("Running at %d%%. It is short of %s."%[c.eff*100," or ".join(d.use.keys().map(func(k): return Data.RNAME[k].to_lower()))],Color("ff9a7a")))
+		body.add_child(lab("Running at %d%%. It is short of %s."%[c.eff*100," or ".join(d.use.keys().map(func(k): return Data.RNAME[k].to_lower()))],Color("ff9a7a"),17))
+	var open_=int(g.gr.dist_open(c))
+	tabs_row([["grow","Grow",open_],["roads","Roads"],["about","People",int(g.gr.gov_open(c)>0)]],btab,func(k): btab=k)
+	match btab:
+		"grow":
+			city_grow(c)
+		"roads":
+			p_roads(c)
+		"about":
+			city_about(c)
+func city_grow(c):
 	if g.gr.dist_open(c):
 		var D=Grow.DIST[c.kind][c.dist.size()]
 		pick_card("Room for a new district. Choose one; the choice is permanent.",D,func(i): g.gr.grow(c,i); refresh())
 	elif c.level<6:
 		var u=g.up_cost(c)
-		card("Upgrade to level %d"%(c.level+1),"+12% output, a stronger shell"+(", and a new district to choose." if (c.level+1)%2==0 and Grow.DIST.has(c.kind) else "."),costs(u),"Upgrade",func(): g.upgrade(c); refresh(),not g.can(u))
+		card("Upgrade to level %d"%(c.level+1),"+12% output, a stronger shell"+(", and a new district to choose." if (c.level+1)%2==0 and Grow.DIST.has(c.kind) else "."),u,"Upgrade",func(): g.upgrade(c); refresh(),not g.can(u),"",["up",Color("9fdc86")])
+	blds_section(c)
 	if Data.MECHS.has(c.kind):
 		var M=Data.MECHS[c.kind]
 		var mr=g.mech_room(c)
+		head("Mechs  %d of %d"%[c.mechs,mr] if mr>0 else "Mechs","mech")
 		if c.mechs<mr:
 			var mc=g.mech_cost(c)
-			card("Build a %s (%d of %d)"%[M[0],c.mechs+1,mr],"A working mech for this bubble. "+M[1]+" Each one adds the same again.",costs(mc),"Build",func(): g.add_mech(c); refresh(),not g.can(mc))
+			card("Build a %s"%M[0],"A working mech for this bubble. "+M[1]+" Each one adds the same again.",mc,"Build",func(): g.add_mech(c); refresh(),not g.can(mc),"",["mech",ACC])
 		elif mr==0:
-			body.add_child(lab("Mechs: a %s can work here from level 3. %s"%[M[0],M[1]],DIM,16))
+			body.add_child(lab("A %s can work here from level 3. %s"%[M[0],M[1]],DIM,16))
 		else:
-			body.add_child(lab("Mechs: %d %s%s at work. %s"%[c.mechs,M[0],"s" if c.mechs>1 else "",M[1]],Color("8fc8e8"),16))
+			body.add_child(lab("%d %s%s at work. %s"%[c.mechs,M[0],"s" if c.mechs>1 else "",M[1]],Color("8fc8e8"),16))
+	if c.kind=="shipyard":
+		body.add_child(dress_btn(btn("Build ships and parts",func(): ftab="yard"; hship=null; show_panel("fleet")),"go"))
+	if Data.FORMS.has(c.kind):
+		body.add_child(btn("Rebuild it to the other design",func(): c.reform(); g.play("build"); refresh()))
+func city_about(c):
+	person_row("g%d"%(abs(hash(c.gov.n))%10),c.gov.n,"Governor, rank %d. %s: %s"%[g.gr.gov_rank(c),People.TRAIT[c.gov.t][0],People.TRAIT[c.gov.t][1]],"Mood %d%%, %s"%[c.mood,"thriving" if c.mood>75 else "content" if c.mood>50 else "restless" if c.mood>30 else "miserable"])
 	if g.gr.gov_open(c)>0:
 		var n_=c.gov.get("pk",[]).size()
 		pick_card("%s has learned something. Which was it?"%c.gov.n,Grow.GOVX[n_],func(i): g.gr.gov_take(c,i); refresh())
+	body.add_child(lab(Data.CITY[c.kind].desc,Color("aaa195"),17))
 	var got=[]
 	for i in c.dist.size():
 		got.append(Grow.DIST[c.kind][i][c.dist[i]])
@@ -574,28 +943,30 @@ func p_city():
 	for i in gp.size():
 		got.append(Grow.GOVX[i][int(gp[i])])
 	if got.size():
-		head("What it has become")
-		for q in got:
-			body.add_child(lab("%s: %s"%[q[0],g.gr.fx_text(q[2])],Color("8fc8e8"),16))
-	p_roads(c)
+		head("What it has become","star")
+	for q in got:
+		body.add_child(lab("%s: %s"%[q[0],g.gr.fx_text(q[2])],Color("8fc8e8"),16))
 	if c.kind=="home":
-		body.add_child(lab("Specialists",INK,20,true))
-		for s in g.specialists(c):
-			body.add_child(btn("%s, level %d"%[s.title,s.level],func(): g.select(s); g.focus(s)))
+		head("Bubbles that belong to it","network")
+		for q in g.specialists(c):
+			var b=btn("%s, level %d"%[q.title,q.level],func(): g.select(q); g.focus(q))
+			b.icon=Icons.pic("c_"+q.kind)
+			b.add_theme_constant_override("icon_max_width",54)
+			b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+			body.add_child(b)
 	elif g.home_of(c):
 		var h=g.home_of(c)
 		body.add_child(btn("Go to "+h.title,func(): g.select(h); g.focus(h)))
-	if c.kind=="shipyard":
-		body.add_child(btn("Build ships and parts",func(): ftab="yard"; hship=null; show_panel("fleet")))
+	body.add_child(btn("Zoom in",func(): g.focus(c)))
 func blds_section(c):
 	var B=g.bl
 	var L=B.list(c)
-	head("Buildings  %d of %d"%[L.size(),Builds.SLOTS])
+	head("Buildings  %d of %d"%[L.size(),Builds.SLOTS],"inside")
 	for i in L.size():
 		var id=L[i]
 		var T_=Builds.T[id]
-		var p=card(T_.name,T_.d,"","Look inside",func(): g.room.open(c,id),false,B.text(id))
-		p.get_child(0).get_child(0).add_child(btn("Pull down",func(): B.pull(c,i)))
+		var p=card(T_.name,T_.d,"","Look inside",func(): g.room.open(c,id),false,B.text(id),"b_"+id,true)
+		p.get_meta("h").add_child(ico_btn("close","",func(): B.pull(c,i),"Pull it down and free the place",13))
 	if L.size()>=Builds.SLOTS:
 		body.add_child(lab("Every place is taken. Pull one down to build something else.",DIM,15))
 		return
@@ -603,14 +974,13 @@ func blds_section(c):
 	for id in opts:
 		var T_=Builds.T[id]
 		var k_=B.cost(c,id)
-		card(T_.name,T_.d,costs(k_),"Build",func(): B.build(c,id),not g.can(k_),B.text(id)+(". "+short_of(k_) if not g.can(k_) else ""))
+		card(T_.name,T_.d,k_,"Build",func(): B.build(c,id),not g.can(k_),B.text(id),"b_"+id)
 	var lk=Builds.T.keys().filter(func(k): return not B.known(k) and (not Data.TECH[Builds.T[k].need].has("theme") or g.theme_known(Data.TECH[Builds.T[k].need].theme)))
 	if lk.size()>0:
 		body.add_child(lab("Still to research: "+", ".join(lk.map(func(k): return Builds.T[k].name))+".",Color(.55,.52,.48),15))
 func p_roads(c):
 	var R=g.rd2
 	var L=R.of(c)
-	head("Roads")
 	if not R.joined(c):
 		body.add_child(lab("Cut off. With no road home, everything here runs at about two thirds.",Color("ff9a7a"),16))
 	elif c.kind!="home":
@@ -626,7 +996,7 @@ func p_roads(c):
 	var N=R.near(c)
 	for o in N.slice(0,3):
 		var k=R.lay_cost(c,o)
-		card("New road to "+o.title,"","%s"%costs(k),"Build",func(): R.lay(c,o); refresh(),not g.can(k))
+		card("New road to "+o.title,"",k,"Build",func(): R.lay(c,o); refresh(),not g.can(k))
 func road_card(l,c):
 	var R=g.rd2
 	R.info(l)
@@ -635,10 +1005,10 @@ func road_card(l,c):
 		return
 	if l.hp<=0:
 		var f=R.fix_cost(l)
-		card("To "+o.title,"Cut.","" if l.cut>0 else costs(f),"Being mended" if l.cut>0 else "Mend",func(): R.fix(l); refresh(),l.cut>0 or not g.can(f))
+		card("To "+o.title,"Cut.","" if l.cut>0 else f,"Being mended" if l.cut>0 else "Mend",func(): R.fix(l); refresh(),l.cut>0 or not g.can(f))
 		return
 	var k=R.cost(l)
-	card("To "+o.title,Roads.KIND[l.lv][0]+". "+Roads.KIND[l.lv][1],"" if l.lv>=3 else costs(k),"" if l.lv>=3 else "Make it a "+Roads.KIND[l.lv+1][0].to_lower() if l.lv==1 else "Make it an express",func(): R.upgrade(l); refresh(),l.lv>=3 or not g.can(k))
+	card("To "+o.title,Roads.KIND[l.lv][0]+". "+Roads.KIND[l.lv][1],"" if l.lv>=3 else k,"" if l.lv>=3 else "Make it a "+Roads.KIND[l.lv+1][0].to_lower() if l.lv==1 else "Make it an express",func(): R.upgrade(l); refresh(),l.lv>=3 or not g.can(k))
 func sname(h):
 	return "The "+h.nm.trim_prefix("The ") if h.nm!="" else h.title
 func p_fleet():
@@ -653,12 +1023,8 @@ func p_fleet():
 		if bs_.size()>0:
 			bs_.sort_custom(func(a,b): return int(a.title=="Wayfarer")>int(b.title=="Wayfarer"))
 			body.add_child(btn("Visit the hangar",func(): g.bay.open(bs_[0])))
-	body.add_child(lab("Warships %d of %d.  Berths %d of %d.  %d people would sign on.  Wages and fuel %.1f a second."%[g.hulls(),g.hull_max(),g.cap_used(),g.cap_max(),H.hands,g.eco.upkeep()*max(.4,1.0+g.gr.v("upkeep"))],ACC,17))
-	var hc=g.hire_cost()
-	card("Raise another crew","Credits put to work: one more berth for the fleet, and every second crew can man one more warship. Each crew costs more than the last.",costs(hc),"Hire",func(): g.hire(),not g.can(hc),short_of(hc) if not g.can(hc) else "%d hired so far"%g.hired)
-	var r=row([])
-	for q in [["ships","Ships"],["shop","Workshop"],["yard","Build"]]:
-		r.add_child(tab(q[1],func(): ftab=q[0]; refresh(),ftab==q[0]))
+	body.add_child(chips([chip("sword","%d of %d"%[g.hulls(),g.hull_max()],INK,"Warships, and how many you can build"),chip("berth","%d of %d"%[g.cap_used(),g.cap_max()],INK if g.cap_used()<=g.cap_max() else Color("ff8a6a"),"Berths taken"),chip("crew","%d"%H.hands,INK,"People who would sign on"),chip("cr","-%.1f"%(g.eco.upkeep()*max(.4,1.0+g.gr.v("upkeep"))),Color("e0a888"),"Wages and fuel, a second")]))
+	tabs_row([["ships","Ships",H.lost.filter(func(q): return q.has("need")).size()],["shop","Workshop"],["yard","Build"]],ftab,func(k): ftab=k)
 	match ftab:
 		"ships":
 			p_ships()
@@ -674,7 +1040,7 @@ func p_ships():
 		var nm="The "+q.nm.trim_prefix("The ") if q.nm!="" else q.t
 		if q.has("need"):
 			var c=H.rebuild_cost(q)
-			card(nm,"Lost. What was saved of her is in the yard.",costs(c),"Rebuild",func(): H.rebuild(q); refresh(),not g.can(c))
+			card(nm,"Lost. What was saved of her is in the yard.",c,"Rebuild",func(): H.rebuild(q); refresh(),not g.can(c))
 		else:
 			card(nm,"Being towed home." if q.get("tow",0)>0 and g.diff==0 or q.t=="Wayfarer" else "Being rebuilt.","","",Callable(),false,"%d seconds"%q.get("tow",0.0))
 	var hurt_=L.filter(func(s): return s!=g.pilot and s.hp<s.maxhp*.9 and s.order!="repair")
@@ -686,12 +1052,23 @@ func p_ships():
 		pick_card("The crew of %s have made veteran. What are they known for?"%sname(s),Grow.CAPX,func(i): g.gr.cap_take(s,i); refresh())
 	for s in L:
 		var m=H.manned(s)
-		var ex="Hull %d%%  Strength %d"%[100*s.hp/s.maxhp,s.maxhp+s.maxsh]
+		var where_=(". In %s"%Data.AREAS[s.ar].name if g.wd.W.size()>1 else "")+(", on the way to %s"%Data.AREAS[s.way[-1]].name if s.way.size() else "")
+		var p=card(sname(s),Data.SHIP[s.cls].name+(", "+Yard.RANK[s.rk].to_lower() if s.rk>0 else "")+(". "+Data.CREW[s.officer].name+" aboard" if s.officer!="" else "")+{"repair":". In dock" if s.docked else ". Going for repairs","survey":". Exploring"}.get(s.order,"")+where_,"","Hangar",func(): hship=s; hslot=-1; refresh(),false,"","s_"+s.cls)
+		var v=p.get_meta("v")
+		var hr=HBoxContainer.new()
+		hr.add_theme_constant_override("separation",6)
+		hr.add_child(ico("hull",14,good(s.hp/s.maxhp),"Hull"))
+		hr.add_child(slim(s.hp/s.maxhp,good(s.hp/s.maxhp),7))
+		if s.maxsh>1:
+			hr.add_child(ico("shield",14,Color(.5,.75,1),"Shields"))
+			hr.add_child(slim(s.sh/s.maxsh,Color(.42,.66,.95),7))
+		v.add_child(hr)
+		var cl=[chip("sword",nice(s.maxhp+s.maxsh),INK,"Strength")]
 		if H.need(s)>0:
-			ex+="  Crew %d of %d"%[s.crew,H.need(s)]
-		var p=card(sname(s),Data.SHIP[s.cls].name+(", "+Yard.RANK[s.rk].to_lower() if s.rk>0 else "")+(". "+Data.CREW[s.officer].name+" aboard" if s.officer!="" else "")+{"repair":". In dock" if s.docked else ". Going for repairs","survey":". Exploring"}.get(s.order,"")+(". In %s"%Data.AREAS[s.ar].name if g.wd.W.size()>1 else "")+(", on the way to %s"%Data.AREAS[s.way[-1]].name if s.way.size() else ""),"","Hangar",func(): hship=s; hslot=-1; refresh(),false,ex)
+			cl.append(chip("crew","%d of %d"%[s.crew,H.need(s)],INK if m>=.95 else Color("ffb08a"),"Crew"))
+		v.add_child(chips(cl))
 		if m<.95:
-			p.get_child(0).add_child(lab("Short of crew. She's slower to fire until you fill her. Bring her near a city.",Color("ffb08a"),15))
+			v.add_child(lab("Short of crew. She's slower to fire until you fill her. Bring her near a city.",Color("ffb08a"),15))
 	for k in Data.CIV:
 		var n=g.all_ships().filter(func(s): return s.cls==k and s.duty.is_empty()).size()
 		if n>0:
@@ -752,10 +1129,13 @@ func p_ship(h):
 	var top_=row([btn("All ships" if not g.bay.on else "Leave",func(): (g.bay.close() if g.bay.on else null); hship=null; refresh()),(btn("Hangar",func(): g.bay.open(h)) if not g.bay.on else btn("Next ship",func(): g.bay.step(1))),btn("Find",func(): g.focus(h)),btn("Fly",func(): g.enter_pilot(h))])
 	if h.hp<h.maxhp*.98:
 		top_.add_child(btn("Repair",func(): dock([h],true)))
-	body.add_child(lab("%s%s"%[Data.SHIP[h.cls].name,", %s, %d kills"%[Yard.RANK[h.rk].to_lower(),h.kl] if h.rk>0 else ", %d kills"%h.kl],ACC))
+	if not g.bay.on:
+		banner("s_"+h.cls,"","%s%s"%[Data.SHIP[h.cls].name,", %s, %d kills"%[Yard.RANK[h.rk].to_lower(),h.kl] if h.rk>0 else ", %d kills"%h.kl],112)
+	else:
+		body.add_child(lab("%s%s"%[Data.SHIP[h.cls].name,", %s, %d kills"%[Yard.RANK[h.rk].to_lower(),h.kl] if h.rk>0 else ", %d kills"%h.kl],ACC))
 	body.add_child(hbar(h.hp/h.maxhp,"Hull  %d of %d     Shields  %d"%[h.hp,h.maxhp,h.maxsh]))
 	var D=Data.SHIP[h.cls]
-	body.add_child(lab("Damage %d a second,  range %d,  speed %d"%[D.dmg*h.dmgk/D.cd,h.rng(),D.spd*h.spdk],Color("8fc8e8"),16))
+	body.add_child(chips([chip("sword","%d"%(D.dmg*h.dmgk/D.cd),INK,"Damage a second"),chip("range","%d"%h.rng(),INK,"Range"),chip("speed","%d"%(D.spd*h.spdk),INK,"Speed"),chip("shield","%d"%h.maxsh,INK,"Shields")]))
 	if H.need(h)>0:
 		body.add_child(hbar(H.manned(h),"Crew  %d of %d"%[h.crew,H.need(h)]))
 	var at=g.docked_near(h)
@@ -766,7 +1146,7 @@ func p_ship(h):
 	for i in SL.size():
 		var p=h.parts[i] if i<h.parts.size() else null
 		var box=PanelContainer.new()
-		box.add_theme_stylebox_override("panel",sb(Color(.085,.076,.072,.95),Color(.22,.18,.15) if hslot!=i else ACC,3,9))
+		box.add_theme_stylebox_override("panel",p_card(9,hslot==i))
 		var v=VBoxContainer.new()
 		box.add_child(v)
 		body.add_child(box)
@@ -836,7 +1216,7 @@ func p_ship(h):
 				var gb=GridContainer.new()
 				gb.columns=3
 				var pc=PanelContainer.new()
-				pc.add_theme_stylebox_override("panel",sb(Color(.085,.076,.072,.95),Color(.22,.18,.15),3,9))
+				pc.add_theme_stylebox_override("panel",p_card(9))
 				var vv=VBoxContainer.new()
 				pc.add_child(vv)
 				vv.add_child(lab("An empty Terrashell. Grow one:  %s"%costs(dc),ACC,16))
@@ -850,14 +1230,14 @@ func p_ship(h):
 	if h.cls=="scout" and h.stage<2:
 		var wc=H.way_cost(h)
 		var ww=H.way_why(h)
-		card("Grow the Wayfarer",["","A longer hull, three Terrashells, more guns, and she leads the fleet harder. Needs Home City at level 3.","She becomes the heart of the fleet: five Terrashells, a crown of rings, and three of everything. Needs Home City at level 5."][h.stage+1],costs(wc),"Grow her",func(): H.way_up(h); refresh(),ww!="" or not g.can(wc),ww)
+		card("Grow the Wayfarer",["","A longer hull, three Terrashells, more guns, and she leads the fleet harder. Needs Home City at level 3.","She becomes the heart of the fleet: five Terrashells, a crown of rings, and three of everything. Needs Home City at level 5."][h.stage+1],wc,"Grow her",func(): H.way_up(h); refresh(),ww!="" or not g.can(wc),ww)
 	if Hangar.NEXT.has(h.cls):
 		head("A new hull")
 		body.add_child(lab("She keeps her name, her crew's experience and every part.",DIM,16))
 		for n in Hangar.NEXT[h.cls]:
 			var c=H.grow_cost(h,n)
 			var w=H.grow_why(h,n)
-			card(Data.SHIP[n].name,Data.SHIP[n].get("desc",DE_.get(n,"")),costs(c),"Refit",func(): H.grow(h,n); refresh(),w!="" or not g.can(c) or not at,w)
+			card(Data.SHIP[n].name,Data.SHIP[n].get("desc",DE_.get(n,"")),c,"Refit",func(): H.grow(h,n); refresh(),w!="" or not g.can(c) or not at,w)
 	if h.title!="Wayfarer":
 		var le=LineEdit.new()
 		le.placeholder_text="Give her a new name"
@@ -903,7 +1283,7 @@ func p_shop():
 	S.sort_custom(func(a,b): return a.s<b.s if a.s!=b.s else H.score(a)>H.score(b))
 	for p in S.slice(0,60):
 		var box=PanelContainer.new()
-		box.add_theme_stylebox_override("panel",sb(Color(.085,.076,.072,.95),Color(.22,.18,.15),3,8))
+		box.add_theme_stylebox_override("panel",p_card(8))
 		var v=VBoxContainer.new()
 		box.add_child(v)
 		v.add_child(part_lab(p))
@@ -921,6 +1301,8 @@ func p_shop():
 		card(H.full(p),H.lines(p),"%d credits"%H.price(p),"Buy",func(): H.buy(p); refresh(),g.res.cr<H.price(p))
 const DE_={corvette="Small, quick, cheap to crew. A good ship to grow with.",frigate="Two gun mounts. The backbone of a small fleet.",cruiser="Two gun mounts, two special slots, and opinions.",flagship="Three of everything that matters. You won't need many.",miner="Finds the nearest rock and hauls the load home on its own.",salvager="Finds wrecks, strips them, and brings home the metal. Sometimes a part.",freighter="Runs cargo between your worlds for steady credits."}
 func p_yard():
+	var hc=g.hire_cost()
+	card("Raise another crew","One more berth for the fleet, and every second crew can man one more warship. Each costs more than the last.",hc,"Hire",func(): g.hire(); refresh(),not g.can(hc),"%d hired so far"%g.hired,["crew",ACC])
 	var q=[]
 	for c in g.mine():
 		for x in c.queue:
@@ -934,15 +1316,20 @@ func p_yard():
 		var own=g.all_ships().filter(func(s): return s.cls==k and s.duty.is_empty()).size()
 		var lock=g.why_ship(k)
 		var full_=g.cap_used()+d.cap>g.cap_max()
-		card(d.name+("  x%d"%own if own else ""),d.get("desc",DE_.get(k,"")),costs(d.cost) if lock=="" else lock,"Build",func(): g.order_ship(k); refresh(),lock!="" or full_ or (d.cap>0 and g.hulls()>=g.hull_max()) or not g.can(d.cost),("%d berth%s, crew of %d"%[d.cap,"" if d.cap==1 else "s",Hangar.CREW[k]] if d.cap>0 else "crew of %d"%Hangar.CREW[k])+(". No berth free" if full_ and d.cap>0 else ""))
+		var p=card(d.name+("   x%d"%own if own else ""),d.get("desc",DE_.get(k,"")),d.cost if lock=="" else lock,"Build",func(): g.order_ship(k); refresh(),lock!="" or full_ or (d.cap>0 and g.hulls()>=g.hull_max()) or not g.can(d.cost),"No berth free." if full_ and d.cap>0 and lock=="" else "","s_"+k)
+		var v=p.get_meta("v")
+		var cl=[chip("crew",str(Hangar.CREW.get(k,4)),INK,"Crew she needs")]
+		if d.cap>0:
+			cl.push_front(chip("berth",str(d.cap),INK if not full_ else Color("ff8a6a"),"Berths she takes"))
+		var tr_=tag("Needs",chips(cl))
+		v.add_child(tr_)
+		v.move_child(tr_,v.get_child_count()-2)
 	body.add_child(lab("Berths come from Citadels, and a little from Shipyards. You can build up to %d warships, and one more for every second crew you hire. Any you rescue come on top of that. One good ship beats three new ones, and you can give any ship a bigger hull later."%g.hull_max(),DIM,16))
 var rtab_="projects"
 func p_research():
 	ptitle.text="Research"
-	body.add_child(lab("%d research, %+.1f a second."%[g.res.rp,g.rate.get("rp",0.0)],INK,18,true))
-	var tb=row([])
-	for q in [["projects","Projects"],["choices","Choices"]]:
-		tb.add_child(tab(q[1],func(): rtab_=q[0]; refresh(),rtab_==q[0]))
+	body.add_child(chips([chip("rp",nice(g.res.rp),INK,"Research saved up"),chip("clock","%+.1f a second"%g.rate.get("rp",0.0),INK,"What the laboratories bring in",ACC)]))
+	tabs_row([["projects","Projects"],["choices","Choices"]],rtab_,func(k): rtab_=k)
 	if rtab_=="choices":
 		body.add_child(lab("Small steps. Each one is a choice between two, and choosing one closes the other.",DIM,16))
 		for B in Grow.BRANCH:
@@ -959,7 +1346,7 @@ func p_research():
 						body.add_child(lab("Next step: "+why.left(1).to_lower()+why.substr(1)+".",Color(.5,.47,.43),16))
 						break
 					var c=g.gr.tcost(t)
-					pick_card("%d research"%c,[t[3],t[4]],func(i): g.gr.learn(t[0],i); refresh(),g.res.rp<c)
+					pick_card("One of these, for %s research"%nice(c),[t[3],t[4]],func(i): g.gr.learn(t[0],i); refresh(),g.res.rp<c)
 					break
 		p_refine()
 		return
@@ -967,9 +1354,9 @@ func p_research():
 	if g.rp_target!="":
 		var t=Data.TECH[g.rp_target]
 		var c=g.tech_cost(g.rp_target)
-		head("Saving up for")
-		body.add_child(lab(t.name,ACC,18,true))
-		body.add_child(hbar(minf(1.0,g.res.rp/maxf(1.0,c)),"%d of %d"%[mini(int(g.res.rp),c),c]))
+		var sv_=card("Saving up for: "+t.name,t.desc,"","",Callable(),false,"","b_"+t.bld if t.has("bld") else ["research",ACC],true).get_meta("v")
+		sv_.add_child(slim(minf(1.0,g.res.rp/maxf(1.0,c)),Color("b48cff"),8))
+		sv_.add_child(lab("%s of %s research"%[nice(mini(int(g.res.rp),c)),nice(c)],INK,15))
 	var sec=[["Buildings for your cities",func(t): return t.has("bld") and not t.has("theme")],["Planet jobs",func(t): return t.has("fac")],["Ships",func(t): return not t.has("bld") and not t.has("fac") and not t.has("theme")]]
 	for q in sec:
 		proj_section(q[0],Data.TECH.keys().filter(func(k): return q[1].call(Data.TECH[k])))
@@ -997,13 +1384,15 @@ func proj_section(title,ids,col=INK):
 			later.append("%s (%s)"%[t.name,(why.left(1).to_lower()+why.substr(1)).trim_suffix(".")])
 			continue
 		var c=g.tech_cost(k)
-		card(t.name,t.desc,"%d research"%c,"Saving up" if g.rp_target==k else "Choose",func(): g.rp_target=k; refresh(),g.rp_target==k,"%d%%"%mini(100,int(100*g.res.rp/maxf(1.0,c))) if g.rp_target==k else "")
+		if g.rp_target==k:
+			continue
+		card(t.name,t.desc,{rp=c},"Choose",func(): g.rp_target=k; refresh(),false,"","b_"+t.bld if t.has("bld") else ["site" if t.has("fac") else "star" if t.has("theme") else "fleet",ACC])
 	if later.size()>0:
 		body.add_child(lab("Later: "+"; ".join(later)+".",Color(.55,.52,.48),14))
 func pick_card(title,two,f,dis=false):
 	# two or three ways to go, side by side in plain words
 	var p=PanelContainer.new()
-	p.add_theme_stylebox_override("panel",sb(Color(.11,.088,.062,.96),Color(ACC,.55),3,9))
+	p.add_theme_stylebox_override("panel",p_card(10,true))
 	var v=VBoxContainer.new()
 	v.add_theme_constant_override("separation",6)
 	p.add_child(v)
@@ -1043,8 +1432,53 @@ func row(a):
 		h.add_child(x)
 	body.add_child(h)
 	return h
-func head(t):
-	body.add_child(lab(t,INK,21,true))
+func head(t,ic=""):
+	var h=HBoxContainer.new()
+	h.add_theme_constant_override("separation",7)
+	if ic!="":
+		h.add_child(ico(ic,18,ACC))
+	var l=lab(t,INK,20,true)
+	l.size_flags_horizontal=SIZE_SHRINK_BEGIN
+	l.autowrap_mode=TextServer.AUTOWRAP_OFF
+	h.add_child(l)
+	var c=Control.new()
+	c.size_flags_horizontal=SIZE_EXPAND_FILL
+	c.custom_minimum_size.y=8
+	c.mouse_filter=MOUSE_FILTER_IGNORE
+	c.draw.connect(func(): c.draw_rect(Rect2(4,c.size.y*.5,maxf(0.0,c.size.x-6),1),Color(ACC,.3)))
+	h.add_child(c)
+	body.add_child(h)
+func sel_pics():
+	for c in picrow.get_children():
+		picrow.remove_child(c)
+		c.queue_free()
+	picrow.visible=g.sel.size()>0
+	for s in g.sel.slice(0,9):
+		var b=Button.new()
+		b.focus_mode=FOCUS_NONE
+		b.icon=Icons.pic("s_"+s.cls)
+		b.expand_icon=true
+		b.custom_minimum_size=Vector2(66,46)
+		b.tooltip_text="%s, %s"%[sname(s),Data.SHIP[s.cls].name.to_lower()]
+		dress_btn(b,"",3)
+		b.pressed.connect(func():
+			g.play("click")
+			for q in g.sel:
+				q.sel=false
+			g.sel=[s]
+			s.sel=true
+			refresh())
+		b.draw.connect(func():
+			if not is_instance_valid(s):
+				return
+			var f=clampf(s.hp/maxf(1.0,s.maxhp),0.0,1.0)
+			b.draw_rect(Rect2(4,b.size.y-8,b.size.x-8,4),Color(0,0,0,.8))
+			b.draw_rect(Rect2(4,b.size.y-8,(b.size.x-8)*f,4),good(f))
+			if s.maxsh>1:
+				b.draw_rect(Rect2(4,b.size.y-11,(b.size.x-8)*clampf(s.sh/s.maxsh,0.0,1.0),2),Color(.5,.75,1)))
+		picrow.add_child(b)
+	if g.sel.size()>9:
+		picrow.add_child(lab("and %d more"%(g.sel.size()-9),DIM,16))
 func spark(k):
 	var c=Control.new()
 	c.custom_minimum_size=Vector2(62,24)
@@ -1069,7 +1503,7 @@ func p_refine():
 	for k in Econ.REF:
 		var q=Econ.REF[k]
 		var n=g.eco.refs[k]
-		card("%s  %d"%[q[0],n],"%s +%d%% per level, now +%d%%."%[q[1],q[2],q[2]*n],"%d research"%g.eco.ref_cost(k),"Refine",func(): g.eco.refine(k); refresh(),g.res.rp<g.eco.ref_cost(k))
+		card("%s  %d"%[q[0],n],"%s +%d%% per level, now +%d%%."%[q[1],q[2],q[2]*n],{rp=g.eco.ref_cost(k)},"Refine",func(): g.eco.refine(k); refresh(),g.res.rp<g.eco.ref_cost(k))
 func p_market():
 	var E=g.eco
 	ptitle.text="Market"
@@ -1081,16 +1515,36 @@ func p_market():
 		lr.add_child(tab(str(q),func(): E.lot=q; refresh(),E.lot==q))
 	for k in Econ.K:
 		var up=g.price[k]/Data.PRICE[k]
-		var nm=lab(Data.RNAME[k],Color(Data.RCOL[k]),17)
-		var p=lab("%.1f"%g.price[k],Color("8fd07a") if up<.85 else Color("ff9a7a") if up>1.2 else INK,18,true)
-		p.size_flags_horizontal=SIZE_SHRINK_END
-		p.custom_minimum_size.x=38
-		row([nm,spark(k),p,btn("Buy",func(): g.trade(k,E.lot); refresh(),g.res.cr<E.quote(k,true)*E.lot),btn("Sell",func(): g.trade(k,-E.lot); refresh(),g.res[k]<1)])
+		var pc=PanelContainer.new()
+		pc.add_theme_stylebox_override("panel",p_card(5))
+		var r=HBoxContainer.new()
+		r.add_theme_constant_override("separation",7)
+		pc.add_child(r)
+		body.add_child(pc)
+		r.add_child(ico(k,22,Color(Data.RCOL[k])))
+		var nv=VBoxContainer.new()
+		nv.add_theme_constant_override("separation",-4)
+		nv.size_flags_horizontal=SIZE_EXPAND_FILL
+		nv.add_child(lab(Data.RNAME[k],INK,17,true))
+		nv.add_child(lab("You have "+short(g.res[k]),DIM,14))
+		r.add_child(nv)
+		var sp_=spark(k)
+		sp_.size_flags_vertical=SIZE_SHRINK_CENTER
+		r.add_child(sp_)
+		var pl=lab("%.1f"%g.price[k],Color("8fd07a") if up<.85 else Color("ff9a7a") if up>1.2 else INK,19,true)
+		pl.size_flags_horizontal=SIZE_SHRINK_END
+		pl.size_flags_vertical=SIZE_SHRINK_CENTER
+		pl.custom_minimum_size.x=40
+		pl.tooltip_text="Cheap just now" if up<.85 else "Dear just now" if up>1.2 else "About the usual price"
+		pl.mouse_filter=MOUSE_FILTER_PASS
+		r.add_child(pl)
+		r.add_child(btn("Buy",func(): g.trade(k,E.lot); refresh(),g.res.cr<E.quote(k,true)*E.lot))
+		r.add_child(btn("Sell",func(): g.trade(k,-E.lot); refresh(),g.res[k]<1))
 	head("Standing orders")
 	body.add_child(lab("Your freighters trade on their own. More freighters move more. Now earning %+.1f credits a second."%E.sold,DIM,16))
 	for k in Econ.K:
 		var a=E.auto.get(k,["",0])
-		var r=row([lab(Data.RNAME[k],Color(Data.RCOL[k]),17)])
+		var r=row([ico(k,18,Color(Data.RCOL[k])),lab(Data.RNAME[k],INK,17)])
 		if a[0]!="":
 			r.add_child(btn("-",func(): E.nudge(k,.5); refresh()))
 			r.add_child(btn("+",func(): E.nudge(k,2.0); refresh()))
@@ -1100,31 +1554,47 @@ func mmss(t):
 func ring_tab():
 	ring=5.0
 func badges():
-	var n=int(g.bj.offer!=null)+g.bd.items.size()+g.signals.filter(func(q): return q.type=="distress" and not q.done).size()
-	tabs.missions.text="Missions  %d"%n if n else "Missions"
-	var ri=0
+	var N={}
+	N.missions=int(g.bj.offer!=null)+g.bd.items.size()+g.signals.filter(func(q): return q.type=="distress" and not q.done).size()
+	N.research=0
 	for B in Grow.BRANCH:
 		for t in Grow.TREE:
 			if t[0].begins_with(B[0]) and not g.gr.pick.has(t[0]):
 				if g.gr.locked(t)=="" and g.res.rp>=g.gr.tcost(t):
-					ri+=1
-		break
-	tabs.research.text="Research  %d"%ri if ri else "Research"
-	var pn=0
+					N.research+=1
+				break
+	N.crew=0
 	for k in g.crew:
-		pn+=maxi(0,g.gr.open_picks(k))
-	tabs.crew.text="People  %d"%pn if pn else "People"
-	var bn=g.mine().filter(func(c): return g.gr.dist_open(c) or g.gr.gov_open(c)>0 or (c.dead and c.fix<=0)).size()
-	tabs.city.text="Bubble  %d"%bn if bn else "Bubble"
-	var fn=g.all_ships().filter(func(s): return g.gr.cap_open(s)).size()
-	fn+=g.hg.lost.filter(func(q): return q.has("need")).size()
-	tabs.fleet.text="Fleet  %d"%fn if fn else "Fleet"
+		N.crew+=maxi(0,g.gr.open_picks(k))
+	N.city=g.mine().filter(func(c): return g.gr.dist_open(c) or g.gr.gov_open(c)>0 or (c.dead and c.fix<=0)).size()
+	N.fleet=g.all_ships().filter(func(s): return g.gr.cap_open(s)).size()+g.hg.lost.filter(func(q): return q.has("need")).size()
+	for k in badge:
+		var n=int(N.get(k,0))
+		badge[k].text=str(n) if n<100 else "99"
+		badge[k].visible=n>0
 func p_missions():
 	ptitle.text="Missions"
 	var J=g.jb
 	var C=Jobs.CHAIN[g.cur]
 	var st=J.step()
 	var ds=g.signals.filter(func(q): return q.type=="distress" and not q.done)
+	var sg=g.signals.filter(func(q): return q.seen and not q.done and q.type!="distress" and not q.get("held",false))
+	if sel_sig!=null and sel_sig in sg and mshow!=sel_sig:
+		mtab="out"
+		mshow=sel_sig
+	tabs_row([["now","Now",ds.size()+g.bd.items.size()+int(g.bj.offer!=null)],["out","Explore",sg.size()],["deals","Contracts",g.eco.deals.size()],["gates","Gates"]],mtab,func(k): mtab=k)
+	match mtab:
+		"now":
+			m_now(ds,J,C,st)
+		"out":
+			m_out(sg)
+		"deals":
+			body.add_child(lab("Deliver what somebody needs. They pay, and they remember.",Color("aaa195"),16))
+			p_deals()
+		"gates":
+			m_gates(J)
+var mshow=null
+func m_now(ds,J,C,st):
 	for s in ds:
 		card("Distress call","A freighter is burning. Any ship will do, if it gets there in time.",mmss(s.get("t",0.0))+" left","Send nearest",func(): g.send_nearest(s); refresh(),g.ships.any(func(h): return h.side==0 and h.sig==s),"On the way." if g.ships.any(func(h): return h.side==0 and h.sig==s) else "")
 	var R=g.rv
@@ -1138,52 +1608,103 @@ func p_missions():
 	var br=g.rd2.broken()
 	for l in br.slice(0,3):
 		var f=g.rd2.fix_cost(l)
-		card("Road cut","Between %s and %s."%[l.a.title,l.b.title],costs(f) if l.cut<=0 else "","Being mended" if l.cut>0 else "Mend",func(): g.rd2.fix(l); refresh(),l.cut>0 or not g.can(f))
+		card("Road cut","Between %s and %s."%[l.a.title,l.b.title],f if l.cut<=0 else "","Being mended" if l.cut>0 else "Mend",func(): g.rd2.fix(l); refresh(),l.cut>0 or not g.can(f))
 	var BJ=g.bj
 	if BJ.on!=null or BJ.offer!=null:
-		head("Big jobs")
+		head("Big jobs","star")
 		if BJ.on!=null:
 			card(BJ.title(BJ.on),BJ.words()+".","","Show me",func(): g.bj.show())
 		else:
-			var bv=int(BJ.budget())
-			card(BJ.title(BJ.offer),BJ.text(BJ.offer),"",Feats.KIND[BJ.offer.k].btn,func(): g.bj.take(); refresh(),g.gt.f!=null,BJ.prize_text(BJ.offer.k)+" They'll bring a strength of about %d. Yours is %d."%[snappedf(bv,50),str_of(g.wd.fleet().filter(func(s): return not s.cls in Data.CIV and s.drone==null))]+" Open for %s."%mmss(BJ.ot))
+			big_job()
 	var Wt=g.sg.wanted()
 	if Wt.size()>0:
-		head("Wanted")
+		head("Wanted","sword")
 		for w in Wt:
 			card(w.n,w.d,"","Show me" if w.here else "",func(): if g.sg.here!=null and is_instance_valid(g.sg.here.s): g.focus(g.sg.here.s,90.0)
 		,false,("Out there now, in %s. "%Data.AREAS[g.sg.here.a].name if w.here else "")+w.s)
 	if g.bd.items.size():
-		head("Waiting for an answer")
+		head("Waiting for an answer","letter")
 		for q in g.bd.items:
 			card(g.fill(q.e.h,g.bd.place(q)),{"event":"%s. "%g.bd.place(q).title,"report":"Your survey team is back. ","crew":"Someone has come to see you. "}[q.k]+first(g.bd.text(q)),"","Hear them out" if q.k!="report" else "Read",func(): g.bd.open(q.id),false,"Waits another "+mmss(q.t))
-	head(g.A_().name)
+	head(g.A_().name,"missions")
 	if st<C.j.size():
 		var q=C.j[st]
 		var rw=[]
 		for k in q[3]:
-			rw.append("%d %s"%[q[3][k],Data.RNAME[k].to_lower()])
+			rw.append(chip(k,nice(q[3][k])))
 		var p=J.progress()
-		card(q[0],q[1],"Reward: "+", ".join(rw),"Hand over" if q[2].has("give") else "",func(): J.hand_over(); refresh(),p[0]<p[1],"%d of %d"%[min(p[0],p[1]),p[1]])
+		var jv=card(q[0],q[1],"","Hand over" if q[2].has("give") else "",func(): J.hand_over(); refresh(),p[0]<p[1],"",["missions",ACC],true).get_meta("v")
+		jv.add_child(tag("Pays",chips(rw)))
+		jv.add_child(slim(float(p[0])/maxf(1.0,p[1]),ACC,8))
+		jv.add_child(lab("%s of %s"%[nice(min(p[0],p[1])),nice(p[1])],INK,15))
 		body.add_child(lab("Job %d of %d here. Finish them all and you keep this: %s."%[st+1,C.j.size(),C.perk[2].to_lower()],DIM,16))
 	else:
 		body.add_child(lab("Every job here is done.",Color("8fd07a"),17))
+func big_job():
+	var BJ=g.bj
+	var O=BJ.offer
+	var v=card(BJ.title(O),BJ.text(O),"",Feats.KIND[O.k].btn,func(): g.bj.take(); refresh(),g.gt.f!=null,"",[{convoy="fleet",siege="shield",yard="sword"}[O.k],ACC],true).get_meta("v")
+	var L=[]
+	var P=BJ.prize(O.k)
+	for k in P:
+		L.append(chip(k,nice(P[k])))
+	L.append(chip("gift","a good part",INK,"Something for the hangar"))
+	if BJ.done[O.k]<5:
+		L.append(chip("star",g.gr.fx_text(Feats.KIND[O.k].keep),Color("9fd8ff"),"Yours for good, up to five times"))
+	v.add_child(tag("Pays",chips(L)))
+	var me=str_of(g.wd.fleet().filter(func(s): return not s.cls in Data.CIV and s.drone==null))
+	var th=int(snappedf(BJ.budget(),50))
+	v.add_child(tag("Fight",chips([chip("sword","them %s"%nice(th),Color("ffb08a"),"About how strong they'll be",Color("ff8a6a")),chip("sword","you %s"%nice(me),Color("9fdc86") if me>th else Color("ffb08a"),"All your warships together",Color("8fc8e8")),chip("clock",mmss(BJ.ot),INK,"How long the offer stands")])))
+func versus(a,b,wa="It",wb="Your fleet there"):
+	# how strong they are against how strong you are, as two bars on one scale
+	var m=maxf(1.0,maxf(a,b))
+	for q in [[wa,a,Color("ff8a6a")],[wb,b,Color("9fdc86") if b>=a else Color("e8c05a")]]:
+		var h=HBoxContainer.new()
+		h.add_theme_constant_override("separation",8)
+		var l=lab(q[0],INK,16)
+		l.size_flags_horizontal=SIZE_SHRINK_BEGIN
+		l.custom_minimum_size.x=112
+		h.add_child(l)
+		h.add_child(slim(q[1]/m,q[2],9))
+		var n=lab(nice(q[1]),q[2],16,true)
+		n.size_flags_horizontal=SIZE_SHRINK_END
+		n.custom_minimum_size.x=54
+		n.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		h.add_child(n)
+		body.add_child(h)
+func m_out(sg):
 	var W=g.sv.wrecks.filter(func(w): return w.parts.size()>0 and g.ships.any(func(h): return h.side==0 and h.position.distance_to(w.pos)<g.sensor()*1.6))
 	if W.size()>0:
-		head("Wrecks worth a look")
+		head("Wrecks worth a look","wreck")
 		for w in W.slice(0,4):
 			var on=g.ships.any(func(h): return h.side==0 and h.wk==w)
 			card(g.sv.name_of(w),"There's a part aboard.","","On the way" if on else "Send nearest",func(): strip_near(w),on,"Breaks up in "+mmss(w.life) if not w.big else "")
+	var o=g.seat().position
+	sg.sort_custom(func(a,b): return (a!=sel_sig and b==sel_sig)==false and (a==sel_sig or a.pos.distance_to(o)<b.pos.distance_to(o)))
+	if sg.size():
+		head("Out there","eye")
+		body.add_child(lab("Select ships and right-click a signal to explore it, or send whoever is nearest.",DIM,16))
+		for q in sg.slice(0,12):
+			var on=g.ships.any(func(h): return h.side==0 and h.sig==q)
+			var fight=q.type=="raiders"
+			var de={"world":"Nobody has lived here for a long time. Costs 70 credits and 30 metal to wake.","derelict":"A dead ship. Somebody should look inside.","anomaly":"Nobody knows. That's why it's called that.","cache":"A freighter with nobody answering.","raiders":"Raiders live here. Send warships.","ruin":"What's left after the fighting."}[q.type]
+			var p=card(g.sig_name(q),de if q==sel_sig or sg.size()<5 else "","","On the way" if on else "Attack" if fight else "Send nearest",func(): go_look(q),on,"%d%% surveyed"%(100*q.prog) if q.get("prog",0.0)>0 else "",[{world="city",derelict="wreck",anomaly="star",cache="gift",raiders="sword",ruin="home"}[q.type],{world=Color("9fe0a8"),derelict=Color("d0b48a"),anomaly=Color("c79bff"),cache=Color("f2c46d"),raiders=Color("ff7a5c"),ruin=Color("c8a890")}[q.type]],q==sel_sig)
+			if q==sel_sig:
+				p.add_theme_stylebox_override("panel",p_card(9,true))
+			p.gui_input.connect(look_at_sig.bind(q))
+	else:
+		body.add_child(lab("Nothing new in sight. Send a ship further out, or look in another place.",DIM,17))
+func m_gates(J):
 	if g.cur==0:
-		head("The Old Gate")
+		head("The Old Gate","gate")
 		var oc=g.gt.og_cost()
 		if g.gt.og_open():
 			body.add_child(lab("Open. Traders are coming through: %d credits a second. It closes in %s."%[g.gt.og_income(),mmss(float(g.gt.og.t)-g.T)],Color("b9a8ff"),16))
 		else:
-			card("A sealed ancient gate","A hex field seals it. Offer crystals at the toll collar and the glyph dials turn: it opens for ten minutes and traders pay to come through."+(" The first time, it gives up something it has kept." if int(g.gt.og.n)==0 else ""),costs(oc),"Offer",func(): g.gt.og_offer(); refresh(),not g.can(oc))
+			card("A sealed ancient gate","A hex field seals it. Offer crystals at the toll collar and the glyph dials turn: it opens for ten minutes and traders pay to come through."+(" The first time, it gives up something it has kept." if int(g.gt.og.n)==0 else ""),oc,"Offer",func(): g.gt.og_offer(); refresh(),not g.can(oc))
 	var Hd=g.gt.held(g.cur)
 	if Hd.size()>0:
-		head("Gates you hold")
+		head("Gates you hold","gate")
 	for k in Hd:
 		var u=g.gt.st[k].get("use","")
 		var to_=Array(k.split("-")).map(func(x): return int(x))
@@ -1194,35 +1715,19 @@ func p_missions():
 		else:
 			var uc=g.gt.use_cost(k)
 			for uu in ["toll","watch"]:
-				card("%s: make it a %s"%[nm_,Gates.USE[uu][0].to_lower()],Gates.USE[uu][1],costs(uc),"Build",func(): g.gt.set_use(k,uu); refresh(),not g.can(uc))
+				card("%s: make it a %s"%[nm_,Gates.USE[uu][0].to_lower()],Gates.USE[uu][1],uc,"Build",func(): g.gt.set_use(k,uu); refresh(),not g.can(uc))
 	var Gt=g.portals.filter(func(q): return g.gt.for_gate(q.to)!=null)
 	if Gt.size()>0:
-		head("The gates")
+		head("The gates","gate")
 		for q in Gt:
 			var I=Gates.INFO[g.gt.holder(g.cur,q.to)]
-			card("%s, at the gate to %s"%[I[0],Data.AREAS[q.to].name],I[1],"","Details",func(): sel_area=q.to; show_panel("paths"),false,"Strength about %d. Yours is %d."%[g.gt.rec(g.cur,q.to),str_of(g.fleet_for("all"))])
-	var sg=g.signals.filter(func(q): return q.seen and not q.done and q.type!="distress" and not q.get("held",false))
-	var o=g.seat().position
-	sg.sort_custom(func(a,b): return (a!=sel_sig and b==sel_sig)==false and (a==sel_sig or a.pos.distance_to(o)<b.pos.distance_to(o)))
-	if sg.size():
-		head("Out there")
-		body.add_child(lab("Select ships and right-click a signal to explore it, or send whoever is nearest.",DIM,16))
-		for q in sg.slice(0,9):
-			var on=g.ships.any(func(h): return h.side==0 and h.sig==q)
-			var fight=q.type=="raiders"
-			var de={"world":"Nobody has lived here for a long time. Costs 70 credits and 30 metal to wake.","derelict":"A dead ship. Somebody should look inside.","anomaly":"Nobody knows. That's why it's called that.","cache":"A freighter with nobody answering.","raiders":"Raiders live here. Send warships.","ruin":"What's left after the fighting."}[q.type]
-			var p=card(g.sig_name(q),de if q==sel_sig or sg.size()<5 else "","","On the way" if on else "Attack" if fight else "Send nearest",func(): go_look(q),on,"%d%% surveyed"%(100*q.prog) if q.get("prog",0.0)>0 else "")
-			if q==sel_sig:
-				p.add_theme_stylebox_override("panel",sb(Color(.12,.10,.07,.96),ACC,3,9))
-			p.gui_input.connect(look_at_sig.bind(q))
-	head("Contracts")
-	p_deals()
+			card("%s, at the gate to %s"%[I[0],Data.AREAS[q.to].name],I[1],"","Details",func(): sel_area=q.to; show_panel("paths"),false,"Strength about %s. Yours is %s."%[nice(g.gt.rec(g.cur,q.to)),nice(str_of(g.fleet_for("all")))],"g_"+g.gt.holder(g.cur,q.to))
 	var dn=[]
 	for i in 14:
 		if J.done(i):
 			dn.append(Data.AREAS[i].name+": "+Jobs.CHAIN[i].perk[2])
 	if dn.size():
-		head("Kept for good")
+		head("Kept for good","star")
 		for x in dn:
 			body.add_child(lab(x,Color("8fc8e8"),16))
 func look_at_sig(e,q):
@@ -1272,8 +1777,9 @@ func p_deals():
 	if E.deals.is_empty():
 		body.add_child(lab("Nobody is asking for anything just now.",DIM,16))
 	for d in E.deals:
-		var short=g.res[d.k]<d.q
-		card("%d %s"%[d.q,Data.RNAME[d.k].to_lower()],d.who,"Pays %d %s, relations +%d"%[d.pq,Data.RNAME[d.pk].to_lower(),d.rel],"Deliver",func(): E.fill(d); refresh(),short,("You have %d. "%g.res[d.k] if short else "")+mmss(d.t)+" left")
+		var sh_=g.res[d.k]<d.q
+		var v=card("%s %s"%[nice(d.q),Data.RNAME[d.k].to_lower()],"For %s. %s left."%[d.who,mmss(d.t)],"","Deliver",func(): E.fill(d); refresh(),sh_,"You have %s."%nice(g.res[d.k]) if sh_ else "",[d.k,Color(Data.RCOL[d.k])]).get_meta("v")
+		v.add_child(tag("Pays",chips([chip(d.pk,nice(d.pq)),chip("heart","+%d"%d.rel,INK,"They'll think better of you")])))
 func p_rival():
 	var R=g.rv
 	person_row("vey",Rival.WHO,"Speaks for the Crimson Dominion. Wants what you want.","%s  (%+d)"%[R.mood_().left(1).to_upper()+R.mood_().substr(1),R.rel])
@@ -1286,15 +1792,21 @@ func p_rival():
 	for q in [["gift","Send a gift","Costs %d credits. They do remember."%R.gift()],["trade","Trade agreement","Steady income for you, and a little for them."],["truce","Truce","Twenty minutes with no fleets and no outposts."],["peace","One map","Share it. The gate where you met becomes a border nobody guards. This ends the war, and the game's long question, without a last battle."]]:
 		var w=R.why(q[0])
 		card(q[1],q[2],"","Offer" if q[0]!="gift" else "Send",func(): R.act(q[0]),w!="",w)
+	if g.vy.log_.size()>0:
+		head("Letters from Vey","letter")
+	for x in g.vy.log_:
+		card(x[0],x[1],"","",Callable(),false,"",["letter",Color("ff8a6a")])
 	if R.log_.size():
 		head("What they've done")
 		for x in R.log_.slice(0,10):
 			body.add_child(lab("%02d:%02d  %s"%[int(x.t)/60,int(x.t)%60,x.s],DIM,16))
 func p_council():
-	var r=row([])
-	for q in [["policy","Policy"],["diplomacy","Neighbours"],["rival","Dominion"],["works","Works"]]:
-		if (q[0]!="works" or g.eco.won_n()>=2) and (q[0]!="rival" or g.rv.stage>=2):
-			r.add_child(tab(q[1],func(): ctab=q[0]; refresh(),ctab==q[0]))
+	var L=[["policy","Policy"],["diplomacy","Neighbours"]]
+	if g.rv.stage>=2:
+		L.append(["rival","Dominion"])
+	if g.eco.won_n()>=2:
+		L.append(["works","Works"])
+	tabs_row(L,ctab,func(k): ctab=k)
 	call("p_"+ctab)
 	ptitle.text="Council"
 func p_policy():
@@ -1330,12 +1842,50 @@ func p_diplomacy():
 	ptitle.text="Diplomacy"
 	for f in g.factions:
 		var fi=g.factions.find(f)
-		card(f.name,g.nb.seed_(fi),"Part of your network." if f.get("join",false) else "Relations %d of 100%s%s"%[f.rel,", trade pact" if f.pact else "",", allied" if f.ally else ""],"",Callable(),false,g.nb.line(fi))
-		if not f.get("join",false):
-			row([btn("Gift %d"%g.gift_cost(),func(): g.diplomacy(f,"gift"); refresh(),g.res.cr<g.gift_cost()),btn("Trade pact",func(): g.diplomacy(f,"pact"); refresh(),f.pact),btn("Alliance",func(): g.diplomacy(f,"ally"); refresh(),f.ally)])
-		row([btn("Ask for aid",func(): g.diplomacy(f,"aid"); refresh(),g.T<f.get("aid",0.0)),btn("Invite to join",func(): g.diplomacy(f,"join"); refresh(),f.get("join",false)),btn("View",func(): if g.cur==0: g.focus(g.city(f.cities[0]),130),g.cur!=0)])
+		var jn=f.get("join",false)
+		var p=card(f.name,g.nb.seed_(fi),"","",Callable(),false,g.nb.line(fi),["market" if fi==0 else "food",Color(f.col)])
+		var v=p.get_meta("v")
+		if not jn:
+			# how they feel about you, with a mark at each thing it opens
+			var c=Control.new()
+			c.custom_minimum_size=Vector2(0,24)
+			c.size_flags_horizontal=SIZE_EXPAND_FILL
+			c.mouse_filter=MOUSE_FILTER_IGNORE
+			c.draw.connect(func():
+				var w=c.size.x
+				c.draw_rect(Rect2(0,0,w,8),Color(.03,.027,.027))
+				c.draw_rect(Rect2(1,1,(w-2)*f.rel/100.0,6),Color(f.col))
+				for m in [[45,"pact"],[80,"ally"],[95,"join"]]:
+					var x=w*m[0]/100.0
+					c.draw_rect(Rect2(x-1,-2,2,12),INK if f.rel>=m[0] else Color(.5,.45,.4))
+					c.draw_string(F,Vector2(x-(12 if m[0]<95 else 14),22),m[1],HORIZONTAL_ALIGNMENT_LEFT,-1,14,INK if f.rel>=m[0] else DIM))
+			v.add_child(c)
+		var st=[]
+		if jn:
+			st.append(chip("check","Part of your network",Color("9fdc86"),"They've joined you"))
+		else:
+			st.append(chip("heart","%d of 100"%f.rel,INK,"How well they think of you",Color(f.col)))
+			if f.pact:
+				st.append(chip("cr","Trade pact",Color("9fdc86"),"Pays you every second"))
+			if f.ally:
+				st.append(chip("shield","Allied",Color("9fdc86"),"They fight beside you"))
+		v.add_child(chips(st))
+		var g1=GridContainer.new()
+		g1.columns=3
+		g1.add_theme_constant_override("h_separation",5)
+		g1.add_theme_constant_override("v_separation",5)
+		v.add_child(g1)
+		if not jn:
+			g1.add_child(btn("Gift, %d"%g.gift_cost(),func(): g.diplomacy(f,"gift"); refresh(),g.res.cr<g.gift_cost()))
+			g1.add_child(btn("Trade pact",func(): g.diplomacy(f,"pact"); refresh(),f.pact))
+			g1.add_child(btn("Alliance",func(): g.diplomacy(f,"ally"); refresh(),f.ally))
+		g1.add_child(btn("Ask for aid",func(): g.diplomacy(f,"aid"); refresh(),g.T<f.get("aid",0.0)))
+		if not jn:
+			g1.add_child(btn("Invite to join",func(): g.diplomacy(f,"join"); refresh()))
+		g1.add_child(btn("Go and see",func(): if g.cur==0: g.focus(g.city(f.cities[0]),130),g.cur!=0))
+		for b in g1.get_children():
+			b.size_flags_horizontal=SIZE_EXPAND_FILL
 	body.add_child(lab("Contracts, under Missions, are the surest way to be liked. A gift to one side is noticed by the other.",DIM,16))
-	pass
 func strength(a):
 	var t=0.0
 	for s in a:
@@ -1403,34 +1953,52 @@ func p_market_boats():
 		var it=L[i]
 		if it.has("p"):
 			var pc=PanelContainer.new()
-			pc.add_theme_stylebox_override("panel",sb(Color(.085,.076,.072,.95),Color(.22,.18,.15),3,9))
+			pc.add_theme_stylebox_override("panel",p_card(9))
 			var hh=HBoxContainer.new()
 			pc.add_child(hh)
 			hh.add_child(part_lab(it.p))
 			hh.add_child(btn("Buy  "+costs(it.c),func(): S.buy(shop,i); refresh(),not g.can(it.c)))
 			body.add_child(pc)
 		else:
-			card("%d %s"%[it.n,Data.RNAME[it.r].to_lower()],"",costs(it.c),"Buy",func(): S.buy(shop,i); refresh(),not g.can(it.c))
+			card("%d %s"%[it.n,Data.RNAME[it.r].to_lower()],"",it.c,"Buy",func(): S.buy(shop,i); refresh(),not g.can(it.c))
 func p_journal():
 	ptitle.text="Journal"
 	var S=g.st
-	var any=false
-	for k in Sights.KIND:
-		var n=S.count(k)
-		if n==0:
-			continue
-		if not any:
-			any=true
-			head("Strange places")
-		var K=Sights.KIND[k]
-		card(K.set,K.did if n>=K.n.size() else "%d of %d found."%[n,K.n.size()],"","",Callable(),false,g.gr.fx_text(K.gift)+("" if n>=K.n.size() else ", when you've found them all"))
-	head("Deeds  %d of %d"%[g.sg.deeds.size(),Stories.DEEDS.size()])
-	for q in Stories.DEEDS:
-		var dn=g.sg.deeds.has(q[0])
-		body.add_child(lab(("✓  " if dn else "·  ")+q[1]+": "+q[2]+("" if dn else "  %d of %d"%[mini(g.sg.count(q[0]),q[3]),q[3]]),Color("8fd07a") if dn else DIM,15))
-	head("What's happened")
-	for j in g.journal:
-		body.add_child(lab("%02d:%02d  %s"%[int(j.t)/60,int(j.t)%60,j.s],Color(j.c),17))
+	tabs_row([["deeds","Deeds"],["places","Places"],["log","What's happened"]],jtab,func(k): jtab=k)
+	match jtab:
+		"deeds":
+			body.add_child(lab("%d of %d done. Each pays once."%[g.sg.deeds.size(),Stories.DEEDS.size()],Color("aaa195"),16))
+			var L=Stories.DEEDS.duplicate()
+			var near_=func(q):
+				return -1.0 if g.sg.deeds.has(q[0]) else minf(1.0,float(g.sg.count(q[0]))/q[3])
+			L.sort_custom(func(a,b): return near_.call(a)>near_.call(b))
+			for q in L:
+				var dn=g.sg.deeds.has(q[0])
+				var p=card(q[1],q[2],"","",Callable(),false,"",["check" if dn else "star",Color("8fd07a") if dn else Color(.55,.5,.43)])
+				if dn:
+					continue
+				var h=HBoxContainer.new()
+				h.add_theme_constant_override("separation",8)
+				h.add_child(slim(near_.call(q),ACC,7))
+				var l=lab("%s of %s"%[nice(mini(g.sg.count(q[0]),q[3])),nice(q[3])],INK,15)
+				l.size_flags_horizontal=SIZE_SHRINK_END
+				l.autowrap_mode=TextServer.AUTOWRAP_OFF
+				h.add_child(l)
+				p.get_meta("v").add_child(h)
+		"places":
+			var any=false
+			for k in Sights.KIND:
+				var n=S.count(k)
+				if n==0:
+					continue
+				any=true
+				var K=Sights.KIND[k]
+				card(K.set,K.did if n>=K.n.size() else "%d of %d found."%[n,K.n.size()],"","",Callable(),false,g.gr.fx_text(K.gift)+("" if n>=K.n.size() else ", when you've found them all"),["eye",ACC])
+			if not any:
+				body.add_child(lab("There are strange places out there: old trees, broken wheels, trains with nowhere to go. Fly close to one and it's written down here.",DIM,17))
+		"log":
+			for j in g.journal:
+				body.add_child(lab("%02d:%02d  %s"%[int(j.t)/60,int(j.t)%60,j.s],Color(j.c),17))
 func toast(t,c="e8d5b0"):
 	toasts=toasts.filter(func(q): return q.t!=t)
 	toasts.append({t=t,c=Color(c),l=5.0})
@@ -1477,6 +2045,7 @@ func menu(on):
 		if g and g.started:
 			g.speed=0.0
 		menu_n=Control.new()
+		menu_n.theme=menu_theme
 		add_child(menu_n)
 		menu_n.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		var bd_=TextureRect.new()
@@ -1588,62 +2157,104 @@ func epilogue():
 	b2.custom_minimum_size=Vector2(180,44)
 	b2.tooltip_text="A new map. Your founder, crews and research come with you; every enemy is 25% tougher each round."
 	hb.add_child(b2)
+const KEYS={
+	city=[[["Left click"],"Pick a bubble or a ship. Drag a box round several ships"],[["Right click"],"Give an order: move, attack, guard, explore, mine"],[["Right drag"],"Turn the view"],[["Wheel"],"Zoom towards the cursor"],[["W","A","S","D"],"Move about"],[["Q","E"],"Turn"],[["Page Up","Page Down"],"City, network, system, galaxies"],[["Space"],"Go to the last trouble"],[["H"],"Home"],[["M"],"The whole map"],[["G"],"All your warships"],[["Ctrl","1 to 9"],"Remember these ships as a group. The number alone picks them again"],[["J","B","C","N"],"Missions, Build, Bubble, Fleet"],[["U","T","K","L"],"Empire, Research, Market, Council"],[["I","Y"],"People, Journal"],[["O"],"Photo mode"],[["P"],"Pause"],[["F5"],"Save"],[["F11"],"Fullscreen"]],
+	fly=[[["F"],"Fly the ship you've picked, and leave it again"],[["Mouse"],"Look. She turns to follow"],[["W","S"],"Faster, slower"],[["A","D"],"Slide left and right. Tap twice to dodge"],[["Space","C"],"Up and down"],[["Shift"],"Boost"],[["X"],"Stop"],[["Z"],"Drift: keep going one way, look another"],[["Left mouse"],"Fire, or mine the rock you're pointing at"],[["Right mouse"],"Look closer"],[["E"],"Her special"],[["Q"],"Dodge"],[["T"],"Next target"],[["G"],"Autopilot to what you're looking at"],[["V"],"Change the view"],[["R"],"Go aboard, strip a wreck, look around"]]}
+func cap(t):
+	var l=Label.new()
+	l.text=t
+	l.add_theme_font_override("font",FB)
+	l.add_theme_font_size_override("font_size",16)
+	l.add_theme_color_override("font_color",Color("ffe3b0"))
+	l.add_theme_stylebox_override("normal",plate(Color(.24,.20,.165),Color(.13,.11,.095),Color(.5,.39,.26),5,4))
+	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	l.custom_minimum_size=Vector2(28,26)
+	return l
 func settings():
 	if menu_n:
 		menu_n.queue_free()
 	menu_n=Control.new()
 	add_child(menu_n)
 	menu_n.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var bd_=TextureRect.new()
-	var gt=GradientTexture2D.new()
-	var gd=Gradient.new()
-	gd.set_color(0,Color(.02,.018,.02,.9))
-	gd.set_color(1,Color(.02,.018,.02,0))
-	gd.set_offset(0,.45)
-	gt.gradient=gd
-	bd_.texture=gt
-	bd_.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	bd_.anchor_right=.52
-	bd_.offset_right=0
-	bd_.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	bd_.stretch_mode=TextureRect.STRETCH_SCALE
-	bd_.mouse_filter=MOUSE_FILTER_IGNORE
-	menu_n.add_child(bd_)
+	var vs=get_viewport_rect().size
+	var pn=PanelContainer.new()
+	pn.add_theme_stylebox_override("panel",p_panel(22))
+	menu_n.add_child(pn)
+	pn.position=Vector2(60,clampf(vs.y*.07,16,70))
+	pn.custom_minimum_size=Vector2(560,0)
 	var v=VBoxContainer.new()
-	menu_n.add_child(v)
-	v.position=Vector2(90,clampf(get_viewport_rect().size.y*.145,40,130))
-	v.custom_minimum_size=Vector2(430,0)
-	v.add_theme_constant_override("separation",12)
+	v.add_theme_constant_override("separation",13)
+	pn.add_child(v)
 	var O=g.op
-	var t=lab("Settings",ACC,52,true)
-	v.add_child(t)
-	for q in [["Music","music",0.0,1.0],["Sounds","sfx",0.0,1.0],["Camera shake","shake",0.0,1.5],["Mouse in flight","mouse",.3,2.5]]:
-		var h=HBoxContainer.new()
-		v.add_child(h)
-		var l=lab(q[0],INK,20)
-		l.custom_minimum_size.x=150
-		h.add_child(l)
-		var s=HSlider.new()
-		s.min_value=q[2]
-		s.max_value=q[3]
-		s.step=.05
-		s.value=O.v[q[1]]
-		s.custom_minimum_size=Vector2(250,28)
-		s.focus_mode=FOCUS_NONE
-		s.value_changed.connect(func(x): O.put(q[1],x))
-		s.drag_ended.connect(func(_c): g.play("order"))
-		h.add_child(s)
-	for q in [["Graphics",["Fast","Balanced","High"],g.quality,func(i): set_quality(i); O.put("quality",i)],["Text size",["Small","Normal","Large","Huge"],[.85,1.0,1.2,1.4].find(O.v.ui),func(i): O.put("ui",[.85,1.0,1.2,1.4][i])],["Up and down",["Normal","Flipped"],1 if O.v.flip else 0,func(i): O.put("flip",i==1)],["Window",["Window","Fullscreen"],1 if get_window().mode==Window.MODE_FULLSCREEN else 0,func(i): O.put("full",i==1); if i==0: get_window().mode=Window.MODE_WINDOWED]]:
-		var h=HBoxContainer.new()
-		v.add_child(h)
-		var l=lab(q[0],INK,20)
-		l.custom_minimum_size.x=150
-		h.add_child(l)
-		for i in q[1].size():
-			h.add_child(btn(q[1][i],func(): q[3].call(i); settings(),i==q[2]))
-	v.add_child(lab("Left click select, right click order, right drag to turn, wheel to zoom towards the cursor.\nSpace goes to the last trouble. F flies a ship. R looks closer. G takes every warship. Ctrl and a number sets a group. P pauses. F5 saves.\nFlying: the mouse looks and she follows. W and S throttle, A and D slide, Space and C up and down, Shift boosts.\nLeft mouse fires, right mouse looks closer, E uses her special, Q or a double tap of A or D dodges, Z drifts,\nT next target, G autopilot, V changes the view, R looks at or strips what is near, F leaves.",DIM,17))
+	v.add_child(lab("Settings",ACC,44,true))
+	var tr_=HBoxContainer.new()
+	tr_.add_theme_constant_override("separation",5)
+	v.add_child(tr_)
+	for q in [["view","Sound and picture"],["city","Keys"],["fly","Keys in flight"]]:
+		var b=tab(q[1],func(): stab=q[0]; settings(),stab==q[0])
+		b.size_flags_horizontal=SIZE_EXPAND_FILL
+		tr_.add_child(b)
+	if stab=="view":
+		for q in [["Music","music",0.0,1.0],["Sounds","sfx",0.0,1.0],["Camera shake","shake",0.0,1.5],["Mouse in flight","mouse",.3,2.5]]:
+			var h=HBoxContainer.new()
+			h.add_theme_constant_override("separation",12)
+			v.add_child(h)
+			var l=lab(q[0],INK,20)
+			l.size_flags_horizontal=SIZE_SHRINK_BEGIN
+			l.custom_minimum_size.x=170
+			h.add_child(l)
+			var s=HSlider.new()
+			s.min_value=q[2]
+			s.max_value=q[3]
+			s.step=.05
+			s.value=O.v[q[1]]
+			s.size_flags_horizontal=SIZE_EXPAND_FILL
+			s.custom_minimum_size=Vector2(230,28)
+			s.focus_mode=FOCUS_NONE
+			var n=lab("%d%%"%roundi(s.value*100),ACC,18,true)
+			n.size_flags_horizontal=SIZE_SHRINK_END
+			n.custom_minimum_size.x=48
+			n.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+			s.value_changed.connect(func(x): O.put(q[1],x); n.text="%d%%"%roundi(x*100))
+			s.drag_ended.connect(func(_c): g.play("order"))
+			h.add_child(s)
+			h.add_child(n)
+		for q in [["Graphics",["Fast","Balanced","High"],g.quality,func(i): set_quality(i); O.put("quality",i)],["Text size",["Small","Normal","Large","Huge"],[.85,1.0,1.2,1.4].find(O.v.ui),func(i): O.put("ui",[.85,1.0,1.2,1.4][i])],["Up and down in flight",["Normal","Flipped"],1 if O.v.flip else 0,func(i): O.put("flip",i==1)],["Window",["Window","Fullscreen"],1 if get_window().mode==Window.MODE_FULLSCREEN else 0,func(i): O.put("full",i==1); if i==0: get_window().mode=Window.MODE_WINDOWED]]:
+			var h=HBoxContainer.new()
+			h.add_theme_constant_override("separation",5)
+			v.add_child(h)
+			var l=lab(q[0],INK,20)
+			l.size_flags_horizontal=SIZE_SHRINK_BEGIN
+			l.custom_minimum_size.x=177
+			h.add_child(l)
+			for i in q[1].size():
+				var b=tab(q[1][i],func(): q[3].call(i); settings(),i==q[2])
+				b.size_flags_horizontal=SIZE_EXPAND_FILL
+				h.add_child(b)
+	else:
+		var sc=ScrollContainer.new()
+		sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+		sc.custom_minimum_size=Vector2(516,minf(vs.y-290.0,34.0*KEYS[stab].size()))
+		v.add_child(sc)
+		var kv=VBoxContainer.new()
+		kv.size_flags_horizontal=SIZE_EXPAND_FILL
+		kv.add_theme_constant_override("separation",6)
+		sc.add_child(kv)
+		for q in KEYS[stab]:
+			var h=HBoxContainer.new()
+			h.add_theme_constant_override("separation",10)
+			kv.add_child(h)
+			var ks=HBoxContainer.new()
+			ks.add_theme_constant_override("separation",3)
+			ks.custom_minimum_size.x=162
+			h.add_child(ks)
+			for x in q[0]:
+				ks.add_child(cap(x))
+			var l=lab(q[1],INK,17)
+			l.size_flags_vertical=SIZE_SHRINK_CENTER
+			h.add_child(l)
 	var b=btn("Back",func(): menu(true))
-	b.custom_minimum_size=Vector2(160,42)
+	b.custom_minimum_size=Vector2(170,42)
 	b.size_flags_horizontal=SIZE_SHRINK_BEGIN
 	v.add_child(b)
 func set_quality(q):
@@ -1682,9 +2293,12 @@ func _process(dt):
 		guide_upd()
 		for k in top:
 			var r=g.rate.get(k,0.0)+g.eco.flow.get(k,0.0)
-			top[k].text=("%s  %s%s" if fitx>=100 else "%s %s%s")%[short(g.res[k]),"+" if r>=0 else "",("%.1f"%r if absf(r)<100 and fitx>=80 else "%d"%r)]
-			top[k].tooltip_text="%d, %+.2f a second"%[g.res[k],r]
-			top[k].add_theme_color_override("font_color",INK if r>-.005 else Color("ffb08a"))
+			var left_=g.res[k]/-r if r<-.005 else 1e9
+			top[k].text=short(g.res[k])
+			top[k].add_theme_color_override("font_color",Color("ff8a6a") if left_<240.0 else INK)
+			res_b[k].rate.text=("%+.1f"%r if absf(r)<100 else "%+d"%r) if absf(r)>=.05 else "steady"
+			res_b[k].rate.add_theme_color_override("font_color",Color("ff9a7a") if r<-.005 else Color("8fc878") if absf(r)>=.05 else DIM)
+			res_b[k].r.tooltip_text="%s: %s, %+.2f a second%s"%[Data.RNAME[k],nice(g.res[k]),r,". Gone in %s at this rate."%mmss(left_) if left_<3600.0 else ""]
 		if side.visible and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			side_refresh()
 		var n=g.sel.size()
@@ -1706,21 +2320,31 @@ func _process(dt):
 				a[0]+=", %s, %d kills"%[Yard.RANK[g.sel[0].rk].to_lower(),g.sel[0].kl]
 			sellab.text="[b]%s[/b]   strength %d%%   %s"%[", ".join(a),100*hp/max(1,mh),{"idle":"mining" if g.sel[0].cls=="miner" else "holding","move":"moving","attack":"attacking","guard":"guarding","survey":"exploring","repair":"in dock" if g.sel[0].docked else "heading for repairs"}.get(g.sel[0].order,"")]
 		hint.visible=not g.room.on
-		hint.text=("W S throttle   A D slide   Shift boost   Q dodge   E special   T target   G autopilot   V view   F leave" if g.pilot else "Click a marked world to see it   wheel zoom   right drag orbit   Page Up and Page Down change level   H home" if g.cd>9500 else "Left click select   right click order   right drag turn   wheel zoom   WASD move   F fly   J missions   G warships   O photo   Space trouble" if help_t>0 else "") if menu_n==null and not g.bay.on else ""
+		hint.text=("W S throttle   A D slide   Shift boost   Q dodge   E special   T target   G autopilot   V view   F leave" if g.pilot else "Click a marked world to see it   wheel zoom   right drag orbit   Page Up and Page Down change level   H home" if g.cd>9500 else "Left click select   right click order   right drag turn   wheel zoom   WASD move   F fly   J missions   G warships   O photo   Space trouble   Esc for every key" if help_t>0 else "") if menu_n==null and not g.bay.on else ""
 	var vr=get_viewport_rect().size
 	if size!=vr:
 		position=Vector2.ZERO
 		size=vr
-	if fitw!=vr.x:
-		fitw=vr.x
-		fitx=(vr.x-470.0-ladder.size.x)/top.size()
-		var se=clampf(fitx*.2,4,22)
-		topbar.get_child(0).add_theme_constant_override("separation",int(se))
+	if fitw!=vr.x+ladder.size.x:
+		# the top line gives up its pictures, then its spaces, before anything falls off the end
+		fitw=vr.x+ladder.size.x
+		logo.visible=vr.x>=1250.0
+		var each_=(vr.x-(190.0 if logo.visible else 24.0)-ladder.size.x-190.0)/top.size()
+		fitx=each_
+		topbar.get_child(0).add_theme_constant_override("separation",int(clampf(each_-70.0,3.0,20.0)))
 		for k in top:
-			top[k].custom_minimum_size.x=clampf(fitx-se,40,78)
-			top[k].add_theme_font_size_override("font_size",17 if fitx>=80 else 14)
-			top[k].get_parent().get_child(0).clip_text=fitx<80
-			top[k].get_parent().get_child(0).add_theme_font_size_override("font_size",14 if fitx>=80 else 12)
+			res_b[k].i.visible=each_>=58.0
+			res_b[k].i.custom_minimum_size=Vector2(22,22) if each_>=70.0 else Vector2(17,17)
+			top[k].custom_minimum_size.x=clampf(each_-34.0,30.0,46.0)
+			top[k].add_theme_font_size_override("font_size",19 if each_>=74.0 else 16)
+			res_b[k].rate.add_theme_font_size_override("font_size",14 if each_>=74.0 else 12)
+	var th_=clampf((vr.y-190.0)/tabs.size()-3.0,30.0,52.0)
+	for k in tabs:
+		if tabs[k].custom_minimum_size.y!=th_:
+			tabs[k].custom_minimum_size.y=th_
+			tabs[k].add_theme_constant_override("icon_max_width",24 if th_>=52.0 else 20)
+			tabs[k].text=tabs[k].get_meta("w") if th_>=52.0 else ""
+			tabs[k].size.y=th_
 	tun.visible=not g.warp.is_empty()
 	if tun.visible:
 		tun.position=Vector2.ZERO
@@ -1729,19 +2353,27 @@ func _process(dt):
 		var tc=Color(Data.DCOL[Data.AREAS[g.warp.to].t])
 		tun.material.set_shader_parameter("col",Vector3(tc.r*tc.r,tc.g*tc.g,tc.b*tc.b)*1.1+Vector3(.03,.05,.10))
 		move_child(tun,-1)
-	side.get_child(0).get_node("S").custom_minimum_size.y=clampf(vr.y-250.0,360.0,900.0)
+	# only as tall as what's in it
+	var sy=roundf(minf(body.get_combined_minimum_size().y+4.0,clampf(vr.y-186.0,340.0,1100.0)))
+	var sn=side.get_child(0).get_node("S")
+	if sn.custom_minimum_size.y!=sy:
+		sn.custom_minimum_size.y=sy
+	if side.visible and side.size.y>side.get_combined_minimum_size().y+1.0:
+		side.size=side.get_combined_minimum_size()
 	bigt.l-=dt
 	if spd_b!=null:
-		spd_b.text="%dx"%int(g.speed) if g.speed>0 else "1x"
+		spd_b.text="%dx"%int(g.speed) if g.speed>=1.0 else "1x"
+		spd_b.icon=Icons.tex("fast") if g.speed>1.0 else null
+		pause_b.icon=Icons.tex("play" if g.speed==0.0 and g.started else "pause")
 	if card_ev.visible:
 		card_ev.position=Vector2(vr.x-card_ev.size.x-146,vr.y-card_ev.size.y-64)
 	if g.started:
 		var ti=g.cosmos.tier(g.cd_g)
 		for i in 4:
-			lad[i].disabled=false
-			lad[i].text=LADN[i]
-			lad[i].visible=true
-			lad[i].modulate=Color(1.45,1.15,.75) if i==ti else Color.WHITE
+			if lad[i].get_meta("on",-1)!=int(i==ti):
+				lad[i].set_meta("on",int(i==ti))
+				dress_btn(lad[i],"on" if i==ti else "",6)
+				lad[i].text=LADN[i] if i==ti else ""
 	queue_redraw()
 var rf=0.0
 func side_refresh():
@@ -1865,7 +2497,7 @@ func draw_crest(c,h,hue,div,sy):
 		c.draw_rect(Rect2(o+Vector2(-r*.85,-r*1.1),Vector2(r*1.7,r*.75)),gold)
 func person_row(k,nm,a,b,bt="",f=Callable(),dis=false):
 	var p=PanelContainer.new()
-	p.add_theme_stylebox_override("panel",sb(Color(.085,.076,.072,.95),Color(.22,.18,.15),3,9))
+	p.add_theme_stylebox_override("panel",p_card(9))
 	var h=HBoxContainer.new()
 	h.add_theme_constant_override("separation",11)
 	p.add_child(h)
@@ -1917,6 +2549,11 @@ func show_event():
 	m.add_child(v)
 	v.add_child(wl(g.fill(e.h,c),ACC,24,true))
 	v.add_child(wl("%s, %s"%[nm,c.title] if gv else c.title,DIM,16))
+	if e.has("bld"):
+		var ep=photo_("b_"+e.bld,Vector2(390,132))
+		if ep!=null:
+			v.add_child(ep)
+			v.move_child(ep,0)
 	if g.ev.done!="":
 		v.add_child(wl(g.ev.done,INK,18))
 		if g.ev.g!="":
@@ -2016,10 +2653,10 @@ func p_paths():
 			var bits=[]
 			for k in rt:
 				if absf(rt[k])>.05:
-					bits.append("%+.1f %s"%[rt[k],Data.RNAME[k].to_lower()])
+					bits.append(chip(k,"%+.1f"%rt[k],Color("9fdc86") if rt[k]>0 else Color("e0a888"),Data.RNAME[k]+", a second"))
 			body.add_child(lab("%d bubble%s, all of them working."%[st.n,"" if st.n==1 else "s"],Color("8fc8e8"),17))
 			if bits.size():
-				body.add_child(lab(", ".join(bits)+" a second",DIM,16))
+				body.add_child(chips(bits))
 			if i!=0:
 				body.add_child(lab("Supplies are getting through." if g.wd.supplied(i) else "Cut off. It runs at half pace until a convoy arrives.",Color("8fd07a") if g.wd.supplied(i) else Color("ff7a5c"),16))
 			great_work(i) if i!=0 else null
@@ -2052,14 +2689,14 @@ func p_paths():
 	for o in from:
 		var kd=g.gt.holder(o,i)
 		var I=Gates.INFO[kd]
-		head("From %s: %s"%[Data.AREAS[o].name,I[0]])
-		body.add_child(lab(I[1],INK,17))
+		head("The gate from %s"%Data.AREAS[o].name,"gate")
+		banner("g_"+kd,I[0],I[1],150,Color("e4d8ff"))
 		body.add_child(lab(I[2],Color("b9a8ff"),17))
 		body.add_child(lab("Good against it: "+I[3].left(1).to_lower()+I[3].substr(1),Color("8fc8e8"),16))
 		var nd=g.gt.rec(o,i)
 		var fl_=g.all_ships().filter(func(s): return s.ar==o and not s.cls in Data.CIV and s.drone==null)
 		var me=str_of(fl_)
-		body.add_child(lab("Strength about %d. Your fleet there is %d."%[nd,me],Color("8fd07a") if me>=nd else Color("ffb08a"),17))
+		versus(nd,me)
 		if not g.exit_ready(o,i) and not g.gt.opened(o,i):
 			var k_=Data.gal_of(o)
 			body.add_child(lab("It sleeps until every place in %s is yours: %d of %d so far."%[Data.GAL[k_].name,g.gal_held(k_),Data.GAL[k_].areas.size()],Color("ffb08a"),17))
@@ -2095,9 +2732,7 @@ func p_site():
 	var t=tier_now()
 	var R=g.rl
 	var far_=g.cd_g>9500
-	var tb=row([])
-	for i in [2,3]:
-		tb.add_child(tab(["","","Star system","Galaxies"][i],func(): g.sel_site=null; sel_x=""; g.sel_gal=-1; g.cinematic=2.5; g.follow=null; g.cd_g=g.view_d(i); refresh(),far_ and i==t))
+	tabs_row([[2,"Star system"],[3,"Galaxies"]],t if far_ else -1,func(i): g.sel_site=null; sel_x=""; g.sel_gal=-1; g.cinematic=2.5; g.follow=null; g.cd_g=g.view_d(i))
 	ptitle.text=Cosmos.NAMES[t]
 	if not far_:
 		body.add_child(lab("Everything past your bubbles: the planets of this star system, and the galaxies beyond it. Choose one and go and look.",DIM,17))
@@ -2106,7 +2741,7 @@ func p_site():
 	var s=g.sel_site
 	var k=g.cosmos.gal_k
 	if t==2 and sel_x=="comet" and R.comet!=null:
-		card("The comet","It leaves the system in %s. There's enough ice in the tail for a city."%mmss(R.comet.T-R.comet.t),costs({energy=int(60*Data.PAY[2])}),"Catch it" if not R.comet.got else "Caught",func(): R.catch_(),R.comet.got or not g.can({energy=int(60*Data.PAY[2])}))
+		card("The comet","It leaves the system in %s. There's enough ice in the tail for a city."%mmss(R.comet.T-R.comet.t),{energy=int(60*Data.PAY[2])},"Catch it" if not R.comet.got else "Caught",func(): R.catch_(),R.comet.got or not g.can({energy=int(60*Data.PAY[2])}))
 		return
 	if t==2 and s!=null:
 		return p_planet(s)
@@ -2179,7 +2814,7 @@ func p_galaxy(k):
 	elif gn<5:
 		var gc=g.rl.gp_cost(k)
 		var gw=g.rl.gp_why(k)
-		card("Stage %d of 5"%(gn+1),"",costs(gc),"Build",func(): g.rl.gp_build(k),gw!="" or not g.can(gc),gw if gw!="" else short_of(gc))
+		card("Stage %d of 5"%(gn+1),"",gc,"Build",func(): g.rl.gp_build(k),gw!="" or not g.can(gc),gw if gw!="" else short_of(gc))
 	else:
 		body.add_child(lab("All five stages stand.",Color("f0d09a"),16))
 	var rr=g.route_pay(k)
@@ -2189,7 +2824,7 @@ func p_galaxy(k):
 	else:
 		var rc_=g.route_cost(k)
 		var rw=g.route_why(k)
-		card("Open a trade route","Sends home %s, %.1f a second. When this galaxy flares up, the raid cuts it until you clear it."%[Data.RNAME[rr[0]].to_lower(),rr[1]],costs(rc_),"Open",func(): g.route_open(k); refresh(),rw!="" or not g.can(rc_),rw if rw!="" else short_of(rc_))
+		card("Open a trade route","Sends home %s, %.1f a second. When this galaxy flares up, the raid cuts it until you clear it."%[Data.RNAME[rr[0]].to_lower(),rr[1]],rc_,"Open",func(): g.route_open(k); refresh(),rw!="" or not g.can(rc_),rw if rw!="" else short_of(rc_))
 	head("What it can teach")
 	for id in Data.TECH:
 		var t=Data.TECH[id]
@@ -2218,11 +2853,11 @@ func p_sun():
 		card("The lantern",Realm.SUN[4][1],"","",Callable(),false,"Finished")
 		return
 	var c=R.sun_cost()
-	card("Round the sun: "+Realm.SUN[n][0].to_lower(),Realm.SUN[n][1],costs(c),"" if R.sun_t>0 else "Build",func(): R.build_sun(); refresh(),not g.can(c),"%s left"%mmss(R.sun_t) if R.sun_t>0 else "Stage %d of 5. Energy +9%% everywhere%s"%[n+1,", and every world +5%" if n==4 else ""])
+	card("Round the sun: "+Realm.SUN[n][0].to_lower(),Realm.SUN[n][1],c,"" if R.sun_t>0 else "Build",func(): R.build_sun(); refresh(),not g.can(c),"%s left"%mmss(R.sun_t) if R.sun_t>0 else "Stage %d of 5. Energy +9%% everywhere%s"%[n+1,", and every world +5%" if n==4 else ""])
 func p_belt():
 	var R=g.rl
 	var c=R.belt_cost()
-	card("The belt works","Robots in the asteroid belt, sending home ore, metal and a little crystal.",costs(c) if R.belt<5 else "","Add a line" if R.belt<5 else "",func(): R.build_belt(); refresh(),not g.can(c),"%d of 5 lines running"%R.belt)
+	card("The belt works","Robots in the asteroid belt, sending home ore, metal and a little crystal.",c if R.belt<5 else "","Add a line" if R.belt<5 else "",func(): R.build_belt(); refresh(),not g.can(c),"%d of 5 lines running"%R.belt)
 func p_planet(s):
 	var R=g.rl
 	ptitle.text=s.name
@@ -2235,7 +2870,7 @@ func p_planet(s):
 	if s.o!=0:
 		var c=R.cost(s)
 		var w=R.why(s)
-		card("Claim it","A claim ship, a beacon and a flag. Once it's yours it has room for three jobs.",costs(c),"Claim",func(): R.claim(s),w!="" or not g.can(c),w if w!="" else short_of(c))
+		card("Claim it","A claim ship, a beacon and a flag. Once it's yours it has room for three jobs.",c,"Claim",func(): R.claim(s),w!="" or not g.can(c),w if w!="" else short_of(c))
 		head("What it could be for")
 		for id in R.options_native(s):
 			body.add_child(lab("%s: %s"%[Realm.FAC[id].name,R.fac_text(id)],Color("8fc8e8"),15))
@@ -2247,7 +2882,7 @@ func p_planet(s):
 		var F_=Realm.FAC[f.id]
 		if int(f.lv)<3:
 			var u=R.up_cost(s,j)
-			card("%s, level %d"%[F_.name,f.lv],F_.d,costs(u),"Upgrade",func(): R.upgrade(s,j),not g.can(u),"Now: %s. Next: %s."%[R.fac_text(f.id,f.lv),R.fac_text(f.id,f.lv+1)])
+			card("%s, level %d"%[F_.name,f.lv],F_.d,u,"Upgrade",func(): R.upgrade(s,j),not g.can(u),"Now: %s. Next: %s."%[R.fac_text(f.id,f.lv),R.fac_text(f.id,f.lv+1)])
 		else:
 			card("%s, level 3"%F_.name,F_.d,"","",Callable(),false,"Now: %s. As good as it gets."%R.fac_text(f.id,3))
 	if B.size()>=Realm.SLOTS:
@@ -2262,7 +2897,7 @@ func p_planet(s):
 		if w.begins_with("Research"):
 			body.add_child(lab("%s: %s"%[F_.name,w],Color(.55,.52,.48),15))
 			continue
-		card(F_.name,F_.d,costs(c),"Build",func(): R.build(s,id),w!="" or not g.can(c),R.fac_text(id)+(". "+w if w!="" else ". "+short_of(c) if not g.can(c) else ""))
+		card(F_.name,F_.d,c,"Build",func(): R.build(s,id),w!="" or not g.can(c),R.fac_text(id)+(". "+w if w!="" else ". "+short_of(c) if not g.can(c) else ""))
 func big(t):
 	bigt={t=t,l=7.0}
 # ---- founder creation
@@ -2275,6 +2910,7 @@ func founder_screen(shuffle=false):
 		menu_n.remove_child(c)
 		c.queue_free()
 	founder_ui=menu_n
+	menu_n.theme=theme
 	var bgp=ColorRect.new()
 	bgp.color=Color(.01,.01,.015,.62)
 	menu_n.add_child(bgp)
@@ -2402,12 +3038,26 @@ func begin():
 	help_t=40.0
 	refresh()
 	show_panel("build")
+func ntxt(p,t,c,sz=15):
+	# a name that gives way to any name already there
+	var w=F.get_string_size(t,0,-1,sz).x
+	var rc=Rect2(p-Vector2(w/2+3,sz-2),Vector2(w+6,sz+3))
+	for u in lused:
+		if u.intersects(rc):
+			return
+	lused.append(rc)
+	txt(p,t,c,sz)
 func txt(p,t,c,sz=17,center=true,f=null):
 	f=f if f else F
 	var w=f.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x
 	var q=p-Vector2(w/2 if center else 0,0)
 	draw_string_outline(f,q,t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,5,Color(0,0,0,.75*c.a))
 	draw_string(f,q,t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,c)
+func plq(r,ac=null,a=1.0):
+	# a small plate behind words drawn over the world
+	var st=plate(Color(.105,.090,.082,.93),Color(.045,.040,.042,.93),Color(.36,.28,.19) if ac==null else Color(ac.r,ac.g,ac.b,1.0),4,4)
+	st.modulate_color=Color(1,1,1,a)
+	draw_style_box(st,r)
 func bar(p,w,f,c):
 	draw_rect(Rect2(p-Vector2(w/2,0),Vector2(w,4)),Color(0,0,0,.65))
 	draw_rect(Rect2(p-Vector2(w/2,0),Vector2(w*clampf(f,0,1),4)),c)
@@ -2455,6 +3105,7 @@ func _draw():
 			txt(p,"DARK",Color("ff7a5c"),18)
 	names.sort_custom(func(a,b): return a[0]<b[0])
 	var used=[]
+	lused=used
 	for q in names:
 		var w=F.get_string_size(q[2],0,-1,16).x
 		var rc=Rect2(q[1]-Vector2(w/2+4,15),Vector2(w+8,20))
@@ -2482,7 +3133,7 @@ func _draw():
 		if s.get("prog",0.0)>0:
 			draw_arc(p,12,-PI/2,-PI/2+TAU*s.prog,32,col,2.5,true)
 		if g.cd<150*Data.SP or s.type=="distress" or s==sel_sig or p.distance_to(get_local_mouse_position())<60:
-			txt(p+Vector2(0,24),g.sig_name(s)+("  "+mmss(s.get("t",0)) if s.type=="distress" else ""),col,15)
+			ntxt(p+Vector2(0,24),g.sig_name(s)+("  "+mmss(s.get("t",0)) if s.type=="distress" else ""),col,15)
 	if not far and g.cd<1300*Data.SP:
 		for w in g.sv.wrecks:
 			if not cam.is_position_behind(w.pos) and (w.parts.size()>0 or g.sel.any(func(h): return h.cls=="salvager") or g.pilot):
@@ -2491,7 +3142,7 @@ func _draw():
 				if d<420 and Rect2(Vector2.ZERO,vs).has_point(p):
 					draw_arc(p,6,0,TAU,6,Color("d0b48a") if w.parts.is_empty() else Color("f2c46d"),1.8,true)
 					if w.parts.size()>0 and d<260 and not g.pilot:
-						txt(p+Vector2(0,20),g.sv.name_of(w),Color("f2c46d"),14)
+						ntxt(p+Vector2(0,20),g.sv.name_of(w),Color("f2c46d"),14)
 	if g.gt.f!=null and g.valid(g.gt.f.s):
 		boss_bar(vs,cam)
 	var many=g.sel.size()>8
@@ -2531,7 +3182,7 @@ func _draw():
 		if s.sel and not many and s.side==0 and r>6:
 			txt(p+Vector2(0,-r-20),"%d  /  %d"%[s.hp,s.sh],INK,13)
 		if s.side==0 and s.drone==null and ((s.title=="Wayfarer" and d>25) or (s.nm!="" and d>18 and d<170)):
-			txt(p+Vector2(0,r+16),"Wayfarer" if s.title=="Wayfarer" else s.nm,col,14)
+			ntxt(p+Vector2(0,r+16),"Wayfarer" if s.title=="Wayfarer" else s.nm,col,14)
 		elif s.title.ends_with("captain"):
 			txt(p+Vector2(0,r+16),s.title,Color("ffb08a"),14)
 	if cp.y>-1e9 and g.cd>700 and not far and g.pilot==null:
@@ -2573,7 +3224,7 @@ func _draw():
 				draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),Color(0,0,0,.6))
 				draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),c,false,1.8)
 			if p.distance_to(get_local_mouse_position())<70 or (g.pilot and cp.distance_to(q.pos)<90) or g.sel.any(func(s): return s.cls=="miner"):
-				txt(p+Vector2(0,r+15),"%s  %d"%[Data.DEP[q.k],q.left],Color(c,.85),14)
+				ntxt(p+Vector2(0,r+15),"%s  %d"%[Data.DEP[q.k],q.left],Color(c,.85),14)
 		# how far along anything being mined is
 		for d in g.worked.duplicate():
 			if g.T-d.wk>1.5 or d.left<=0:
@@ -2610,23 +3261,24 @@ func _draw():
 		txt(Vector2(vs.x/2,vs.y-128),"R  Drift with the herd",Color("8fe0d4"),22)
 	if not far and menu_n==null and g.started:
 		var q=g.jb.job()
-		var yb=vs.y-92.0
+		var yb=vs.y-74.0
+		var xb=12.0 if rail_off else 94.0
 		if q and g.pilot==null and not side.visible and (g.gd.off or g.gd.step>=Guide.STEPS.size()):
 			var p=g.jb.progress()
 			var f=clampf(float(p[0])/max(1,p[1]),0,1)
-			draw_rect(Rect2(14,yb-22,330,50),Color(.03,.028,.03,.72))
-			draw_rect(Rect2(14,yb-22,3,50),ACC)
-			txt(Vector2(28,yb-3),q[0],ACC,18,false,FB)
-			txt(Vector2(28,yb+17),q[1] if q[1].length()<50 else q[1].left(47)+"...",INK,15,false)
-			draw_rect(Rect2(14,yb+26,330,3),Color(.2,.17,.14))
-			draw_rect(Rect2(14,yb+26,330*f,3),ACC)
+			plq(Rect2(xb,yb-26,372,62))
+			draw_texture_rect(Icons.tex("missions"),Rect2(xb+12,yb-15,26,26),false,ACC)
+			txt(Vector2(xb+48,yb-4),q[0],ACC,19,false,FB)
+			txt(Vector2(xb+48,yb+15),q[1] if q[1].length()<52 else q[1].left(49)+"...",INK,15,false)
+			draw_rect(Rect2(xb+48,yb+22,312,5),Color(.03,.027,.027))
+			draw_rect(Rect2(xb+49,yb+23,310*f,3),ACC)
 		var R=g.rad.now
 		if not R.is_empty():
 			var t=(R.w+":  " if R.w!="" else "")+R.t
 			var a=clampf(min(R.l,3.2-R.l)*5.0,0,1)
 			var w=F.get_string_size(t,0,-1,18).x
 			var ry=134.0 if g.gt.f!=null else 0.0
-			draw_rect(Rect2(vs.x/2-w/2-14,62+ry,w+28,28),Color(.03,.028,.03,.7*a))
+			plq(Rect2(vs.x/2-w/2-14,62+ry,w+28,29),null,a)
 			txt(Vector2(vs.x/2,82+ry),t,Color(.78,.9,1,a),18)
 	if menu_n==null and g.started and g.pilot==null and not far and not g.orbit and g.drag0==null and not over_ui():
 		g.hov_t-=get_process_delta_time()
@@ -2651,11 +3303,11 @@ func _draw():
 			var o=mp+Vector2(20,14)
 			o.x=min(o.x,vs.x-w-24)
 			o.y=min(o.y,vs.y-22.0*ln.size()-14)
-			draw_rect(Rect2(o,Vector2(w+18,20.0*ln.size()+10)),Color(.03,.028,.03,.82))
+			plq(Rect2(o-Vector2(2,1),Vector2(w+24,20.0*ln.size()+14)),W.c.darkened(.35))
 			for i in ln.size():
 				txt(o+Vector2(9,20+20*i),ln[i][0],ln[i][1],ln[i][2],false)
 	if g.alert_p!=null and g.gt.f==null and g.T-g.alert_t<14 and g.pilot==null and not far and menu_n==null and g.alert_p.distance_to(g.ct)>90:
-		txt(Vector2(vs.x/2,118),"Space  Go to the trouble",Color(1,.62,.48,.6+.4*sin(g.T*5)),18)
+		txt(Vector2(vs.x/2,140),"Space  Go to the trouble",Color(1,.62,.48,.6+.4*sin(g.T*5)),18)
 	var nw=g.near_wreck() if g.pilot and g.near_signal()==null else null
 	if nw!=null:
 		txt(Vector2(vs.x/2,vs.y-128),"R  Strip the wreck%s"%(", there's a part aboard" if nw.parts.size()>0 else ""),ACC,22,true,FB)
@@ -2666,11 +3318,13 @@ func _draw():
 	if ns:
 		var t={"world":"R  Restore this world (credits 70, metal 30)","derelict":"R  Go aboard","anomaly":"R  Take a closer look","cache":"R  Go aboard","distress":"R  Take the crew aboard","ruin":"R  Land and look around"}[ns.type]
 		var w=FB.get_string_size(t,0,-1,22).x
-		draw_style_box(sb(Color(.05,.045,.045,.92),ACC,4,4),Rect2(vs.x/2-w/2-18,vs.y-py,w+36,42))
+		plq(Rect2(vs.x/2-w/2-18,vs.y-py,w+36,43),ACC)
 		txt(Vector2(vs.x/2,vs.y-py+29),t,INK,22,true,FB)
 	draw_toasts(vs)
+	var pz=112.0 if g.gt.f!=null else 0.0
 	if g.speed==0:
-		txt(Vector2(vs.x/2,112),"PAUSED",ACC,28,true,FB)
+		plq(Rect2(vs.x/2-70,82+pz,140,42),ACC)
+		txt(Vector2(vs.x/2,113+pz),"PAUSED",ACC,28,true,FB)
 	if g.pilot or (g.cd<9500 and not card_ev.visible):
 		radar(vs)
 func cine_draw(vs):
@@ -2696,7 +3350,7 @@ func draw_toasts(vs):
 	var wt=g.sg.words()
 	if wt!="" and g.gt.f==null and g.cd<9000.0:
 		var ww=F.get_string_size(wt,0,-1,18).x
-		draw_rect(Rect2(vs.x/2-ww/2-14,94,ww+28,28),Color(.03,.028,.03,.7))
+		plq(Rect2(vs.x/2-ww/2-14,94,ww+28,29),Color("5a9a92"))
 		txt(Vector2(vs.x/2,114),wt,Color("8fe0d4"),18)
 	# long messages go on to a second line instead of under the side panel
 	var y=84.0+24
@@ -2713,8 +3367,7 @@ func draw_toasts(vs):
 		for q in L:
 			w=maxf(w,F.get_string_size(q,0,-1,19).x)
 		var h=30.0+24.0*(L.size()-1)
-		draw_rect(Rect2(vs.x-w-44,y-21,w+28,h),Color(.03,.028,.03,.82*a))
-		draw_rect(Rect2(vs.x-w-44,y-21,3,h),Color(t.c,a))
+		plq(Rect2(vs.x-w-46,y-22,w+32,h+3),Color(t.c).darkened(.25),a)
 		for j in L.size():
 			txt(Vector2(vs.x-w-32,y+24*j),L[j],Color(t.c,a),19,false)
 		y+=h+5.0
@@ -2725,7 +3378,7 @@ func boss_bar(vs,cam):
 	var red_=b.kind in ["throne","post","fort"]
 	var op=b.get("open",0.0)>0.0
 	var cc=Color("f2c46d") if op else Color("ff6a50") if red_ else Color("a58cff")
-	draw_rect(Rect2(o-Vector2(12,10),Vector2(w+24,82)),Color(.03,.028,.035,.82))
+	plq(Rect2(o-Vector2(16,12),Vector2(w+32,88)),cc.darkened(.3))
 	txt(Vector2(vs.x/2,o.y+10),Gates.INFO[b.kind][0],Color("e8deff") if not red_ else Color("ffc4b8"),26,true,FB)
 	if b.has("final"):
 		txt(Vector2(vs.x/2,o.y-14),"Keeper of the way out of %s"%Data.GAL[int(b.final)].name,Color(Data.THEMES[Data.GAL[int(b.final)].theme].col),15)
@@ -3042,11 +3695,25 @@ func draw_gals(cam,vs,mp):
 			n+=1
 	txt(Vector2(vs.x/2,86),"%d of 5 galaxies reached. Hold every place in one and beat what keeps its door"%n,Color("e8d5b0"),18,true)
 
+func radar_face(c,R):
+	# a brass instrument: a heavy rim, a tick for every direction, faint rings to judge distance by
+	draw_circle(c,R+9,Color(.03,.026,.026,.96))
+	draw_arc(c,R+6,0,TAU,72,Color(.30,.225,.14),6.0,true)
+	draw_arc(c,R+9,0,TAU,72,Color(.62,.47,.29,.9),1.2,true)
+	draw_arc(c,R+2.5,0,TAU,72,Color(.10,.08,.06),1.6,true)
+	for i in 24:
+		var d=Vector2.RIGHT.rotated(TAU*i/24.0)
+		draw_line(c+d*(R+(3.6 if i%6==0 else 4.8)),c+d*(R+8),Color(.95,.78,.5,.9 if i%6==0 else .45),2.0 if i%6==0 else 1.0,true)
+	draw_circle(c,R,Color(.018,.022,.030,.97))
+	for k in [.34,.67]:
+		draw_arc(c,R*k,0,TAU,48,Color(.45,.6,.7,.13),1.0,true)
+	draw_line(c-Vector2(R,0),c+Vector2(R,0),Color(.45,.6,.7,.09),1.0)
+	draw_line(c-Vector2(0,R),c+Vector2(0,R),Color(.45,.6,.7,.09),1.0)
+	draw_colored_polygon(PackedVector2Array([c,c+Vector2(-R*.42,-R*.89),c+Vector2(0,-R*.985),c+Vector2(R*.42,-R*.89)]),Color(.9,.75,.5,.055))
 func radar(vs):
 	var c=Vector2(vs.x-112,vs.y-112)
 	var R=92.0
-	draw_circle(c,R,Color(.02,.022,.03,.92))
-	draw_arc(c,R,0,TAU,64,Color(.4,.32,.24,.8),1.5,true)
+	radar_face(c,R)
 	var o=g.pilot.position if g.pilot else g.ct
 	var rng=240.0 if g.pilot else max(160.0,g.cd*1.6)
 	var a=g.cyaw if not g.pilot else atan2(g.pcam.z.x,g.pcam.z.z)+PI

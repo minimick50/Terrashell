@@ -318,4 +318,166 @@ def battery(k):
     walkpath(k,[(-3.0,13),(-3.0,8),(-6.4,4.5),(-7.6,-1),(-7.6,-7),(-5.6,-11),(0,-11.8),(5.6,-11),(7.6,-7),(7.6,-1),(6.4,4.5),(3.0,8),(3.0,13)])
     cams(k,[[(7.6,2.0,-9),(0,3.5,-4)],[(7.6,1.8,3),(10.5,1.5,-3)],[(0,2.4,12.5),(0,4,-4)],[(-7.6,1.8,3),(0,2.5,-4)],[(-7.6,2.6,-9),(0,6,-6)]])
     glows(k,[(0,1.5,-1.1),(-11.4,6.35,-12),(11.4,6.35,-12),(-11.4,6.35,-5),(11.4,6.35,-5),(-11.4,6.35,2),(11.4,6.35,2)])
-ALL=['workshop','market','lab','greenhouse','refinery','reactor','chapel','archive','battery']
+# ---------------------------------------------------------------- observatory: a brass telescope on a gear, an orrery over it, charts on every table
+def observatory(k):
+    frame(k,('plated','wood','plated','slate'),('wblue','slate'),'brass','wblue',roof='wblue',lamp='#c8d8ff',lp=4.5,windows=False)
+    r=k.rng
+    # star maps in the walls where the windows would be
+    for q in (-1,1):
+        for i in range(8):
+            zc=Z0+3.25+i*3.5; k.box(q*(W-.36),3.6,zc,.08,3.6,2.7,'navy',.01)
+            for e in (-1.4,1.4): k.box(q*(W-.42),3.5,zc+e,.14,3.8,.12,'brass',.01)
+            for e in (3.5,7.25): k.box(q*(W-.42),e,zc,.14,.12,2.9,'brass',.01)
+            for j in range(16):
+                sz=r.choice([.05,.05,.08,.12]); k.box(q*(W-.43),3.8+r.uniform(0,3.2),zc+r.uniform(-1.2,1.2),.03,sz,sz,r.choice(['winh','blueh','winh','lamp']),0)
+            for j in range(4): k.box(q*(W-.42),4.1+r.uniform(0,2.4),zc+r.uniform(-.7,.7),.02,.025,r.uniform(.5,1.1),'brass',0,rx=r.uniform(-60,60))
+    # the round floor it turns on, with a toothed ring and degrees marked on it
+    k.lathe(0,0,-5.5,[(0,.0),(5.6,.0),(5.6,.35),(5.2,.5),(0,.5)],'hulld',56); k.lathe(0,.5,-5.5,[(4.5,0),(5.0,0),(5.0,.08),(4.5,.08)],'brass',56)
+    for i in range(72):
+        a=i*math.pi/36; k.box(math.cos(a)*5.65,.05,-5.5+math.sin(a)*5.65,.16,.26,.2,'bronze',.01,ry=-math.degrees(a)); 
+        if i%3==0: k.box(math.cos(a)*4.75,.58,-5.5+math.sin(a)*4.75,.34 if i%9==0 else .2,.02,.04,'dark',0,ry=-math.degrees(a))
+    k.lathe(0,.5,-5.5,[(0,0),(2.0,0),(1.7,.5),(1.1,1.2),(1.0,1.5),(0,1.5)],'gun',32)
+    # the mount, and the telescope on it
+    for q in (-1,1): k.box(q*1.25,1.9,-5.5,.35,2.9,1.1,'bronze',.06,taper=.7); k.cyl(q*1.55,4.3,-5.5,.42,.3,'brass',24,rz=90)
+    with k.at(0,4.3,-5.5,0,rx=-52):
+        k.cyl(0,-3.6,0,.78,6.6,'brass',28); k.cyl(0,3.0,0,.95,1.5,'bronze',28); k.lathe(0,4.5,0,[(.95,0),(1.08,.1),(1.08,.4),(.9,.4),(.86,.1)],'brass',28); k.cyl(0,4.35,0,.86,.06,'blueh',28)
+        for y in (-3.5,-2.0,-.6,.9,2.4,3.6): k.lathe(0,y,0,[(.78,0),(.9,.04),(.9,.2),(.78,.24)],'bronze',28)
+        k.cyl(0,-4.7,0,.4,1.2,'bronze',20); k.cyl(0,-5.2,0,.24,.6,'dark',16); k.cyl(1.05,-2.6,0,.18,4.0,'gun',12); k.cyl(1.05,1.4,0,.24,.3,'brass',12)
+        for q in (-1,1): k.box(q*.95,-1.2,0,.3,1.6,.5,'gun',.04)
+        k.lathe(-1.2,-1.8,0,[(.5,-.05),(.62,-.05),(.62,.05),(.5,.05)],'brass',24,rz=90)
+        for i in range(6): k.box(-1.2,-1.8,0,.05,1.1,.05,'brass',0,rx=i*30)
+    # steps and a chair at the eyepiece
+    for i in range(5): k.box(0,.5+i*.28,1.0-i*.42,1.6,.1,.5,'wood',.02)
+    for q in (-1,1): rod(k,[(q*.8,.5,1.1),(q*.8,2.6,-.9)],.05,'brass')
+    k.box(0,1.95,-.9,1.7,.12,1.3,'wood',.02); k.box(0,2.07,-.7,.7,.4,.6,'clothr',.05); k.box(0,2.4,-.35,.7,.8,.14,'clothr',.05)
+    # the orrery, hung over the near end: a lamp for the sun and every world on its own arm
+    c=(0,6.1,7.5); k.cyl(0,6.1,7.5,.07,H-6.0,'brass',10); k.lathe(*c,[(0,-.5),(.35,-.36),(.5,0),(.35,.36),(0,.5)],'lamp',24,smooth=True); k.light(0,5.4,7.5,'#ffd090',9.)
+    for i,(R,s_,m) in enumerate([(1.1,.13,'tan'),(1.7,.19,'orange'),(2.4,.22,'blueg'),(3.1,.17,'red'),(4.1,.46,'tan'),(5.1,.38,'cream')]):
+        a=i*2.2+.6; y=6.1-.12*i
+        k.lathe(0,y,7.5,[(R-.025,-.02),(R+.025,-.02),(R+.025,.02),(R-.025,.02)],'brass',64)
+        x,z=math.cos(a)*R,7.5+math.sin(a)*R; k.lathe(x,y+.1,z,[(s_*math.sin(t*math.pi/8),-s_*math.cos(t*math.pi/8)) for t in range(9)],m,20,smooth=True); rod(k,[(0,y,7.5),(x,y,z)],.03,'brass')
+        if i==5: k.lathe(x,y+.1,z,[(.5,0),(.82,0),(.82,.02),(.5,.02)],'cream',32,rx=22)
+        if i in (2,4): k.lathe(x+s_*1.7,y+.25,z,[(.06*math.sin(t*math.pi/5),-.06*math.cos(t*math.pi/5)) for t in range(6)],'stone',10,smooth=True)
+    # chart tables down both sides, with rolled maps, lamps and a globe apiece
+    for q in (-1,1):
+        for i in range(4):
+            x=q*8.0; z=-9+i*5.8
+            k.box(x,.0,z,.9,.9,2.6,'wood',.04); k.box(x,.9,z,1.9,.1,3.4,'wood',.03); k.box(x,1.0,z+.1,1.4,.02,2.2,'cream',0,ry=r.uniform(-8,8))
+            for j in range(5): k.box(x+r.uniform(-.5,.5),1.025,z+r.uniform(-.9,.9),r.uniform(.3,.8),.01,.02,'navy',0,ry=r.uniform(0,180))
+            for j in range(3): k.cyl(x-q*.55,1.0+.13*(j%2),z-1.4+j*.12,.06,.9,'clothc',8,rx=90)
+            k.cyl(x+q*.6,1.0,z+1.35,.05,.5,'brass',8); k.lathe(x+q*.6,1.5,z+1.35,[(.05,.16),(.22,0),(.2,0),(.04,.13)],'green',14); k.box(x+q*.6,1.48,z+1.35,.08,.06,.08,'lamp',0); k.light(x+q*.4,1.75,z+1.2,'#ffc880',2.2)
+            if i%2==0: k.lathe(x+q*.4,1.4,z-1.3,[(.3*math.sin(t*math.pi/8),-.3*math.cos(t*math.pi/8)) for t in range(9)],'tblue',18,smooth=True); k.lathe(x+q*.4,1.4,z-1.3,[(.33,-.02),(.37,-.02),(.37,.02),(.33,.02)],'brass',24,rx=70); k.cyl(x+q*.4,1.0,z-1.3,.12,.12,'wood',12)
+            k.box(x-q*1.5,0,z+.3,.5,.55,.5,'wood',.03)
+        for i in range(3):
+            x=q*(W-1.1); z=-6.2+i*5.8
+            for b in range(5): k.box(x,.2+b*.62,z,.9,.06,1.9,'wood',.01); [k.cyl(x-.4,.34+b*.62,z-.8+c*.2,.08,.8,r.choice(['clothc','cream','tan']),8,rz=-90) for c in range(9) if r.random()<.8]
+            for e in (-.97,.97): k.box(x,0,z+e,.95,3.3,.07,'wood',.01)
+    # the slit in the end wall it looks through
+    k.box(0,1.0,Z0+.5,3.4,7.4,.12,'navy',.01)
+    for q in (-1,1): k.box(q*1.85,.6,Z0+.55,.35,8.1,.5,'brass',.04)
+    for j in range(60): s_=r.choice([.03,.04,.05,.09]); k.box(r.uniform(-1.5,1.5),1.2+r.uniform(0,7.0),Z0+.58,s_,s_,.02,r.choice(['winh','blueh','lamp']),0)
+    k.light(0,5,Z0+2.5,'#90b0ff',7.)
+    walkpath(k,[(-5.9,13),(-5.9,8),(-5.9,3),(-6.3,-3),(-6.3,-9),(-4.6,-12.2),(0,-12.8),(4.6,-12.2),(6.3,-9),(6.3,-3),(5.9,3),(5.9,8),(5.9,13),(2.5,11.5),(-2.5,11.5)])
+    cams(k,[[(5.6,2.0,6.5),(-.4,3.6,-5.5)],[(5.6,2.4,1.5),(0,4.6,-6.5)],[(0,2.2,13.6),(0,4.4,2)],[(-5.8,1.8,9),(0,5.8,7)],[(-5.8,2.6,0),(0,4.5,-6)]])
+    glows(k,[(0,6.1,7.5)])
+# ---------------------------------------------------------------- bathhouse: a long warm pool under lanterns, tubs, a waterfall, towels
+def bathhouse(k):
+    frame(k,('stone','teal','stone','stone'),('stone','tblue'),'copper','winh',roof='wood',lamp='#ffcf98',lp=6.5)
+    r=k.rng
+    # the pool: steps down into it, tiled edge, and the water
+    k.box(0,.0,-1.5,8.6,.42,17.6,'stone',.08); k.box(0,.42,-1.5,8.2,.06,17.2,'teal',.02); k.box(0,.36,-1.5,7.2,.14,16.2,'pool',.01)
+    for i in range(46): k.lathe(r.uniform(-3.3,3.3),.505,-9.2+r.uniform(0,15.4),[(.16+.2*(i%3),0),(.18+.2*(i%3),0),(.18+.2*(i%3),.004),(.16+.2*(i%3),.004)],'water' if i%4==0 else 'teal',18)
+    for i in range(7): k.lathe(r.uniform(-2.8,2.8),.5,-8+i*2.1,[(0,0),(.3,.0),(.34,.05),(0,.05)],['leafl','leaf','orange'][i%3],10)
+    for q in (-1,1):
+        for i in range(32): k.box(q*3.85,.48,-9.6+i*.52,.34,.03,.44,['teal','cream','tblue'][i%3],0)
+        for i in range(7):
+            z=-8.8+i*2.45; x=q*4.9
+            k.lathe(x,0,z,[(0,0),(.55,0),(.55,.3),(.4,.42),(.34,.6),(.30,3.6),(.36,3.8),(.52,4.0),(.55,4.3),(0,4.3)],'cream',20); k.lathe(x,.55,z,[(.36,0),(.42,.03),(.42,.12),(.36,.15)],'copper',20); k.lathe(x,3.55,z,[(.33,0),(.4,.03),(.4,.12),(.33,.15)],'copper',20)
+            if i<6: k.box(x,4.3,z+1.22,.6,.5,2.5,'stone',.05); k.box(x,4.75,z+1.22,.75,.12,2.5,'copper',.02)
+    # lanterns on lines over the water
+    for i in range(9):
+        z=-9+i*2.0
+        rod(k,[(-4.9,5.0,z),(-2.4,4.35,z),(0,4.1,z),(2.4,4.35,z),(4.9,5.0,z)],.02,'dark')
+        for x,y in ((-2.4,4.35),(0,4.1),(2.4,4.35)):
+            m=r.choice(['clothr','clothc','orange']); k.lathe(x,y-.55,z,[(0,0),(.16,.02),(.24,.2),(.24,.32),(.14,.5),(0,.5)],r.choice(['paper','paper','paperr']),14,smooth=True); k.box(x,y-.07,z,.2,.05,.2,'dark',0)
+        if i%2==0: k.light(0,3.5,z,'#ffb868',3.2)
+    # the fall at the far end: a copper trough, water down a rock face, into the pool
+    for i in range(26): parts.rockm(k,r.uniform(-5.2,5.2),r.uniform(-.2,4.6),-13.2+r.uniform(-.8,.6),r.uniform(.6,1.25),r.choice(['rock','rockd','rock']))
+    k.box(0,5.1,-12.6,4.6,.5,1.2,'copper',.06); k.box(0,5.3,-12.5,4.2,.34,1.1,'water',.02)
+    k.box(0,.5,-11.8,4.0,4.9,.05,'pool',0)
+    for i in range(34): x=-1.92+i*.116; k.box(x,.5,-11.75+r.uniform(-.06,.06),r.uniform(.05,.12),4.9,.05,r.choice(['water','pool','tblue','foam']),0)
+    for i in range(26): k.lathe(r.uniform(-2.4,2.4),.5,-11.2+r.uniform(-.5,.7),[(0,0),(.22,.02),(.16,.14),(0,.2)],'foam',9,smooth=True)
+    # tubs down one side, with somebody's things beside each
+    for i in range(4):
+        x=8.5; z=-9.5+i*5.4
+        k.lathe(x,0,z,[(0,0),(1.25,0),(1.4,1.05),(1.28,1.05),(1.15,.75),(0,.75)],'wood',26); k.lathe(x,.72,z,[(0,0),(1.17,0),(1.17,.05),(0,.05)],'water',26)
+        for y in (.18,.78): k.lathe(x,y,z,[(1.27+y*.12,0),(1.33+y*.12,0),(1.33+y*.12,.09),(1.27+y*.12,.09)],'copper',26)
+        k.box(x-1.9,0,z,.7,.45,.9,'wood',.03); [k.box(x-1.9,.45+j*.09,z+r.uniform(-.05,.05),.5,.08,.6,r.choice(['cream','clothr','cloths','clothc']),.03) for j in range(4)]
+        rod(k,[(W-.5,2.6,z),(x+.9,2.6,z),(x+.9,1.25,z)],.09,'copper'); k.cyl(x+.9,2.5,z+.0,.18,.2,'copper',12)
+    # benches, towels on hooks, and shelves of soap down the other
+    for i in range(4):
+        x=-8.9; z=-9.5+i*5.4
+        k.box(x,.45,z,1.0,.1,3.4,'wood',.03); [k.box(x,0,z+e,.8,.45,.12,'wood',.02) for e in (-1.4,1.4)]
+        k.box(-W+.7,2.2,z,.12,.14,3.4,'copper',.02)
+        for j in range(6): k.box(-W+.85,1.05+r.uniform(0,.2),z-1.5+j*.6,.08,1.15,.4,['cream','clothr','clothc','cloths','teal','cream'][j],.03)
+        k.box(-W+.8,3.1,z,.5,.06,2.6,'wood',.01); [k.box(-W+.8,3.16,z-1.1+j*.28,.2,r.uniform(.1,.26),.18,r.choice(['cream','leafl','clothr','tan']),.02) for j in range(9)]
+        parts.tree(k,-6.6,0,z+2.7,1.9)
+        k.lathe(-6.6,0,z+2.7,[(0,0),(.42,0),(.55,.6),(.46,.6),(.4,.45),(0,.45)],'teal',18)
+    # the way in: a stone screen, a rack of slippers, a brazier each side
+    for q in (-1,1): k.lathe(q*3.4,0,10.2,[(0,0),(.35,0),(.16,.2),(.13,.9),(.5,1.2),(.42,1.2),(0,1.05)],'copper',18); k.lathe(q*3.4,1.05,10.2,[(0,0),(.36,.02),(.2,.28),(.08,.5),(0,.62)],'fire',9); k.light(q*3.4,2.0,10.2,'#ff9a50',3.0)
+    walkpath(k,[(-1.5,13),(-6.4,11.4),(-7.2,7.4),(-7.2,2),(-7.2,-3.4),(-7.2,-9),(-7.2,-3.4),(-5.9,9.2),(0,8.6),(5.9,9.2),(6.0,4.6),(6.0,-1),(6.0,-6.5),(6.0,-9.6),(6.0,-1),(5.9,9.2),(1.5,13)])
+    cams(k,[[(1.6,3.0,11.6),(-.6,1.7,-6)],[(6.2,2.3,3.5),(5.4,1.4,-4)],[(0,2.6,12.6),(-1,2.6,-10)],[(-6.2,2.0,5.0),(-5.6,1.4,-2)],[(-6.0,2.8,-2),(0,2.8,-12)]])
+    glows(k,[(-3.4,1.6,10.2),(3.4,1.6,10.2)]+[(0,3.75,-9+i*4.0) for i in range(5)])
+# ---------------------------------------------------------------- theatre: a stage with the lamps up, red seats, boxes, and a moon on a string
+def theatre(k):
+    frame(k,('wood','clothr','clothr','wood'),('wred','wood'),'brass','wred',roof='wood',lamp='#ffbe80',lp=4.,windows=False)
+    r=k.rng
+    # the stage
+    k.box(0,0,-11.2,19,1.3,7.6,'wood',.05); [k.box(-9.2+i*.8,1.3,-11.2,.76,.05,7.5,['wood','tan'][i%2],0) for i in range(24)]
+    k.box(0,.15,-7.35,18.6,1.0,.12,'brass',.02); [k.box(-8.6+i*1.72,.3,-7.27,1.3,.7,.06,'wred',.02) for i in range(11)]
+    for i in range(17):
+        x=-8+i; k.lathe(x,1.32,-7.55,[(0,0),(.17,0),(.2,.12),(.13,.24),(0,.24)],'brass',10); k.box(x,1.42,-7.7,.16,.12,.06,'lamp',0)
+        if i%4==0: k.light(x,1.9,-8.3,'#ffcf90',5.)
+    # the arch round it, and the curtains tied back
+    for q in (-1,1):
+        k.box(q*9.6,0,-7.9,1.5,H-.6,1.1,'brass',.1); k.box(q*9.6,.2,-7.3,1.0,H-1.6,.2,'wred',.03); [k.box(q*9.6,1.0+j*1.4,-7.18,.5,.5,.1,'brass',.05,rz=45) for j in range(5)]
+        for j in range(11):
+            x=q*(8.7-j*.34); t=j/10; k.lathe(x,1.35,-8.6+.1*(j%2),[(.0,0),(.21,0),(.17,2.0-.6*t),(.2,3.0),(.24,6.3),(0,6.3)],'clothr',9)
+        rod(k,[(q*8.9,3.2,-8.25),(q*7.0,2.9,-8.2),(q*5.4,3.5,-8.3)],.09,'brass')
+    k.box(0,H-1.5,-7.9,20.6,1.5,1.1,'brass',.1); k.box(0,H-1.3,-7.3,18,1.1,.16,'wred',.03)
+    for i in range(15): k.lathe(-8.4+i*1.2,H-1.6,-7.6,[(0,-.75),(.32,-.5),(.58,0),(0,0)],'clothr',10)
+    k.lathe(0,H-.85,-7.15,[(0,0),(.85,0),(.85,.14),(.6,.2),(0,.2)],'brass',28,rx=90); [k.box(math.cos(i*math.pi/6)*.62,H-.85+math.sin(i*math.pi/6)*.62,-6.95,.08,.5,.06,'lamp',0,rz=math.degrees(i*math.pi/6)-90) for i in range(12)]
+    # tonight's play: painted hills, a moon on a string, a cardboard ship going past
+    k.box(0,1.35,-14.4,16,6.6,.1,'navy',0)
+    for j in range(50): s_=r.choice([.05,.07,.1]); k.box(r.uniform(-7.6,7.6),3.4+r.uniform(0,4.3),-14.3,s_,s_,.03,r.choice(['winh','cream','lamp']),0)
+    k.lathe(3.4,5.7,-13.9,[(0,0),(1.05,0),(1.05,.08),(0,.08)],'winh',32,rx=90); k.box(3.4,6.7,-13.9,.02,H-6.7,.02,'dark',0); k.light(3.0,5.6,-12.9,'#ffe0b0',4.)
+    for i,(z,m) in enumerate([(-13.6,'tblue'),(-13.0,'teal'),(-12.4,'green')]):
+        for j in range(8): k.lathe(-7+j*2+i*.7,1.35,z,[(0,1.5-i*.3+r.uniform(-.3,.4)),(.7,1.1-i*.25),(1.3,.4),(1.5,0),(0,0)][::-1],m,14)
+    with k.at(-2.6,4.2,-12.0,0,rz=6): k.box(0,0,0,3.0,.5,.08,'cream',.02); k.box(.2,.5,0,1.1,.5,.08,'orange',.02); k.box(-1.7,.1,0,.5,.3,.08,'red',.02); k.box(1.55,.1,0,.3,.5,.08,'yellow',.02,rz=30); k.box(.3,1.0,0,.02,3.2,.02,'dark',0); [k.box(-1.0+j*.45,.2,.06,.2,.2,.02,'winh',0) for j in range(5)]
+    # rows of seats, stepped, with an aisle down the middle
+    for i in range(7):
+        z=-4.2+i*2.05; y=max(0,(i-1)*.16)
+        if y>0: k.box(0,0,z+.3,19 if i<6 else 19,y,2.05,'wood',.02)
+        for q in (-1,1):
+            for j in range(7):
+                x=q*(1.75+j*1.02); k.box(x,y+.42,z,.82,.16,.75,'clothr',.05); k.box(x,y+.5,z+.38,.84,.95,.16,'clothr',.06,rx=8); k.box(x,y+1.42,z+.5,.86,.1,.12,'wood',.03); k.box(x+.46,y,z+.1,.08,.8,.7,'wood',.02); k.box(x+.46,y+.8,z+.05,.12,.06,.6,'brass',.02); k.box(x,y,z+.1,.5,.42,.5,'dark',.02)
+            k.box(q*1.2,y+.05,z+.6,.06,.12,.12,'lamp',0)
+    # boxes on both walls, each with its own lamp and a curtain
+    for q in (-1,1):
+        for i in range(3):
+            z=-2.4+i*4.9; x=q*(W-1.3)
+            k.box(x,3.5,z,2.4,.25,3.8,'wood',.04); k.box(x-q*1.15,3.75,z,.16,.9,3.8,'wred',.03); k.box(x-q*1.18,4.6,z,.3,.12,3.9,'brass',.03)
+            for e in (-1.25,0,1.25): k.lathe(x-q*1.3,4.15,z+e,[(0,0),(.26,0),(.2,.08),(0,.1)],'brass',14,rz=q*90)
+            for e in (-1.85,1.85): k.box(x,3.75,z+e,2.4,3.0,.12,'wood',.02); k.lathe(x-q*1.0,3.8,z+e*.92,[(0,0),(.16,0),(.1,1.5),(.2,2.9),(0,2.9)],'clothr',8)
+            k.box(x+q*.2,3.75,z-.6,.7,.5,.7,'clothr',.05); k.box(x+q*.2,3.75,z+.7,.7,.5,.7,'clothr',.05)
+            k.cyl(x-q*1.35,4.72,z+1.5,.03,.3,'brass',6); k.box(x-q*1.35,5.0,z+1.5,.12,.16,.12,'lamp',.02); k.light(x-q*1.7,4.9,z,'#ffb870',3.)
+            k.box(x-q*.2,3.2,z,1.6,.3,.3,'brass',.05)
+    # the chandelier
+    for R,y,n in ((1.7,6.3,16),(1.1,6.9,12),(.55,7.4,8)):
+        k.lathe(0,y,4.2,[(R-.06,0),(R+.06,0),(R+.06,.1),(R-.06,.1)],'brass',40)
+        for i in range(n): a=i*2*math.pi/n; x,z=math.cos(a)*R,4.2+math.sin(a)*R; k.cyl(x,y+.1,z,.03,.2,'cream',6); k.box(x,y+.3,z,.05,.09,.05,'lamp',0); k.box(x,y-.26,z,.04,.24,.04,'icel',0)
+    k.cyl(0,6.2,4.2,.07,H-6.1,'brass',10); k.light(0,5.6,4.2,'#ffcf90',9.)
+    walkpath(k,[(0,13.2),(0,9),(0,5),(0,1),(0,-3),(0,-5.7),(-4,-5.9),(-8.7,-5.9),(-9.2,0),(-9.2,6),(-9.2,11.5),(-4,12.8),(4,12.8),(9.2,11.5),(9.2,6),(9.2,0),(8.7,-5.9),(4,-5.9)])
+    cams(k,[[(5.4,3.0,8.6),(-1.0,3.0,-9)],[(5.6,2.6,2.0),(0,3.2,-12)],[(0,2.6,12.8),(0,3.8,-10)],[(-5.4,2.8,6),(9,4.4,1)],[(-5.0,2.4,-4),(1.5,3.8,-13)]])
+    glows(k,[(x,1.6,-7.8) for x in (-8,-4,0,4,8)])
+ALL=['workshop','market','lab','greenhouse','refinery','reactor','chapel','archive','battery','observatory','bathhouse','theatre']

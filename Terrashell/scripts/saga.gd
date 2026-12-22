@@ -723,6 +723,8 @@ func count(id):
 			return told()
 		"j":
 			return g.bj.total()
+		"v":
+			return g.vy.spared
 		"h":
 			return g.nb.told()
 	return 0

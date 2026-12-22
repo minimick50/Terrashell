@@ -139,6 +139,36 @@ def x_archive():
     for z in (-.95, .95): cy(11.0, Y, z, .06, .8, 'hull_stone', 8)
     tb([(10.35, Y + 1.6, 0), (10.35, Y + 2.1, 0)], .03, 'trim_brass'); ba(10.35, Y + 2.15, 0, .1, 'lamp')
 
+def x_observatory():
+    cy(10.2, Y, 0, .95, .75, 'hull_wall', 24); cy(10.2, Y + .75, 0, 1.02, .1, 'trim_brass', 24)
+    ba(10.2, Y + .82, 0, .92, 'trim_copper', (1, .95, 1), 24)
+    bx(10.62, Y + 1.32, 0, .9, .62, .3, 'dark', .02)
+    tb([(10.1, Y + 1.15, 0), (11.25, Y + 1.95, 0)], .15, 'trim_brass'); tb([(11.15, Y + 1.88, 0), (11.4, Y + 2.05, 0)], .2, 'trim_brass')
+    for k in range(10):
+        a = k * math.pi / 5 + .3; bx(10.2 + math.cos(a) * .95, Y + .4, math.sin(a) * .95, .05, .3, .2, 'win_warm', 0, ry=-math.degrees(a))
+        for t in (.35, .75, 1.1): ba(10.2 + math.cos(a) * .92 * math.cos(t), Y + .82 + .88 * math.sin(t), math.sin(a) * .92 * math.cos(t), .03, 'trim_brass', seg=6)
+    cy(9.5, Y, -.95, .22, 1.3, 'hull_stone', 12); ba(9.5, Y + 1.32, -.95, .2, 'trim_copper'); cy(9.5, Y + 1.5, -.95, .012, .4, 'trim_brass', 6, bev=0)
+
+def x_bathhouse():
+    bx(10.15, Y + .42, -.1, 1.7, .84, 1.7, 'hull_stone', .05); bx(10.15, Y + .87, -.1, 1.85, .08, 1.85, 'trim_copper', .02)
+    ba(10.15, Y + .88, -.1, .66, 'hull_teal', (1, .8, 1), 20); ba(10.15, Y + 1.42, -.1, .09, 'lamp')
+    for z in (-.75, -.33, .12, .55): cy(11.08, Y, z, .065, .84, 'hull_cream', 10)
+    for z in (-.55, -.1, .34): bx(11.0, Y + .42, z, .04, .5, .26, 'win_warm', 0)
+    for x in (9.6, 10.1, 10.6): bx(x, Y + .45, .76, .22, .4, .04, 'win_warm', 0)
+    cy(10.75, Y, 1.08, .34, .3, 'hull_wall', 18); cy(10.75, Y + .3, 1.08, .29, .02, 'glass_dome', 18, bev=0)
+    for q in (9.55, 9.85): tb([(q, Y + .9, -.75), (q, Y + 1.35, -.75)], .05, 'trim_copper'); cy(q, Y + 1.35, -.75, .08, .06, 'trim_brass', 10)
+
+def x_theatre():
+    bx(10.1, Y + .62, 0, 1.6, 1.24, 1.9, 'hull_rust', .04); bx(10.1, Y + 1.28, 0, 1.72, .1, 2.02, 'trim_brass', .02); bx(9.95, Y + 1.5, 0, 1.1, .4, 1.4, 'hull_wall', .03)
+    bx(10.98, Y + 1.45, 0, .12, .5, 1.3, 'hull_cream', .02); cy(11.0, Y + 1.7, 0, .28, .1, 'trim_brass', 16)
+    bx(11.1, Y + .82, 0, .5, .1, 1.5, 'trim_brass', .02)
+    for k in range(9): ba(11.36, Y + .82, -.68 + k * .17, .035, 'lamp', seg=8)
+    for z in (-.55, -.18, .18, .55): bx(10.92, Y + .38, z, .05, .62, .24, 'win_warm', 0)
+    for z in (-.8, -.36, 0, .36, .8): cy(11.0, Y, z, .045, .8, 'hull_cream', 8)
+    for z in (-.82, .82): bx(10.96, Y + 1.0, z, .06, .5, .3, 'lamp_hot', 0)
+    for x in (9.6, 10.1, 10.6):
+        for z in (-.97, .97): bx(x, Y + .7, z, .2, .5, .04, 'win_warm', 0)
+
 def turret(top):
     cy(10.3, Y, 0, .85, .6, 'hull2', 24); cy(10.3, Y + .6, 0, .95, .1, 'trim_brass', 24); cy(10.3, Y + .7, 0, .62, .25, 'dark', 20)
     for i in range(6):
@@ -178,7 +208,7 @@ def g_spire(x, y):
     cy(x - .1, y + .7, 0, .18, .9, 'hull_dom', 6, r2=.04); ba(x - .1, y + 1.62, 0, .08, 'lamp_red')
     for z in (-.41, .41): bx(x, y + .4, z, .6, .08, .02, 'lamp_red', 0)
 
-ALL = ['workshop', 'market', 'lab', 'greenhouse', 'refinery', 'reactor', 'chapel', 'archive', 'battery', 'lantern', 'arc', 'flak', 'prism', 'depth', 'spire']
+ALL = ['workshop', 'market', 'lab', 'greenhouse', 'refinery', 'reactor', 'chapel', 'archive', 'observatory', 'bathhouse', 'theatre', 'battery', 'lantern', 'arc', 'flak', 'prism', 'depth', 'spire']
 for n in (sys.argv[1:] or ALL):
     reset(); mats(); deck()
     if 'x_' + n in globals(): globals()['x_' + n]()
