@@ -170,9 +170,58 @@ func vary():
 var gul=0
 func fill(): return 1.0 if owner_id!=0 else clampf((level-1)/5.0,0.0,1.0)   # a new bubble is quiet; a full one is busy
 func busy(n): return maxi(1,int(round(n*(.3+.8*fill()))))
+var crowns=[]
+static var brass
+func crown(n):
+	# past level six a bubble wears brass: one more collar for every level, over the crown and under the foot of the glass, clear of the view in
+	while crowns.size()>maxi(0,n): crowns.pop_back().queue_free()
+	if n<=0: return
+	if brass==null:
+		brass=StandardMaterial3D.new()
+		brass.albedo_color=Color(.86,.62,.30)
+		brass.metallic=.25
+		brass.roughness=.34
+		brass.emission_enabled=true
+		brass.emission=Color(.55,.34,.13)
+		brass.emission_energy_multiplier=.45
+	while crowns.size()<n:
+		var k=crowns.size()
+		var h=Node3D.new()
+		var la=[.92,-.80,1.12,-1.02][k%4]
+		var rr=10.4*cos(la)
+		var t=TorusMesh.new()
+		t.inner_radius=rr-.16
+		t.outer_radius=rr+.16
+		t.rings=72
+		t.ring_segments=8
+		var m=MeshInstance3D.new()
+		m.mesh=t
+		m.material_override=brass
+		m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		h.add_child(m)
+		var b=SphereMesh.new()
+		b.radius=.17
+		b.height=.34
+		b.radial_segments=8
+		b.rings=4
+		var lm=StandardMaterial3D.new()
+		lm.albedo_color=Color(1.0,.78,.45)
+		lm.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		for i in 10:
+			var q=MeshInstance3D.new()
+			q.mesh=b
+			q.material_override=lm
+			var a=i*TAU/10.0
+			q.position=Vector3(cos(a),0,sin(a))*(rr+.16)
+			h.add_child(q)
+		h.position.y=10.4*sin(la)
+		h.rotation.y=k*.3
+		add_child(h)
+		crowns.append(h)
 func grow_look():
 	# what the bubble has grown on the outside, one set of parts per level
 	var lv=clampi(level,1,6) if owner_id!=1 and kind!="nemesis" else 1; gul=level
+	crown(level-6 if owner_id==0 else 0)
 	if lv<2:
 		if gu: gu.hide()
 		return

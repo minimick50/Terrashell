@@ -3,6 +3,7 @@ extends RefCounted
 # every wormhole is held by something old. beat it and the way is open, to you and to everybody else
 const ORDER=["lock","mirror","choir","rib","cantor","unheard","cathedral"]
 const INFO={
+	lane=["Nobody","The lane is open.","","Nothing in particular."],
 	lock=["The Keeper","A lighthouse at the end of a road nobody uses.","Its beam burns whatever it touches, so keep moving round with it. Put out all three lamps before the first relights, and the tower opens.","Split up and take the lamps together. Quick ships."],
 	mirror=["The Mirror","It shows you yourself, and it doesn't like what it sees.","Every so often it copies some of your ships. While a copy lives, the Mirror is glass: it barely scratches, and it throws part of every hit back. Kill the copies first.","A big fleet makes big copies. Bring a few hard hitters rather than a crowd."],
 	reed=["The Reed","One blade, very fast, with a taste for the weak.","It draws a line before it charges. Get off the line. If there's a rock on it, it will hit the rock.","Fight it among rocks. Repeaters, and nobody left on their own."],
@@ -32,7 +33,7 @@ static func edges():
 	return o
 const AT={"0-1":"lock","0-2":"mirror","0-3":"choir","1-4":"unheard","1-5":"cantor","2-5":"cathedral","2-6":"lock","3-6":"mirror","3-7":"rib","4-8":"cathedral","5-8":"mirror","5-9":"rib","6-9":"unheard","6-10":"cathedral","7-10":"lock","8-11":"choir","9-11":"lock","9-12":"unheard","10-12":"choir","11-13":"rib","12-13":"mirror"}
 static func kind(a,b):
-	return Data.GATE.get(key(a,b),"lock")
+	return "lane" if Data.lane(a,b) else Data.GATE.get(key(a,b),"lock")
 static func step(a,b):
 	# how hard a gate is: one step up for each galaxy, and the door out of a galaxy one step harder again. the Throne is the last
 	var k=mini(Data.gal_of(a),Data.gal_of(b))
@@ -73,10 +74,12 @@ func og_income():
 	return (6.0+3.0*g.tier_()) if og_open() else 0.0
 # by: 0 you beat it, 1 the Dominion did and moved in, 2 you have since thrown them out
 func open(a,b):
+	if Data.lane(a,b):
+		return true
 	var q=st.get(key(a,b),{})
 	return g.free or (q.get("dead",false) and (int(q.by)!=1 or g.rv.over!=""))
 func opened(a,b):
-	return g.free or st.get(key(a,b),{}).get("dead",false)
+	return Data.lane(a,b) or g.free or st.get(key(a,b),{}).get("dead",false)
 func holder(a,b):
 	return "fort" if opened(a,b) and not open(a,b) else kind(a,b)
 # a beaten gate is yours. it can be made to pay its way, or to watch the lanes

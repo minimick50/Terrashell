@@ -203,8 +203,108 @@ const GKINDS=["lock","mirror","choir","rib","unheard","cathedral","cantor"]
 static var GAL=[]
 static var GATE={}
 static var gseed=-1
-static var AREAS=make(-1)
-static func make(seed_:int)->Array:
+# ---- the frontier: the places between the strongholds. what each kind of ground is good for, and what can be built on it
+const GROUND={
+	ore={rule="Rich rock, right through. Ore +80%.",mul={ore=1.8},kinds=["mining","foundry","energy","military"],planet=3},
+	ice={rule="Old ice. Water +70% and crystal +20%.",mul={water=1.7,crystal=1.2},kinds=["ice","farm","research","energy"],planet=6},
+	glow={rule="The dust burns here. Energy +80%.",mul={energy=1.8},kinds=["energy","research","shipyard","foundry"],planet=0},
+	soil={rule="Good soil, and nobody knows how it got here. Food +80%.",mul={food=1.8},kinds=["farm","ice","garden","energy"],planet=1},
+	shard={rule="Everything rings. Crystal +90%.",mul={crystal=1.9},kinds=["ice","research","energy","garden"],planet=5},
+	scrap={rule="A breaker's field. Metal +50%, and a great many wrecks.",mul={metal=1.5},wreck=4,kinds=["foundry","mining","shipyard","energy"],planet=3},
+	cross={rule="Everybody passes through. Credits +60%.",mul={cr=1.6},kinds=["garden","military","shipyard","farm"],planet=2},
+	fort={rule="Somebody dug in here once. Ammunition and hull plates +60%.",mul={ammo=1.6,hull=1.6},kinds=["military","shipyard","energy","foundry"],planet=4},
+	quiet={rule="You can hear yourself think. Research +70%.",mul={rp=1.7},kinds=["research","garden","energy","ice"],planet=6},
+	storm={rule="It never stops. Energy +120%, everything else 10% slower.",mul={energy=2.4,all=.9},clouds=3,kinds=["energy","research","mining","military"],planet=0}}
+const NAME1=["Tallow","Cinder","Pewter","Lantern","Hollow","Saltwind","Marrow","Quill","Ember","Thimble","Gantry","Candle","Bellows","Copper","Kestrel","Rook","Anvil","Harrow","Wick","Soot","Brine","Gallow","Tinker","Velvet","Moth","Plumb","Needle","Grist","Flint","Ledger","Sexton","Barrow","Cobble","Drover","Fettle","Garnet","Heron","Inkwell","Jackdaw","Kettle","Linnet","Mallow","Nettle","Osier","Pepper","Rushlight","Sable","Tansy","Umber","Whistle","Yarrow","Bramble","Clinker","Dapple","Fallow","Gimlet","Hasp","Larder","Mortar","Oriel"]
+const NAME2=["Reach","Shoal","Hollow","Cross","Stair","Narrows","Landing","Gap","Deep","Watch","Field","Rest","Shelf","Moor","Sound","Drift","Steps","Bank"]
+const NAME3=["ford","wick","stead","haven","gate","holm","bury","ham"]
+const WILDS=[10,11,11,11,11]      # how many frontier places each galaxy has
+static var big=false
+static var laneof={}
+static func lane(a,b): return laneof.has(gkey(a,b))
+static func lanes(i):
+	var o=[]
+	if not big: return o
+	for k in AREAS[i].get("ln",[]): o.append(k)
+	return o
+static func place(i): return PLACE[i] if i<14 and PLACE.has(i) else {kinds=GROUND[AREAS[i].gd].kinds,nm="",d="",fx={},cost={}} if i>=14 else {}
+static func like(i): return i if i<14 else int(AREAS[i].like)
+static func wilds(A,r):
+	# scatter them through each galaxy, then hang each one on a stronghold, so the guardians still hold the way
+	laneof={}
+	var n1=NAME1.duplicate()
+	for i in range(n1.size()-1,0,-1):
+		var j=r.randi_range(0,i)
+		var t_=n1[i]; n1[i]=n1[j]; n1[j]=t_
+	var gk=GROUND.keys()
+	for k in 5:
+		var G=GAL[k]
+		var majors=G.areas.duplicate()
+		var pts=[]
+		for m in majors: pts.append([m,A[m].o])
+		var fresh=[]
+		for q in WILDS[k]:
+			var p=Vector3.ZERO
+			for tr in 200:
+				var a=r.randf()*TAU
+				var d=r.randf_range(1700,7600)
+				p=Vector3(cos(a)*d,r.randf_range(-420,420),sin(a)*d)
+				if pts.all(func(x): return Vector2(x[1].x-p.x,x[1].z-p.z).length()>1750.0): break
+			var i=A.size()
+			var gd=gk[(q+k*3+r.randi()%2)%gk.size()]
+			var Q=GROUND[gd]
+			var nm=n1[(i-14)%n1.size()]
+			A.append({name=nm+" "+NAME2[r.randi()%NAME2.size()],hm=nm+NAME3[r.randi()%NAME3.size()],t=G.t,x=0,to=[],foe="",rule=Q.rule,mul=Q.mul,planet=Q.planet,at=[1,-1],gal=k,xi=majors.size()+q,o=p,fr=true,gd=gd,dep=1,ln=[]})
+			if Q.has("wreck"): A[i].wreck=Q.wreck
+			if Q.has("clouds"): A[i].clouds=Q.clouds
+			pts.append([i,p])
+			fresh.append(i)
+		# each belongs to the nearest stronghold, except that home always has a few of its own
+		var own={}
+		for i in fresh:
+			var best=majors[0]
+			for m in majors: if A[m].o.distance_to(A[i].o)<A[best].o.distance_to(A[i].o): best=m
+			own[i]=best
+		var near0=fresh.duplicate()
+		near0.sort_custom(func(a,b): return A[a].o.length()<A[b].o.length())
+		for i in near0.slice(0,3): own[i]=majors[0]
+		for m in majors:
+			var inn=[m]
+			var todo=fresh.filter(func(i): return own[i]==m)
+			while todo.size()>0:
+				var bi=-1; var bo=-1; var bd=1e12
+				for i in todo:
+					for o in inn:
+						if A[o].get("ln",[]).size()>=(3 if o==m else 4): continue
+						var d=A[i].o.distance_to(A[o].o)
+						if d<bd: bd=d; bi=i; bo=o
+				if bi<0: bi=todo[0]; bo=inn[-1]
+				if m==majors[0] and A[m].get("ln",[]).size()<2:
+					# home, and wherever you first arrive, always has more than one way to go
+					bo=m
+					for i in todo: if A[i].o.distance_to(A[m].o)<A[bi].o.distance_to(A[m].o): bi=i
+				join(A,bo,bi)
+				A[bi].dep=int(A[bo].get("dep",0))+1
+				A[bi].like=m
+				var s=A[m]
+				A[bi].foe=s.foe
+				A[bi].t=s.t if k>0 or m!=0 else mini(2,int(A[bi].dep))
+				A[bi].sun=s.sun; A[bi].neb=s.neb; A[bi].hot=s.hot
+				inn.append(bi); todo.erase(bi)
+			# and a second way round, where two of them lie close
+			for i in inn:
+				for o in inn:
+					if i>=o or i==m or o==m or lane(i,o) or A[i].o.distance_to(A[o].o)>2900.0: continue
+					if A[i].ln.size()<3 and A[o].ln.size()<3: join(A,i,o)
+		G.areas=G.areas+fresh
+static func join(A,a,b):
+	A[a].to.append(b)
+	if not A[a].has("ln"): A[a].ln=[]
+	if not A[b].has("ln"): A[b].ln=[]
+	A[a].ln.append(b); A[b].ln.append(a)
+	laneof[gkey(a,b)]=1
+static func make(seed_:int,big_=false)->Array:
+	big=big_ and seed_>=0
 	# seed -1 is the old fixed map, for games saved before galaxies
 	gseed=seed_
 	var r=RandomNumberGenerator.new()
@@ -256,8 +356,11 @@ static func make(seed_:int)->Array:
 			if k==0: GATE[e]=["lock","mirror","choir"][x-1]
 			else: GATE[e]=GKINDS[(r.randi()+x)%GKINDS.size()] if GATE.get(e,"")=="" else GATE[e]
 			if L[x]==13: GATE[e]="rib"
+	laneof={}
+	if big: wilds(A,r)
 	AREAS=A
 	return A
+static var AREAS=make(-1)
 static func gkey(a,b): return "%d-%d"%[mini(a,b),maxi(a,b)]
 static func gal_of(i): return int(AREAS[i].get("gal",0))
 static func same(a,b): return a==b or gal_of(a)==gal_of(b)

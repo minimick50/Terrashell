@@ -12,26 +12,31 @@ const TREE=[
 	["ind3",3,1500,["Three shifts","The lamps never go out, and people notice.",{out=.05,mood=-4}],["Pride of work","Slower, better, happier.",{out=.02,mood=3}]],
 	["ind4",4,9000,["Standard parts","Everything fits everything.",{craft=.05,build=-.04}],["Master craftsmen","Nothing is quite the same twice.",{r_hull=.05,hull=.02}]],
 	["ind5",5,17000,["The great engine","One machine to turn them all.",{out=.04,use=.04}],["A thousand workshops","No single thing to break.",{out=.02,cityhp=.10}]],
+	["ind6",6,34000,["The unbroken line","From rock to ship without stopping.",{out=.05,r_metal=.08}],["Work worth doing","Nobody has to be asked.",{mood=6,r_circuits=.10}]],
 	["fleet1",1,60,["Layered plate","Ships last longer.",{hull=.05}],["Linked batteries","Ships hit harder.",{dmg=.05}]],
 	["fleet2",2,260,["Ion drives","Get there first.",{speed=.07}],["Bubble shields","Get there intact.",{shield=.08}]],
 	["fleet3",3,1800,["Lean crews","Fewer hands, fewer wages.",{upkeep=-.12}],["Full complement","Every gun has a second crew.",{dmg=.04,cap=1,upkeep=.06}]],
 	["fleet4",4,9500,["Field mechanics","Repairs take less time.",{repair=.20,hull=.02}],["Night gunnery","They never see it coming.",{dmg=.05}]],
 	["fleet5",5,18000,["Wall of ships","The line holds.",{hull=.05,shield=.05,speed=-.03}],["Wolf packs","Never be where they aim.",{speed=.08,dmg=.03}]],
+	["fleet6",6,36000,["A navy","Hundreds of names on the roll.",{cap=6,upkeep=-.05}],["The old guard","Fewer, and very much better.",{hull=.08,dmg=.08}]],
 	["science1",1,45,["Deep sensors","See signals sooner.",{sensor=.20}],["Field notes","Survey teams work faster.",{survey=.20}]],
 	["science2",2,240,["Open academies","Everyone may ask questions.",{r_rp=.06}],["Closed laboratories","Fewer questions, better parts.",{r_circuits=.05,r_crystal=.04}]],
 	["science3",3,1700,["Second survey","More crews in the dark.",{trips=1}],["Long looks","The crews you have see more.",{sensor=.15,salvage=.10}]],
 	["science4",4,9200,["Shared journals","Everyone learns from everyone.",{xp=.12}],["Private patents","Ideas are worth money.",{r_rp=.03,r_cr=.04}]],
 	["science5",5,17500,["Ask the sky","It has started to answer.",{r_rp=.07}],["Mind the instruments","Ships benefit from good measurement.",{dmg=.03,sensor=.15}]],
+	["science6",6,40000,["What the dark is made of","It turns out to be mostly questions.",{r_rp=.12,sensor=.2}],["A workshop in every school","The children keep improving things.",{craft=.10,r_crystal=.10}]],
 	["civic1",1,45,["Street lamps","People walk home singing.",{mood=3}],["Work songs","People walk to work singing.",{out=.02}]],
 	["civic2",2,230,["Thick glass","Bubbles take more punishment.",{cityhp=.15}],["Rooftop guns","Bubbles give more punishment.",{cityguns=.15}]],
 	["civic3",3,1600,["Public kitchens","Nobody works hungry.",{mood=4,r_food=.03}],["Company stores","Nobody works for free.",{r_cr=.05,mood=-2}]],
 	["civic4",4,9000,["Planned districts","Upgrades go up in order.",{up=-.08}],["Let it sprawl","New bubbles go up anywhere.",{build=-.08}]],
 	["civic5",5,17000,["A night off","One in seven, for everyone.",{mood=8,out=-.02}],["Civic pride","Fly the flag.",{mood=2,out=.03}]],
+	["civic6",6,34000,["Cities that outlast us","Built to be inherited.",{cityhp=.20,build=-.06}],["A lamp for everybody","No door is locked after dark.",{mood=9,r_food=.08}]],
 	["trade1",1,50,["Honest scales","Traders come back.",{trade=.02}],["Full holds","Every hull carries something.",{r_cr=.03}]],
 	["trade2",2,240,["Breaker's licence","Wrecks are yours by right.",{salvage=.12}],["Fuel contracts","Buy the dark in bulk.",{r_energy=.06}]],
 	["trade3",3,1600,["Bulk haulage","More through the gates.",{trade=.02,r_ore=.03}],["Fine goods","Less, but better.",{r_crystal=.06}]],
 	["trade4",4,9100,["Guild charters","Others do the worrying.",{upkeep=-.06,build=-.03}],["State monopoly","You do the worrying.",{r_cr=.06,mood=-3}]],
-	["trade5",5,17000,["Open ports","Everyone is welcome.",{trade=.03,mood=2}],["Letters of marque","Everyone is fair game.",{salvage=.15,dmg=.02}]]]
+	["trade5",5,17000,["Open ports","Everyone is welcome.",{trade=.03,mood=2}],["Letters of marque","Everyone is fair game.",{salvage=.15,dmg=.02}]],
+	["trade6",6,34000,["The great road","One lane from end to end of everything.",{trade=.05,speed=.05}],["An honest coin","The same everywhere, for the first time.",{r_cr=.12}]]]
 # what a bubble can grow at levels 2, 4 and 6. two to pick from each time
 const DIST={
 	home=[[["Guild hall","People who argue for a living.",{r_cr=.06}],["Tram depot","Goods get there in time.",{out=.04}]],[["Night market","Open till the lamps go out.",{r_cr=.06,mood=3}],["Town foundry","A small fire of your own.",{r_metal=.08}]],[["The old lamp","Everyone knows where home is.",{mood=8}],["Counting house","Everyone knows what they owe.",{r_cr=.10,mood=-3}]]],
@@ -87,7 +92,7 @@ func recount():
 		for i in g.areas.size():
 			var a=g.areas[i]
 			for k in a.get("gr",{}): sum[k]=sum.get(k,0.0)+a.gr[k]
-			if float(a.get("uq",0.0))>=1.0: add(Data.PLACE[i].fx)
+			if float(a.get("uq",0.0))>=1.0: add(Data.place(i).fx)
 		add(g.rl.sum)
 		for k in g.tech: if Data.TECH.has(k) and Data.TECH[k].has("fx"): add(Data.TECH[k].fx)
 		if g.cities.any(func(c): return c.owner_id==0 and c.kind=="home" and c.level>=3): add({r_rp=.05,build=-.04})
@@ -97,6 +102,7 @@ func recount():
 		add(g.sg.gifts())
 		add(g.bj.gifts())
 		add(g.nb.gifts())
+		add(g.fn.gifts())
 		if g.eco.ending=="vey": add({dmg=.06})
 func add(fx): for k in fx: sum[k]=sum.get(k,0.0)+fx[k]
 # districts whose effect reaches past their own glass

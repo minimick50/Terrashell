@@ -87,6 +87,7 @@ func gates(dt):
 			if not i in e: continue
 			var o=e[1] if e[0]==i else e[0]; if held.has(o): continue
 			if g.gt.opened(i,o):
+				if Data.lane(i,o): continue
 				if not mine_(o) and not g.free: held[o]=P; tell("The Dominion has settled in %s."%name_(o),"ff9a7a",stage>=2)
 				continue
 			pool.append([i,o])

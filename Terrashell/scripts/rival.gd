@@ -194,6 +194,8 @@ func gates(dt):
 			if held.has(o):
 				continue
 			if g.gt.opened(i,o):
+				if Data.lane(i,o):
+					continue
 				if not mine_(o) and not g.free:
 					held[o]=P
 					tell("The Dominion has settled in %s."%name_(o),"ff9a7a",stage>=2)

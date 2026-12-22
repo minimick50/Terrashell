@@ -90,6 +90,10 @@ func name_of(q):
 func tick(_dt):
 	if g.cur!=g.view:
 		return
+	if g.view>=HERE.size():
+		if nodes.size()>0:
+			clear()
+		return
 	if at_!=g.view or nodes.is_empty() or not is_instance_valid(nodes[0].n):
 		put()
 	for q in nodes:

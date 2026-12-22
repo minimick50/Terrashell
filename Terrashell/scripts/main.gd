@@ -62,6 +62,7 @@ var nb=Neigh.new()
 var ph=Photo.new()
 var vy=Vey.new()
 var tr=Trade.new()
+var fn=Front.new()
 var ax_t=0.0
 var ng=0
 var routes={}
@@ -188,6 +189,7 @@ func _ready():
 	nb.g=self
 	vy.g=self
 	tr.g=self
+	fn.g=self
 	op.g=self
 	op.load_()
 	eco.g=self
@@ -416,6 +418,7 @@ func clear():
 	nb.reset()
 	vy.reset()
 	tr.reset()
+	fn.reset()
 	st.found={}
 	st.clear()
 	fl.best={}
@@ -424,7 +427,7 @@ func clear():
 	sig_t=200.0
 	factions=[{name="Meridian Combine",rel=20.0,pact=false,ally=false,pos=Vector3(250,8,170),seed="Merchant houses. They buy anything and remember every debt.",col="e0b560",kinds=["home","mining","energy"]},{name="Halcyon Accord",rel=30.0,pact=false,ally=false,pos=Vector3(-260,-6,120),seed="Garden worlds that outlawed warships, then regretted it.",col="8fd07a",kinds=["garden","farm","research"]}]
 func new_game(f={},seed_=-2):
-	Data.make(randi()%1000000 if seed_==-2 else seed_)
+	Data.make(randi()%1000000 if seed_==-2 else seed_,true)
 	cosmos.galaxies()
 	clear()
 	areas[0].sup=1e12
@@ -444,6 +447,9 @@ func new_game(f={},seed_=-2):
 	focus(h,34)
 	cy_g=0
 	cp_g=.5
+	if Data.big:
+		wd.store()
+		fn.seen_from(0)
 	cinematic=0.0
 	say("Emberhold is one bubble in the dark. Build specialists beside it, or take the Wayfarer out and see what else survived.")
 func A_():
@@ -477,6 +483,8 @@ func fill_area(r):
 		kinds.insert(r.randi()%kinds.size(),"world")
 	if a.has("rich"):
 		kinds+=["anomaly","cache","anomaly","cache","anomaly","cache"]
+	if a.get("fr",false):
+		kinds=["anomaly","world","derelict","cache","raiders","derelict","world","anomaly"]+(["derelict","derelict"] if a.has("wreck") else [])
 	add_deposits(r)
 	var i=0
 	for k in kinds:
@@ -504,6 +512,8 @@ func fill_area(r):
 		var d=r.randf_range(150,250)*Data.SP
 		sv.add(Vector3(cos(b)*d,r.randf_range(-40,40)*Data.SP,sin(b)*d),"cruiser" if t>2 else "frigate",Vector3.ZERO,1,[hg.roll(t,.1)])
 	gt.place()
+	if a.get("fr",false) and not areas[cur].won:
+		fn.dig_in(cur,fn.force(cur))
 func add_deposits(r):
 	var a=A_()
 	var K=["ore","ore","metal","crystal","water","energy","ore","metal"]
@@ -660,7 +670,7 @@ func scenery():
 	r.seed=900+cur
 	var far_ok=func(p):
 		return not portals.any(func(q): return q.pos.distance_to(p)<90*Data.SP) and not nem_cities().any(func(c): return c.position.distance_to(p)<80*Data.SP) and not mine().any(func(c): return c.position.distance_to(p)<80*Data.SP)
-	for L in Data.LAND[cur]:
+	for L in Data.LAND[Data.like(cur)]:
 		for i in L[1]:
 			var s=r.randf_range(L[2],L[3])
 			var p=Vector3.ZERO
@@ -881,6 +891,12 @@ func add_portals(ang):
 		if not Data.same(cur,k):
 			continue
 		var d=(wd.off(k)-wd.off(cur)).normalized()
+		# two gates that would stand in each other's way step aside
+		for tr in 12:
+			if portals.any(func(q): return Vector2(q.pos.x,q.pos.z).normalized().dot(Vector2(d.x,d.z).normalized())>.86):
+				d=d.rotated(Vector3.UP,.22)
+			else:
+				break
 		make_portal(k,Vector3(d.x,.05+d.y*.5,d.z).normalized()*228.0*Data.SP)
 	var kids=A_().to.filter(func(x): return not Data.same(cur,x))
 	var n=kids.size()
@@ -943,6 +959,8 @@ func fleet_for(mode):
 func go(to,list):
 	if not can_go(to) or not warp.is_empty():
 		return
+	if not wd.has(to) and Data.lane(cur,to):
+		wd.open_area(to)
 	if pilot==null:
 		return wd.send(list,to,null)
 	warp={t=0.0,to=to,list=list,pilot=pilot!=null,done=false}
@@ -958,7 +976,7 @@ func warp_tick(dt):
 	if warp.t>=1.0:
 		warp={}
 func pack(s):
-	return {pnt=s.get_meta("paint",""),trm=s.get_meta("trim",""),dm=s.get_meta("domes",[]),sg=s.stage,c=s.cls,s=s.side,p=v3(s.position),h=v3(s.home),hp=s.hp,sh=s.sh,g=s.group,t=s.title,r=v3(s.rotation),ld=s.load,lk=s.lk,hu=s.hush,nm=s.nm,xp=s.xp,kl=s.kl,rk=s.rk,tr=s.tr,rt=v3(s.ret) if s.ret!=null else null,od=s.order if s.order=="repair" else "",pt=s.parts,cw=s.crew,of=s.officer,lc=s.local,du=s.duty,wy=s.way,cgo=tr.note(s,"cg"),jbo=tr.note(s,"jb"),mde=s.get_meta("made",0.0),uid=int(s.get_meta("uid",0)),mm=[s.maxhp,s.maxsh,s.dmgk,s.spdk,s.rngk,s.dk,s.fx.get("run",5.0)],mx=[s.maxhp,s.maxsh,s.dmgk] if s.side!=0 else null}
+	return {pnt=s.get_meta("paint",""),trm=s.get_meta("trim",""),dm=s.get_meta("domes",[]),sg=s.stage,c=s.cls,s=s.side,p=v3(s.position),h=v3(s.home),hp=s.hp,sh=s.sh,g=s.group,t=s.title,r=v3(s.rotation),ld=s.load,lk=s.lk,hu=s.hush,nm=s.nm,xp=s.xp,kl=s.kl,rk=s.rk,tr=s.tr,rt=v3(s.ret) if s.ret!=null else null,od=s.order if s.order=="repair" else "",pt=s.parts,cw=s.crew,of=s.officer,lc=s.local,du=s.duty,wy=s.way,cgo=tr.note(s,"cg"),jbo=tr.note(s,"jb"),mde=s.get_meta("made",0.0),gar=int(s.has_meta("gar")),uid=int(s.get_meta("uid",0)),mm=[s.maxhp,s.maxsh,s.dmgk,s.spdk,s.rngk,s.dk,s.fx.get("run",5.0)],mx=[s.maxhp,s.maxsh,s.dmgk] if s.side!=0 else null}
 func arrive(to,list,fly_):
 	var lead=pilot if pilot and is_instance_valid(pilot) else null
 	if lead:
@@ -988,6 +1006,8 @@ func all_ships():
 func rocks_clear():
 	pass
 const HOMES=["Emberhold","Rimelight","Scrapfall","Greenhaven","Shardwell","Stillwater","Kilnhope","Candlewick","Undertow","Keelrest","Starlamp","Mirrorhold","Anvilgate","Last Light"]
+func home_name(i):
+	return HOMES[i] if i<HOMES.size() else Data.AREAS[i].hm
 func gen_area():
 	var r=RandomNumberGenerator.new()
 	r.seed=randi()
@@ -1115,7 +1135,7 @@ func apply_city(c):
 	c.vary()
 	c.stats()
 	if c.owner_id==0:
-		c.maxhp*=(1.0+gr.v("cityhp")+gr.cv(c,"cityhp")+gr.cv(c,"l_hp"))*(1.25 if c.gov.get("t","")=="stubborn" else 1.0)
+		c.maxhp*=(1.0+gr.v("cityhp")+gr.cv(c,"cityhp")+gr.cv(c,"l_hp"))*(1.25 if c.gov.get("t","")=="stubborn" else 1.0)*fn.tough(cur)
 	if c.owner_id==1:
 		c.maxhp*=1.0+.22*(tier_()-1)
 	c.hp=min(c.hp,c.maxhp)
@@ -1668,11 +1688,11 @@ func specialists(h):
 func slots(h):
 	return specialists(h).filter(func(c): return not c.extra).size()
 func slot_max(h):
-	return 9 if cur==0 else 2+h.level
+	return 9+maxi(0,h.level-6) if cur==0 else 2+h.level+maxi(0,fn.rank(cur)-1)
 func build_cost(k):
 	var n=mine().filter(func(c): return c.kind==k).size()
 	var tot=mine().size()
-	var f=(1.0+.16*n)*(1.0+.26*max(0,tot-2))*fm("build")*max(.5,1.0+gr.v("build"))*pace*cost_k()
+	var f=(1.0+.16*n)*(1.0+(.16 if Data.big else .26)*max(0,tot-2))*fm("build")*max(.5,1.0+gr.v("build"))*pace*cost_k()
 	var o={}
 	for q in Data.CITY[k].cost:
 		o[q]=int(Data.CITY[k].cost[q]*f)
@@ -1682,10 +1702,7 @@ func build(k,par=null):
 		par=home_of(sel_city) if k!="home" else (sel_city if sel_city and sel_city.owner_id==0 else null)
 	if par==null or par.owner_id!=0:
 		par=mine().filter(func(c): return c.kind=="home")[0]
-	if mine().size()>=150:
-		notify("This area is full at 150 bubbles.","ff9a7a")
-		return null
-	if cur!=0 and k!="home" and not k in Data.PLACE[cur].kinds:
+	if cur!=0 and k!="home" and not k in Data.place(cur).kinds:
 		notify("%s is no place for a %s."%[A_().name,Data.CITY[k].name],"ff9a7a")
 		return null
 	if cur!=0 and not wd.supplied(cur):
@@ -1733,8 +1750,10 @@ func up_cost(c):
 			o.energy=int(o.get("energy",0)+mt*.22*c.level)
 			o.water=int(o.get("water",0)+mt*.18*c.level)
 	return o
+func level_max():
+	return 6+maxi(0,mini(4,gals_reached()-1))
 func upgrade(c):
-	if c.level>=6:
+	if c.level>=level_max():
 		return
 	if gr.dist_open(c):
 		return notify("Choose a district for "+c.title+" first.","ff9a7a")
@@ -1833,8 +1852,11 @@ func area_econ(dt,asleep=false):
 		gr.gov_tick(c,dt)
 		if c.gov.get("t","")=="tinkerer":
 			r.rp+=.02*c.level
-		var mt=60.0+eco.mood()+gr.v("mood")+gr.cv(c,"mood")-(18.0 if c.hp<c.maxhp*.5 else 0.0)+A_().get("mood",0)+fm0("mood")+{farm=3.0,garden=6.0}.get(c.kind,0.0)*c.mechs+sg.mood()+({beloved=14,grumbler=-10}.get(c.gov.get("t",""),0))-(22 if c.eff<.8 else 0)
+		var mt=60.0+eco.mood()+fn.mood(cur)+gr.v("mood")+gr.cv(c,"mood")-(18.0 if c.hp<c.maxhp*.5 else 0.0)+A_().get("mood",0)+fm0("mood")+{farm=3.0,garden=6.0}.get(c.kind,0.0)*c.mechs+sg.mood()+({beloved=14,grumbler=-10}.get(c.gov.get("t",""),0))-(22 if c.eff<.8 else 0)
 		c.mood=move_toward(c.mood,clampf(mt,5,95),dt*.06)
+	for k in r:
+		if r[k]>0.0:
+			r[k]*=fn.out(cur,k)
 	local_rate=r
 	areas[cur].rate=r.duplicate()
 	if not asleep:
@@ -1926,7 +1948,7 @@ func cap_max():
 	for i in areas.size():
 		if i!=cur:
 			n+=float(areas[i].cap)
-	return int(3+2.2*sqrt(n)+eco.cap()+(2 if tech.has("flagship") else 0)+int(cf("voss",.5))+int(gr.v("cap")))+hired
+	return int(3+2.2*sqrt(n)+eco.cap()+(2 if tech.has("flagship") else 0)+int(cf("voss",.5))+int(gr.v("cap")))+hired+fn.ground()*2
 func look_inside():
 	# the closest zoom of all: into a building of the city you have chosen
 	var c=sel_city if sel_city!=null and is_instance_valid(sel_city) and sel_city.owner_id==0 else seat()
@@ -1939,7 +1961,7 @@ func look_inside():
 	c.set_meta("room_i",i+1)
 	room.open(c,c.blds[i])
 func hull_max():
-	return HULLS+hired/2
+	return HULLS+hired/2+fn.ground()+int(2*fn.count("bastion"))
 func throne_choice():
 	# the last choice: three anyone can make, and one more for each way this game was played
 	var e=People.THRONE.duplicate(true)
@@ -2042,7 +2064,7 @@ func why_ship(k):
 			return "Home City has to reach level %d."%d.home
 	var pl=wd.place_for(k)
 	if pl>=0 and not wd.built(pl):
-		return "Needs %s, in %s."%[Data.PLACE[pl].nm,Data.AREAS[pl].name]
+		return "Needs %s, in %s."%[Data.place(pl).nm,Data.AREAS[pl].name]
 	return ""
 func order_ship(k):
 	var yards=mine().filter(func(c): return c.kind=="shipyard" and c.hp>0)
@@ -2578,7 +2600,7 @@ func look_about(s):
 		s.goal=Vector3(cos(a)*R,randf_range(-40,40)*Data.SP,sin(a)*R)
 		s.home=s.goal
 func spread():
-	return 1.0+.6*(eco.won_n()-1)
+	return 1.0+.6*(eco.won_n()-1)*(1.0 if not Data.big else .55)
 func raiders_ai(dt):
 	# the everyday trouble: nests that send out parties, and new nests when the old ones are gone
 	var N=signals.filter(func(s): return s.type=="raiders" and not s.done)
@@ -2670,7 +2692,7 @@ func raiders_ai(dt):
 	if cur==view:
 		play("s_"+(th_ if Data.THEMES.has(th_) else "raiders"))
 func band(i):
-	var B=Data.BAND[cur]
+	var B=Data.BAND[Data.like(cur)]
 	if BANDS.has(theme_here()) and Data.gal_of(cur)>0:
 		B=BANDS[theme_here()].slice(0,mini(BANDS[theme_here()].size(),3+tier_()/2))
 	var c=B[randi()%B.size()] if i>0 else B[mini(B.size()-1,2)]
@@ -3380,6 +3402,8 @@ func nest_check(s):
 	notify("Raider nest cleared. +%d credits from the neighbours."%nb,"f2c46d")
 func city_down(c,by):
 	boom(c.position,c.radius()*1.3)
+	if c.owner_id==0 and c.kind=="home" and cur!=0 and fn.on!=null and fn.on.here and int(fn.on.i)==cur:
+		return fn.fall(cur)
 	if c.owner_id==1 and (by==null or not is_instance_valid(by) or by.side==0):
 		for s in ships:
 			if s.tgt==c:
@@ -3594,6 +3618,7 @@ func _process(dt):
 			bj.tick(sim_acc)
 			nb.tick(sim_acc)
 			vy.tick(sim_acc)
+			fn.tick(sim_acc)
 			if won and eco.ending=="" and ev==null:
 				ev={e=throne_choice(),c=seat(),done=""}
 				hud.show_event()
@@ -4404,6 +4429,8 @@ func old_dist(q):
 func vet(s,q):
 	if q.has("dm"):
 		s.set_meta("domes",q.dm)
+	if int(q.get("gar",0))>0:
+		s.set_meta("gar",1)
 	if int(q.get("uid",0))>0:
 		s.set_meta("uid",int(q.uid))
 	if q.get("cgo",null)!=null:
@@ -4532,7 +4559,7 @@ func save():
 		areas[i].s=wd.Z[i].s
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}
-	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),big=Data.big,evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
 	if f==null:
@@ -4629,7 +4656,7 @@ func load_game(path=SAVE):
 		d=JSON.parse_string(FileAccess.get_file_as_string(SAVE+".bak"))
 	if d==null:
 		return notify("That save could not be read.","ff9a7a")
-	Data.make(int(d.get("gs",-1)))
+	Data.make(int(d.get("gs",-1)),d.get("big",false))
 	cosmos.galaxies()
 	clear()
 	known_nem=d.known
@@ -4701,6 +4728,7 @@ func load_game(path=SAVE):
 	nb.undump(d.get("nb",[]))
 	vy.undump(d.get("vy",{}))
 	tr.undump(d.get("trd",{}))
+	fn.undump(d.get("fnt",{}))
 	sg.undump(d.get("sg",{}))
 	gr.recount()
 	wd.apply_all()

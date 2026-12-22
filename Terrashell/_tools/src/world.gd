@@ -107,6 +107,7 @@ func busy(i):
 	# somewhere that has to be watched: a fight, a guardian, a ship on an errand, something being built
 	var w=W[i]
 	if w.gt.f!=null or g.rv.at==i or (g.pilot!=null and is_instance_valid(g.pilot) and g.pilot.ar==i): return true
+	if g.fn.on!=null and int(g.fn.on.i)==i and g.fn.on.here: return true
 	if g.bj.on!=null and (int(g.bj.on.a)==i or int(g.bj.on.get("to",-1))==i): return true
 	if g.sg.here!=null and int(g.sg.here.a)==i: return true
 	if g.sg.sky!=null and int(g.sg.sky.a)==i: return true
@@ -517,6 +518,7 @@ func sums(i):
 	for s in g.ships:
 		if s.side==0 and not s.cls in Data.CIV: a.pow+=s.maxhp+s.maxsh
 		elif s.side in [1,2] and s.order=="raid": a.foe+=1
+	if g.fn.wild(i) and not a.won: g.fn.garrison(i)
 	a.hub=M.any(func(c): return c.kind=="home" and not c.dead)
 # ---- outposts and the lanes that feed them
 func hub(i)->Variant:
@@ -539,6 +541,7 @@ func found_cost(i):
 func found_why(i):
 	if not has(i): return "Its gate is still held."
 	if hub(i)!=null: return "You're already there."
+	if g.fn.garrison(i)>0.0: return "%s hold it. Clear them out first."%g.fn.who(i)
 	if route(0,i)==null: return "There's no open way there."
 	for s in fleet():
 		if s.duty.get("k","")=="colony" and int(s.duty.to)==i: return "A colony ship is on its way."
@@ -571,7 +574,7 @@ func settle(i,lv=1):
 	var o=g.cur
 	enter(i)
 	var h=g.add_city("home",Vector3.ZERO,0,lv)
-	h.title=g.HOMES[i]
+	h.title=g.home_name(i)
 	h.extra=false
 	g.areas[i].won=true
 	g.areas[i].sup=g.T+420.0
@@ -582,9 +585,10 @@ func settle(i,lv=1):
 	store()
 	enter(o)
 	g.hud.big(Data.AREAS[i].name)
-	g.notify("%s stands. %s is part of your empire."%[g.HOMES[i],Data.AREAS[i].name],"f2c46d")
+	g.notify("%s stands. %s is part of your empire."%[g.home_name(i),Data.AREAS[i].name],"f2c46d")
 	g.play("work")
 	g.gr.changed()
+	if Data.big: g.fn.seen_from(i)
 	g.gal_check()
 func duty(s):
 	match s.duty.k:
@@ -664,7 +668,7 @@ func convoy_lost(s):
 # ---- one great work in every place, felt everywhere
 func work_why(i):
 	var h=hub(i)
-	var p=Data.PLACE.get(i,{})
+	var p=Data.place(i)
 	if p.get("nm","")=="": return "no"
 	if float(g.areas[i].get("uq",0.0))>0: return "done"
 	if h==null: return "Needs an outpost here first."
@@ -674,7 +678,7 @@ func work_why(i):
 func work_cost(i):
 	var k=Data.COST[Data.AREAS[i].t]*g.pace
 	var o={}
-	for q in Data.PLACE[i].cost: o[q]=int(Data.PLACE[i].cost[q]*k)
+	for q in Data.place(i).cost: o[q]=int(Data.place(i).cost[q]*k)
 	return o
 func work(i):
 	var c=work_cost(i)
@@ -689,8 +693,8 @@ func works_tick(dt):
 		u=minf(1.0,u+dt/150.0)
 		g.areas[i].uq=u
 		if u>=1.0:
-			g.hud.big(Data.PLACE[i].nm)
-			g.notify("%s is finished. %s"%[Data.PLACE[i].nm,Data.PLACE[i].d],"f2c46d")
+			g.hud.big(Data.place(i).nm)
+			g.notify("%s is finished. %s"%[Data.place(i).nm,Data.place(i).d],"f2c46d")
 			g.play("work")
 			g.gr.changed()
 			var o=g.cur
@@ -700,7 +704,7 @@ func works_tick(dt):
 func built(i): return float(g.areas[i].get("uq",0.0))>=1.0
 func show_work(i):
 	if not built(i) or g.net.has_node("uq"): return
-	var p=Data.PLACE[i]
+	var p=Data.place(i)
 	var n=MeshInstance3D.new()
 	n.name="uq"
 	n.mesh=City.mesh(p.get("mesh","p_bigring_0"))
@@ -716,5 +720,5 @@ func show_work(i):
 func place_for(cls):
 	# the place whose great work lets you build this hull, if it needs one
 	for i in Data.PLACE:
-		if cls in Data.PLACE[i].get("hulls",[]): return i
+		if cls in Data.place(i).get("hulls",[]): return i
 	return -1

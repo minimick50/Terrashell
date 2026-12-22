@@ -1,0 +1,276 @@
+class_name Front
+extends RefCounted
+# the ground between the strongholds. every frontier place starts in the enemy's hands: a garrison to clear before anyone can settle.
+# after that they want it back, so somewhere there is always a front, and it moves. and a place you keep grows in rank and takes on a role
+const GV=[0.0,700.0,2000.0,7500.0,17000.0,30000.0,46000.0]     # how strong a garrison is, by how hard the place is
+const RANK=["Unsettled","Outpost","Settlement","Colony","Province","Crown Colony","Second Home"]
+const RX=[0.0,0.0,900.0,3200.0,9500.0,26000.0,70000.0]
+const NB=[0,1,3,4,6,8,11]      # and how many bubbles it takes to be called one
+const ROLE={
+	works={n="The Works",d="Everything it makes, it makes 25% faster. Places next to it work 8% faster too.",ic="tools"},
+	granary={n="The Granary",d="Food and water +70% here. Everybody next door eats well: mood +7.",ic="food"},
+	bastion={n="The Bastion",d="Bubbles here hold half as much again. The enemy thinks twice about anywhere next door, and you can build two more warships.",ic="shield"},
+	market={n="The Exchange",d="Credits +50% here, and every hauler you own carries 6% more.",ic="market"},
+	academy={n="The Academy",d="Research +60% here, and crews everywhere learn 4% faster.",ic="research"}}
+var g
+var on=null          # an attack: {i,v,t,here}
+var next=1100.0
+var ct=0.0
+var beaten=0
+var fell=0
+func reset():
+	on=null
+	next=1100.0
+	ct=0.0
+	beaten=0
+	fell=0
+func dump(): return {nx=next if on==null else 200.0,b=beaten,f=fell}
+func undump(d):
+	reset()
+	if not d is Dictionary or d.is_empty(): return
+	next=float(d.nx)
+	beaten=int(d.b)
+	fell=int(d.f)
+# ---- the ground
+func wild(i): return bool(Data.AREAS[i].get("fr",false))
+func side(i): return 1 if Data.GAL[Data.gal_of(i)].theme=="dominion" else 2
+func force(i): return GV[Data.AREAS[i].t]*(1.0+.22*(int(Data.AREAS[i].get("dep",1))-1))*[.75,1.0,1.2,1.4][g.diff]*lerpf(1.0,g.pace,.3)
+func garrison(i):
+	# how much of it is left. a place nobody has seen yet still has all of it
+	if not wild(i) or g.areas[i].won: return 0.0
+	var a=g.areas[i]
+	if g.wd.W.has(i):
+		var n=0.0
+		for s in (g.ships if i==g.cur else g.wd.W[i].ships): if is_instance_valid(s) and s.hp>0 and s.has_meta("gar"): n+=s.hp+s.sh
+		a.gar=n
+	return float(a.get("gar",force(i)))
+func dig_in(i,v):
+	# the current place gets its defenders, spread round the middle
+	var sd=side(i)
+	for cl in muster(v):
+		var b=randf()*TAU
+		var p=Vector3(cos(b),randf_range(-.2,.2),sin(b))*randf_range(26,70)
+		var s=g.add_ship(cl,sd,p)
+		s.home=p
+		s.local=true
+		s.set_meta("gar",1)
+		if sd==1: s.title="Dominion "+Data.SHIP[cl].name.to_lower()
+	g.areas[i].gar=v
+func muster(v):
+	var o=[]
+	var k=1.0+.13*(g.tier_()-1)
+	for q in [["flagship",.25 if v>16000.0 else 0.0],["cruiser",.5],["frigate",.6],["corvette",.8]]:
+		var part=v*q[1]
+		while part>=Rival.VAL[q[0]]*k and o.size()<34:
+			part-=Rival.VAL[q[0]]*k
+			v-=Rival.VAL[q[0]]*k
+			var alt={flagship=["flagship","carrier"],cruiser=["cruiser","monitor"],frigate=["frigate","destroyer"],corvette=["corvette","dart","lancer"]}[q[0]]
+			o.append(alt[0] if randf()<.6 else alt.pick_random())
+	while v>60.0 and o.size()<36:
+		o.append("fighter")
+		v-=90.0
+	return o
+func seen_from(i):
+	# settling a place shows you what lies past it
+	var n=0
+	for k in Data.lanes(i):
+		if g.wd.has(k): continue
+		g.wd.open_area(k)
+		n+=1
+	if n>0 and i!=0: g.quiet("From %s your ships can see %s further on."%[Data.AREAS[i].name,"another place" if n==1 else "%d places"%n],"f2c46d")
+func near(i): return Data.lanes(i)
+func exposed(i): return near(i).any(func(k): return not g.areas[k].won)
+# ---- the enemy comes back for it
+func tick(dt):
+	if not Data.big: return
+	ct-=dt
+	if on!=null: return fight(dt)
+	if ct<=0.0:
+		ct=4.0
+		retaken()
+		grow(4.0)
+	next-=dt
+	if next>0.0: return
+	next=randf_range(420,680)*lerpf(1.0,g.pace,.5)*[1.3,1.0,.85,.7][g.diff]
+	if g.rv.over=="peace" or g.gt.f!=null: return
+	var L=[]
+	for i in g.areas.size():
+		if i==0 or not wild(i) or not g.areas[i].won or g.areas[i].get("fallen",false): continue
+		var k=Data.gal_of(i)
+		if not exposed(i) and gal_quiet(k): continue
+		if near(i).any(func(q): return role(q)=="bastion") and randf()<.45: continue
+		for n in 3 if exposed(i) else 1: L.append(i)
+	if L.is_empty(): return
+	var i=L.pick_random()
+	var v=force(i)*randf_range(.55,.95)*(1.0+minf(.8,g.T/36000.0))
+	if near(i).any(func(q): return role(q)=="bastion"): v*=.75
+	on={i=i,v=v,t=150.0,here=false}
+	var w=who(i)
+	g.notify("%s are gathering to take %s back. Strength about %d. They'll be there in two and a half minutes."%[w,Data.AREAS[i].name,int(snappedf(v,50))],"ff9a7a")
+	g.hud.toast("%s is about to be attacked."%Data.AREAS[i].name,"ff9a7a")
+	g.play("alert")
+func gal_quiet(k): return g.gal_state(k)==2 and Data.GAL[k].areas.all(func(i): return g.areas[i].won)
+func who(i): return "The Dominion" if side(i)==1 else Data.AREAS[i].foe
+func fight(dt):
+	var i=int(on.i)
+	if not on.here:
+		on.t-=dt
+		if on.t>0.0: return
+		var o=g.cur
+		g.wd.enter(i)
+		var h=g.wd.hub(i)
+		if h==null:
+			g.wd.enter(o)
+			on=null
+			return
+		var from=null
+		for q in g.portals: if not g.areas[q.to].won: from=q.pos
+		if from==null: from=h.position+Vector3(randf_range(-1,1),.05,randf_range(-1,1)).normalized()*330.0
+		else: from=from-from.normalized()*24.0
+		for cl in muster(on.v):
+			var s=g.add_ship(cl,side(i),from+Vector3(randf_range(-22,22),randf_range(-8,8),randf_range(-22,22)))
+			s.home=from
+			s.order="raid"
+			s.guard=h
+			s.goal=h.position
+			s.fl=g.T+400.0
+			s.set_meta("fr",1)
+			if side(i)==1: s.title="Dominion "+Data.SHIP[cl].name.to_lower()
+		on.here=true
+		on.t=0.0
+		g.alert_p=h.position
+		g.alert_t=g.T
+		g.alert_a=i
+		g.notify("They're in %s."%Data.AREAS[i].name,"ff7a5c")
+		g.play("alert")
+		g.wd.enter(o)
+		return
+	on.t+=dt
+	var h=g.wd.hub(i)
+	if h==null or h.dead or h.hp<=0: return fall(i)
+	if not g.wd.W.has(i):
+		on=null
+		return
+	var L=(g.ships if i==g.cur else g.wd.W[i].ships).filter(func(s): return is_instance_valid(s) and s.hp>0 and s.has_meta("fr"))
+	for s in L:
+		if s.order in ["idle","flee"] and on.t<420.0:
+			s.order="raid"
+			s.guard=h
+			s.goal=h.position
+	if L.is_empty() or on.t>540.0:
+		for s in L: s.order="flee"; s.fl=g.T+30.0; s.local=false
+		on=null
+		beaten+=1
+		var pay=int(snappedf(180.0*Data.PAY[Data.AREAS[i].t]*pow(Data.COST[Data.AREAS[i].t],.7)*(1.0+.02*beaten),10))
+		g.res.cr+=pay
+		g.areas[i].rx=float(g.areas[i].get("rx",0.0))+260.0
+		g.notify("%s has held. The people there won't forget it. +%d credits."%[Data.AREAS[i].name,pay],"8fd07a")
+		g.play("good")
+		g.gr.gain("voss",14)
+func fall(i):
+	# every lamp goes out. the bubbles are still there, dark, if you can come back for them
+	on=null
+	fell+=1
+	var o=g.cur
+	g.wd.enter(i)
+	for c in g.mine():
+		c.dead=true
+		c.hp=0.0
+		c.queue=[]
+	for s in g.ships:
+		if s.has_meta("fr"):
+			s.remove_meta("fr")
+			s.set_meta("gar",1)
+			s.local=true
+			s.order="idle"
+			s.tgt=null
+			s.home=s.position
+	g.areas[i].won=false
+	g.areas[i].fallen=true
+	g.areas[i].rk=maxi(1,int(g.areas[i].get("rk",1))-1)
+	g.areas[i].rx=RX[g.areas[i].rk]
+	g.wd.sums(i)
+	g.wd.store()
+	g.wd.enter(o)
+	g.hud.big("%s has fallen"%Data.AREAS[i].name)
+	g.notify("%s hold %s now. Beat them there and its lamps can be lit again."%[who(i),Data.AREAS[i].name],"ff7a5c")
+	g.play("alert")
+	g.gr.changed()
+func retaken():
+	for i in g.areas.size():
+		var a=g.areas[i]
+		if not a.get("fallen",false) or not g.wd.W.has(i) or garrison(i)>0.0: continue
+		var o=g.cur
+		g.wd.enter(i)
+		a.erase("fallen")
+		a.won=true
+		a.sup=g.T+300.0
+		for c in g.mine():
+			c.dead=false
+			g.apply_city(c)
+			c.hp=c.maxhp*.45
+		g.wd.sums(i)
+		g.wd.store()
+		g.wd.enter(o)
+		g.hud.big("%s is yours again"%Data.AREAS[i].name)
+		g.notify("The lamps are lit in %s. Somebody had hidden the kettle."%Data.AREAS[i].name,"f2c46d")
+		g.play("victory")
+		g.gr.changed()
+# ---- ranks and roles
+func rank(i): return clampi(int(g.areas[i].get("rk",1)),1,6) if g.areas[i].won else 0
+func role(i): return str(g.areas[i].get("role","")) if i>=0 and g.areas[i].won else ""
+func grow(dt):
+	for i in g.areas.size():
+		var a=g.areas[i]
+		if i==0 or not a.won or int(a.n)<=0: continue
+		a.rx=float(a.get("rx",0.0))+dt*.5*minf(12.0,a.n)*(1.0 if g.wd.supplied(i) else .25)
+		var k=int(a.get("rk",1))
+		if k<6 and a.rx>=RX[k+1]*lerpf(1.0,g.pace,.7) and int(a.n)>=NB[k+1]:
+			a.rk=k+1
+			g.notify("%s is a %s now. It has room for another bubble, and everything there works 5%% faster.%s"%[Data.AREAS[i].name,RANK[k+1]," Decide what it's for, under Empire." if k+1==3 else " What it does, it does twice as well." if k+1==5 and role(i)!="" else ""],"f2c46d")
+			g.play("work")
+			g.gr.changed()
+func open_role(i): return i!=0 and rank(i)>=3 and role(i)==""
+func waiting(): 
+	var n=0
+	for i in g.areas.size(): if open_role(i): n+=1
+	return n
+func set_role(i,k):
+	if not open_role(i): return
+	g.areas[i].role=k
+	g.notify("%s is %s now."%[Data.AREAS[i].name,ROLE[k].n],"f2c46d")
+	g.play("victory")
+	g.gr.changed()
+func deg(i): return 2.0 if rank(i)>=5 else 1.0
+func out(i,k):
+	# what a place's rank and role do to what it makes, and what its neighbours' roles do
+	if i==0:
+		var m0=1.0
+		for q in near(0): if role(q)=="works": m0+=.08*deg(q)
+		return m0
+	var m=1.0+.05*(rank(i)-1)
+	var r=role(i)
+	if r=="works" and k!="cr" and k!="rp": m+=.25*deg(i)
+	elif r=="granary" and k in ["food","water"]: m+=.70*deg(i)
+	elif r=="market" and k=="cr": m+=.50*deg(i)
+	elif r=="academy" and k=="rp": m+=.60*deg(i)
+	for q in near(i): if role(q)=="works": m+=.08*deg(q)
+	return m
+func mood(i):
+	var m=0.0
+	for q in near(i): if role(q)=="granary": m+=7.0*deg(q)
+	return minf(14.0,m)
+func tough(i): return 1.0+.06*maxf(0.0,rank(i)-1)+(.5*deg(i) if role(i)=="bastion" else 0.0) if i!=0 else 1.0
+func count(k):
+	var n=0.0
+	for i in g.areas.size(): if role(i)==k: n+=deg(i)
+	return n
+func ground():
+	# how much frontier you hold. it's what a fleet is raised from
+	var n=0
+	for i in g.areas.size(): if wild(i) and g.areas[i].won: n+=1
+	return n
+func gifts(): return {xp=.04*count("academy")}
+func line(i):
+	if on!=null and int(on.i)==i: return "Attack in %s, strength about %d"%[g.hud.mmss(on.t),int(on.v)] if not on.here else "Under attack now"
+	return ""

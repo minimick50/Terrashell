@@ -277,7 +277,7 @@ func _ready():
 			for a in g.wd.W.keys():
 				g.wd.enter(a); var m=g.mine(); var homes=m.filter(func(c): return c.kind=="home")
 				for h in homes:
-					var have=g.specialists(h).map(func(c): return c.kind); var allow=ord if a==0 else ord.filter(func(k): return k in Data.PLACE[a].kinds)
+					var have=g.specialists(h).map(func(c): return c.kind); var allow=ord if a==0 else ord.filter(func(k): return k in Data.place(a).kinds)
 					var miss_=allow.filter(func(k): return not k in have)
 					if miss_.size()>0: if not did and g.can(g.build_cost(miss_[0])): g.build(miss_[0],h); did=true
 						continue
@@ -285,8 +285,15 @@ func _ready():
 				if a==0 and not did and homes.size()<8 and homes.all(func(h): return g.slots(h)>=g.slot_max(h)) and g.can(g.build_cost("home")): g.build("home",homes[-1]); did=true
 				if not did:
 					var short_=[]; for rk in [["metal","foundry"],["ore","mining"],["energy","energy"],["food","farm"],["water","ice"],["rp","research"],["hull","shipyard"]]: if g.rate.get(rk[0],0.0)<[2.0,1.5,1.0,.6,.6,1.5,.5][short_.size()]*Data.PAY[g.tier_()]*(1.0+g.total_bubbles()/12.0): short_.append(rk[1])
-					for h in homes: if not did and h.has_meta("full_kinds") and g.slots(h)<g.slot_max(h): for k in short_: if not did and (a==0 or k in Data.PLACE[a].kinds) and g.can(g.build_cost(k)): g.build(k,h); did=true
-				var low=m.filter(func(c): return c.level<6); low.sort_custom(func(x,y): return x.level<y.level)
+					for h in homes: if not did and h.has_meta("full_kinds") and g.slots(h)<g.slot_max(h): for k in short_: if not did and (a==0 or k in Data.place(a).kinds) and g.can(g.build_cost(k)): g.build(k,h); did=true
+				if Data.big and a>0 and not did and homes.size()>0 and g.slots(homes[0])<g.slot_max(homes[0]):
+					var ks=Data.place(a).kinds
+					var kk=ks[g.slots(homes[0])%ks.size()]
+					var bc=g.build_cost(kk)
+					if g.can(bc) and g.res.cr>bc.get("cr",0)*2.5:
+						g.build(kk,homes[0])
+						did=true
+				var low=m.filter(func(c): return c.level<g.level_max()); low.sort_custom(func(x,y): return x.level<y.level)
 				if not did and low.size() and m.size()>=6 and g.can(g.up_cost(low[0])) and randf()<.5: g.upgrade(low[0]); did=true
 				if g.mine().any(func(c): return c.kind=="shipyard") and m.all(func(c): return c.queue.is_empty()):
 					for k in ["flagship","cruiser","frigate","corvette"]:
@@ -308,6 +315,24 @@ func _ready():
 			if H.queue.is_empty() and g.res.metal>700 and g.res.cr>3000 and g.wd.bubbles().any(func(c): return c.kind=="shipyard"): var sl=Hangar.SNAME.keys().pick_random(); var kk=Hangar.KIND[sl].keys().pick_random(); if g.can(H.cost(sl,H.top_tier())): H.craft(sl,kk,H.top_tier())
 			if tick%60==0: for x in FL: if Hangar.NEXT.has(x.cls) and H.grow_why(x,Hangar.NEXT[x.cls][0])=="" and g.can(H.grow_cost(x,Hangar.NEXT[x.cls][0])) and g.res.cr>H.grow_cost(x,Hangar.NEXT[x.cls][0]).get("cr",0)*2: H.grow(x,Hangar.NEXT[x.cls][0]); break
 			if tick%60==0: for x in FL: for i in x.parts.size(): var bp=H.best_for(x,i); if bp.size()>0 and not bp[0].get("dm",false) and (x.parts[i]==null or H.score(bp[0])>H.score(x.parts[i])+.02): H.fit(x,i,bp[0])
+			# ground held by a garrison is cleared once the fleet is stronger, and the fight takes a few minutes and some hulls
+			if Data.big and tick%60==0:
+				var sf=g.hud.strength(g.wd.fleet())
+				if g.T>float(g.get_meta("busy",0.0)):
+					for a in g.wd.W.keys():
+						var gv=g.fn.garrison(a)
+						if gv<=0.0 or sf<gv*1.35: continue
+						var oo=g.cur
+						g.wd.enter(a)
+						for x in g.ships.duplicate(): if x.has_meta("gar"): g.gone(x); x.queue_free()
+						g.wd.store()
+						g.wd.enter(oo)
+						g.set_meta("busy",g.T+150.0+90.0*gv/maxf(1.0,sf))
+						g.res.metal=maxf(0.0,g.res.metal-gv*.05)
+						print("%5.1f min  cleared %s (galaxy %d) garrison %d with %d"%[g.T/60,Data.AREAS[a].name,Data.gal_of(a),gv,sf])
+						break
+				g.fn.grow(60.0)
+				for a in g.areas.size(): if g.fn.open_role(a): g.fn.set_role(a,Front.ROLE.keys()[a%5])
 			# settle what's open: the colony ship is assumed to arrive a minute later
 			for a in g.wd.W.keys():
 				if g.wd.hub(a)==null and not colon.has(a) and g.wd.found_why(a)=="" and g.can(g.wd.found_cost(a)): g.pay(g.wd.found_cost(a)); colon[a]=g.T+60.0
@@ -401,9 +426,29 @@ func _ready():
 			var FA=g.all_ships().filter(func(x): return x.side==0 and Hangar.SLOTS.has(x.cls) and x.drone==null); var st=g.hud.strength(FA); var goals=[]
 			for a in g.wd.W.keys():
 				for q in (g.portals if a==g.cur else g.wd.W[a].portals):
-					if not g.wd.has(q.to) and Data.AREAS[q.to].t>=Data.AREAS[a].t: goals.append([g.gt.rec(a,q.to),a,q.to])
+					if not g.wd.has(q.to) and not Data.lane(a,q.to) and Data.AREAS[q.to].t>=Data.AREAS[a].t: goals.append([g.gt.rec(a,q.to),a,q.to])
 					elif g.wd.has(q.to) and g.wd.found_why(q.to)=="" and g.can(g.wd.found_cost(q.to)): g.wd.found(q.to); print("%d colony to %d"%[g.T/60,q.to])
 			goals.sort_custom(func(x,y): return x[0]<y[0])
+			if Data.big and g.gt.f==null and g.T>float(g.get_meta("fsent",0.0)):
+				# the front: go where it's being attacked, else to the weakest garrison it can beat
+				var to_=-1
+				if g.fn.on!=null: to_=int(g.fn.on.i)
+				else:
+					var bv=st/1.4
+					for a in g.wd.all():
+						var gv=g.fn.garrison(a)
+						if gv>0.0 and gv<bv:
+							bv=gv
+							to_=a
+				if to_>=0:
+					g.set_meta("fsent",g.T+120.0)
+					g.wd.send(FA.filter(func(x): return x.ar!=to_ and x.order!="repair"),to_,Vector3(0,6,40))
+			var fk="%d held %d fell %d known %d"%[g.fn.ground(),g.fn.beaten,g.fn.fell,g.wd.all().size()]
+			if fk!=str(g.get_meta("fk","")):
+				g.set_meta("fk",fk)
+				print("%d front: ground %s"%[g.T/60,fk])
+			for a in g.areas.size():
+				if g.fn.open_role(a): g.fn.set_role(a,Front.ROLE.keys()[a%5])
 			if g.gt.f==null:
 				if goals.size()>0 and st>goals[0][0]*1.15 and FA.filter(func(x): return x.hp>x.maxhp*.6).size()>=FA.size()*.7:
 					var G=goals[0]
@@ -973,6 +1018,109 @@ func _ready():
 		g.hud.show_panel("market"); for q in ["prices","haulers","stock"]: g.hud.ktab=q; g.hud.refresh(); g.hud.toasts=[]; run(.2); await shot("haul_"+q)
 		g.hud.show_panel(""); v=g.ships.filter(func(s): return s.side==0 and s.cls in Data.FREIGHT and s.duty.is_empty()); if v.size()>0: g.focus(v[0],40.0); g.cp_g=.35; settle(); run(1.0); g.hud.toasts=[]; await shot("haul_ship")
 		g.op.v.keep_n=5.0; g.op.v.keep_t=5.0; print("DONE")
+	if "front" in want:
+		# the bigger map: is it sound, can ground be taken, held, lost and won back, and do ranks and roles do what they say
+		var bad=[]
+		for sd in 40:
+			Data.make(sd*137+5,true); var N=Data.AREAS.size(); var nm={}; for a in Data.AREAS: nm[a.name]=nm.get(a.name,0)+1
+			if nm.size()!=N: bad.append("%d names repeat"%sd)
+			for k in 5:
+				var G=Data.GAL[k].areas; var st=[G[0]]; var see={G[0]:1}; 
+				while st.size()>0:
+					var c=st.pop_back()
+					for e in Gates.edges():
+						if not c in e: continue
+						var o=e[1] if e[0]==c else e[0]
+						if o in G and not see.has(o):
+							see[o]=1
+							st.append(o)
+				if see.size()!=G.size(): bad.append("%d galaxy %d cut off"%[sd,k])
+				# no lane may lead round a guardian
+				var see2={G[0]:1}; st=[G[0]]
+				while st.size()>0:
+					var c=st.pop_back()
+					for o in Data.lanes(c):
+						if not see2.has(o):
+							see2[o]=1
+							st.append(o)
+				for i in see2: if i<14 and i!=G[0]: bad.append("%d galaxy %d guardian bypassed"%[sd,k])
+			if Data.lanes(0).size()<2: bad.append("%d home has %d lanes"%[sd,Data.lanes(0).size()])
+		print("FRONT maps checked 40, places ",Data.AREAS.size()," faults ",bad.slice(0,6))
+		var SD=4242
+		while true:
+			Data.make(SD,true)
+			if Data.lanes(Data.lanes(0)[0]).any(func(x): return x!=0 and not x in Data.lanes(0)): break
+			SD+=1
+		g.hud.menu(false); var tt=Time.get_ticks_msec(); g.new_game({name="Elias Vale",look="elias",mods={}},SD); print("FRONT new game in ",Time.get_ticks_msec()-tt," ms, places ",Data.AREAS.size()," known ",g.wd.all()); var W=g.wd; var F=g.fn
+		var calm=func(): g.ev_t=9e9; g.sg.sky_t=9e9; g.sg.fest_t=9e9; g.rv.next=9e9; g.bj.next=9e9; g.party=9e9; g.nest_t=9e9; for i in W.W: W.W[i].party=9e9; W.W[i].nest_t=9e9
+		calm.call(); run(2.0); var i=Data.lanes(0)[0]; print("FRONT ",Data.AREAS[i].name," (",Data.AREAS[i].gd,") garrison ",int(F.garrison(i))," why not settle: ",W.found_why(i))
+		g.res.cr=9e5; g.res.metal=9e5; g.res.food=9e5; g.res.hull=9e5; for k in 6: var s=g.add_ship("frigate",0,Vector3(20+k*8,5,40)); s.maxhp*=2.0; s.hp=s.maxhp
+		var L=g.fleet_for("all").filter(func(s): return s.cls=="frigate"); W.send(L,i,Vector3(0,6,40)); var t=0
+		while F.garrison(i)>0.0 and t<400:
+			run(2.0,.2)
+			t+=2
+			calm.call()
+			W.store()
+		print("FRONT cleared after ",t," s, garrison ",int(F.garrison(i))," ships left ",L.filter(func(s): return g.valid(s)).size()," why ",W.found_why(i))
+		var past=Data.lanes(i).filter(func(x): return not W.has(x))
+		if past.size()>0:
+			# flying through a lane nobody has been down shows what's there
+			W.look(i)
+			var ps=W.fleet().filter(func(s): return not s is Mem and s.ar==i and s.cls=="frigate")
+			if ps.size()>0:
+				g.enter_pilot(ps[0])
+				g.go(past[0],[ps[0]])
+				run(4.0,.1)
+				print("FRONT flew on to ",Data.AREAS[past[0]].name,": known ",W.has(past[0])," there ",g.cur==past[0]," pilot ",g.pilot!=null," ship in ",ps[0].ar==past[0])
+				g.leave_pilot()
+				W.send([ps[0]],i,Vector3(0,6,40))
+			W.look(0)
+		var k0=W.all().size(); W.settle(i); print("FRONT settled, places known ",k0,"->",W.all().size()," rank ",F.rank(i)," ground ",F.ground()," warships allowed ",g.hull_max())
+		var o=g.cur; W.enter(i); for q in 3: g.build(Data.place(i).kinds[q],g.seat())
+		W.store(); W.enter(o); run(4.0); calm.call()
+		F.next=0.0; F.ct=0.0; F.tick(.1); print("FRONT attack on ",Data.AREAS[int(F.on.i)].name if F.on!=null else "nobody"," ",F.line(i)); t=0
+		while F.on!=null and t<700:
+			run(2.0,.2)
+			t+=2
+			calm.call()
+			if F.on==null or not F.on.here or t<200: continue
+			var o2=g.cur
+			W.enter(i)
+			for s in g.ships.duplicate():
+				if is_instance_valid(s) and s.has_meta("fr"): g.hurt(s,1e9,null)
+			W.enter(o2)
+		print("FRONT first took ",t," T ",g.T); print("FRONT held: beaten ",F.beaten," fell ",F.fell," still ours ",g.areas[i].won)
+		for s in W.fleet(): if not s is Mem and s.ar==i and s.dmgk>0: s.position+=Vector3(0,900,0)
+		F.next=0.0; F.ct=0.0; F.tick(.1); t=0; print("FRONT second attack ",F.on," speed ",g.speed)
+		while F.on!=null and t<700:
+			run(2.0,.2)
+			t+=2
+			calm.call()
+			if F.on==null or not F.on.here: continue
+			var o3=g.cur
+			print("FRONT they are in, hub ",W.hub(i).hp if W.hub(i)!=null else -1)
+			W.enter(i)
+			var h=W.hub(i)
+			if h!=null: g.hurt(h,1e9,null)
+			W.enter(o3)
+		print("FRONT the second attack ended after ",t," s ",F.on," beaten ",F.beaten," T ",g.T)
+		print("FRONT lost: fell ",F.fell," ours ",g.areas[i].won," garrison ",int(F.garrison(i))," why ",W.found_why(i))
+		g.save(); g.load_game(); calm.call(); W=g.wd; F=g.fn; run(1.0); print("FRONT after a save: places ",Data.AREAS.size()," known ",W.all().size()," fallen ",g.areas[i].get("fallen",false)," garrison ",int(F.garrison(i)))
+		var o4=g.cur; W.enter(i); for s in g.ships.duplicate(): if s.has_meta("gar"): g.hurt(s,1e9,null)
+		W.store(); W.enter(o4); F.ct=0.0; F.next=9e9; run(6.0); print("FRONT won back: ours ",g.areas[i].won," lamps ",W.hub(i).hp>0," fallen ",g.areas[i].has("fallen"))
+		var r0=g.areas[i].rate.duplicate(); g.areas[i].rx=4000.0; for q in 4: F.ct=0.0; run(1.0)
+		print("FRONT rank ",F.rank(i)," can choose ",F.open_role(i)); F.set_role(i,"works"); run(3.0); print("FRONT role ",F.role(i)," rate before ",r0," after ",g.areas[i].rate," home gets x",F.out(0,"ore")," slots ",g.slot_max(W.hub(i)))
+		g.hud.show_panel("paths"); g.hud.sel_area=i; g.hud.refresh(); run(.2); await shot("front_map"); g.areas[i].role=""; g.hud.refresh(); run(.2); await shot("front_role"); var hd=W.all().filter(func(x): return F.garrison(x)>0.0); if hd.size()>0: g.hud.sel_area=hd[0]; g.hud.refresh(); run(.2); await shot("front_held"); g.hud.show_panel("")
+		if hd.size()>0: W.look(hd[0]); g.ct_g=Vector3.ZERO; g.cd_g=210.0; g.cp_g=.5; settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("front_there")
+		W.look(0); g.follow=null; g.ct_g=Vector3.ZERO; g.cd_g=2700.0; g.cp_g=1.1; settle(); await shot("front_sky"); g.cd_g=g.view_d(2); settle(); run(1.0); await shot("front_system"); print("DONE")
+	if "levels" in want:
+		# city levels past six, and the last step of research
+		g.hud.menu(false); g.late_game(); run(1); var c=g.mine().filter(func(x): return x.kind=="garden")[0]; print("LEVELS top now ",g.level_max()," galaxies reached ",g.gals_reached())
+		for k in 5: g.areas[Data.GAL[k].areas[0]].seen=true; g.areas[Data.GAL[k].areas[0]].won=true
+		print("LEVELS top at five galaxies ",g.level_max()); for k in g.res: g.res[k]=9e6
+		c.dist=[0,0,0]; c.level=5; for k in 8: g.upgrade(c); for q in g.res: g.res[q]=9e6
+		print("LEVELS reached ",c.level," output x",snappedf(g.mult(c),.01)," shell ",int(c.maxhp)); for B in Grow.BRANCH: for t in Grow.TREE: if t[0].begins_with(B[0]): g.gr.learn(t[0],0)
+		print("LEVELS research picked ",g.gr.pick.size()," of ",Grow.TREE.size()); run(1); g.hud.show_panel(""); g.focus(c,c.radius()*3.6); g.cp_g=.3; settle(); run(.5); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("levels"); print("DONE")
 	if "sleep" in want:
 		# places that sleep: what they earn, what they remember, what wakes them, and what it saves
 		g.hud.menu(false); g.late_game(); var W=g.wd; g.ev_t=9e9; g.sg.sky_t=9e9; g.sg.fest_t=9e9; g.rv.next=9e9; g.bj.next=9e9; g.op.v.keep_t=30.0

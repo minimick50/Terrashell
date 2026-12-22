@@ -49,10 +49,16 @@ func undump(d):
 		c[k]=d.c[k]
 func step(i=-1):
 	return int(at.get(str(g.cur if i<0 else i),0))
+const WILD={perk=["none",0.0,"Nothing more to do"],j=[
+	["Make it a place","Build three bubbles here.",{level=[1,3]},{cr=400,metal=200}],
+	["Clear the lanes","Destroy ten ships here.",{kills=10},{hull=160,ammo=120}],
+	["Put down roots","Raise three bubbles here to level 3.",{level=[3,3]},{cr=1200,rp=120}]]}
+static func chain(i):
+	return CHAIN[i] if i<CHAIN.size() else WILD
 func done(i):
-	return step(i)>=CHAIN[i].j.size()
+	return step(i)>=chain(i).j.size()
 func job():
-	var L=CHAIN[g.cur].j
+	var L=chain(g.cur).j
 	return L[step()] if step()<L.size() else null
 func perk(k):
 	var v=0.0
@@ -126,9 +132,11 @@ func finish():
 	at[str(g.cur)]=step()+1
 	g.play("good")
 	g.notify("%s: done. +%s."%[q[0],", ".join(b)],"f2c46d")
-	if done(g.cur):
+	if done(g.cur) and g.cur>=CHAIN.size():
+		g.quiet("Every job in %s is done."%g.A_().name,"8fd07a")
+	elif done(g.cur):
 		g.hud.big(g.A_().name+" remembers you")
-		g.notify("Every job here is done. %s, for good."%CHAIN[g.cur].perk[2],"f2c46d")
+		g.notify("Every job here is done. %s, for good."%chain(g.cur).perk[2],"f2c46d")
 		g.play("work")
 	g.hud.refresh()
 

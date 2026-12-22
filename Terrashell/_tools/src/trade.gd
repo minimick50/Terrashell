@@ -32,13 +32,13 @@ func undump(d):
 	lost=float(d.l)
 # ---- stock and prices
 func level(k): return 1400.0/Data.PRICE[k]*(g.eco.depth() if g!=null and g.started else 1.0)
-func price(f,k): return Data.PRICE[k]*clampf(exp(.55*(1.0-st[f][k]/maxf(1.0,level(k)))),.45,2.0)
+func price(f,k): return Data.PRICE[k]*clampf(exp(.42*(1.0-st[f][k]/maxf(1.0,level(k)))),.45,2.0)
 func deal(f,k,n):
 	# the price of a whole load, bought (more than nothing) or sold (less). every ton moves it
 	var L=maxf(1.0,level(k))
 	var x=st[f][k]
 	var p=0.0
-	for i in 4: p+=Data.PRICE[k]*clampf(exp(.55*(1.0-maxf(0.0,x-n*(i+.5)/4.0)/L)),.45,2.0)
+	for i in 4: p+=Data.PRICE[k]*clampf(exp(.42*(1.0-maxf(0.0,x-n*(i+.5)/4.0)/L)),.45,2.0)
 	return p/4.0
 func store(i):
 	if i==0: return g.res
@@ -135,7 +135,7 @@ func drop(i,cg):
 func convoy_hold(i): return 260.0*(1.0+.5*Data.AREAS[i].t)
 # ---- haulers
 func note(s,k): return s.get_meta(k) if s.has_meta(k) else null
-func hold(s): return HOLD*Data.FREIGHT[s.cls]*Data.PAY[Data.AREAS[0].t]*(1.0+g.gr.v("trade"))*g.fm("haul")
+func hold(s): return HOLD*Data.FREIGHT[s.cls]*Data.PAY[Data.AREAS[0].t]*(1.0+g.gr.v("trade")+.06*g.fn.count("market"))*g.fm("haul")
 func mine_(): return g.wd.fleet().filter(func(s): return s.cls in Data.FREIGHT and s.duty.is_empty() and s.drone==null)
 func spot(t):
 	# a stop is ["n",neighbour] or ["a",place]
