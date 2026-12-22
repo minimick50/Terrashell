@@ -247,7 +247,7 @@ func warp_tick(dt):
 	if warp.is_empty(): return
 	warp.t+=dt/2.6; if warp.t>=.5 and not warp.done: warp.done=true; arrive(warp.to,warp.list,warp.pilot)
 	if warp.t>=1.0: warp={}
-func pack(s): return {jm=int(s.get_meta("hj",0)),pnt=s.get_meta("paint",""),trm=s.get_meta("trim",""),dm=s.get_meta("domes",[]),sg=s.stage,c=s.cls,s=s.side,p=v3(s.position),h=v3(s.home),hp=s.hp,sh=s.sh,g=s.group,t=s.title,r=v3(s.rotation),ld=s.load,lk=s.lk,hu=s.hush,nm=s.nm,xp=s.xp,kl=s.kl,rk=s.rk,tr=s.tr,rt=v3(s.ret) if s.ret!=null else null,od=s.order if s.order=="repair" else "",pt=s.parts,cw=s.crew,of=s.officer,lc=s.local,du=s.duty,wy=s.way,cgo=tr.note(s,"cg"),jbo=tr.note(s,"jb"),mde=s.get_meta("made",0.0),gar=int(s.has_meta("gar")),uid=int(s.get_meta("uid",0)),mm=[s.maxhp,s.maxsh,s.dmgk,s.spdk,s.rngk,s.dk,s.fx.get("run",5.0)],mx=[s.maxhp,s.maxsh,s.dmgk] if s.side!=0 else null}
+func pack(s): return {hk=float(s.get_meta("hk",0.0)),jm=int(s.get_meta("hj",0)),pnt=s.get_meta("paint",""),trm=s.get_meta("trim",""),dm=s.get_meta("domes",[]),sg=s.stage,c=s.cls,s=s.side,p=v3(s.position),h=v3(s.home),hp=s.hp,sh=s.sh,g=s.group,t=s.title,r=v3(s.rotation),ld=s.load,lk=s.lk,hu=s.hush,nm=s.nm,xp=s.xp,kl=s.kl,rk=s.rk,tr=s.tr,rt=v3(s.ret) if s.ret!=null else null,od=s.order if s.order=="repair" else "",pt=s.parts,cw=s.crew,of=s.officer,lc=s.local,du=s.duty,wy=s.way,cgo=tr.note(s,"cg"),jbo=tr.note(s,"jb"),mde=s.get_meta("made",0.0),gar=int(s.has_meta("gar")),uid=int(s.get_meta("uid",0)),mm=[s.maxhp,s.maxsh,s.dmgk,s.spdk,s.rngk,s.dk,s.fx.get("run",5.0)],mx=[s.maxhp,s.maxsh,s.dmgk] if s.side!=0 else null}
 func arrive(to,list,fly_):
 	var lead=pilot if pilot and is_instance_valid(pilot) else null
 	if lead: lead.piloted=false
@@ -385,7 +385,9 @@ func apply_ship(h):
 	if h is Mem: return
 	if h.boss!=null: return
 	if h.side!=0:
-		var nk=(1.0+(.13*(tier_()-1) if h.side==2 else 0.0))*(ng_k() if h.side==2 or h.side==4 else 1.0); h.stats(nk*[.85,1.0,1.1,1.25][diff],nk); h.dmgk=nk*[.8,1.0,1.1,1.25][diff]; foe_mod(h); h.hp=min(h.hp,h.maxhp); h.sh=min(h.sh,h.maxsh); return
+		var nk=(1.0+(.13*(tier_()-1) if h.side==2 else 0.0))*(ng_k() if h.side==2 or h.side==4 else 1.0); h.stats(nk*[.85,1.0,1.1,1.25][diff],nk); h.dmgk=nk*[.8,1.0,1.1,1.25][diff]; foe_mod(h)
+		;if h.has_meta("hk"): var hk=float(h.get_meta("hk")); h.maxhp*=hk; h.maxsh*=hk; h.dmgk*=sqrt(hk)      # a garrison's extra toughness has to outlast every new sum
+		;h.hp=min(h.hp,h.maxhp); h.sh=min(h.sh,h.maxsh); return
 	if h.parts.is_empty() and Hangar.SLOTS.has(h.cls): h.parts=hg.standard(h.cls if h.stage==0 else "scout%d"%(h.stage+1))
 	var P=hg.stats(h); h.fx=P; var gk=""; for p_ in h.parts: if p_!=null and p_.s=="guns": gk=p_.k; break
 	h.set_meta("gun",gk); var v=1.0+[0,.03,.06,.10][h.rk]; var tr=Grow.CAPX[h.tr][2] if h.tr>=0 else {}; var O=h.officer; var has=h.parts.size()>0; var m=hg.manned(h)
@@ -1744,6 +1746,11 @@ func old_dist(q):
 func vet(s,q): if q.has("dm"): s.set_meta("domes",q.dm)
 	if int(q.get("gar",0))>0: s.set_meta("gar",1)
 	if int(q.get("jm",0))>0: s.set_meta("hj",int(q.jm))
+	if float(q.get("hk",0.0))>0.0:
+		s.set_meta("hk",float(q.hk))
+		apply_ship(s)
+		s.hp=minf(s.maxhp,float(q.hp))
+		s.sh=minf(s.maxsh,float(q.sh))
 	if int(q.get("uid",0))>0: s.set_meta("uid",int(q.uid))
 	if q.get("cgo",null)!=null: s.set_meta("cg",q.cgo)
 	if q.get("jbo",null)!=null: s.set_meta("jb",q.jbo)

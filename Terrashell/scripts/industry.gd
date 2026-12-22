@@ -25,10 +25,10 @@ const LINE={
 const WANTS=[[3,"cloth",.010,"new coats"],[5,"brandy",.008,"a drink at the end of the week"],[7,"instr",.005,"clocks that keep time"],[9,"nat",.004,"things from far away"]]
 # what it takes to provision an expedition out of each galaxy. "nat" is what that galaxy alone has
 const CROSS=[
-	{metal=900,food=600,glass=320,cloth=140},
-	{metal=4000,food=2600,glass=1500,parts=700,cloth=700,nat=260},
-	{metal=9000,water=5000,parts=2600,brandy=1200,instr=360,nat=800},
-	{metal=20000,energy=12000,parts=6000,brandy=2800,instr=1500,engine=420,nat=2200}]
+	{metal=1200,food=900,glass=450,cloth=220},
+	{metal=16000,food=9000,glass=6000,parts=3000,cloth=3000,nat=1200},
+	{metal=60000,water=26000,parts=16000,brandy=9000,instr=3500,nat=5000},
+	{metal=150000,energy=80000,parts=45000,brandy=24000,instr=12000,engine=3500,nat=16000}]
 var g
 var room={}
 var cx={}
@@ -396,7 +396,7 @@ func begin(k,from,to):
 		return
 	var all={}
 	for q in CROSS[k]:
-		var n=int(CROSS[k][q]*g.pace)
+		var n=maxi(20,int(CROSS[k][q]*g.pace*(1.0 if Data.big or k==0 else .12)))
 		if q=="nat":
 			var nv=Data.NATIVE.get(Data.GAL[k].theme,"")
 			if nv!="":

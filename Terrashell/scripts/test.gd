@@ -3674,6 +3674,37 @@ func _ready():
 		run(2.0)
 		var i=Data.lanes(0)[0]
 		print("FRONT ",Data.AREAS[i].name," (",Data.AREAS[i].gd,") garrison ",int(F.garrison(i))," why not settle: ",W.found_why(i))
+		# what a garrison is worth has to survive research, a sleep and a save
+		var hd_=W.all().filter(func(x): return x!=i and F.garrison(x)>0.0)
+		if hd_.size()>0:
+			var gi=hd_[0]
+			W.enter(gi)
+			for s in g.ships.duplicate():
+				if s.has_meta("gar"):
+					g.gone(s)
+					s.queue_free()
+			F.dig_in(gi,30000.0)
+			W.store()
+			W.enter(0)
+			var v0=F.garrison(gi)
+			W.apply_all()
+			var v1=F.garrison(gi)
+			W.doze(gi)
+			var asl=W.Z.has(gi)
+			W.enter(gi)
+			W.enter(0)
+			var v2=F.garrison(gi)
+			g.save()
+			g.load_game()
+			calm.call()
+			W=g.wd
+			F=g.fn
+			W.enter(gi)
+			W.enter(0)
+			var v3=F.garrison(gi)
+			print("FRONT a garrison of 30000: fresh ",int(v0)," after research ",int(v1)," after a sleep (",asl,") ",int(v2)," after a save ",int(v3))
+			if minf(v1,minf(v2,v3))<v0*.97:
+				printerr("SCRIPT ERROR: a garrison lost its strength")
 		g.res.cr=9e5
 		g.res.metal=9e5
 		g.res.food=9e5

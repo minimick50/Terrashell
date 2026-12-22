@@ -994,7 +994,7 @@ func warp_tick(dt):
 	if warp.t>=1.0:
 		warp={}
 func pack(s):
-	return {jm=int(s.get_meta("hj",0)),pnt=s.get_meta("paint",""),trm=s.get_meta("trim",""),dm=s.get_meta("domes",[]),sg=s.stage,c=s.cls,s=s.side,p=v3(s.position),h=v3(s.home),hp=s.hp,sh=s.sh,g=s.group,t=s.title,r=v3(s.rotation),ld=s.load,lk=s.lk,hu=s.hush,nm=s.nm,xp=s.xp,kl=s.kl,rk=s.rk,tr=s.tr,rt=v3(s.ret) if s.ret!=null else null,od=s.order if s.order=="repair" else "",pt=s.parts,cw=s.crew,of=s.officer,lc=s.local,du=s.duty,wy=s.way,cgo=tr.note(s,"cg"),jbo=tr.note(s,"jb"),mde=s.get_meta("made",0.0),gar=int(s.has_meta("gar")),uid=int(s.get_meta("uid",0)),mm=[s.maxhp,s.maxsh,s.dmgk,s.spdk,s.rngk,s.dk,s.fx.get("run",5.0)],mx=[s.maxhp,s.maxsh,s.dmgk] if s.side!=0 else null}
+	return {hk=float(s.get_meta("hk",0.0)),jm=int(s.get_meta("hj",0)),pnt=s.get_meta("paint",""),trm=s.get_meta("trim",""),dm=s.get_meta("domes",[]),sg=s.stage,c=s.cls,s=s.side,p=v3(s.position),h=v3(s.home),hp=s.hp,sh=s.sh,g=s.group,t=s.title,r=v3(s.rotation),ld=s.load,lk=s.lk,hu=s.hush,nm=s.nm,xp=s.xp,kl=s.kl,rk=s.rk,tr=s.tr,rt=v3(s.ret) if s.ret!=null else null,od=s.order if s.order=="repair" else "",pt=s.parts,cw=s.crew,of=s.officer,lc=s.local,du=s.duty,wy=s.way,cgo=tr.note(s,"cg"),jbo=tr.note(s,"jb"),mde=s.get_meta("made",0.0),gar=int(s.has_meta("gar")),uid=int(s.get_meta("uid",0)),mm=[s.maxhp,s.maxsh,s.dmgk,s.spdk,s.rngk,s.dk,s.fx.get("run",5.0)],mx=[s.maxhp,s.maxsh,s.dmgk] if s.side!=0 else null}
 func arrive(to,list,fly_):
 	var lead=pilot if pilot and is_instance_valid(pilot) else null
 	if lead:
@@ -1379,6 +1379,11 @@ func apply_ship(h):
 		h.stats(nk*[.85,1.0,1.1,1.25][diff],nk)
 		h.dmgk=nk*[.8,1.0,1.1,1.25][diff]
 		foe_mod(h)
+		if h.has_meta("hk"):
+			var hk=float(h.get_meta("hk"))
+			h.maxhp*=hk
+			h.maxsh*=hk
+			h.dmgk*=sqrt(hk)
 		h.hp=min(h.hp,h.maxhp)
 		h.sh=min(h.sh,h.maxsh)
 		return
@@ -4615,6 +4620,11 @@ func vet(s,q):
 		s.set_meta("gar",1)
 	if int(q.get("jm",0))>0:
 		s.set_meta("hj",int(q.jm))
+	if float(q.get("hk",0.0))>0.0:
+		s.set_meta("hk",float(q.hk))
+		apply_ship(s)
+		s.hp=minf(s.maxhp,float(q.hp))
+		s.sh=minf(s.maxsh,float(q.sh))
 	if int(q.get("uid",0))>0:
 		s.set_meta("uid",int(q.uid))
 	if q.get("cgo",null)!=null:
