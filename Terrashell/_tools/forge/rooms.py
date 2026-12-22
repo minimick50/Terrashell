@@ -131,6 +131,32 @@ def lab(k):
     walkpath(k,[(-2.6,13),(-2.8,5),(-2.8,-3),(-2.8,-9.5),(0,-9.6),(2.8,-9.5),(2.8,-3),(2.8,5),(2.6,13),(0,2),(-3.4,-1)])
     cams(k,[[(3.0,2.0,-8),(0,3.5,-12.5)],[(3.0,1.7,4),(9.8,2.2,-1.5)],[(0,3.0,13),(0,2,-5)],[(-3.0,1.6,5),(-5.8,1.2,1.6)],[(-3.0,2.2,-7),(-9.8,2.5,-9)]])
     glows(k,[(-9.8,2.4,-9),(9.8,2.4,-9),(-9.8,2.4,-1.5),(9.8,2.4,-1.5),(-9.8,2.4,6),(9.8,2.4,6)])
+def leaf_(k,x,y,z,ry,tilt,l,w,m):
+    """one leaf: a narrow blade in two halves, so it bends over at the tip"""
+    with k.at(x,y,z,ry):
+        with k.at(0,0,0,0,rx=tilt):
+            k.box(0,0,0,w,l*.6,.025,m,0)
+            with k.at(0,l*.58,0,0,rx=32): k.box(0,0,0,w*.72,l*.45,.02,m,0)
+def plant(k,x,y,z,kind):
+    r=k.rng; a0=r.uniform(0,360)
+    if kind==0:
+        for i in range(8): leaf_(k,x,y,z,a0+i*45+r.uniform(-14,14),r.uniform(12,38),r.uniform(.6,.95),.11,r.choice(['crop','leafl']))
+    elif kind==1:
+        for n_,t,l,m in ((8,66,.40,'leafd'),(7,42,.36,'leaf'),(5,18,.28,'leafl')):
+            for i in range(n_): leaf_(k,x,y,z,a0+i*360/n_+r.uniform(-9,9),t,l,.17,m)
+    else:
+        k.cyl(x,y,z,.018,1.15,'wood',5)
+        for i in range(11):
+            h=.12+i*.095; leaf_(k,x,y+h,z,a0+i*137,r.uniform(58,84),r.uniform(.2,.3),.12,r.choice(['leaf','leafl']))
+            if i%3==1:
+                c=math.radians(a0+i*137+60); k.lathe(x+math.cos(c)*.12,y+h-.05,z+math.sin(c)*.12,[(0,-.055),(.05,-.02),(.05,.03),(0,.055)],r.choice(['red','orange','yellow']),6,smooth=True)
+def vine(k,x,z,top,l,q):
+    """a trailing stem down the glass with leaves all the way"""
+    r=k.rng; n=int(l/.17); ph=r.uniform(0,6)
+    for i in range(n):
+        y=top-i*.17; zz=z+math.sin(i*.35+ph)*.22
+        if i%3==0: k.box(x,y-.5,zz,.03,.52,.03,'leafd',0)
+        for j in range(2): leaf_(k,x-q*.05,y,zz,(-90 if q>0 else 90)+r.uniform(-75,75),r.uniform(95,150),r.uniform(.2,.36),.15,r.choice(['leaf','leafd','leafl']))
 # ---------------------------------------------------------------- greenhouse: trees, beds, a pond, a glass roof
 def greenhouse(k):
     frame(k,('soil','stone','grass','stone'),('wwhite','glassp'),'steel','winh',lamp='#fff0c8',lp=11.,windows=False,glassroof=True)
@@ -142,12 +168,14 @@ def greenhouse(k):
             if i%2==0:
                 for j in range(2): parts.tree(k,x+r.uniform(-.8,.8),.75,z-1+j*2,4.2)
             else:
+                # rows of something different in every bed: tall leaves, low rosettes, or staked vines with fruit on
+                kind=(i+(q>0)*2)%3
                 for a in range(5):
-                    for b in range(4): k.box(x-1.3+a*.65,.75,z-1.6+b*1.05,.4,r.uniform(.4,.8),.5,r.choice(['crop','leaf','leafl']),.05)
+                    for b in range(4): plant(k,x-1.3+a*.65,.72,z-1.6+b*1.05,(kind+(b>1))%3)
         # vines down the glass walls
         for i in range(10):
             z=-13.5+i*3.0
-            for j in range(4): k.box(q*(W-.5),3.0+j*1.2+r.uniform(0,.5),z+r.uniform(-.6,.6),.25,r.uniform(.6,1.2),r.uniform(.4,.9),r.choice(['leaf','leafd','leafl']),.08)
+            vine(k,q*(W-.45),z+r.uniform(-.5,.5),7.4,r.uniform(3.2,5.4),q)
         for i in range(3): parts.tank(k,q*(W-1.8),0,-13+i*1.2+12*(i==2),.8,3.4,'copper',False)
     # the pond in the middle, with stepping stones
     k.lathe(0,0,-1,[(0,0),(3.3,0),(3.3,.35),(3.0,.35),(3.0,.15),(0,.15)],'stone',36); k.cyl(0,.15,-1,3.0,.1,'water',36,b=0)

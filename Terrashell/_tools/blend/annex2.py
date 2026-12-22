@@ -61,6 +61,23 @@ def x_workshop():
     cy(10.7, Y + 1.0, .6, .14, 1.0, 'dark', 10); cy(10.7, Y + 1.95, .6, .19, .08, 'trim_brass', 10)
     for z in (-.95, -.5): bx(10.6, Y + .16, z - .3, .4, .32, .28, 'hull_wall', .02)               # crates
     bx(10.95, Y + .12, 1.15, .3, .24, .3, 'hull2', .02)
+    # the frame, and something on every wall: this one is looked at from all round
+    for x in (9.52, 10.25, 10.98):
+        for z in (-.97, .97): bx(x, Y + .52, z, .1, 1.04, .1, 'hull2', .015)
+    for z in (-1, 1):
+        bx(10.25, Y + .08, z * .97, 1.56, .14, .07, 'dark', .01); bx(10.25, Y + .97, z * .97, 1.56, .09, .09, 'trim_brass', .01)
+        for x in (9.89, 10.61):
+            bx(x, Y + .6, z * .965, .42, .4, .05, 'dark', 0)
+            for i in range(3): bx(x - .13 + i * .13, Y + .6, z * .985, .1, .33, .04, 'win_warm', 0)
+            bx(x, Y + .6, z * 1.0, .4, .025, .03, 'dark', 0); bx(x, Y + .83, z * 1.0, .5, .05, .12, 'trim_copper', .01)
+        for k in range(5): bx(9.62 + k * .315, Y + .27, z * .962, .29, .2, .03, 'hull_wall', .008)      # boarding under the windows
+    bx(10.25, Y + .98, 0, 1.6, .06, 2.06, 'hull2', .01)
+    for i in range(7): bx(10.25, Y + 1.31, -.84 + i * .28, .92, .03, .05, 'hull2', .005)                  # ribs on the roof
+    bx(10.0, Y + 1.42, -.45, .4, .2, .5, 'glass_dome', .01); bx(10.0, Y + 1.36, -.45, .46, .08, .56, 'trim_brass', .01)   # skylight
+    tb([(9.6, Y + .1, 1.06), (9.6, Y + 1.15, 1.06), (9.9, Y + 1.35, .8)], .045, 'trim_copper')             # flue
+    tb([(10.4, Y + .1, -1.06), (10.4, Y + .42, -1.06), (10.95, Y + .42, -1.06), (10.95, Y + .1, -1.06)], .03, 'trim_copper')
+    bx(11.06, Y + .86, 0, .04, .16, 1.0, 'trim_brass', .01)
+    for i in range(8): a = i * math.pi / 4; bx(11.09, Y + .86 + math.sin(a) * .1, math.cos(a) * .1, .03, .05, .05, 'dark', 0)   # a cog over the door
 
 def x_market():
     bx(10.25, Y + .42, 0, 1.5, .84, 2.0, 'hull_cream', .04)

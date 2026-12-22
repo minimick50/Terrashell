@@ -83,7 +83,7 @@ func system():
 	put(1,sp,sun_m,Vector3.ZERO,78)
 	var co=put(1,quad(2),sm("sprite"),Vector3.ZERO,520)
 	co.material_override.set_shader_parameter("col",Vector3(1.0,.5,.2))
-	co.material_override.set_shader_parameter("core",.10)
+	co.material_override.set_shader_parameter("core",.05)
 	co.material_override.set_shader_parameter("rays",1.0)
 	mats[1].append(co.material_override)
 	cor_m=co.material_override
@@ -459,7 +459,7 @@ func update(cd,reach):
 	for q in [[1,v1],[2,v2]]:
 		for m in dm[q[0]]:
 			m.set_shader_parameter("fade",q[1])
-	cor_m.set_shader_parameter("fade",v1*lerpf(sunk*.55,1.0,lf(12000,60000,cd))*dimk)
+	cor_m.set_shader_parameter("fade",v1*lerpf(sunk*.26,.8,lf(12000,60000,cd))*dimk)
 	var gk=Data.gal_of(g.view) if g!=null else 0
 	for k in gal_n.size():
 		var q=gal_n[k]

@@ -25,7 +25,7 @@ func _ready():
 # ---- star system. units of 40
 func system():
 	var r=RandomNumberGenerator.new(); r.seed=5; var sp=SphereMesh.new(); sp.radius=1; sp.height=2; sp.radial_segments=96; sp.rings=48
-	sun_m=sm("sun"); put(1,sp,sun_m,Vector3.ZERO,78); var co=put(1,quad(2),sm("sprite"),Vector3.ZERO,520); co.material_override.set_shader_parameter("col",Vector3(1.0,.5,.2)); co.material_override.set_shader_parameter("core",.10); co.material_override.set_shader_parameter("rays",1.0); mats[1].append(co.material_override); cor_m=co.material_override
+	sun_m=sm("sun"); put(1,sp,sun_m,Vector3.ZERO,78); var co=put(1,quad(2),sm("sprite"),Vector3.ZERO,520); co.material_override.set_shader_parameter("col",Vector3(1.0,.5,.2)); co.material_override.set_shader_parameter("core",.05); co.material_override.set_shader_parameter("rays",1.0); mats[1].append(co.material_override); cor_m=co.material_override
 	var D=[["Cinder",170,13,0.4,[.10,.035,.02],[.22,.09,.04],[.4,.2,.1],0.0,.1,[.9,.3,.1]],["Verdance",262,24,2.2,[.02,.07,.07],[.05,.10,.03],[.12,.14,.05],0.0,.6,[.3,.8,.5]],["Home",0,35,0,[],[],[],0,0,[]],["Rustmoor",620,19,5.1,[.16,.06,.03],[.25,.11,.05],[.34,.18,.09],0.0,.18,[.9,.5,.25]],["Colossus",770,62,3.5,[.28,.17,.09],[.42,.30,.18],[.20,.10,.06],1.0,.3,[.8,.6,.4]],["Halo",905,47,2.75,[.30,.26,.17],[.42,.38,.26],[.24,.19,.11],1.0,.2,[.8,.7,.5]],["Lull",1030,31,4.4,[.04,.12,.22],[.07,.19,.30],[.12,.28,.38],1.0,.25,[.2,.6,1.0]]]
 	for d in D:
 		var o=d[1]; var p=Vector3(cos(d[3])*o,sin(d[3]*2.0)*o*.03,sin(d[3])*o); var m=sm("planet")
@@ -163,7 +163,7 @@ func update(cd,reach):
 	var v1=1.0-lf(9e5,4e6,cd); L[1].visible=v1>.01; var v2=lf(1.6e5,1.2e6,cd); L[2].visible=v2>.005
 	for m in mats[1]: m.set_shader_parameter("fade",v1)
 	for q in [[1,v1],[2,v2]]: for m in dm[q[0]]: m.set_shader_parameter("fade",q[1])
-	cor_m.set_shader_parameter("fade",v1*lerpf(sunk*.55,1.0,lf(12000,60000,cd))*dimk)
+	cor_m.set_shader_parameter("fade",v1*lerpf(sunk*.26,.8,lf(12000,60000,cd))*dimk)
 	var gk=Data.gal_of(g.view) if g!=null else 0
 	for k in gal_n.size():
 		var q=gal_n[k]; var known=g==null or g.gal_known(k); var me=k==gk
