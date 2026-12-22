@@ -18,7 +18,8 @@ func snap(): return wrecks.map(func(w): return {p=g.v3(w.pos),res=w.res,parts=w.
 func unsnap(l): for q in l: var w=add(Vector3(q.p[0],q.p[1],q.p[2]),q.cls,Vector3.ZERO,q.big,q.parts.map(Hangar.fix),q.nm); w.res=q.res; w.life=q.life
 func add(p,cls,vel=Vector3.ZERO,big=0,parts=[],nm="",foe=true):
 	var n=Node3D.new(); g.net.add_child(n); n.position=p; var mi=MeshInstance3D.new(); var pre="s_"; if foe and nm=="" and cls in Ship.RED: pre="n_"
-	mi.mesh=City.mesh("hulk_1" if big else pre+cls+"_1"); var m=City.city_mat(); m.set_shader_parameter("tscale",.1 if big else .3); m.set_shader_parameter("gain",.34); m.set_shader_parameter("glow",0.0); mi.material_override=m; mi.scale=Vector3.ONE*(Data.SS if not big else .8); n.add_child(mi); n.rotation=Vector3(randf_range(-.7,.7),randf()*TAU,randf_range(-.7,.7))
+	mi.mesh=City.mesh("hulk_1" if big else pre+cls+"_1"); var m=City.city_mat(); m.set_shader_parameter("tscale",.1 if big else .3); m.set_shader_parameter("gain",.34); m.set_shader_parameter("glow",0.0); mi.scale=Vector3.ONE*(Data.SS if not big else .8); n.add_child(mi); City.skin(mi,m); if City.std(mi.mesh): mi.set_instance_shader_parameter("gain",.42); mi.set_instance_shader_parameter("glow",0.0); mi.set_instance_shader_parameter("tint",Vector3(.86,.8,.76))
+	; n.rotation=Vector3(randf_range(-.7,.7),randf()*TAU,randf_range(-.7,.7))
 	var c=Data.SHIP[cls].cost; var k=randf_range(.28,.40)*(3.5 if big else 1.0); var r={metal=int((c.get("hull",20)*.7+c.get("metal",0))*k),hull=int(c.get("hull",20)*k*.8),circuits=int(c.get("circuits",0)*k*.8)}
 	if c.get("crystal",0)>0: r.crystal=int(c.crystal*k*.5)
 	var w={pos=p,vel=vel*.12,node=n,res=r,parts=parts,life=LIFE*(1.0 if not big else 99.0),cls=cls,nm=nm,big=big,w=Vector3(randfn(0,.04),randfn(0,.05),randfn(0,.04)),prog=0.0}; wrecks.append(w)

@@ -198,7 +198,7 @@ export function kit(pn, T = 2) {
   // lofted hull along x. sections: {x, w, h, y=0, cT=0.35, cB=0.35}
   K.loft = (secs, m) => {
     const pos = [], uv = [], idx = [];
-    const ringN = 9;
+    const ringN = 9, fwd = secs[secs.length - 1].x > secs[0].x;   // which way the outside faces depends on which end comes first
     for (const s of secs) {
       const hw = s.w / 2, hh = s.h / 2, y0 = s.y || 0, mn = Math.min(hw, hh);
       const ct = mn * (s.cT ?? 0.35), cb = mn * (s.cB ?? 0.35);
@@ -211,12 +211,12 @@ export function kit(pn, T = 2) {
     }
     for (let r = 0; r < secs.length - 1; r++) for (let i = 0; i < ringN - 1; i++) {
       const a = r * ringN + i, b = a + 1, c = a + ringN, d = c + 1;
-      idx.push(a, c, b, b, c, d);
+      if (fwd) idx.push(a, b, c, b, d, c); else idx.push(a, c, b, b, c, d);
     }
     // caps
     for (const r of [0, secs.length - 1]) {
       const s = secs[r]; const ci = pos.length / 3; pos.push(s.x, s.y || 0, 0); uv.push(0, 0);
-      for (let i = 0; i < ringN - 1; i++) idx.push(ci, r * ringN + i, r * ringN + i + 1);
+      for (let i = 0; i < ringN - 1; i++) { const q = r * ringN + i; if ((r > 0) === fwd) idx.push(ci, q, q + 1); else idx.push(ci, q + 1, q); }
     }
     let g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

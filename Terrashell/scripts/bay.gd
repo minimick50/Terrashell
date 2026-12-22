@@ -149,6 +149,9 @@ func refresh():
 	var xi=0
 	var L=dis.length()
 	var sl=Hangar.slots(ship)
+	var MT=dis.mounts(sl)
+	if MT==null:
+		MT=[]
 	for i in sl.size():
 		var q=null
 		match sl[i]:
@@ -165,6 +168,10 @@ func refresh():
 			"engine":
 				q=H.get("engine")
 		var p=Vector3(0,L*.03,L*(.3-.1*i))
+		for m in MT:
+			if m[0]==i and m[1].size()>0:
+				p=m[1][0][0]
+				q=null
 		if q!=null:
 			var v=q[0]
 			p=Vector3(v[0],v[1],v[2])

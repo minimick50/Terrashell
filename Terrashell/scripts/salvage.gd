@@ -46,9 +46,13 @@ func add(p,cls,vel=Vector3.ZERO,big=0,parts=[],nm="",foe=true):
 	m.set_shader_parameter("tscale",.1 if big else .3)
 	m.set_shader_parameter("gain",.34)
 	m.set_shader_parameter("glow",0.0)
-	mi.material_override=m
 	mi.scale=Vector3.ONE*(Data.SS if not big else .8)
 	n.add_child(mi)
+	City.skin(mi,m)
+	if City.std(mi.mesh):
+		mi.set_instance_shader_parameter("gain",.42)
+		mi.set_instance_shader_parameter("glow",0.0)
+		mi.set_instance_shader_parameter("tint",Vector3(.86,.8,.76))
 	n.rotation=Vector3(randf_range(-.7,.7),randf()*TAU,randf_range(-.7,.7))
 	var c=Data.SHIP[cls].cost
 	var k=randf_range(.28,.40)*(3.5 if big else 1.0)
