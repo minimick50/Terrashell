@@ -126,6 +126,7 @@ func recount():
 			add({sensor=.25})
 		add(g.st.recount())
 		add(g.sg.gifts())
+		add(g.bj.gifts())
 func add(fx):
 	for k in fx:
 		sum[k]=sum.get(k,0.0)+fx[k]

@@ -1100,7 +1100,7 @@ func mmss(t):
 func ring_tab():
 	ring=5.0
 func badges():
-	var n=g.bd.items.size()+g.signals.filter(func(q): return q.type=="distress" and not q.done).size()
+	var n=int(g.bj.offer!=null)+g.bd.items.size()+g.signals.filter(func(q): return q.type=="distress" and not q.done).size()
 	tabs.missions.text="Missions  %d"%n if n else "Missions"
 	var ri=0
 	for B in Grow.BRANCH:
@@ -1139,6 +1139,14 @@ func p_missions():
 	for l in br.slice(0,3):
 		var f=g.rd2.fix_cost(l)
 		card("Road cut","Between %s and %s."%[l.a.title,l.b.title],costs(f) if l.cut<=0 else "","Being mended" if l.cut>0 else "Mend",func(): g.rd2.fix(l); refresh(),l.cut>0 or not g.can(f))
+	var BJ=g.bj
+	if BJ.on!=null or BJ.offer!=null:
+		head("Big jobs")
+		if BJ.on!=null:
+			card(BJ.title(BJ.on),BJ.words()+".","","Show me",func(): g.bj.show())
+		else:
+			var bv=int(BJ.budget())
+			card(BJ.title(BJ.offer),BJ.text(BJ.offer),"",Feats.KIND[BJ.offer.k].btn,func(): g.bj.take(); refresh(),g.gt.f!=null,BJ.prize_text(BJ.offer.k)+" They'll bring a strength of about %d. Yours is %d."%[snappedf(bv,50),str_of(g.wd.fleet().filter(func(s): return not s.cls in Data.CIV and s.drone==null))]+" Open for %s."%mmss(BJ.ot))
 	var Wt=g.sg.wanted()
 	if Wt.size()>0:
 		head("Wanted")

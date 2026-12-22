@@ -82,7 +82,8 @@ const DEEDS=[
 	["c10","Good for it","Fill 10 contracts.",10,500],["c40","A name in trade","Fill 40 contracts.",40,3500],["l6","As far up as it goes","Raise a Home City to level 6.",6,1500],
 	["p6","Landlord","Hold 6 planets.",6,1200],["s8","Seen some things","Find 8 strange places.",8,900],["s20","Nothing surprises you","Find 20 strange places.",20,4000],
 	["y5","Fluent in flying","Fly by hand for 5 minutes.",300,200],["m10","Umbrella","Shoot down 10 meteors.",10,400],["x1","Wanted, found","Bring in a captain with a grudge.",1,800],["x4","Rogues' gallery","Bring in 4 captains with grudges.",4,5000],
-	["t1","A good listener","See one of your crew's stories to the end.",1,600],["t6","Everyone's story","See all six of your crew's stories to the end.",6,6000]]
+	["t1","A good listener","See one of your crew's stories to the end.",1,600],["t6","Everyone's story","See all six of your crew's stories to the end.",6,6000],
+	["j1","Volunteered","Finish one of the big jobs.",1,700],["j9","Somebody had to","Finish 9 big jobs.",9,7000]]
 const SKY={
 	meteors={n="Meteor shower",warn="Rocks are coming in across %s. Warships and bubble guns can shoot them down.",over="The last of the rocks has gone by."},
 	storm={n="Solar storm",warn="A solar storm is about to reach %s. Shields will thin out, and every Reactor World there will run hot.",over="The storm has blown itself out."},

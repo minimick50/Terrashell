@@ -357,7 +357,7 @@ func p_market():
 func mmss(t): return "%d:%02d"%[int(t)/60,int(t)%60]
 func ring_tab(): ring=5.0
 func badges():
-	var n=g.bd.items.size()+g.signals.filter(func(q): return q.type=="distress" and not q.done).size(); tabs.missions.text="Missions  %d"%n if n else "Missions"
+	var n=int(g.bj.offer!=null)+g.bd.items.size()+g.signals.filter(func(q): return q.type=="distress" and not q.done).size(); tabs.missions.text="Missions  %d"%n if n else "Missions"
 	var ri=0; for B in Grow.BRANCH: for t in Grow.TREE: if t[0].begins_with(B[0]) and not g.gr.pick.has(t[0]): if g.gr.locked(t)=="" and g.res.rp>=g.gr.tcost(t): ri+=1
 		;break
 	tabs.research.text="Research  %d"%ri if ri else "Research"
@@ -373,6 +373,11 @@ func p_missions():
 	for i in R.posts: var po=R.posts[i]; var hp_=i==g.cur; card("Dominion outpost in %s"%Data.AREAS[i].name,"Knock out its two generators, then the core."+(" It's finished, and taking a quarter of what you make there." if po.left<=0 else ""),"","Show me" if hp_ else "",func(): var bq=po.get("b"); g.follow=null; g.ct_g=bq.s.position if bq!=null and g.valid(bq.s) else g.ct; g.cd_g=90.0
 		,false,"Finished in "+mmss(po.left) if po.left>0 else "")
 	var br=g.rd2.broken(); for l in br.slice(0,3): var f=g.rd2.fix_cost(l); card("Road cut","Between %s and %s."%[l.a.title,l.b.title],costs(f) if l.cut<=0 else "","Being mended" if l.cut>0 else "Mend",func(): g.rd2.fix(l); refresh(),l.cut>0 or not g.can(f))
+	var BJ=g.bj
+	if BJ.on!=null or BJ.offer!=null:
+		head("Big jobs")
+		if BJ.on!=null: card(BJ.title(BJ.on),BJ.words()+".","","Show me",func(): g.bj.show())
+		else: var bv=int(BJ.budget()); card(BJ.title(BJ.offer),BJ.text(BJ.offer),"",Feats.KIND[BJ.offer.k].btn,func(): g.bj.take(); refresh(),g.gt.f!=null,BJ.prize_text(BJ.offer.k)+" They'll bring a strength of about %d. Yours is %d."%[snappedf(bv,50),str_of(g.wd.fleet().filter(func(s): return not s.cls in Data.CIV and s.drone==null))]+" Open for %s."%mmss(BJ.ot))
 	var Wt=g.sg.wanted(); if Wt.size()>0: head("Wanted"); for w in Wt: card(w.n,w.d,"","Show me" if w.here else "",func(): if g.sg.here!=null and is_instance_valid(g.sg.here.s): g.focus(g.sg.here.s,90.0)
 		,false,("Out there now, in %s. "%Data.AREAS[g.sg.here.a].name if w.here else "")+w.s)
 	if g.bd.items.size():

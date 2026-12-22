@@ -1,4 +1,4 @@
-TERRASHELL - version 8.1: grudges, stories and weather (Claude build)
+TERRASHELL - version 8.2: grudges, stories and weather (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,15 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 8.2
+Big jobs. Three kinds of battle you choose to take on, offered under Missions with what they pay and how strong
+  the other side will be. Walk a convoy of five freighters home through an ambush. Stand in front of one of your
+  bubbles through four waves. Or break a half-built Dominion yard before it packs up and goes. Each kind you
+  win gives you a little something for good, up to five times. Say no and nothing happens to you.
+The greenhouse grows things now: tall leaves, rosettes and staked vines with fruit on. The workshop outside your
+  bubbles has walls and windows on every side. The sun no longer burns out whatever stands in front of it.
+Two more deeds in the Journal.
 
 WHAT'S NEW IN 8.1
 Your crew have stories. Each of the six has something they're carrying, told in three parts. They come to you

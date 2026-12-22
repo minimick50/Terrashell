@@ -543,6 +543,8 @@ func mood():
 	return 14.0 if on("lights",g.cur) else 0.0
 func words():
 	# a short line at the top of the screen while there's weather where you're looking
+	if g.bj.on!=null:
+		return g.bj.words()
 	if sky==null or sky.a!=g.view:
 		return ""
 	var S=Stories.SKY[sky.k]
@@ -719,6 +721,8 @@ func count(id):
 			return S.get("capts",0)
 		"t":
 			return told()
+		"j":
+			return g.bj.total()
 	return 0
 func deed_tick():
 	for q in Stories.DEEDS:

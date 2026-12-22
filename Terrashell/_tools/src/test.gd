@@ -360,6 +360,14 @@ func _ready():
 			if int(g.T)%600<4: print("objects ",Performance.get_monitor(Performance.OBJECT_COUNT)," nodes ",Performance.get_monitor(Performance.OBJECT_NODE_COUNT)," orphans ",Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)," mem ",int(Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.0))
 			run(4); g.res.merge({cr=g.res.cr+14,metal=g.res.metal+9,circuits=g.res.circuits+2,hull=g.res.hull+5,crystal=g.res.crystal+3,energy=g.res.energy+4,rp=g.res.rp+3,ammo=g.res.ammo+3},true); if g.mine().is_empty(): g.wd.look(0)
 			;choose_all(); var m=g.mine(); var hh=m[0]
+			if g.bj.offer!=null and g.gt.f==null: print("%d big job: %s, %d against %d"%[g.T/60,g.bj.title(g.bj.offer),g.bj.budget(),g.hud.strength(g.wd.fleet().filter(func(x): return not x.cls in Data.CIV and x.drone==null))]); g.bj.take()
+			if g.bj.on!=null:
+				var bw=g.bj.where()
+				if bw!=null:
+					var aw=g.all_ships().filter(func(s): return g.valid(s) and s.side==0 and g.warship(s) and s.order=="idle" and s.ar!=bw[0] and s.way.is_empty())
+					if aw.size()>0: g.wd.send(aw,bw[0],bw[1])
+				if bw!=null: for s in g.all_ships(): if g.valid(s) and s.side==0 and g.warship(s) and s.order=="idle" and s.ar==bw[0] and s.position.distance_to(bw[1])>50.0: s.order="move"; s.goal=bw[1]+Vector3(randf_range(-25,25),9,randf_range(-25,25))
+			if g.bj.total()+g.bj.lost!=int(g.get_meta("bjn",0)): g.set_meta("bjn",g.bj.total()+g.bj.lost); print("%d big jobs so far: won %s lost %d"%[g.T/60,str(g.bj.done),g.bj.lost])
 			if g.ev==null and g.bd.items.size()>0: g.bd.open(g.bd.items[0].id)
 			if g.ev and g.ev.done=="": for i in g.ev.e.o.size(): var o=g.ev.e.o[i]; if g.ev.done=="" and not (o.has("crew") and not g.crew.has(o.crew)) and not (o.has("c") and not g.can(o.c)): g.choose(i)
 			if g.ev: g.close_event()
@@ -839,6 +847,36 @@ func _ready():
 			g.sg.fest.t=9e9; g.sg.fest_tick(.1); if g.sg.lamps.size()>0 or g.sg.fest!=null: print("SAGA festival left something behind")
 		g.sg.acc=9.0; for i in 60: g.sg.deed_tick()
 		print("SAGA deeds ",g.sg.deeds.size()," of ",Stories.DEEDS.size()); g.save(); g.load_game(); print("SAGA deeds after load ",g.sg.deeds.size()," captains ",g.sg.capt.size())
+		print("DONE")
+	if "feats" in want:
+		# the big jobs: each one won and each one lost, with pictures, and a save in the middle
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; g.sg.sky_t=9e9; g.sg.fest_t=9e9; g.party=9e9; g.nest_t=9e9; g.rv.next=9e9; g.res_t=9e9; run(2); g.hud.show_panel(""); var B=g.bj
+		var calm=func(): g.ev_t=9e9; g.sg.sky_t=9e9; g.sg.fest_t=9e9; g.party=9e9; g.nest_t=9e9; g.rv.next=9e9; g.res_t=9e9; g.bj.next=9e9
+		for k in ["convoy","siege","yard"]:
+			for win in [true,false]:
+				calm.call(); B.offer=null; B.on=null; B.make(k); if B.offer==null: print("FEATS no place for ",k); continue
+				if k=="convoy" and not win: B.offer.to=0; B.offer.c=int(g.factions[0].cities[0]); B.offer.nm=g.factions[0].name
+				if win and k!="convoy": B.offer.a=0; g.wd.look(0); if k=="siege": var cc=g.mine().filter(func(c): return c.kind=="mining")[0]; B.offer.c=cc.id; B.offer.nm="the Mining World"
+				if k=="convoy" and win: g.hud.show_panel("missions"); g.hud.toasts=[]; run(.2); await shot("feat_card"); g.hud.show_panel("")
+				var tx=[B.title(B.offer),int(B.budget())]; var d0=B.done[k]; var l0=B.lost; B.take(); if k=="yard" and not win: B.on.T=12.0
+				;g.hud.bigt.l=0.0; var t=0.0; var shotdone=false; var most=0; var spent={}
+				while B.on!=null and t<950.0:
+					run(1.0); t+=1.0; var foes=[]; for i in g.wd.live(): g.wd.enter(i); for s in g.ships: if s.has_meta("feat") and s.hp>0: foes.append(s)
+					g.wd.enter(g.view); most=maxi(most,foes.size())
+					if win and not shotdone and ((k=="convoy" and t>22) or (k=="siege" and B.on!=null and B.on.wave>=1 and B.on.nx<46.0) or (k=="yard" and t>3)):
+						shotdone=true; B.show(); if k=="siege": g.ct_g=g.wd.city(B.on.c).position; g.cd_g=120.0
+						;g.cp_g=.35; g.cd_g=110.0 if k!="yard" else 90.0; settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("feat_"+k); g.follow=null
+					if win:
+						if t>30.0 or k=="yard": for s in foes: var ar=s.ar; g.wd.enter(ar); if is_instance_valid(s) and int(t)%14==0: g.hurt(s,1e9,null)
+						g.wd.enter(g.view)
+						if k=="yard" and t>20.0: for c in g.cities: if B.on!=null and c.id==B.on.c: g.hurt(c,1e9,null); break
+					elif k=="convoy" and t>20.0 and B.on!=null: for s in B.alive(): g.wd.enter(s.ar); g.hurt(s,1e9,null)
+						;g.wd.enter(g.view)
+					elif k=="siege" and t>36.0 and B.on!=null: g.wd.enter(B.on.a); var c=g.wd.city(B.on.c); g.hurt(c,1e9,null); g.wd.enter(g.view)
+				print("FEATS ",k," ",tx," ended after ",int(t),"s  won ",B.done[k]-d0," lost ",B.lost-l0," most enemies at once ",most," still marked ",g.ships.filter(func(s): return s.has_meta("feat")).size()," yards left ",g.nem_cities().size())
+				for x in g.ships.duplicate(): if x.side in [1,2]: g.gone(x); x.queue_free()
+		print("FEATS kept for good ",B.gifts()," deeds count ",g.sg.count("j1"))
+		calm.call(); B.make("yard"); B.take(); run(3); g.save(); g.load_game(); run(1); print("FEATS after a save in the middle: on ",g.bj.on!=null," done ",g.bj.total()," yards ",g.nem_cities().size()," strays ",g.ships.filter(func(s): return s.side==1 and s.local).size()," next in ",int(g.bj.next))
 		print("DONE")
 	if "saw" in want:
 		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); var L=g.cities.filter(func(c): return c.kind=="ice")

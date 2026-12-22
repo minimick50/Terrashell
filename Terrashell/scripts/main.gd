@@ -57,6 +57,7 @@ var hud
 var env:Environment
 var skym
 var sg=Saga.new()
+var bj=Feats.new()
 var ax_t=0.0
 var ng=0
 var routes={}
@@ -179,6 +180,7 @@ func _ready():
 	we.environment=env
 	add_child(we)
 	sg.g=self
+	bj.g=self
 	op.g=self
 	op.load_()
 	eco.g=self
@@ -401,6 +403,7 @@ func clear():
 	rad.reset()
 	rl.reset()
 	sg.reset()
+	bj.reset()
 	st.found={}
 	st.clear()
 	fl.best={}
@@ -3547,6 +3550,7 @@ func _process(dt):
 			hg.tick(sim_acc)
 			jb.tick(sim_acc)
 			sg.tick(sim_acc)
+			bj.tick(sim_acc)
 			if won and eco.ending=="" and ev==null:
 				ev={e=throne_choice(),c=seat(),done=""}
 				hud.show_event()
@@ -4316,9 +4320,9 @@ func v3(v):
 	return [snappedf(v.x,.01),snappedf(v.y,.01),snappedf(v.z,.01)]
 func snap(list):
 	var d={known=known_nem,nem=nem.duplicate(true),cur=cur}
-	d.c=cities.map(func(c): return {k=c.kind,l=c.level,o=c.owner_id,p=v3(c.position),i=c.id,par=c.parent_i,t=c.title,hp=c.hp,dead=c.dead,q=c.queue,gov=c.gov,mood=c.mood,x=c.extra,ds=c.dist,fx=c.fix,rp=c.rep,fm=c.form,mk=c.mechs,bl=c.blds})
+	d.c=cities.filter(func(c): return not (c.owner_id==1 and c.title=="Hidden yard")).map(func(c): return {k=c.kind,l=c.level,o=c.owner_id,p=v3(c.position),i=c.id,par=c.parent_i,t=c.title,hp=c.hp,dead=c.dead,q=c.queue,gov=c.gov,mood=c.mood,x=c.extra,ds=c.dist,fx=c.fix,rp=c.rep,fm=c.form,mk=c.mechs,bl=c.blds})
 	d.links=links.map(func(l): return [l.a.id,l.b.id])
-	d.s=list.filter(func(s): return s.boss==null and s.drone==null and s.side!=4 and s.order!="scout" and s.duty.get("k","")!="convoy").map(pack)
+	d.s=list.filter(func(s): return s.boss==null and s.drone==null and s.side!=4 and s.order!="scout" and not s.duty.get("k","") in ["convoy","feat"] and not s.has_meta("feat")).map(pack)
 	d.wr=sv.snap()
 	d.rs=rd2.snap()
 	d.rk=rx.snap()
@@ -4456,7 +4460,7 @@ func save():
 		areas[i].s=snap(ships)
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}
-	d.merge({v=8,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	d.merge({v=8,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
 	if f==null:
@@ -4619,6 +4623,7 @@ func load_game(path=SAVE):
 	for i in 2:
 		factions[i].merge(d.f[i],true)
 		factions[i].cities=factions[i].cities.map(func(x): return int(x))
+	bj.undump(d.get("bj",{}))
 	sg.undump(d.get("sg",{}))
 	gr.recount()
 	wd.apply_all()

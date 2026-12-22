@@ -57,7 +57,7 @@ Last measured campaign, normal pace and danger: second galaxy at 72 minutes, thi
 
 Run again on 22 December: the whole standard list passed, and the campaign came out exactly the same.
 
-**Version 8.1 (22 December)** fixed what the first picture review found and added crew stories, captains with a grudge, weather and deeds (`saga.gd`, words in `scripts/stories.gd`, test `saga`). What to build next is in `_tools/PLAN.md`.
+**Version 8.1 (22 December)** fixed what the first picture review found and added crew stories, captains with a grudge, weather and deeds (`saga.gd`, words in `scripts/stories.gd`, test `saga`). **8.2** added big jobs, the battles you choose (`feats.gd`, `g.bj`, test `feats`; ships it sends carry the meta `feat`). What to build next is in `_tools/PLAN.md`.
 
 **Never tested:** Windows, a real graphics card (so no real frame rates), the sound by ear, and whether it's fun. All of it was built on a machine with no screen, card or speakers.
 

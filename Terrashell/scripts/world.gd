@@ -517,6 +517,8 @@ func lanes(i,dt):
 	store()
 	enter(o)
 func convoy_lost(s):
+	if s.duty.k=="feat":
+		return g.quiet("A convoy ship is lost.","ff9a7a")
 	if s.duty.k=="colony" and g.has_meta("dbg"):
 		print("COLONY LOST in area ",g.cur," at ",s.position," foes ",g.ships.filter(func(q): return q.side!=0 and q.position.distance_to(s.position)<120.0).map(func(q): return q.title))
 	if s.duty.k=="colony":
