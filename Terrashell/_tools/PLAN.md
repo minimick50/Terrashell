@@ -1,6 +1,18 @@
 # What to build next
 Biggest gain for a player first. Finish one completely (build, test, look at pictures) before starting the next. Tick things off here.
 
+## First: size and scale (the owner's direction, 22 December 2026)
+The game is meant to be about size and scale, with 60+ hours in a campaign. Measured now: 14 places, about 8 warships to start with, under 6 hours. Until this is done, add no small extras.
+
+- [ ] **Sectors that sleep, as in Avorion. Do this before anything else here: it is what makes the rest fast enough.** What the owner asked for: a sector is kept alive either by how long ago you visited it or by how many places are kept at once, set with a slider in Settings. Today nothing sleeps: `World.live()` returns every opened area and they all run all the time, with their models in memory.
+  Suggested, to confirm with the owner: a sleeping sector is stored as plain numbers with its ships and models freed, and when you come back its income, building and raids are worked out for the time you were away. The sector you're in, and any with a battle or your ships under orders, never sleep.
+- [ ] Many more places in each galaxy, with fronts to hold and ground that can be lost and retaken
+- [ ] Fleets of dozens, then hundreds, commanded in groups
+- [ ] An empire that looks its size: busy traffic, whole regions to run
+- [ ] A calmer interface: fewer cards and badges, more of the screen for the world. The owner says it feels like a mobile game
+- [ ] 60+ hours, timed galaxy by galaxy after every change (`tests.sh road`)
+
+## Done, and smaller things for later
 - [x] Faults from the first picture review
 - [x] Crew stories, captains with a grudge, weather, deeds (8.1)
 - [x] Look over the city close-ups and rooms
