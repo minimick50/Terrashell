@@ -471,7 +471,7 @@ func set_lod(l):
 	if l==lod:
 		return
 	lod=l
-	mi.mesh=City.mesh(pre()+"_"+str(l))
+	mi.mesh=City.far_mesh(pre()) if l==2 else City.mesh(pre()+"_"+str(l))
 	City.skin(mi,mi.get_meta("om") if mi.has_meta("om") and mi.material_override==null else mi.material_override)
 	hull_paint()
 	for n in dressed:

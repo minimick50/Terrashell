@@ -167,7 +167,7 @@ static func plume_mesh():
 	_pl=st.commit(); return _pl
 func set_lod(l):
 	if l==lod: return
-	lod=l; mi.mesh=City.mesh(pre()+"_"+str(l)); City.skin(mi,mi.get_meta("om") if mi.has_meta("om") and mi.material_override==null else mi.material_override); hull_paint(); for n in dressed: if is_instance_valid(n): n.visible=l<2 or n.has_meta("dome"); if l<2 and not n.has_meta("dome"): n.mesh=City.mesh(n.get_meta("m")+"_"+str(l))
+	lod=l; mi.mesh=City.far_mesh(pre()) if l==2 else City.mesh(pre()+"_"+str(l)); City.skin(mi,mi.get_meta("om") if mi.has_meta("om") and mi.material_override==null else mi.material_override); hull_paint(); for n in dressed: if is_instance_valid(n): n.visible=l<2 or n.has_meta("dome"); if l<2 and not n.has_meta("dome"): n.mesh=City.mesh(n.get_meta("m")+"_"+str(l))
 func full(): return 104.0 if cls=="barge" else 52.0 if cls=="quarry" else 26.0
 func stats(hk=1.0,sk=1.0): maxhp=D().hp*hk; maxsh=D().sh*sk
 func view(cam:Vector3):

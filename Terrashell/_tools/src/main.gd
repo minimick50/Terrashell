@@ -53,7 +53,7 @@ func wipe_area():
 	for q in junk: q.n.queue_free()
 	for q in hulks+rings: if is_instance_valid(q.n): q.n.queue_free()
 	sv.clear(); gt.clear(); hulks=[]; rings=[]; alert_p=null; hov=null; deps=[]; junk=[]; fa.clear()
-	cities=[]; ships=[]; links=[]; signals=[]; portals=[]; tram_data=[]; bolts=[]; sel=[]; sel_city=null; pilot=null; follow=null; said=[]; ev=null
+	er=null; todo=[]; cities=[]; ships=[]; links=[]; signals=[]; portals=[]; tram_data=[]; bolts=[]; sel=[]; sel_city=null; pilot=null; follow=null; said=[]; ev=null
 func clear():
 	wipe_area(); wd.reset(); rocks_clear(); free=false; areas=[]; for i in Data.AREAS.size(): areas.append({seen=i==0,won=i==0,s=null,rate={},cap=0,used=0,n=0,pow=0.0})
 	tech={}; crew={}; journal=[]; won=false; nid=1; T=0; rp_target=""; known_nem=false; nem={power=0.0,next=300.0,raid=1100.0,res=0.0}; stats_={kills=0,lost=0,built=0,found=0}; speed=1.0; founder={}; ev=null; ev_t=75.0; ev_last=[]; boosts=[]; debt=0.0; sel_site=null; unlocked=3; bon={}; flat=0.0; said=[]; risen_q=[]; gal_said={}; hired=0; ng=0; routes={}; res_t=1500.0; gd.reset()
@@ -156,7 +156,7 @@ func scenery():
 	for L in Data.LAND[Data.like(cur)]: for i in L[1]:
 		var s=r.randf_range(L[2],L[3]); var p=Vector3.ZERO
 		for tr in 30: var b=r.randf()*TAU; var d=r.randf_range(95,430)*Data.SP+s*22; p=Vector3(cos(b)*d,r.randf_range(-1,1)*min(130.0*Data.SP,d*.5),sin(b)*d); if far_ok.call(p): break
-		var n=MeshInstance3D.new(); var big=L[0]=="scaffold"; n.mesh=City.mesh(L[0]+("_1" if big or i>2 else "_0")); var m=City.city_mat(); m.set_shader_parameter("gain",L[4]); m.set_shader_parameter("glow",.8); m.set_shader_parameter("tscale",.1); City.skin(n,m); City.figures(n,n.mesh.get_meta("info",{}),i*13+cur); n.position=p; n.scale=Vector3.ONE*s; if L[0]=="isle": City.glass_on(n,n.mesh.get_aabb()); n.rotation=Vector3(r.randf_range(-.6,.6),r.randf()*TAU,r.randf_range(-.6,.6)) if not L[0] in ["isle","shard"] else Vector3(r.randf_range(-.15,.15),r.randf()*TAU,r.randf_range(-.15,.15)); n.set_meta("spin",r.randf_range(-.012,.012)); net.add_child(n); scen.append(n)
+		var n=MeshInstance3D.new(); var big=L[0]=="scaffold"; n.mesh=City.mesh(L[0]+("_1" if big or i>2 else "_0")); var m=City.city_mat(); m.set_shader_parameter("gain",L[4]); m.set_shader_parameter("glow",.8); m.set_shader_parameter("tscale",.1); City.skin(n,m); City.figures(n,n.mesh.get_meta("info",{}),i*13+cur,s); n.position=p; n.scale=Vector3.ONE*s; City.twin(n,L[0]); if L[0]=="isle": City.glass_on(n,n.mesh.get_aabb()); n.rotation=Vector3(r.randf_range(-.6,.6),r.randf()*TAU,r.randf_range(-.6,.6)) if not L[0] in ["isle","shard"] else Vector3(r.randf_range(-.15,.15),r.randf()*TAU,r.randf_range(-.15,.15)); n.set_meta("spin",r.randf_range(-.012,.012)); net.add_child(n); scen.append(n)
 	for i in 20*a.get("clouds",1):
 		var n=MeshInstance3D.new(); var q=QuadMesh.new(); q.size=Vector2(2,2); n.mesh=q; var m=ShaderMaterial.new(); m.shader=load("res://shaders/cloud.gdshader"); var c=Vector3(a.neb[0],a.neb[1],a.neb[2])*r.randf_range(1.6,3.4) if r.randf()<.7 else Vector3(a.hot[0],a.hot[1],a.hot[2])*.22; m.set_shader_parameter("col",c); m.set_shader_parameter("seed",r.randf()*90.0); m.render_priority=-4; n.material_override=m; var b=r.randf()*TAU; var d=r.randf_range(170,620); var s=r.randf_range(80,230); n.position=Vector3(cos(b)*d,r.randf_range(-160,120),sin(b)*d); n.scale=Vector3.ONE*s; n.custom_aabb=AABB(Vector3.ONE*-2,Vector3.ONE*4); net.add_child(n); scen.append(n)
 	for i in a.get("stars",0): var n=MeshInstance3D.new(); n.mesh=cosmos.quad(2); var m=cosmos.sm("sprite"); m.set_shader_parameter("col",[Vector3(1,.75,.5),Vector3(.7,.8,1),Vector3(1,.55,.8)][i%3]*.8); m.set_shader_parameter("core",.10); n.material_override=m; var b=r.randf()*TAU; var d=r.randf_range(140,700); n.position=Vector3(cos(b)*d,r.randf_range(-220,220),sin(b)*d); n.scale=Vector3.ONE*r.randf_range(5,17); net.add_child(n); scen.append(n)
@@ -403,7 +403,7 @@ func add_link(a,b):
 	# the line goes into each bubble through a brass arch with glass doors
 	for e in [[0,1,a],[n,n-1,b]]:
 		if not (e[2] is City): continue
-		var dn=MeshInstance3D.new(); dn.mesh=City.mesh("tdoor_0"); dn.material_override=link_mat; dn.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var dn=MeshInstance3D.new(); dn.mesh=City.mesh("tdoor_0"); City.fade(dn); dn.material_override=link_mat; dn.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var p0:Vector3=pts[e[0]]; var dir:Vector3=(pts[e[1]]-p0); dir.y=0; dn.transform=Transform3D(Basis.looking_at(dir.normalized(),Vector3.UP).scaled(Vector3.ONE*.9),p0-Vector3(0,.12,0)); node.add_child(dn)
 	# the gantry near each end names the place you're heading for
 	if n>19:
@@ -544,24 +544,65 @@ func mult(c):
 	for b in boosts: m*=b[0]
 	return m*eco.out_k(c)*sg.out_k(c)*sg.fest_k(c)*health(c)*maxf(c.roadk if c is Mem else rd2.k(c),fm0("roadfloor"))*rv.tax(cur)*(1.0 if areas[cur].get("fed",true) else .5)
 func economy(dt):
-	var tot={}
-	for k in Data.RES: tot[k]=0.0
+	econ_begin(dt)
+	while not econ_some(9999): pass
+# the same sums a few places at a time, so a big empire doesn't do them all between two pictures
+var er=null
+func econ_begin(dt):
+	er={dt=dt,tot={},L=wd.live()+wd.Z.keys(),k=0}
+	for k in Data.RES: er.tot[k]=0.0
+func econ_some(n):
 	var o_=cur
-	for i in wd.live():
-		wd.enter(i)
-		var x=area_econ(dt)
+	var tot=er.tot
+	while n>0 and er.k<er.L.size():
+		var i=er.L[er.k]
+		er.k+=1
+		n-=1
+		var x={}
+		if wd.W.has(i):
+			wd.enter(i)
+			x=area_econ(er.dt)
+		elif wd.Z.has(i): x=areas[i].get("rate",{})
+		else: continue
 		if i!=0:
 			# goods stay where they're made until a ship brings them home. money and ideas travel by themselves
-			tr.bank(i,x,dt)
-			for k in ["cr","rp"]: tot[k]+=x[k]
+			tr.bank(i,x,er.dt)
+			for k in ["cr","rp"]: tot[k]+=float(x.get(k,0.0))
 		else: for k in x: tot[k]+=x[k]
-	for i in wd.Z:
-		var x=areas[i].get("rate",{})
-		tr.bank(i,x,dt)
-		for k in ["cr","rp"]: tot[k]+=float(x.get(k,0.0))
-	tr.tick(dt)
+	if er.k<er.L.size():
+		wd.enter(o_)
+		return false
+	var q=er
+	er=null
+	tr.tick(q.dt)
 	wd.enter(o_)
-	empire_econ(dt,tot)
+	empire_econ(q.dt,q.tot)
+	return true
+var todo=[]
+func beat(dt):
+	# what happens twice a second. on a computer keeping up, one piece of it goes in each picture; otherwise all at once
+	if sim_acc>.5 and todo.is_empty() and er==null:
+		var d=sim_acc
+		sim_acc=0.0
+		econ_begin(d)
+		todo=[func(): wd.slow(d),func(): wd.works_tick(d); outer(d); st.tick(d); gd.tick(d),func(): slow_beat(d)]
+	var all_=dt>.045
+	while er!=null or todo.size()>0:
+		if er!=null: econ_some(maxi(3,er.L.size()/6))
+		else: todo.pop_front().call()
+		if not all_: return
+func slow_beat(d):
+	if cur==view: wayfarer_tick(d)
+	rv.tick(d)
+	hg.tick(d)
+	jb.tick(d)
+	sg.tick(d)
+	bj.tick(d)
+	nb.tick(d)
+	vy.tick(d)
+	fn.tick(d)
+	if won and eco.ending=="" and ev==null: ev={e=throne_choice(),c=seat(),done=""}; hud.show_event()
+	event_tick(d)
 func area_econ(dt,asleep=false):
 	var r={}; for k in Data.RES: r[k]=0.0
 	for c in mine():
@@ -1236,29 +1277,11 @@ func _process(dt):
 	if started and sd>0: fa.tick(sd); eco.spin(sd); rad.tick(sd); if pilot: jb.c.flown+=sd
 	if started and sd>0:
 		sim_acc+=sd
-		if sim_acc>.5:
-			economy(sim_acc)
-			wd.slow(sim_acc)
-			wd.works_tick(sim_acc)
-			outer(sim_acc)
-			st.tick(sim_acc)
-			gd.tick(sim_acc)
-			if cur==view: wayfarer_tick(sim_acc)
-			rv.tick(sim_acc)
-			hg.tick(sim_acc)
-			jb.tick(sim_acc)
-			sg.tick(sim_acc)
-			bj.tick(sim_acc)
-			nb.tick(sim_acc)
-			vy.tick(sim_acc)
-			fn.tick(sim_acc)
-			if won and eco.ending=="" and ev==null: ev={e=throne_choice(),c=seat(),done=""}; hud.show_event()
-			event_tick(sim_acc)
-			sim_acc=0.0
+		beat(dt)
 		area_step(sd)
 		wd.others(sd)
 		sg.step(sd)
-		autosave+=dt; if autosave>60: autosave=0; save()
+		autosave+=dt; if autosave>60: autosave=0; save(true)
 	sim_bolts(sd if started else dt); camera(dt)
 	cosmos.slide_tick(dt)
 	if pilot: cosmos.place(34.0,Vector3.ZERO)
@@ -1270,15 +1293,16 @@ func _process(dt):
 	ax_t-=dt
 	if ax_t<=0:
 		ax_t=1.5
-		for c in cities:
-			var W_=[]
-			for l in links:
-				if (l.a==c or l.b==c) and is_instance_valid(l.a) and is_instance_valid(l.b):
-					# the road leaves the glass at an angle to the straight line, the way link_pts bends it
-					var d_=l.b.position-l.a.position; d_.y=0; d_=d_.normalized(); var sd_=Vector3(-d_.z,0,d_.x); var sg=1.0 if (l.a.id+l.b.id)%2 else -1.0
-					var dir=d_*.36+sd_*.22*sg if l.a==c else -d_*.36-sd_*.22*sg
-					W_.append(atan2(dir.z,dir.x))
-			c.annex(W_)
+		var W_={}
+		for l in links:
+			if not is_instance_valid(l.a) or not is_instance_valid(l.b): continue
+			# the road leaves the glass at an angle to the straight line, the way link_pts bends it
+			var d_=l.b.position-l.a.position; d_.y=0; d_=d_.normalized(); var sd_=Vector3(-d_.z,0,d_.x); var sg=1.0 if (l.a.id+l.b.id)%2 else -1.0
+			for c in [l.a,l.b]:
+				var dir=d_*.36+sd_*.22*sg if l.a==c else -d_*.36-sd_*.22*sg
+				if not W_.has(c): W_[c]=[]
+				W_[c].append(atan2(dir.z,dir.x))
+		for c in cities: c.annex(W_.get(c,[]))
 	for s in signals:
 		if s.node==null: continue
 		if s.node is City: s.node.update_view(cp,dt,0)
@@ -1631,8 +1655,15 @@ func unsnap(d):
 	for q in d.get("dep",[]): make_dep(q[0],V.call(q[1]),q[2],q[3])
 	sv.unsnap(d.get("wr",[])); rx.build(cur,d.get("rk",{})); gt.place()
 	if not d.has("dep"): var r=RandomNumberGenerator.new(); r.seed=5; add_deposits(r)
-func save():
+var saving=-1
+func saved():
+	# wait for a save that's still being written
+	if saving>=0: WorkerThreadPool.wait_for_task_completion(saving)
+	saving=-1
+func save(quietly=false):
+	# quietly: the autosave. everything is copied here and now, and the slow part, turning it into words on the disk, is done to one side
 	if not started: return
+	saved()
 	var o_=cur
 	for i in wd.live():
 		wd.enter(i); areas[i].s=snap(ships)
@@ -1640,10 +1671,15 @@ func save():
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}; d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),big=Data.big,evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
+	if quietly:
+		var cp=d.duplicate(true)
+		saving=WorkerThreadPool.add_task(func(): write_save(cp),false)
+	else: write_save(d)
+	for a in areas: a.s=null
+func write_save(d):
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE); if f==null: return
 	f.store_string(JSON.stringify(d)); f.close(); if FileAccess.file_exists(SAVE): DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE),ProjectSettings.globalize_path(SAVE+".bak"))
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE+".tmp"),ProjectSettings.globalize_path(SAVE))
-	for a in areas: a.s=null
 func has_save(): return FileAccess.file_exists(SAVE)
 var leaving=false
 func _notification(w): if w==NOTIFICATION_WM_CLOSE_REQUEST: leave()
@@ -1683,6 +1719,7 @@ func thin(d,berths):
 		keep.append(q)
 	d.s=keep
 func load_game(path=SAVE):
+	saved()
 	var d=JSON.parse_string(FileAccess.get_file_as_string(path)); if d==null: d=JSON.parse_string(FileAccess.get_file_as_string(SAVE+".bak"))
 	if d==null: return notify("That save could not be read.","ff9a7a")
 	Data.make(int(d.get("gs",-1)),d.get("big",false)); cosmos.galaxies(); clear(); known_nem=d.known; nem=d.nem; T=d.T; tech=d.tech; crew=d.crew; for k in crew: crew[k]=1 if crew[k] is bool else int(crew[k])

@@ -69,9 +69,10 @@ func put():
 		m.set_shader_parameter("gain",.95)
 		m.set_shader_parameter("glow",1.1)
 		City.skin(n,m)
-		City.figures(n,n.mesh.get_meta("info",{}),at_*31+j)
+		City.figures(n,n.mesh.get_meta("info",{}),at_*31+j,SCALE[k])
 		n.position=spot(at_,j)
 		n.scale=Vector3.ONE*SCALE[k]
+		City.twin(n,k)
 		n.rotation.y=randf()*TAU
 		g.net.add_child(n)
 		if k in LIFE: City.glass_on(n,n.mesh.get_aabb())

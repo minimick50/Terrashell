@@ -86,6 +86,9 @@ static func mesh(n):
 		b=RESKIN.get(b,b)
 		cache[n]=model("x_std/"+b) if there("x_std/"+b) else plain(n)
 	return cache[n]
+static func far_mesh(k):
+	# tiny on screen: the whole bubble in one piece
+	return model("far_"+k) if there("x_std/"+k) and there("far_"+k) else mesh(k+"_2")
 static func base_of(n): return n.substr(0,n.length()-2) if n.length()>2 and n[n.length()-2]=="_" else n
 static func plain(n):
 	# the model by that very name. a missing distance falls back to the nearest one that exists
@@ -131,7 +134,7 @@ func setup(k,lv=1,own=0):
 func stats(): maxhp=(1400.0 if kind=="home" else 620.0)*(1.0+.35*(level-1))*(1.8 if kind=="military" else 1.0)*(1.6 if owner_id==1 else 1.0)
 func set_lod(l):
 	if l==lod: return
-	lod=l; grow_look(); mi.mesh=mesh(shape()+"_"+str(l)); skin(mi,mat); g0.mesh=sph[l]; g1.mesh=sph[l]; mat.set_shader_parameter("detail",1.0 if l==0 else .5 if l==1 else 0.0)
+	lod=l; grow_look(); mi.mesh=far_mesh(shape()) if l==2 else mesh(shape()+"_"+str(l)); skin(mi,mat); g0.mesh=sph[l]; g1.mesh=sph[l]; mat.set_shader_parameter("detail",1.0 if l==0 else .5 if l==1 else 0.0)
 	# Ice World 2: the ice saw's blade is its own piece so it can turn
 	var want=shape()=="ice2" and std(mi.mesh) and l<=1
 	if want and saw==null:
@@ -282,12 +285,28 @@ func set_near(b):
 func add_statues(info):
 	# the people, mechs and trucks that were part of the city's own model stand exactly where they stood, wearing the current models
 	statues=City.figures(self,info,hash(kind)+id*7)
-static func figures(parent,info,seed_)->Array:
+static func twin(n,k):
+	# scenery and landmarks: beyond the distance where it's a few dozen pixels, the one-piece model stands in. the engine does the swapping
+	if not there("x_std/"+k) or not there("far_"+k): return
+	var f=MeshInstance3D.new()
+	f.mesh=model("far_"+k)
+	f.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for u in ["glow","gain","tint","paint","trim"]:
+		var v=n.get_instance_shader_parameter(u)
+		if v!=null: f.set_instance_shader_parameter(u,v)
+	var d=n.mesh.get_aabb().size.length()*n.scale.x*25.0
+	n.visibility_range_end=d
+	f.visibility_range_begin=d
+	n.add_child(f)
+static func fade(n,k=1.0):
+	# not drawn once it would be about a pixel tall, even on a 4K screen
+	n.visibility_range_end=maxf(40.0,n.mesh.get_aabb().size.length()*n.basis.get_scale().x*k*1200.0)
+static func figures(parent,info,seed_,k_=1.0)->Array:
 	var r=RandomNumberGenerator.new(); r.seed=seed_; var out=[]
 	for q in info.get("spots",[]):
 		var k=str(q[0]); var nm="person%d"%r.randi_range(1,11) if k=="person" else "truck%d"%(int(q[6])%6) if k=="truck" else "mech%d"%clampi(int(q[6])%3,0,2)
 		var n=MeshInstance3D.new(); n.mesh=mesh(nm+"_0"); n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; skin(n,mvm(0)); parent.add_child(n)
-		n.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(q[4])))*Basis.from_scale((truck_k(n.mesh) if k=="truck" else Vector3.ONE)*float(q[5])),Vector3(q[1],q[2],q[3])); out.append(n)
+		n.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(q[4])))*Basis.from_scale((truck_k(n.mesh) if k=="truck" else Vector3.ONE)*float(q[5])),Vector3(q[1],q[2],q[3])); fade(n,k_); out.append(n)
 		if k=="person": n.set_meta("who",true)
 	return out
 func stand_mechs(info):

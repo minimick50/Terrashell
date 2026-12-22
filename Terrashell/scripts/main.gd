@@ -349,6 +349,8 @@ func wipe_area():
 	deps=[]
 	junk=[]
 	fa.clear()
+	er=null
+	todo=[]
 	cities=[]
 	ships=[]
 	links=[]
@@ -688,9 +690,10 @@ func scenery():
 			m.set_shader_parameter("glow",.8)
 			m.set_shader_parameter("tscale",.1)
 			City.skin(n,m)
-			City.figures(n,n.mesh.get_meta("info",{}),i*13+cur)
+			City.figures(n,n.mesh.get_meta("info",{}),i*13+cur,s)
 			n.position=p
 			n.scale=Vector3.ONE*s
+			City.twin(n,L[0])
 			if L[0]=="isle":
 				City.glass_on(n,n.mesh.get_aabb())
 				n.rotation=Vector3(r.randf_range(-.6,.6),r.randf()*TAU,r.randf_range(-.6,.6)) if not L[0] in ["isle","shard"] else Vector3(r.randf_range(-.15,.15),r.randf()*TAU,r.randf_range(-.15,.15))
@@ -1447,6 +1450,7 @@ func add_link(a,b):
 			continue
 		var dn=MeshInstance3D.new()
 		dn.mesh=City.mesh("tdoor_0")
+		City.fade(dn)
 		dn.material_override=link_mat
 		dn.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var p0:Vector3=pts[e[0]]
@@ -1800,29 +1804,78 @@ func mult(c):
 		m*=b[0]
 	return m*eco.out_k(c)*sg.out_k(c)*sg.fest_k(c)*health(c)*maxf(c.roadk if c is Mem else rd2.k(c),fm0("roadfloor"))*rv.tax(cur)*(1.0 if areas[cur].get("fed",true) else .5)
 func economy(dt):
-	var tot={}
+	econ_begin(dt)
+	while not econ_some(9999):
+		pass
+# the same sums a few places at a time, so a big empire doesn't do them all between two pictures
+var er=null
+func econ_begin(dt):
+	er={dt=dt,tot={},L=wd.live()+wd.Z.keys(),k=0}
 	for k in Data.RES:
-		tot[k]=0.0
+		er.tot[k]=0.0
+func econ_some(n):
 	var o_=cur
-	for i in wd.live():
-		wd.enter(i)
-		var x=area_econ(dt)
+	var tot=er.tot
+	while n>0 and er.k<er.L.size():
+		var i=er.L[er.k]
+		er.k+=1
+		n-=1
+		var x={}
+		if wd.W.has(i):
+			wd.enter(i)
+			x=area_econ(er.dt)
+		elif wd.Z.has(i):
+			x=areas[i].get("rate",{})
+		else:
+			continue
 		if i!=0:
 			# goods stay where they're made until a ship brings them home. money and ideas travel by themselves
-			tr.bank(i,x,dt)
+			tr.bank(i,x,er.dt)
 			for k in ["cr","rp"]:
-				tot[k]+=x[k]
+				tot[k]+=float(x.get(k,0.0))
 		else:
 			for k in x:
 				tot[k]+=x[k]
-	for i in wd.Z:
-		var x=areas[i].get("rate",{})
-		tr.bank(i,x,dt)
-		for k in ["cr","rp"]:
-			tot[k]+=float(x.get(k,0.0))
-	tr.tick(dt)
+	if er.k<er.L.size():
+		wd.enter(o_)
+		return false
+	var q=er
+	er=null
+	tr.tick(q.dt)
 	wd.enter(o_)
-	empire_econ(dt,tot)
+	empire_econ(q.dt,q.tot)
+	return true
+var todo=[]
+func beat(dt):
+	# what happens twice a second. on a computer keeping up, one piece of it goes in each picture; otherwise all at once
+	if sim_acc>.5 and todo.is_empty() and er==null:
+		var d=sim_acc
+		sim_acc=0.0
+		econ_begin(d)
+		todo=[func(): wd.slow(d),func(): wd.works_tick(d); outer(d); st.tick(d); gd.tick(d),func(): slow_beat(d)]
+	var all_=dt>.045
+	while er!=null or todo.size()>0:
+		if er!=null:
+			econ_some(maxi(3,er.L.size()/6))
+		else:
+			todo.pop_front().call()
+		if not all_:
+			return
+func slow_beat(d):
+	if cur==view:
+		wayfarer_tick(d)
+	rv.tick(d)
+	hg.tick(d)
+	jb.tick(d)
+	sg.tick(d)
+	bj.tick(d)
+	nb.tick(d)
+	vy.tick(d)
+	fn.tick(d)
+	if won and eco.ending=="" and ev==null:
+		ev={e=throne_choice(),c=seat(),done=""}
+		hud.show_event()
+	event_tick(d)
 func area_econ(dt,asleep=false):
 	var r={}
 	for k in Data.RES:
@@ -3602,35 +3655,14 @@ func _process(dt):
 			jb.c.flown+=sd
 	if started and sd>0:
 		sim_acc+=sd
-		if sim_acc>.5:
-			economy(sim_acc)
-			wd.slow(sim_acc)
-			wd.works_tick(sim_acc)
-			outer(sim_acc)
-			st.tick(sim_acc)
-			gd.tick(sim_acc)
-			if cur==view:
-				wayfarer_tick(sim_acc)
-			rv.tick(sim_acc)
-			hg.tick(sim_acc)
-			jb.tick(sim_acc)
-			sg.tick(sim_acc)
-			bj.tick(sim_acc)
-			nb.tick(sim_acc)
-			vy.tick(sim_acc)
-			fn.tick(sim_acc)
-			if won and eco.ending=="" and ev==null:
-				ev={e=throne_choice(),c=seat(),done=""}
-				hud.show_event()
-			event_tick(sim_acc)
-			sim_acc=0.0
+		beat(dt)
 		area_step(sd)
 		wd.others(sd)
 		sg.step(sd)
 		autosave+=dt
 		if autosave>60:
 			autosave=0
-			save()
+			save(true)
 	sim_bolts(sd if started else dt)
 	camera(dt)
 	cosmos.slide_tick(dt)
@@ -3651,19 +3683,23 @@ func _process(dt):
 	ax_t-=dt
 	if ax_t<=0:
 		ax_t=1.5
+		var W_={}
+		for l in links:
+			if not is_instance_valid(l.a) or not is_instance_valid(l.b):
+				continue
+			# the road leaves the glass at an angle to the straight line, the way link_pts bends it
+			var d_=l.b.position-l.a.position
+			d_.y=0
+			d_=d_.normalized()
+			var sd_=Vector3(-d_.z,0,d_.x)
+			var sg=1.0 if (l.a.id+l.b.id)%2 else -1.0
+			for c in [l.a,l.b]:
+				var dir=d_*.36+sd_*.22*sg if l.a==c else -d_*.36-sd_*.22*sg
+				if not W_.has(c):
+					W_[c]=[]
+				W_[c].append(atan2(dir.z,dir.x))
 		for c in cities:
-			var W_=[]
-			for l in links:
-				if (l.a==c or l.b==c) and is_instance_valid(l.a) and is_instance_valid(l.b):
-					# the road leaves the glass at an angle to the straight line, the way link_pts bends it
-					var d_=l.b.position-l.a.position
-					d_.y=0
-					d_=d_.normalized()
-					var sd_=Vector3(-d_.z,0,d_.x)
-					var sg=1.0 if (l.a.id+l.b.id)%2 else -1.0
-					var dir=d_*.36+sd_*.22*sg if l.a==c else -d_*.36-sd_*.22*sg
-					W_.append(atan2(dir.z,dir.x))
-			c.annex(W_)
+			c.annex(W_.get(c,[]))
 	for s in signals:
 		if s.node==null:
 			continue
@@ -4569,9 +4605,17 @@ func unsnap(d):
 		var r=RandomNumberGenerator.new()
 		r.seed=5
 		add_deposits(r)
-func save():
+var saving=-1
+func saved():
+	# wait for a save that's still being written
+	if saving>=0:
+		WorkerThreadPool.wait_for_task_completion(saving)
+	saving=-1
+func save(quietly=false):
+	# quietly: the autosave. everything is copied here and now, and the slow part, turning it into words on the disk, is done to one side
 	if not started:
 		return
+	saved()
 	var o_=cur
 	for i in wd.live():
 		wd.enter(i)
@@ -4582,6 +4626,14 @@ func save():
 	var d={known=known_nem,nem=nem,cur=view}
 	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),big=Data.big,evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
+	if quietly:
+		var cp=d.duplicate(true)
+		saving=WorkerThreadPool.add_task(func(): write_save(cp),false)
+	else:
+		write_save(d)
+	for a in areas:
+		a.s=null
+func write_save(d):
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
 	if f==null:
 		return
@@ -4590,8 +4642,6 @@ func save():
 	if FileAccess.file_exists(SAVE):
 		DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE),ProjectSettings.globalize_path(SAVE+".bak"))
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE+".tmp"),ProjectSettings.globalize_path(SAVE))
-	for a in areas:
-		a.s=null
 func has_save():
 	return FileAccess.file_exists(SAVE)
 var leaving=false
@@ -4672,6 +4722,7 @@ func thin(d,berths):
 		keep.append(q)
 	d.s=keep
 func load_game(path=SAVE):
+	saved()
 	var d=JSON.parse_string(FileAccess.get_file_as_string(path))
 	if d==null:
 		d=JSON.parse_string(FileAccess.get_file_as_string(SAVE+".bak"))

@@ -1225,6 +1225,80 @@ func _ready():
 			pg+=1
 		print("LINEUP models ",nm.size()," loaded in ",us/1000," ms")
 		print("DONE")
+	if "perf" in want:
+		# where the time goes: each system on its own, then whole frames, then what's drawn from each distance
+		g.hud.menu(false)
+		g.late_game()
+		run(4.0)
+		g.ev_t=9e9
+		g.op.v.keep_n=float(OS.get_environment("KEEPN") if OS.has_environment("KEEPN") else "5")
+		run(2.0)
+		print("PERF places ",g.wd.all().size()," awake ",g.wd.W.size()," bubbles ",g.wd.bubbles().size()," ships ",g.wd.fleet().size()," nodes ",Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+		var C=[["economy",func(): g.economy(.5)],["world slow",func(): g.wd.slow(.5)],["world works",func(): g.wd.works_tick(.5)],["outer",func(): g.outer(.5)],["sights",func(): g.st.tick(.5)],["rival",func(): g.rv.tick(.5)],["hangar",func(): g.hg.tick(.5)],["jobs",func(): g.jb.tick(.5)],["saga",func(): g.sg.tick(.5)],["feats",func(): g.bj.tick(.5)],["neigh",func(): g.nb.tick(.5)],["vey",func(): g.vy.tick(.5)],["front",func(): g.fn.tick(.5)],["guide",func(): g.gd.tick(.5)],["events",func(): g.event_tick(.5)],
+			["* area_step",func(): g.area_step(.016)],["* others",func(): g.wd.others(.016)],["* fx",func(): g.fx_tick(.016)],["* fauna",func(): g.fa.tick(.016)],["* city view",func(): for c in g.cities: c.update_view(g.cam.global_position,.016,0)],["* ship view",func(): for s in g.ships: s.view(g.cam.global_position)],["* chatter",func(): g.chatter(.016)],["* cosmos",func(): g.cosmos.update(g.cd,0)],["* annexes",func(): g.ax_t=0.0; g._process(.0001)],["* hud",func(): g.hud._process(.016)],["hud refresh",func(): g.hud.refresh()],["next card",func(): g.gd.next()],["badges",func(): g.hud.badges()],["save",func(): g.save()]]
+		for q in C:
+			var w=0.0
+			var s=0.0
+			for i in 12:
+				var t0=Time.get_ticks_usec()
+				q[1].call()
+				var u=Time.get_ticks_usec()-t0
+				s+=u
+				w=maxf(w,u)
+			print("PERF %-14s %7.2f ms  worst %7.2f"%[q[0],s/12000.0,w/1000.0])
+		for q in [["guide_upd",func(): g.hud.guide_upd()],["next",func(): g.gd.next()],["hud tick",func(): g.hud.tick=0.0; g.hud._process(.016)],["short x11",func(): for k in g.hud.top: g.hud.short(g.res[k])],["labels",func(): for k in g.hud.top: g.hud.top[k].text=g.hud.short(g.res[k]+randf())],["tips",func(): for k in g.hud.top: g.hud.res_b[k].r.tooltip_text="a%d"%randi()],["colours",func(): for k in g.hud.top: g.hud.top[k].add_theme_color_override("font_color",Color("ff8a6a"))],["snap all",func(): for i in g.wd.live(): g.wd.enter(i); g.snap(g.ships)],["wd.dump",func(): g.wd.dump()]]:
+			var t0=Time.get_ticks_usec()
+			for i in 5: q[1].call()
+			print("PERF part %-10s %.2f ms"%[q[0],(Time.get_ticks_usec()-t0)/5000.0])
+		g.wd.enter(g.view)
+		var oc=g.cur
+		for pl in g.wd.W.keys().slice(0,6):
+			g.wd.enter(pl)
+			var o=[]
+			for q in [["enter+back",func(): g.wd.enter(oc); g.wd.enter(pl)],["ships",func(): for s in g.ships.duplicate(): if s.hp>0: g.ship_ai(s,.0001)],["guns",func(): for c in g.cities: g.city_fire(c,.0001)],["watch",func(): g.watch_fire(.0001)],["rise",func(): g.rise_tick()],["gates",func(): g.gt.tick(.0001)],["salvage",func(): g.sv.tick(.0001)],["econ",func(): g.area_econ(.0001,true)],["explore",func(): g.explore()],["raid ai",func(): g.raiders_ai(.0001)],["roads",func(): g.rd2.tick(.0001)],["rocks",func(): g.rx.tick(.0001)]]:
+				var t0=Time.get_ticks_usec()
+				for i in 20: q[1].call()
+				o.append("%s %.3f"%[q[0],(Time.get_ticks_usec()-t0)/20000.0])
+			print("PERF place %d: %d bubbles %d ships | "%[pl,g.cities.size(),g.ships.size()]," ".join(o))
+		g.wd.enter(oc)
+		var F=[]
+		for i in 600:
+			var t0=Time.get_ticks_usec()
+			g._process(1.0/60.0)
+			F.append(Time.get_ticks_usec()-t0)
+			if g.cur!=g.view and not g.has_meta("strayed"): g.set_meta("strayed",1); print("PERF STRAYED to ",g.cur," at ",i," er ",g.er!=null," todo ",g.todo.size())
+			if i%60==0: await get_tree().process_frame
+		print("PERF now in ",g.cur," view ",g.view," bubbles ",g.cities.size()," awake ",g.wd.W.keys())
+		F.sort()
+		print("PERF frame script time: usual %.2f ms, 1 in 20 over %.2f, 1 in 100 over %.2f, worst %.2f"%[F[300]/1000.0,F[570]/1000.0,F[594]/1000.0,F[599]/1000.0])
+		if not OS.has_environment("HEADLESS"):
+			for v in [["close",34.0],["home",90.0],["network",390.0],["wide",900.0],["empire",3000.0],["system",g.view_d(2)],["galaxies",g.view_d(3)]]:
+				g.follow=null
+				g.focus(g.cities[0],v[1])
+				run(1.0)
+				settle()
+				for i in 4: await get_tree().process_frame
+				g.hud.toasts=[]
+				if OS.has_environment("SHOTS"): g.hud.hide(); seed(5); await shot("pv_"+v[0]); g.hud.show()
+				if OS.has_environment("WHAT"):
+					var cn={}
+					var st=[get_tree().root]
+					while st.size()>0:
+						var x=st.pop_back()
+						if x is Node3D and not x.visible: continue
+						if x is Node3D and x.is_inside_tree() and x is VisualInstance3D and not g.cam.is_position_in_frustum(x.global_position): st.append_array(x.get_children()); continue
+						st.append_array(x.get_children())
+						var me=x.mesh if x is MeshInstance3D else x.multimesh.mesh if x is MultiMeshInstance3D and x.multimesh else null
+						if me==null: continue
+						var k=(me.resource_path.get_file() if me.resource_path!="" else me.get_class())+" "+str(x.get_parent().get_script().resource_path.get_file() if x.get_parent().get_script() else x.get_parent().name.substr(0,12))
+						if not cn.has(k): cn[k]=[0,0,0]
+						cn[k][0]+=1
+						cn[k][1]+=me.get_surface_count()
+					var ks=cn.keys()
+					ks.sort_custom(func(a,b): return cn[a][1]>cn[b][1])
+					for k in ks.slice(0,14): print("WHAT %s %s x%d draws %d"%[v[0],k,cn[k][0],cn[k][1]])
+				print("PERF view %-9s draws %5d  things %5d  triangles %8d"%[v[0],Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+		print("DONE")
 	if "levels" in want:
 		# city levels past six, and the last step of research
 		g.hud.menu(false); g.late_game(); run(1); var c=g.mine().filter(func(x): return x.kind=="garden")[0]; print("LEVELS top now ",g.level_max()," galaxies reached ",g.gals_reached())
