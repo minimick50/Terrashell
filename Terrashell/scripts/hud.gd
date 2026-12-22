@@ -2986,7 +2986,7 @@ func p_galaxy(k):
 	head("Places %d of %d"%[g.gal_held(k),G.areas.size()])
 	for a in G.areas:
 		var st_=g.areas[a]
-		var w=("yours, %d bubble"+("" if st_.n==1 else "s"))%st_.n if st_.won else "held by the Dominion" if g.rv.held.has(a) and g.rv.stage>=2 else "open to settle" if g.wd.has(a) else "behind a gate"
+		var w=("yours, %d bubble"+("" if st_.n==1 else "s"))%st_.n if st_.won else "held by the Dominion" if g.rv.held.has(a) and g.rv.stage>=2 else place_word(a)
 		var b=btn("%s  —  %s"%[Data.AREAS[a].name,w],func(): sel_area=a; show_panel("paths"))
 		b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		body.add_child(b)
@@ -3647,6 +3647,20 @@ func draw_talk(cam,vs):
 		draw_style_box(sb(Color(.93,.89,.81,.95*a),Color(0,0,0,0),7,0),r)
 		draw_colored_polygon(PackedVector2Array([Vector2(p.x-5,p.y),Vector2(p.x+5,p.y),Vector2(p.x,p.y+8)]),Color(.93,.89,.81,.95*a))
 		draw_string(F,Vector2(p.x-w/2,p.y-6),q.t,0,-1,16,Color(.13,.10,.08,a))
+func place_word(i):
+	# what a place you don't hold is to you
+	if g.fn.garrison(i)>0.0 and g.wd.has(i):
+		return "held by "+g.fn.who(i)
+	if g.wd.has(i):
+		return "open to settle"
+	return "nobody has been there" if g.fn.wild(i) else "behind a gate"
+func plain(i,q):
+	# from far off only what matters is named: the strongholds, wherever there's trouble, and whatever the mouse is on
+	if not g.fn.wild(i):
+		return false
+	if int(g.areas[i].get("foe",0))>0 or (g.fn.on!=null and int(g.fn.on.i)==i) or i==g.view:
+		return false
+	return q.distance_to(get_local_mouse_position())>26.0
 func place_mark(p,i,f=1.0,off=Vector2(0,28),show=true):
 	# one of your places, seen from far off
 	var st=g.areas[i]
@@ -3661,7 +3675,7 @@ func place_mark(p,i,f=1.0,off=Vector2(0,28),show=true):
 	if not show:
 		return
 	txt(p+off,Data.AREAS[i].name,Color(c,f),17,true,FB)
-	var sub="under attack" if trouble else "cut off" if st.won and not g.wd.supplied(i) else "%d bubbles"%st.n if st.n>0 else "held by "+g.fn.who(i) if g.fn.garrison(i)>0.0 else "not settled"
+	var sub="under attack" if trouble else "cut off" if st.won and not g.wd.supplied(i) else "%d bubble%s"%[st.n,"" if int(st.n)==1 else "s"] if st.n>0 else "held by "+g.fn.who(i) if g.fn.garrison(i)>0.0 else "not settled"
 	txt(p+off+Vector2(0,17),sub,Color(INK,.8*f),14)
 func lane_line(a,b,ok,red=false):
 	var c=Color(1,.4,.3) if red else Color(ACC) if ok else Color(.6,.5,.45)
@@ -3677,7 +3691,7 @@ func draw_empire(cam):
 	# the places near this one, as you pull back from it
 	var P={}
 	var f=clampf((g.cd-700.0)/500.0,0,1)
-	for i in g.wd.W:
+	for i in g.wd.all():
 		if g.wd.near(i,g.view):
 			var w=g.wd.off(i)-g.wd.off(g.view)
 			if not cam.is_position_behind(w):
@@ -3687,7 +3701,7 @@ func draw_empire(cam):
 			lane_line(P[e[0]],P[e[1]],g.gt.open(e[0],e[1]))
 	for i in P:
 		if i!=g.view or g.cd>1500:
-			place_mark(P[i],i,f)
+			place_mark(P[i],i,f,Vector2(0,28),not plain(i,P[i]) or g.cd<2600)
 func draw_far(cam,vs):
 	draw_far_(cam,vs)
 	var t=g.cosmos.tier(g.cd)
@@ -3698,7 +3712,7 @@ func draw_far(cam,vs):
 			continue
 		P[i]=cam.unproject_position(w)
 	for e in Gates.edges():
-		if P.has(e[0]) and P.has(e[1]) and g.gt.opened(e[0],e[1]):
+		if P.has(e[0]) and P.has(e[1]) and g.gt.opened(e[0],e[1]) and (g.wd.has(e[0]) or g.wd.has(e[1])):
 			var red=g.rv.stage>=2 and (g.rv.held.has(e[0]) or g.rv.held.has(e[1]))
 			lane_line(P[e[0]],P[e[1]],g.gt.open(e[0],e[1]) or red,red)
 	# places that sit close together on screen move their names out of each other's way
@@ -3706,6 +3720,15 @@ func draw_far(cam,vs):
 	var order=P.keys()
 	order.sort_custom(func(a,b): return int(g.wd.has(a))>int(g.wd.has(b)) if g.wd.has(a)!=g.wd.has(b) else P[a].y<P[b].y)
 	for i in order:
+		if plain(i,P[i]):
+			# a frontier place is a small light until you point at it
+			var pc=Color("f0d09a") if g.areas[i].won else Color(Data.THEMES[Data.GAL[Data.gal_of(i)].theme].col) if g.wd.has(i) else Color(.6,.58,.55)
+			draw_circle(P[i],7,Color(pc,.10))
+			if g.areas[i].won:
+				draw_circle(P[i],3.6,Color(pc,.95))
+			else:
+				draw_arc(P[i],3.8,0,TAU,20,Color(pc,.9 if g.wd.has(i) else .45),1.5,true)
+			continue
 		var q=P[i]
 		var nm=Data.AREAS[i].name
 		var w_=F.get_string_size(nm,0,-1,17).x+10
@@ -3726,7 +3749,7 @@ func draw_far(cam,vs):
 			draw_circle(q,2.0,Color(c_,.8))
 			if ok:
 				txt(q+off,nm,Color(c_,.95),16,true,FB)
-				txt(q+off+Vector2(0,17),"behind a gate" if not g.wd.has(i) else "open to settle",Color(c_,.7),13)
+				txt(q+off+Vector2(0,17),place_word(i),Color(c_,.7),13)
 		elif g.rv.held.has(i) and g.rv.stage>=2:
 			draw_circle(q,24,Color(1,.15,.08,.08))
 			draw_arc(q,9,0,TAU,36,Color(1,.4,.3,.9),2,true)
