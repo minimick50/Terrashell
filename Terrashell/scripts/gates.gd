@@ -123,7 +123,7 @@ func strength(a,b):
 	var s=step(a,b)
 	return HP[s]
 func rec(a,b):
-	return int(REC[step(a,b)]*[.85,1.0,1.1,1.22][g.diff]*(.75 if Data.is_exit(a,b) and mini(Data.gal_of(a),Data.gal_of(b))==0 else 1.0))
+	return int(REC[step(a,b)]*g.fn.press()*[.85,1.0,1.1,1.22][g.diff]*(.75 if Data.is_exit(a,b) and mini(Data.gal_of(a),Data.gal_of(b))==0 else 1.0))
 # ---- putting them at their gates
 func place():
 	clear()
@@ -402,6 +402,21 @@ func near_(b):
 	g.notify("%s is close. It sleeps until you come nearer."%INFO[b.kind][0],"b9a8ff")
 	g.play("sonar")
 func wake(b):
+	if not b.has("pk"):
+		# it has been watching you take ground all this while
+		var pk=g.fn.press()
+		b.pk=pk
+		b.H*=pk
+		b.dps*=sqrt(pk)
+		if b.has("full"):
+			b.full*=pk
+		for s in b.parts:
+			if not is_instance_valid(s):
+				continue
+			s.maxhp*=pk
+			s.hp*=pk
+			s.maxsh*=pk
+			s.sh*=pk
 	if b.on:
 		return
 	b.on=true

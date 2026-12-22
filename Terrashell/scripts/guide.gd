@@ -89,6 +89,9 @@ func next():
 	for c in g.mine():
 		if c.dead and c.fix<=0:
 			return ["Rebuild %s"%c.title,"It has gone dark. Open it and choose Rebuild.","city_"+str(c.id),""]
+	if g.fn.on!=null:
+		var i=int(g.fn.on.i)
+		return ["Defend %s"%Data.AREAS[i].name,"%s want it back. %s. Send your warships from Empire."%[g.fn.who(i),g.fn.line(i)],"place_"+str(i),""]
 	var need=[]
 	for k in ["food","water","energy","ore","metal"]:
 		if g.rate.get(k,0.0)<-.02 and g.res.get(k,0.0)<g.rate.get(k,0.0)*-180.0:
@@ -103,6 +106,9 @@ func next():
 	for c in g.mine():
 		if c.blds.size()<Builds.SLOTS and Builds.T.keys().any(func(id): return g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id))):
 			return ["Put a building in %s"%c.title,"It has room for %d more, and you can afford one."%(Builds.SLOTS-c.blds.size()),"city_"+str(c.id),""]
+	var fw=front_word()
+	if fw.size()>0:
+		return fw
 	var k=Data.gal_of(g.view)
 	if g.gal_state(k)==1 and Data.GAL[k].exit!=null:
 		var e=Data.GAL[k].exit
@@ -121,7 +127,38 @@ func next():
 		if float(g.routes[kk].cut)>0:
 			return ["Clear the raid in %s"%Data.GAL[kk].name,"Raiders have cut the trade route. Send the fleet, or wait %d seconds."%int(g.routes[kk].cut),"galaxy_"+str(kk),""]
 	return ["Grow","Upgrade your cities, claim a planet, or hire another crew under Fleet.","build",""]
+func front_word():
+	# what the frontier wants: a role chosen, a cleared place settled, or the next garrison to beat
+	if not Data.big:
+		return []
+	var best=-1
+	var bv=1e12
+	for i in g.wd.all():
+		if i==0:
+			continue
+		var nm=Data.AREAS[i].name
+		if g.fn.open_role(i):
+			return ["Decide what %s is for"%nm,"It has grown big enough to be known for something.","place_"+str(i),""]
+		if g.areas[i].won or g.areas[i].get("fallen",false) and g.fn.garrison(i)<=0.0:
+			continue
+		var v=g.fn.garrison(i)
+		if g.wd.found_why(i)=="" and g.can(g.wd.found_cost(i)):
+			return ["Settle %s"%nm,"%s Nobody is left to stop you."%Data.AREAS[i].rule,"place_"+str(i),""]
+		if v>0.0 and v<bv:
+			bv=v
+			best=i
+	if best<0:
+		return []
+	var mine_=g.hud.strength(g.all_ships().filter(func(s): return not s.cls in Data.CIV and s.drone==null and s.cls!="scout"))
+	if mine_>=bv*1.25:
+		return ["Take %s"%Data.AREAS[best].name,"%s hold it with %d. You have %d."%[g.fn.who(best),int(bv),int(mine_)],"place_"+str(best),""]
+	return ["Build more warships","The weakest place on the front is %s, held with %d. You have %d. About %d would do it."%[Data.AREAS[best].name,int(bv),int(mine_),int(snappedf(bv*1.25,50))],"fleet",""]
 func go(what):
+	if what.begins_with("place_"):
+		g.hud.sel_area=int(what.substr(6))
+		g.hud.gsel=Data.gal_of(g.hud.sel_area)
+		g.hud.show_panel("paths")
+		return
 	if what.begins_with("city_"):
 		var c=g.wd.city(int(what.substr(5)))
 		if c:

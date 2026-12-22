@@ -1510,7 +1510,7 @@ func p_paths():
 	body.add_child(c)
 	if g.fn.on!=null: body.add_child(lab("%s: %s."%[Data.AREAS[int(g.fn.on.i)].name,g.fn.line(int(g.fn.on.i)).to_lower()],Color("ff9a7a"),17))
 	if g.rv.line()!="": body.add_child(lab(g.rv.line(),Color("ff9a7a"),17))
-	var a=Data.AREAS[sel_area]; var st=g.areas[sel_area]; body.add_child(lab(a.name,INK,24,true)); body.add_child(lab("Yours" if st.won else "Held by the Dominion" if g.rv.held.has(sel_area) and g.rv.stage>=3 else "Nobody's yet",Color("f0d09a") if st.won else Color("ff7a5c") if g.rv.held.has(sel_area) and g.rv.stage>=3 else DIM,18)); body.add_child(lab(a.rule,DIM,17)); if Data.big: place_front(sel_area)
+	var a=Data.AREAS[sel_area]; var st=g.areas[sel_area]; body.add_child(lab(a.name,INK,24,true)); body.add_child(lab("Yours" if st.won else "Held by the Dominion" if g.rv.held.has(sel_area) and g.rv.stage>=3 else "Theirs, for now" if g.fn.garrison(sel_area)>0.0 else "Nobody's yet",Color("f0d09a") if st.won else Color("ff7a5c") if g.rv.held.has(sel_area) and g.rv.stage>=3 else DIM,18)); body.add_child(lab(a.rule,DIM,17)); if Data.big: place_front(sel_area)
 	else: body.add_child(lab("Raiders here: %s."%a.foe,DIM,16))
 	if g.rv.posts.has(sel_area): body.add_child(lab("The Dominion has an outpost here.",Color("ff7a5c"),17))
 	var live_=g.wd.has(sel_area); var i=sel_area
@@ -1576,16 +1576,16 @@ func draw_ground(c,k):
 		var kn_=g.wd.has(i) or st.won
 		var fr=g.fn.wild(i)
 		var r=(6.0+.9*g.fn.rank(i)) if fr else 10.0
-		var col=Color("f2c46d") if st.won else tc if kn_ else Color(.45,.43,.42)
+		var col=Color("f2c46d") if st.won else tc if kn_ else Color(.58,.56,.54)
 		if i==sel_area: c.draw_arc(p,r+6,0,TAU,30,Color.WHITE,1.8,true)
 		c.draw_circle(p,r+2,Color(.03,.03,.035))
 		if st.won: c.draw_circle(p,r,col)
 		else:
 			c.draw_circle(p,r,Color(col,.16 if kn_ else .05))
-			c.draw_arc(p,r,0,TAU,26,Color(col,.95 if kn_ else .4),2.0,true)
+			c.draw_arc(p,r,0,TAU,26,Color(col,.95 if kn_ else .7),2.0,true)
 			if kn_ and fr: c.draw_line(p-Vector2(3,3),p+Vector2(3,3),col,1.6,true); c.draw_line(p-Vector2(3,-3),p+Vector2(3,-3),col,1.6,true)
 		if i==g.view: c.draw_circle(p,3.4,Color(.05,.04,.03) if st.won else Color.WHITE)
-		if g.fn.role(i)!="": c.draw_texture_rect(Icons.tex(Front.ROLE[g.fn.role(i)].ic),Rect2(p+Vector2(r,-r-9),Vector2(14,14)),false,Color("8fc8e8"))
+		if g.fn.role(i)!="": c.draw_texture_rect(Icons.tex(Front.ROLE[g.fn.role(i)].ic),Rect2(p+Vector2(r+2,-r-12),Vector2(18,18)),false,Color("8fc8e8"))
 		if (g.fn.on!=null and int(g.fn.on.i)==i) or int(st.get("foe",0))>0: c.draw_arc(p,r+4+2.5*absf(sin(g.T*4.0)),0,TAU,26,Color(1,.36,.26),2.4,true)
 		elif g.fn.open_role(i): c.draw_arc(p,r+4,0,TAU,26,Color("8fc8e8"),1.8,true)
 		if kn_ and (not fr or i==sel_area): names.append([p+Vector2(0,r+15),Data.AREAS[i].name.trim_prefix("The "),col])
@@ -1610,6 +1610,11 @@ func ground_click(e,k):
 func place_front(i):
 	# what a frontier place is worth, who has it, and what it has become
 	var a=g.areas[i]
+	if g.fn.on!=null and int(g.fn.on.i)==i:
+		var df=g.all_ships().filter(func(s): return not s.cls in Data.CIV and s.drone==null and s.cls!="scout")
+		head("%s want it back"%g.fn.who(i),"sword")
+		versus(int(g.fn.on.v),str_of(df),"Attackers","Your warships")
+		body.add_child(dress_btn(btn("Send every warship to defend it",func(): g.wd.send(df,i,Vector3(0,6,40)); refresh(),df.is_empty()),"go"))
 	if a.won and i!=0:
 		var k=g.fn.rank(i)
 		head("%s%s"%[Front.RANK[k],", "+Front.ROLE[g.fn.role(i)].n.to_lower() if g.fn.role(i)!="" else ""],"star")
@@ -1845,7 +1850,7 @@ func _draw():
 			if cam.is_position_behind(q.pos): continue
 			var p=cam.unproject_position(q.pos); if not Rect2(Vector2.ZERO,vs).has_point(p): continue
 			var a=Data.AREAS[q.to]; var r=cam.unproject_position(q.pos+cam.global_basis.y*13).distance_to(p); var c=Color(Data.DCOL[a.t]) if not g.areas[q.to].won else Color("9fd8ff"); if r<9: draw_arc(p,7,0,TAU,24,c,2,true); r=9
-			if r<260: txt(p+Vector2(0,r+16),a.name,c,17,true,FB); txt(p+Vector2(0,r+34),("Open" if q.k>.5 else Gates.INFO[g.gt.holder(g.cur,q.to)][0]+" is here"),Color(c,.85),15)
+			if r<260: txt(p+Vector2(0,r+16),a.name,c,17,true,FB); txt(p+Vector2(0,r+34),(("Held by "+g.fn.who(q.to) if g.wd.has(q.to) and g.fn.garrison(q.to)>0.0 else "Nobody has been there" if not g.wd.has(q.to) else "Open") if q.k>.5 else Gates.INFO[g.gt.holder(g.cur,q.to)][0]+" is here"),Color(c,.85),15)
 	if g.fa.near(): txt(Vector2(vs.x/2,vs.y-128),"R  Drift with the herd",Color("8fe0d4"),22)
 	if not far and menu_n==null and g.started:
 		var q=g.jb.job(); var yb=vs.y-74.0; var xb=12.0 if rail_off else 94.0

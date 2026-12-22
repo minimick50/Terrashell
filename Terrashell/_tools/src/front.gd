@@ -2,7 +2,7 @@ class_name Front
 extends RefCounted
 # the ground between the strongholds. every frontier place starts in the enemy's hands: a garrison to clear before anyone can settle.
 # after that they want it back, so somewhere there is always a front, and it moves. and a place you keep grows in rank and takes on a role
-const GV=[0.0,700.0,2000.0,7500.0,17000.0,30000.0,46000.0]     # how strong a garrison is, by how hard the place is
+const GV=[0.0,650.0,2300.0,7500.0,14500.0,23000.0,31000.0]     # how strong a garrison is, by how hard the place is
 const RANK=["Unsettled","Outpost","Settlement","Colony","Province","Crown Colony","Second Home"]
 const RX=[0.0,0.0,900.0,3200.0,9500.0,26000.0,70000.0]
 const NB=[0,1,3,4,6,8,11]      # and how many bubbles it takes to be called one
@@ -13,6 +13,7 @@ const ROLE={
 	market={n="The Exchange",d="Credits +50% here, and every hauler you own carries 6% more.",ic="market"},
 	academy={n="The Academy",d="Research +60% here, and crews everywhere learn 4% faster.",ic="research"}}
 var g
+var camps={}         # what they have built in the places they hold
 var on=null          # an attack: {i,v,t,here}
 var next=1100.0
 var ct=0.0
@@ -22,6 +23,7 @@ func reset():
 	on=null
 	next=1100.0
 	ct=0.0
+	camps={}
 	beaten=0
 	fell=0
 func dump(): return {nx=next if on==null else 200.0,b=beaten,f=fell}
@@ -34,7 +36,8 @@ func undump(d):
 # ---- the ground
 func wild(i): return bool(Data.AREAS[i].get("fr",false))
 func side(i): return 1 if Data.GAL[Data.gal_of(i)].theme=="dominion" else 2
-func force(i): return GV[Data.AREAS[i].t]*(1.0+.22*(int(Data.AREAS[i].get("dep",1))-1))*[.75,1.0,1.2,1.4][g.diff]*lerpf(1.0,g.pace,.3)
+func press(): return 1.0+.06*ground() if Data.big else 1.0      # the more you take, the harder they dig in, guardians and all
+func force(i): return GV[Data.AREAS[i].t]*press()*(1.0+.22*(int(Data.AREAS[i].get("dep",1))-1))*[.75,1.0,1.2,1.4][g.diff]*lerpf(1.0,g.pace,.3)
 func garrison(i):
 	# how much of it is left. a place nobody has seen yet still has all of it
 	if not wild(i) or g.areas[i].won: return 0.0
@@ -47,6 +50,7 @@ func garrison(i):
 func dig_in(i,v):
 	# the current place gets its defenders, spread round the middle
 	var sd=side(i)
+	var crew_=[]
 	for cl in muster(v):
 		var b=randf()*TAU
 		var p=Vector3(cos(b),randf_range(-.2,.2),sin(b))*randf_range(26,70)
@@ -55,7 +59,69 @@ func dig_in(i,v):
 		s.local=true
 		s.set_meta("gar",1)
 		if sd==1: s.title="Dominion "+Data.SHIP[cl].name.to_lower()
+		crew_.append(s)
+	harden(crew_,v)
 	g.areas[i].gar=v
+func camped(i): return wild(i) and not g.areas[i].won and not g.areas[i].get("fallen",false) and garrison(i)>0.0
+var pt=0.0
+func pitch(dt):
+	# a held place looks held: a dark city if it's the Dominion, forts and salvage if it's raiders. it goes up when the last of them does
+	pt-=dt
+	if pt>0.0: return
+	pt=1.0
+	g.wd.store()
+	for i in g.wd.W:
+		var c=camps.get(i)
+		var there=c!=null and is_instance_valid(c)
+		if camped(i):
+			if not there: camps[i]=camp(i,g.wd.W[i].net)
+		elif there:
+			if i==g.view:
+				for n in c.get_children(): if n is MeshInstance3D: g.boom(n.position,9.0*n.scale.x)
+			c.queue_free()
+			camps.erase(i)
+func camp(i,net):
+	var c=Node3D.new()
+	net.add_child(c)
+	var r=RandomNumberGenerator.new()
+	r.seed=7000+i
+	var L=[["nemesis",Vector3.ZERO,1.5]]
+	if side(i)!=1: L=[["b_fort",Vector3.ZERO,1.5]]
+	for n in 2+int(Data.AREAS[i].t):
+		var b=n*TAU/(2+int(Data.AREAS[i].t))+r.randf()*.5
+		var p=Vector3(cos(b),r.randf_range(-.18,.18),sin(b))*r.randf_range(44,74)
+		L.append([["b_post","scaffold","b_post"][n%3] if side(i)==1 else ["b_post","hulk","scaffold"][n%3],p,r.randf_range(.8,1.15)])
+	for q in L:
+		var m=MeshInstance3D.new()
+		m.mesh=City.mesh(q[0]+"_1")
+		var mt=City.city_mat()
+		mt.set_shader_parameter("gain",.8)
+		mt.set_shader_parameter("glow",1.6)
+		mt.set_shader_parameter("tscale",.12)
+		City.skin(m,mt)
+		m.position=q[1]
+		m.scale=Vector3.ONE*q[2]*(.35 if q[0]=="scaffold" else .45 if q[0]=="hulk" else 1.0)
+		m.rotation.y=r.randf()*TAU
+		c.add_child(m)
+	var l=OmniLight3D.new()
+	l.light_color=Color(1.0,.32,.18)
+	l.light_energy=3.0
+	l.omni_range=90.0
+	l.position=Vector3(0,26,0)
+	c.add_child(l)
+	return c
+func harden(L,v):
+	# a few dozen ships is as many as there's room for. past that they're simply better ones
+	var have=0.0
+	for s in L: have+=s.maxhp+s.maxsh
+	if have<=0.0: return
+	var k=clampf(v/have,.7,8.0)
+	for s in L:
+		s.maxhp*=k
+		s.hp=s.maxhp
+		s.maxsh*=k
+		s.sh=s.maxsh
+		s.dmgk*=sqrt(k)
 func muster(v):
 	var o=[]
 	var k=1.0+.13*(g.tier_()-1)
@@ -84,6 +150,7 @@ func exposed(i): return near(i).any(func(k): return not g.areas[k].won)
 func tick(dt):
 	if not Data.big: return
 	ct-=dt
+	pitch(dt)
 	if on!=null: return fight(dt)
 	if ct<=0.0:
 		ct=4.0
@@ -107,7 +174,6 @@ func tick(dt):
 	on={i=i,v=v,t=150.0,here=false}
 	var w=who(i)
 	g.notify("%s are gathering to take %s back. Strength about %d. They'll be there in two and a half minutes."%[w,Data.AREAS[i].name,int(snappedf(v,50))],"ff9a7a")
-	g.hud.toast("%s is about to be attacked."%Data.AREAS[i].name,"ff9a7a")
 	g.play("alert")
 func gal_quiet(k): return g.gal_state(k)==2 and Data.GAL[k].areas.all(func(i): return g.areas[i].won)
 func who(i): return "The Dominion" if side(i)==1 else Data.AREAS[i].foe
@@ -127,6 +193,7 @@ func fight(dt):
 		for q in g.portals: if not g.areas[q.to].won: from=q.pos
 		if from==null: from=h.position+Vector3(randf_range(-1,1),.05,randf_range(-1,1)).normalized()*330.0
 		else: from=from-from.normalized()*24.0
+		var crew_=[]
 		for cl in muster(on.v):
 			var s=g.add_ship(cl,side(i),from+Vector3(randf_range(-22,22),randf_range(-8,8),randf_range(-22,22)))
 			s.home=from
@@ -136,6 +203,8 @@ func fight(dt):
 			s.fl=g.T+400.0
 			s.set_meta("fr",1)
 			if side(i)==1: s.title="Dominion "+Data.SHIP[cl].name.to_lower()
+			crew_.append(s)
+		harden(crew_,on.v)
 		on.here=true
 		on.t=0.0
 		g.alert_p=h.position

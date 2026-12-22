@@ -67,7 +67,7 @@ func watches(): var t=0; for k in st: if st[k].get("use","")=="watch": t+=1
 func beaten(): var n=0; for k in st: if st[k].dead and int(st[k].by)!=1: n+=1
 	;return n
 func strength(a,b): var s=step(a,b); return HP[s]
-func rec(a,b): return int(REC[step(a,b)]*[.85,1.0,1.1,1.22][g.diff]*(.75 if Data.is_exit(a,b) and mini(Data.gal_of(a),Data.gal_of(b))==0 else 1.0))
+func rec(a,b): return int(REC[step(a,b)]*g.fn.press()*[.85,1.0,1.1,1.22][g.diff]*(.75 if Data.is_exit(a,b) and mini(Data.gal_of(a),Data.gal_of(b))==0 else 1.0))
 # ---- putting them at their gates
 func place():
 	clear(); for q in g.portals: if not open(g.cur,q.to) and (g.exit_ready(g.cur,q.to) or opened(g.cur,q.to)): wake_body(holder(g.cur,q.to),key(g.cur,q.to),step(g.cur,q.to),q.pos-q.pos.normalized()*30.0,q)
@@ -200,6 +200,19 @@ func challenge(to):
 	g.hud.toast("The fleet is on its way to the gate.","9fd8ff"); g.hud.refresh()
 func near_(b): b.warned=true; g.notify("%s is close. It sleeps until you come nearer."%INFO[b.kind][0],"b9a8ff"); g.play("sonar")
 func wake(b):
+	if not b.has("pk"):
+		# it has been watching you take ground all this while
+		var pk=g.fn.press()
+		b.pk=pk
+		b.H*=pk
+		b.dps*=sqrt(pk)
+		if b.has("full"): b.full*=pk
+		for s in b.parts:
+			if not is_instance_valid(s): continue
+			s.maxhp*=pk
+			s.hp*=pk
+			s.maxsh*=pk
+			s.sh*=pk
 	if b.on: return
 	b.on=true; b.t=0.0; b.quiet=0.0; b.ph=0; b.open=0.0; b.say=""; f=b; if g.cur==g.view and g.pilot==null: g.follow=null; g.ct_g=b.c; g.cd_g=clampf(g.cd_g,110.0,170.0); g.cinematic=1.6
 	; g.hud.big(((AFF[aff_of(b)[0]][0]+" ") if aff_of(b).size()>0 and b.kind!="lock" else "")+INFO[b.kind][0]); if aff_of(b).size()>0 and b.kind!="lock": g.notify(AFF[aff_of(b)[0]][1],"b9a8ff"); g.notify(INFO[b.kind][2],"b9a8ff" if b.kind not in ["throne","post","fort"] else "ff9a7a"); g.play("hush"); g.rad.call_("hush",null)

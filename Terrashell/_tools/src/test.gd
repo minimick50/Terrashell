@@ -331,6 +331,11 @@ func _ready():
 						g.res.metal=maxf(0.0,g.res.metal-gv*.05)
 						print("%5.1f min  cleared %s (galaxy %d) garrison %d with %d"%[g.T/60,Data.AREAS[a].name,Data.gal_of(a),gv,sf])
 						break
+				for a in g.wd.W.keys():
+					var ob=g.cur
+					g.wd.enter(a)
+					g.wd.sums(a)
+					g.wd.enter(ob)
 				g.fn.grow(60.0)
 				for a in g.areas.size(): if g.fn.open_role(a): g.fn.set_role(a,Front.ROLE.keys()[a%5])
 			# settle what's open: the colony ship is assumed to arrive a minute later
@@ -347,7 +352,7 @@ func _ready():
 						var rec=g.gt.rec(a,q.to); var b=g.gt.for_gate(q.to)
 						if st>=rec*1.1 and b!=null: print("%5.1f min  GATE %s -> %s (%s) strength %d rec %d  bubbles %d cr +%.1f rp +%.1f"%[g.T/60,Data.AREAS[a].name,Data.AREAS[q.to].name,b.kind,st,rec,g.total_bubbles(),g.rate.cr,g.rate.rp]); g.gt.won(b,b.c); g.sv.clear(); break
 				g.wd.enter(o_)
-				if g.wd.has(13) and g.wd.hub(13)!=null and st>=Gates.REC[6]*1.05: print("%5.1f min  THRONE strength %d"%[g.T/60,st]); g.rv.fallen()
+				if g.wd.has(13) and g.wd.hub(13)!=null and st>=Gates.REC[6]*g.fn.press()*1.05: print("%5.1f min  THRONE strength %d"%[g.T/60,st]); g.rv.fallen()
 			for q in [["2nd galaxy",g.gals_reached()>=2],["3rd galaxy",g.gals_reached()>=3],["4th galaxy",g.gals_reached()>=4],["5th galaxy",g.gals_reached()>=5]]+[0,1,2,3].map(func(k): return ["galaxy %d held"%k,g.gal_done(k)]):
 				if q[1] and not mk.has(q[0]): mk[q[0]]=g.T; print("%5.1f min  ** %s  bubbles %d planets %d jobs %d research %d" %[g.T/60,q[0],g.total_bubbles(),g.rl.owned(),g.rl.sites.reduce(func(x,y): return x+g.rl.built(y).size(),0),g.tech.size()])
 			if g.T>nlog: nlog=g.T+1200; var st2=g.hud.strength(g.wd.fleet()); print("%5.1f min  bubbles %d  str %d cap %d/%d  cr %d %+.1f  metal %d %+.1f  rp %d %+.1f  hull %+.2f  blds %d  tech %s  picks %d"%[g.T/60,g.total_bubbles(),st2,g.cap_used(),g.cap_max(),g.res.cr,g.rate.cr,g.res.metal,g.rate.metal,g.res.rp,g.rate.rp,g.rate.hull,g.wd.bubbles().reduce(func(x,c): return x+c.blds.size(),0),g.tech.size(),g.gr.pick.size()])
@@ -1089,9 +1094,14 @@ func _ready():
 			for s in g.ships.duplicate():
 				if is_instance_valid(s) and s.has_meta("fr"): g.hurt(s,1e9,null)
 			W.enter(o2)
+		print("FRONT hint after holding: ",g.gd.front_word())
 		print("FRONT first took ",t," T ",g.T); print("FRONT held: beaten ",F.beaten," fell ",F.fell," still ours ",g.areas[i].won)
 		for s in W.fleet(): if not s is Mem and s.ar==i and s.dmgk>0: s.position+=Vector3(0,900,0)
-		F.next=0.0; F.ct=0.0; F.tick(.1); t=0; print("FRONT second attack ",F.on," speed ",g.speed)
+		var gb=g.portals.filter(func(q): return g.gt.for_gate(q.to)!=null)
+		if gb.size()>0:
+			var b0=g.gt.for_gate(gb[0].to)
+			print("FRONT guardian body ",int(b0.full)," press x",F.press()," rec ",g.gt.rec(g.cur,gb[0].to))
+		F.next=0.0; F.ct=0.0; F.tick(.1); t=0; g.gd.off=true; print("FRONT hint under attack: ",g.gd.next()); g.gd.go("place_%d"%i); run(.3); await shot("front_defend"); g.hud.show_panel(""); print("FRONT second attack ",F.on," speed ",g.speed)
 		while F.on!=null and t<700:
 			run(2.0,.2)
 			t+=2
@@ -1111,7 +1121,7 @@ func _ready():
 		var r0=g.areas[i].rate.duplicate(); g.areas[i].rx=4000.0; for q in 4: F.ct=0.0; run(1.0)
 		print("FRONT rank ",F.rank(i)," can choose ",F.open_role(i)); F.set_role(i,"works"); run(3.0); print("FRONT role ",F.role(i)," rate before ",r0," after ",g.areas[i].rate," home gets x",F.out(0,"ore")," slots ",g.slot_max(W.hub(i)))
 		g.hud.show_panel("paths"); g.hud.sel_area=i; g.hud.refresh(); run(.2); await shot("front_map"); g.areas[i].role=""; g.hud.refresh(); run(.2); await shot("front_role"); var hd=W.all().filter(func(x): return F.garrison(x)>0.0); if hd.size()>0: g.hud.sel_area=hd[0]; g.hud.refresh(); run(.2); await shot("front_held"); g.hud.show_panel("")
-		if hd.size()>0: W.look(hd[0]); g.ct_g=Vector3.ZERO; g.cd_g=210.0; g.cp_g=.5; settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("front_there")
+		if hd.size()>0: W.look(hd[0]); g.follow=null; g.ct_g=Vector3.ZERO; g.cd_g=150.0; g.cp_g=.4; run(2.0); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("front_there")
 		W.look(0); g.follow=null; g.ct_g=Vector3.ZERO; g.cd_g=2700.0; g.cp_g=1.1; settle(); await shot("front_sky"); g.cd_g=g.view_d(2); settle(); run(1.0); await shot("front_system"); print("DONE")
 	if "levels" in want:
 		# city levels past six, and the last step of research

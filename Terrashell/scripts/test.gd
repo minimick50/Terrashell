@@ -1060,6 +1060,11 @@ func _ready():
 						g.res.metal=maxf(0.0,g.res.metal-gv*.05)
 						print("%5.1f min  cleared %s (galaxy %d) garrison %d with %d"%[g.T/60,Data.AREAS[a].name,Data.gal_of(a),gv,sf])
 						break
+				for a in g.wd.W.keys():
+					var ob=g.cur
+					g.wd.enter(a)
+					g.wd.sums(a)
+					g.wd.enter(ob)
 				g.fn.grow(60.0)
 				for a in g.areas.size():
 					if g.fn.open_role(a):
@@ -1090,7 +1095,7 @@ func _ready():
 							g.sv.clear()
 							break
 				g.wd.enter(o_)
-				if g.wd.has(13) and g.wd.hub(13)!=null and st>=Gates.REC[6]*1.05:
+				if g.wd.has(13) and g.wd.hub(13)!=null and st>=Gates.REC[6]*g.fn.press()*1.05:
 					print("%5.1f min  THRONE strength %d"%[g.T/60,st])
 					g.rv.fallen()
 			for q in [["2nd galaxy",g.gals_reached()>=2],["3rd galaxy",g.gals_reached()>=3],["4th galaxy",g.gals_reached()>=4],["5th galaxy",g.gals_reached()>=5]]+[0,1,2,3].map(func(k): return ["galaxy %d held"%k,g.gal_done(k)]):
@@ -3605,15 +3610,26 @@ func _ready():
 				if is_instance_valid(s) and s.has_meta("fr"):
 					g.hurt(s,1e9,null)
 			W.enter(o2)
+		print("FRONT hint after holding: ",g.gd.front_word())
 		print("FRONT first took ",t," T ",g.T)
 		print("FRONT held: beaten ",F.beaten," fell ",F.fell," still ours ",g.areas[i].won)
 		for s in W.fleet():
 			if not s is Mem and s.ar==i and s.dmgk>0:
 				s.position+=Vector3(0,900,0)
+		var gb=g.portals.filter(func(q): return g.gt.for_gate(q.to)!=null)
+		if gb.size()>0:
+			var b0=g.gt.for_gate(gb[0].to)
+			print("FRONT guardian body ",int(b0.full)," press x",F.press()," rec ",g.gt.rec(g.cur,gb[0].to))
 		F.next=0.0
 		F.ct=0.0
 		F.tick(.1)
 		t=0
+		g.gd.off=true
+		print("FRONT hint under attack: ",g.gd.next())
+		g.gd.go("place_%d"%i)
+		run(.3)
+		await shot("front_defend")
+		g.hud.show_panel("")
 		print("FRONT second attack ",F.on," speed ",g.speed)
 		while F.on!=null and t<700:
 			run(2.0,.2)
@@ -3675,9 +3691,11 @@ func _ready():
 			g.hud.show_panel("")
 		if hd.size()>0:
 			W.look(hd[0])
+			g.follow=null
 			g.ct_g=Vector3.ZERO
-			g.cd_g=210.0
-			g.cp_g=.5
+			g.cd_g=150.0
+			g.cp_g=.4
+			run(2.0)
 			settle()
 			g.hud.toasts=[]
 			g.hud.bigt.l=0.0

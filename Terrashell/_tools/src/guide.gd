@@ -53,12 +53,17 @@ func next():
 	if g.gt.f!=null and g.valid(g.gt.f.s):
 		var b=g.gt.f; var h=g.gt.hint(b); return ["Fight %s"%Gates.INFO[b.kind][0],h if h!="" else Gates.INFO[b.kind][3],"",""]
 	for c in g.mine(): if c.dead and c.fix<=0: return ["Rebuild %s"%c.title,"It has gone dark. Open it and choose Rebuild.","city_"+str(c.id),""]
+	if g.fn.on!=null:
+		var i=int(g.fn.on.i)
+		return ["Defend %s"%Data.AREAS[i].name,"%s want it back. %s. Send your warships from Empire."%[g.fn.who(i),g.fn.line(i)],"place_"+str(i),""]
 	var need=[]; for k in ["food","water","energy","ore","metal"]: if g.rate.get(k,0.0)<-.02 and g.res.get(k,0.0)<g.rate.get(k,0.0)*-180.0: need.append(k)
 	if need.size()>0: var fix={food="an Agri World",water="an Ice World",energy="a Reactor World",ore="a Mining World",metal="a Foundry"}; return ["Running short of %s"%Data.RNAME[need[0]].to_lower(),"Build %s, or buy some at the Market."%fix[need[0]],"build",""]
 	if g.gr.waiting()>0: return ["Choose what your people learned","Somebody has earned a new skill. Open People or a city to choose.","crew",""]
 	if g.rp_target=="" and Data.TECH.keys().any(func(k): return not g.tech.has(k) and g.why_locked(k)==""): return ["Pick a research project","The laboratories have nothing to save up for.","research",""]
 	for c in g.mine():
 		if c.blds.size()<Builds.SLOTS and Builds.T.keys().any(func(id): return g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id))): return ["Put a building in %s"%c.title,"It has room for %d more, and you can afford one."%(Builds.SLOTS-c.blds.size()),"city_"+str(c.id),""]
+	var fw=front_word()
+	if fw.size()>0: return fw
 	var k=Data.gal_of(g.view)
 	if g.gal_state(k)==1 and Data.GAL[k].exit!=null: var e=Data.GAL[k].exit; return ["Beat %s"%Gates.INFO[Gates.kind(e[0],e[1])][0],"It keeps the way out of %s. Strength about %d."%[Data.GAL[k].name,g.gt.rec(e[0],e[1])],"paths",""]
 	for q in g.gal_goals(k): if q.n<q.of and not g.goal_done(k,q.id): return [q.t,"%d of %d. Pays: %s."%[mini(q.n,q.of),q.of,q.r],"galaxy",""]
@@ -66,7 +71,31 @@ func next():
 	for kk in 5: if g.route_why(kk)=="" and g.can(g.route_cost(kk)): var rr=g.route_pay(kk); return ["Open a trade route from %s"%Data.GAL[kk].name,"It would send home %s, %.1f a second."%[Data.RNAME[rr[0]].to_lower(),rr[1]],"galaxy_"+str(kk),""]
 	for kk in g.routes: if float(g.routes[kk].cut)>0: return ["Clear the raid in %s"%Data.GAL[kk].name,"Raiders have cut the trade route. Send the fleet, or wait %d seconds."%int(g.routes[kk].cut),"galaxy_"+str(kk),""]
 	return ["Grow","Upgrade your cities, claim a planet, or hire another crew under Fleet.","build",""]
+func front_word():
+	# what the frontier wants: a role chosen, a cleared place settled, or the next garrison to beat
+	if not Data.big: return []
+	var best=-1
+	var bv=1e12
+	for i in g.wd.all():
+		if i==0: continue
+		var nm=Data.AREAS[i].name
+		if g.fn.open_role(i): return ["Decide what %s is for"%nm,"It has grown big enough to be known for something.","place_"+str(i),""]
+		if g.areas[i].won or g.areas[i].get("fallen",false) and g.fn.garrison(i)<=0.0: continue
+		var v=g.fn.garrison(i)
+		if g.wd.found_why(i)=="" and g.can(g.wd.found_cost(i)): return ["Settle %s"%nm,"%s Nobody is left to stop you."%Data.AREAS[i].rule,"place_"+str(i),""]
+		if v>0.0 and v<bv:
+			bv=v
+			best=i
+	if best<0: return []
+	var mine_=g.hud.strength(g.all_ships().filter(func(s): return not s.cls in Data.CIV and s.drone==null and s.cls!="scout"))
+	if mine_>=bv*1.25: return ["Take %s"%Data.AREAS[best].name,"%s hold it with %d. You have %d."%[g.fn.who(best),int(bv),int(mine_)],"place_"+str(best),""]
+	return ["Build more warships","The weakest place on the front is %s, held with %d. You have %d. About %d would do it."%[Data.AREAS[best].name,int(bv),int(mine_),int(snappedf(bv*1.25,50))],"fleet",""]
 func go(what):
+	if what.begins_with("place_"):
+		g.hud.sel_area=int(what.substr(6))
+		g.hud.gsel=Data.gal_of(g.hud.sel_area)
+		g.hud.show_panel("paths")
+		return
 	if what.begins_with("city_"): var c=g.wd.city(int(what.substr(5))); if c: g.select(c); g.focus(c)
 	elif what.begins_with("galaxy_"): g.sel_gal=int(what.substr(7)); g.hud.sel_x="gal"; g.cd_g=g.view_d(3); g.hud.show_panel("site")
 	elif what=="galaxy": g.sel_gal=Data.gal_of(g.view); g.hud.sel_x="gal"; g.cd_g=g.view_d(3); g.hud.show_panel("site")
