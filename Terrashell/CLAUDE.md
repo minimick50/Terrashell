@@ -1,0 +1,82 @@
+# Terrashell
+
+A space game made in Godot 4.4.1 (GDScript): miniature industrial cities sealed in glass bubbles, joined by tram lines, growing from one home city into a network that takes back five galaxies. It has been built by Claude in chat up to version 8 and moved here to carry on. Carry on from what's there: don't restart it or redesign it.
+
+## First time on a new machine
+`Terrashell/_tools/setup.sh` fetches Godot, its export templates and a virtual screen (Ubuntu). Add `--models` if you'll be making models (Blender, numpy, node packages). Then `chk.sh`, then `tests.sh menu`.
+
+## Everyday commands (all in `Terrashell/_tools/`, run from anywhere)
+| | |
+|---|---|
+| `chk.sh` | Formats the source, imports anything new, parse-checks every script. No output means fine. **Run it after every code change and before any test**: tests run the formatted scripts, not the source. |
+| `tests.sh "menu early"` | Runs tests in a real window (virtual if there's no screen). `--list` shows them all, `all` runs the standard list. Logs and pictures go to `$TS_OUT` (default `/tmp/terrashell`): `q_<test>.log`, `t_<picture>.png`. Look at the pictures: most faults in this game are things you see. |
+| `HEADLESS=1 PACE=1 DIFF=1 tests.sh road 900` | Plays a whole campaign by itself, without a window, and prints when each galaxy falls. For balance. |
+| `model.sh name ...` | Rebuilds models and puts them in the game. |
+| `pack.sh` | Exports to `build/` beside this folder: a Windows zip and a Linux build. `tests.sh --exe PROGRAM "menu early"` tests an exported build. |
+
+The standard list takes 30 to 60 minutes without a graphics card. Run long commands in the background.
+
+## Layout
+- `_tools/src/*.gd` is the source for most of the game, written compactly. `_tools/gdfmt.py` (run by `chk.sh`) expands it into `scripts/*.gd`. **Never edit a file in `scripts/` that also exists in `_tools/src/`**, it gets overwritten.
+- Edited directly in `scripts/`: data, people, talk, sheet, shot, import_meshes, std_in, glb_in.
+- main.gd runs everything and draws the network. hud.gd is all the interface. city.gd draws a bubble. econ.gd money and goods. world.gd the areas and which is live. gates.gd bosses. rival.gd the Dominion. ship.gd and flight.gd ships and flying. cosmos.gd the star system and galaxy views. realm.gd planets and their jobs. blds.gd city buildings, room.gd their interiors. jobs.gd, board.gd events and missions. guide.gd the tutorial and the Next card. hangar.gd, yard.gd ships and parts. roads.gd tram lines. audio.gd sound. test.gd every test. data.gd all the tables.
+- `meshes/` finished models, `meshes/x_std/` the newer ones, which win when both exist. `README.txt` ships with the game: keep its "what's new" up to date, in plain words for players.
+
+### The compact source has traps
+- Everything after `if x:` on the same line, however many `;` follow, belongs to the `if`.
+- A line that starts with `;` continues the line above at its own tab depth.
+- An `else` on its own line must sit at the depth of its `if`.
+- A missing `;` between two statements merges them, sometimes without an error.
+- `trait` is a reserved word in Godot.
+
+## Models are made three ways
+1. **designs/** three.js scenes, most of the game's models. `designs/jobs.json` says which part of which scene, `designs/tf.json` the size and lighting. Exported .glb files are too big for git, so `model.sh` makes them when needed.
+2. **blend/** Blender scripts using `bk.py`, for things made to match the designs. They take materials from the four .glb files kept in `designs/glb/`.
+3. **forge/** the first home-made kit, still used for everything the other two don't cover (rooms, rocks, several cities, small things). `forge/plan/` holds each city's layout: without it a city can't be rebuilt the same.
+
+Models are baked with light by `forge/glbx.py`, which also applies `forge/tweaks.py` (corrections for things that blew out to white). `scripts/std_in.gd` turns them into game models.
+
+Rules: change a model in place, keeping its size, footing and place. Nothing floats, clips or stands inside a wall. Wheels touch the road, things face the way they move. Blender models must be one object with everything applied (`export()` does this). After changing one, look at it in the game next to what it appears with, not just on its own.
+
+## What the game should feel like
+- The look to hit is a detailed, lived-in, warmly lit industrial miniature under glass. More detail is better everywhere; nothing should look like plain clay.
+- The player is warm brass, copper, cream and rust. The Dominion is black and red. Ancient things are cold blue and violet. Nothing glows until it's white.
+- Life in space must be inside a Terrashell. Leave plenty of room between bubbles.
+- Start with one Home City and grow a network, up to about 150 player bubbles. No fiddly city-building chores: a few meaningful choices, never lists of tiny ones.
+- Upgrades have to be visible. Every boss is its own thing, with attacks you can see coming. Discoveries need a purpose. What people say should fit their world.
+- The Foundry 2, Home City, Shipyards, Mining World 2 and hangar looks are settled: don't change them. Keep the menu's look and colours.
+- Never paint, generate or alter character portraits. Voss, Nyra, Orin and the governors still need pictures supplied by the owner.
+- Exactly five galaxies a game, no universe or multiverse. The first belongs to raiders, three come from undead, machines, swarm, shard and abyss at random, the Dominion is always last. A galaxy is finished by holding every place in it **and** beating its exit guardian, and everything built before keeps working.
+- Each city has three building slots; research unlocks what can go in them, and each building has its own interior scene.
+- Old saves must keep loading. `_tools/saves/` has one from each version and the `old` test loads them all. Seed -1 is the original map, for those saves.
+
+## Where things stand (21 December 2026)
+Version 8 is complete and playable from start to finish. The last work was a review of every model: 34 rebuilt in Blender, sizes and glows corrected.
+
+Last measured campaign, normal pace and danger: second galaxy at 72 minutes, third 151, fourth 186, fifth 239, won at 347. Credits level off by about 150,000. Guardian tables in gates.gd: HP 4000, 10000, 20000, 34000, 52000, 78000 and DPS 15, 35, 65, 105, 150, 210.
+
+**Do first**
+1. Run the whole standard test list. Since the model review only menu, early, world, econ, late, gal, rooms, cine, bosses, foes, guide, snd and annex have passed. Still to run: ending, held, old, reskin, roads, lines, review, bay, domes, fly, sights, mech. Then the road simulation to the end.
+2. Fix what that finds, then `pack.sh` for a new Windows zip.
+
+**Never tested:** Windows, a real graphics card (so no real frame rates), the sound by ear, and whether it's fun. All of it was built on a machine with no screen, card or speakers.
+
+**Known problems**
+- Godot 4.4 can hang for ever when it closes with shaders still queued to build. Always close through `g.leave()`, never `get_tree().quit()` directly. `OLDWAY=1 tests.sh quit 60` shows the hang.
+- A panel or node freed in a long loop isn't really gone until a frame passes: `await get_tree().process_frame` now and then or memory grows without end.
+
+## Rules for this repository
+- It's **public**. No private documents, reference pictures, personal details or keys. The owner's own design documents are deliberately not here.
+- Commit with a plain message saying what changed for the player. Builds and .glb files stay out of git (100 MB limit); see `.gitignore`.
+- Only use art, sound and code that's made here or that the owner supplied.
+
+## Working with the owner
+- Answer first, in plain words, then any detail. Explain changes in the message, not as comments in the code.
+- Finish what was agreed before reporting back, and say plainly what wasn't tested. Stop at once when told to.
+- No scheduled or recurring tasks unless asked for.
+- Show pictures of visual changes.
+
+## Several agents at once
+- Give each its own git worktree and its own `TS_OUT`. Two Godot imports in one folder break each other.
+- Without a graphics card a game window takes every processor core it can get. Run no more than two at a time.
+- main.gd, hud.gd and data.gd are touched by almost everything. Have one agent own each of them at a time and merge often.
