@@ -416,6 +416,14 @@ func ready(k):
 	for x in q.all:
 		s+=1.0-q.need.get(x,0.0)/maxf(1.0,q.all[x])
 	return s/maxf(1.0,q.all.size())
+func waiting(k):
+	# home is nearly out of it, or an expedition wants it
+	if g.res.get(k,0.0)<room.get(k,400.0)*.05:
+		return true
+	for q in cx.values():
+		if q.need.has(k):
+			return true
+	return false
 func load_up(dt):
 	for k in cx.keys():
 		var q=cx[k]

@@ -949,6 +949,8 @@ func _ready():
 				for i in outs:
 					g.areas[i].sup=g.T+330.0
 					g.areas[i].fed=true
+				if tick%4==0:
+					g.tr.survey()
 				for i in outs:
 					var b=g.wd.up(i)
 					if b>=0:
@@ -4330,6 +4332,72 @@ func _ready():
 		run(.1)
 		await shot("chain_city2")
 		print("CHAIN next card ",g.ind.word())
+		print("DONE")
+	if "native" in want:
+		# can the guilds find the one good a galaxy has?
+		g.hud.menu(false)
+		g.late_game()
+		run(2)
+		var I=g.ind
+		var G1=Data.GAL[1].areas
+		for i in G1.slice(0,3):
+			g.areas[i].won=true
+			if not g.wd.has(i):
+				g.wd.open_area(i)
+			if g.wd.hub(i)==null:
+				g.wd.settle(i)
+			g.wd.enter(i)
+			g.mine()[0].level=4
+			g.res.cr=9e6
+			for k in Data.place(i).kinds:
+				g.raw(k,g.mine()[0],33.0)
+			for c in g.mine():
+				c.level=4
+				c.hp=c.maxhp
+			print("NATIVE place ",Data.AREAS[i].name," kinds ",Data.place(i).kinds," native ",I.native(i)," makers ",g.mine().filter(func(c): return I.maker(c,I.native(i),i)>0).size())
+			g.wd.store()
+			g.wd.enter(0)
+		var k=I.native(G1[0])
+		g.ind.begin(1,Data.GAL[1].exit[0],Data.GAL[1].exit[1])
+		print("NATIVE aim ",I.aim(k)," one more ",I.one_more(k)," made by ",I.made_by(k)," at home ",g.res[k])
+		I.arrange()
+		print("NATIVE after the guilds ",I.made_by(k))
+		run(300.0,.25)
+		g.tr.survey()
+		print("NATIVE the road carries ",g.tr.behind)
+		var far_=-1
+		var hops=0
+		for i in g.wd.all():
+			var r=g.wd.route(i,0)
+			if i>0 and r!=null and g.wd.hub(i)!=null and r.size()>hops:
+				hops=r.size()
+				far_=i
+		g.wd.enter(far_)
+		var hb=g.wd.hub(far_)
+		hb.level=6
+		for w in g.wd.all():
+			if w>0 and w!=far_:
+				for q in ["glass","parts","metal"]:
+					g.tr.store(w)[q]=0.0
+		for q in ["glass","parts","metal"]:
+			g.tr.store(far_)[q]=0.0
+		var c3=g.mine()[-1]
+		g.ind.order(c3,{glass=60,parts=40,metal=200},true)
+		var cid=c3.id
+		g.wd.enter(0)
+		for q in ["glass","parts","metal"]:
+			g.res[q]=4000.0
+		var t3=0
+		while t3<1800 and not g.wd.city(cid).need.is_empty():
+			run(10.0,.25)
+			t3+=10
+			g.party=9e9
+			g.fn.next=9e9
+			g.rv.next=9e9
+		print("NATIVE a site ",hops," jumps out, at ",Data.AREAS[far_].name,", had everything after ",t3," s")
+		if t3>=1800:
+			printerr("SCRIPT ERROR: a far site never got its materials: ",g.wd.city(cid).need)
+		print("NATIVE five minutes on: home ",g.res[k]," there ",G1.slice(0,3).map(func(i): return g.tr.store(i).get(k,0.0))," rate ",G1.slice(0,3).map(func(i): return g.areas[i].rate.get(k,0.0))," need ",I.cx["1"].need.get(k,0.0) if I.cx.has("1") else "done")
 		print("DONE")
 	if "levels" in want:
 		# city levels past six, and the last step of research

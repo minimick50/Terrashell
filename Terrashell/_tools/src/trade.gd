@@ -16,6 +16,9 @@ var ct=0.0
 func reset():
 	st=[{},{}]
 	far=[]
+	past={}
+	behind={}
+	pt=0.0
 	inn={}
 	landed={}
 	earned=0.0
@@ -49,7 +52,39 @@ func store(i):
 		for k in Data.K: a.st[k]=0.0 if not k in Data.BAR else 120.0
 	return a.st
 func most(i): return 400.0+260.0*maxi(1,int(g.areas[i].n))*Data.PAY[Data.AREAS[i].t]
-func want(i,k):
+# ---- what lies beyond. a place asks for its own needs and for those of everywhere supplied through it, or nothing would ever get further
+# than the next place along
+var past={}           # place -> what everywhere beyond it is short of
+var behind={}         # place -> how many places are supplied through it, counting itself
+var pt=0.0
+func survey():
+	past={}
+	behind={0:1}
+	var up_={}
+	var q=[0]
+	var n=0
+	while n<q.size():
+		var c=q[n]
+		n+=1
+		for e in Gates.edges():
+			if not c in e: continue
+			var o=e[1] if e[0]==c else e[0]
+			if o==0 or up_.has(o) or not g.wd.has(o) or g.wd.hub(o)==null or not g.gt.open(c,o): continue
+			up_[o]=c
+			behind[o]=1
+			q.append(o)
+	q.reverse()
+	for i in q:
+		if i==0: continue
+		var b=up_[i]
+		behind[b]+=behind[i]
+		if not past.has(b): past[b]={}
+		for k in Data.K:
+			var s=maxf(0.0,own_want(i,k)-store(i).get(k,0.0))+past.get(i,{}).get(k,0.0)
+			if s>0.0: past[b][k]=past[b].get(k,0.0)+s
+func busy(i): return 1.0+.6*(int(behind.get(i,1))-1)      # a road with a whole galaxy at the end of it has more ships on it
+func want(i,k): return own_want(i,k)+(float(past.get(i,{}).get(k,0.0)) if i!=0 else 0.0)
+func own_want(i,k):
 	# how much a place likes to have by: five minutes of whatever it uses
 	var r=float(g.areas[i].get("rate",{}).get(k,0.0))
 	var w=float(g.areas[i].get("wn",{}).get(k,0.0))      # what people there want counts, even while they have none
@@ -77,6 +112,10 @@ func tick(dt):
 	for k in Data.K:
 		inn[k]=inn.get(k,0.0)*exp(-dt/90.0)+landed.get(k,0.0)/90.0
 		landed[k]=0.0
+	pt-=dt
+	if pt<=0.0:
+		pt=3.0
+		survey()
 	for i in g.wd.all():
 		if i==0 or g.wd.hub(i)==null: continue
 		var b=g.wd.up(i)
@@ -86,11 +125,11 @@ func tick(dt):
 func flow(i,b,dt):
 	# the supply run between two places when nobody is there to watch it
 	if not g.wd.has(b): return
-	var v=1.8*(1.0+.5*Data.AREAS[i].t)*dt
+	var v=1.8*(1.0+.5*Data.AREAS[i].t)*busy(i)*dt
 	var A=store(i)
 	var B=store(b)
 	for k in Data.K:
-		var n=minf(short(i,k),minf(v,maxf(0.0,B.get(k,0.0)-want(b,k)*.5)))
+		var n=minf(short(i,k),minf(v,maxf(0.0,B.get(k,0.0)-own_want(b,k)*.5)))
 		if n>0.0:
 			B[k]-=n
 			A[k]+=n
@@ -104,16 +143,26 @@ func flow(i,b,dt):
 		if b==0: land(k,n)
 func by_worth(i):
 	var L=Data.K.duplicate()
-	L.sort_custom(func(a,c): return spare(i,a)*Data.PRICE[a]>spare(i,c)*Data.PRICE[c])
+	# the dearest first, ton for ton, and before that whatever home is waiting for
+	var w={}
+	for k in L:
+		w[k]=0.0 if spare(i,k)<1.0 else Data.PRICE[k]*(5.0 if g.ind.waiting(k) else 1.0)
+	L.sort_custom(func(a,c): return w[a]>w[c])
+	return L
+func by_need(i):
+	var L=Data.K.duplicate()
+	var w={}
+	for k in L: w[k]=short(i,k)*Data.PRICE[k]
+	L.sort_custom(func(a,c): return w[a]>w[c])
 	return L
 # ---- the supply convoys carry real goods too
 func fill(from,to,cap):
 	# what somebody going from here to there ought to take
 	var o={}
 	var A=store(from)
-	for k in by_worth(to) if from==0 else Data.K:
+	for k in by_need(to):
 		if cap<=0.0: break
-		var n=minf(cap,minf(short(to,k),maxf(0.0,A.get(k,0.0)-want(from,k)*.5)))
+		var n=minf(cap,minf(short(to,k),maxf(0.0,A.get(k,0.0)-own_want(from,k)*.5)))
 		if n>1.0:
 			A[k]-=n
 			o[k]=n
@@ -135,7 +184,7 @@ func drop(i,cg):
 	for k in cg:
 		A[k]=A.get(k,0.0)+float(cg[k])
 		if i==0: land(k,float(cg[k]))
-func convoy_hold(i): return 260.0*(1.0+.5*Data.AREAS[i].t)
+func convoy_hold(i): return 260.0*(1.0+.5*Data.AREAS[i].t)*busy(i)
 # ---- haulers
 func note(s,k): return s.get_meta(k) if s.has_meta(k) else null
 func hold(s): return HOLD*Data.FREIGHT[s.cls]*Data.PAY[Data.AREAS[0].t]*(1.0+g.gr.v("trade")+.06*g.fn.count("market"))*g.fm("haul")
