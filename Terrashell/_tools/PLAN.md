@@ -2,15 +2,16 @@
 Biggest gain for a player first. Finish one completely (build, test, look at pictures) before starting the next. Tick things off here.
 
 ## First: size and scale (the owner's direction, 22 December 2026)
-The game is meant to be about size and scale, with 60+ hours in a campaign. Measured now: 14 places, about 8 warships to start with, under 6 hours. Until this is done, add no small extras.
+The game is meant to be about size and scale, with 60+ hours in a campaign. Measured in 8.4: 14 places, about 8 warships to start with, under 6 hours. 8.5 has 68 places. Until this is done, add no small extras.
 
 - [x] (8.4) **Sectors that sleep, as in Avorion. Do this before anything else here: it is what makes the rest fast enough.** What the owner asked for: a sector is kept alive either by how long ago you visited it or by how many places are kept at once, set with a slider in Settings. Before 8.4 nothing slept.
   How Avorion does it, two limits working together: a count (`aliveSectorsPerPlayer`: how many sectors with your ships in them stay running, 5 online and 500 alone) and a time (`sectorUpdateTimeLimit`: how long any other sector stays in memory, 300 seconds). Copy that: one slider for the count, one for the time.
   Suggested, to confirm with the owner: a sleeping sector is stored as plain numbers with its ships and models freed, and when you come back its income, building and raids are worked out for the time you were away. The sector you're in, and any with a battle or your ships under orders, never sleep.
 - Settled: five galaxies, no universes or multiverse. They were dropped because each level came out as a simple place with nothing to do with the others. The scale goes inside the five galaxies instead.
 - **The test for every new place:** it must affect the others. What it makes, what it needs, who attacks it and what is lost with it should change things elsewhere. A place that would not be missed does not count towards the size.
-- [ ] Many more places in each galaxy, with fronts to hold and ground that can be lost and retaken
-- [ ] No fixed limit on bubbles. The 150 in `main.gd` (`build`) is per place, not for the whole empire. Once sectors sleep, take it out and let the place you're in be limited only by what runs smoothly. What really keeps empires small is the price: each bubble in a place adds 26% to the next (`build_cost`), and a home city takes nine (`slot_max`). Rework both or lifting the limit changes nothing
+- [x] (8.5) Many more places in each galaxy, with fronts to hold and ground that can be lost and retaken (`front.gd`, `Data.wilds`, test `front`)
+- [x] (8.5) Places that grow in rank and take on a role their neighbours lean on; city levels to 10; a sixth step of research (test `levels`)
+- [x] (8.5) No fixed limit on bubbles. Price per extra bubble is 16% on the big map, was 26%. What follows is how it stood before. The 150 in `main.gd` (`build`) is per place, not for the whole empire. Once sectors sleep, take it out and let the place you're in be limited only by what runs smoothly. What really keeps empires small is the price: each bubble in a place adds 26% to the next (`build_cost`), and a home city takes nine (`slot_max`). Rework both or lifting the limit changes nothing
 - [x] (8.4) Haulers that carry real goods, stock kept place by place, neighbours with real stock, prices made by stock (`trade.gd`)
 - [ ] **Rebuild the rest of the economy.** Still to do: longer production chains, places that can't supply themselves with everything, storage limits at home, materials that have to be delivered before anything is built, and prices at your own places. What was found before 8.4: The owner calls the balance awful, and the code agrees:
   - `res` is one pot for the whole empire. Ore mined in one galaxy is in every foundry at once, so distance, routes and freighters hardly matter

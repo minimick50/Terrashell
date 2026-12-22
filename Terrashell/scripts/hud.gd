@@ -711,6 +711,7 @@ func guide_upd():
 func refresh():
 	if g==null or body==null:
 		return
+	g.sel=g.sel.filter(func(x): return g.valid(x))
 	if g.started:
 		var nb_=g.total_bubbles()
 		var op={market=nb_>=3,paths=nb_>=4 or g.known_nem or g.wd.opened()>1,site=g.unlocked>=2,research=nb_>=3,council=nb_>=5,fleet=nb_>=2}

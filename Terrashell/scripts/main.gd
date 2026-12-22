@@ -4341,7 +4341,8 @@ func late_game():
 	var G1=Data.GAL[1].areas
 	for q in [[Data.gkey(DG[0],DG[1]),1],["0-1",0],["0-2",0],["0-3",0],[Data.gkey(E0[0],E0[1]),0]]:
 		gt.st[q[0]]={dead=true,by=q[1]}
-	for i in [1,2,3,G1[0]]:
+	var own=[1,2,3]+Data.GAL[0].areas.filter(func(x): return x>13)+[G1[0]]
+	for i in own:
 		areas[i].seen=true
 		areas[i].won=true
 	gal_said["0"]=1
@@ -4382,10 +4383,30 @@ func late_game():
 		sv.add(Vector3(90+k*14,8,40-k*12),["corvette","frigate","cruiser","frigate"][k],Vector3.ZERO,0,[hg.roll(3)] if k%2 else [])
 	for s in ships:
 		apply_ship(s)
-	for j in [1,2,3,G1[0]]:
+	for j in own:
 		wd.open_area(j)
 		if wd.hub(j)==null:
 			wd.settle(j)
+		if j<14:
+			continue
+		# the first galaxy's frontier, settled a while ago: some places further on than others
+		var rk=1+j%4
+		var o_=cur
+		areas[j].rk=rk
+		areas[j].rx=Front.RX[rk]
+		wd.enter(j)
+		mine()[0].level=rk
+		apply_city(mine()[0])
+		for k in Data.place(j).kinds.slice(0,rk):
+			raw(k,mine()[0],33.0)
+		for c in mine():
+			c.hp=c.maxhp
+		wd.sums(j)
+		wd.store()
+		wd.enter(o_)
+		if rk>=3:
+			areas[j].role=Front.ROLE.keys()[j%5]
+	gr.changed()
 	unlocked=3
 	journal=[]
 	say("Four home clusters, a small good fleet, and a rival two gates away.")

@@ -1553,7 +1553,8 @@ func late_game():
 	cities[0].level=4; known_nem=true; hg.hands=400.0; rv.P=86.0; rv.stage=3; var DG=Data.GAL[4].areas; rv.held={DG[0]:34.0,DG[1]:0.0}; rv.rel=-8.0
 	var E0=Data.GAL[0].exit; var G1=Data.GAL[1].areas
 	for q in [[Data.gkey(DG[0],DG[1]),1],["0-1",0],["0-2",0],["0-3",0],[Data.gkey(E0[0],E0[1]),0]]: gt.st[q[0]]={dead=true,by=q[1]}
-	for i in [1,2,3,G1[0]]: areas[i].seen=true; areas[i].won=true
+	var own=[1,2,3]+Data.GAL[0].areas.filter(func(x): return x>13)+[G1[0]]
+	for i in own: areas[i].seen=true; areas[i].won=true
 	gal_said["0"]=1
 	gt.clear(); for s in ships.duplicate(): if s.side==4: gone(s); s.queue_free()
 	gt.place(); var P=Vector3(52,4,62); var i=0
@@ -1566,9 +1567,25 @@ func late_game():
 	for k in 9: hg.stash.append(hg.roll(4,.1))
 	hg.stash.append(hg.relic("lock",3)); hg.restock(); for k in 4: sv.add(Vector3(90+k*14,8,40-k*12),["corvette","frigate","cruiser","frigate"][k],Vector3.ZERO,0,[hg.roll(3)] if k%2 else [])
 	for s in ships: apply_ship(s)
-	for j in [1,2,3,G1[0]]:
+	for j in own:
 		wd.open_area(j)
 		if wd.hub(j)==null: wd.settle(j)
+		if j<14: continue
+		# the first galaxy's frontier, settled a while ago: some places further on than others
+		var rk=1+j%4
+		var o_=cur
+		areas[j].rk=rk
+		areas[j].rx=Front.RX[rk]
+		wd.enter(j)
+		mine()[0].level=rk
+		apply_city(mine()[0])
+		for k in Data.place(j).kinds.slice(0,rk): raw(k,mine()[0],33.0)
+		for c in mine(): c.hp=c.maxhp
+		wd.sums(j)
+		wd.store()
+		wd.enter(o_)
+		if rk>=3: areas[j].role=Front.ROLE.keys()[j%5]
+	gr.changed()
 	unlocked=3
 	journal=[]; say("Four home clusters, a small good fleet, and a rival two gates away."); focus(cities[0],150); cp_g=.5; cy_g=.35; ct_g=Vector3(22,0,20); hud.bigt.l=0.0; hud.toasts=[]
 func raw(k,par,r): var p=spot(par,r); if p==null: return null

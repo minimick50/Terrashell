@@ -285,6 +285,9 @@ func _ready():
 				if a==0 and not did and homes.size()<8 and homes.all(func(h): return g.slots(h)>=g.slot_max(h)) and g.can(g.build_cost("home")): g.build("home",homes[-1]); did=true
 				if not did:
 					var short_=[]; for rk in [["metal","foundry"],["ore","mining"],["energy","energy"],["food","farm"],["water","ice"],["rp","research"],["hull","shipyard"]]: if g.rate.get(rk[0],0.0)<[2.0,1.5,1.0,.6,.6,1.5,.5][short_.size()]*Data.PAY[g.tier_()]*(1.0+g.total_bubbles()/12.0): short_.append(rk[1])
+					if g.res.cr>15000 and g.res.metal<800.0*g.cost_k():
+						# rich and short of metal: more mines and furnaces, wherever they fit
+						for q in ["mining","foundry"]: if not q in short_: short_.push_front(q)
 					for h in homes: if not did and h.has_meta("full_kinds") and g.slots(h)<g.slot_max(h): for k in short_: if not did and (a==0 or k in Data.place(a).kinds) and g.can(g.build_cost(k)): g.build(k,h); did=true
 				if Data.big and a>0 and not did and homes.size()>0 and g.slots(homes[0])<g.slot_max(homes[0]):
 					var ks=Data.place(a).kinds
@@ -321,14 +324,25 @@ func _ready():
 				if g.T>float(g.get_meta("busy",0.0)):
 					for a in g.wd.W.keys():
 						var gv=g.fn.garrison(a)
-						if gv<=0.0 or sf<gv*1.35: continue
+						var ask=maxf(.8,1.6-.02*maxf(0.0,(g.T-float(g.get_meta("busy",0.0)))/60.0-5.0))
+						if gv<=0.0 or sf<gv*ask: continue
 						var oo=g.cur
 						g.wd.enter(a)
 						for x in g.ships.duplicate(): if x.has_meta("gar"): g.gone(x); x.queue_free()
 						g.wd.store()
 						g.wd.enter(oo)
 						g.set_meta("busy",g.T+150.0+90.0*gv/maxf(1.0,sf))
-						g.res.metal=maxf(0.0,g.res.metal-gv*.05)
+						# what a real fight at those odds costs, as measured by the garfight test
+						var fl_=clampf(.62*exp(-(sf/maxf(1.0,gv)-1.1)*1.1),0.0,.6)
+						for x in g.wd.fleet():
+							if not x is Mem and is_instance_valid(x) and g.warship(x) and randf()<fl_:
+								var oq=g.cur
+								g.wd.enter(x.ar)
+								g.gone(x)
+								g.sel.erase(x)
+								x.queue_free()
+								g.wd.store()
+								g.wd.enter(oq)
 						print("%5.1f min  cleared %s (galaxy %d) garrison %d with %d"%[g.T/60,Data.AREAS[a].name,Data.gal_of(a),gv,sf])
 						break
 				for a in g.wd.W.keys():
@@ -1123,6 +1137,51 @@ func _ready():
 		g.hud.show_panel("paths"); g.hud.sel_area=i; g.hud.refresh(); run(.2); await shot("front_map"); g.areas[i].role=""; g.hud.refresh(); run(.2); await shot("front_role"); var hd=W.all().filter(func(x): return F.garrison(x)>0.0); if hd.size()>0: g.hud.sel_area=hd[0]; g.hud.refresh(); run(.2); await shot("front_held"); g.hud.show_panel("")
 		if hd.size()>0: W.look(hd[0]); g.follow=null; g.ct_g=Vector3.ZERO; g.cd_g=150.0; g.cp_g=.4; run(2.0); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("front_there")
 		W.look(0); g.follow=null; g.ct_g=Vector3.ZERO; g.cd_g=2700.0; g.cp_g=1.1; settle(); await shot("front_sky"); g.cd_g=g.view_d(2); settle(); run(1.0); await shot("front_system"); print("DONE")
+	if "garfight" in want:
+		# a real fight against a garrison at set odds, with the late fleet: who wins, how long it takes and what it costs
+		for odds in [1.1,1.35,1.8]:
+			for sd in [1,2]:
+				g.hud.menu(false)
+				g.late_game()
+				run(1)
+				g.ev_t=9e9
+				g.rv.next=9e9
+				g.nest_t=9e9
+				g.party=9e9
+				var j=-1
+				for q in range(1,14): if j<0 and not g.wd.has(q): j=q
+				g.wd.open_area(j)
+				var L=g.ships.filter(func(s): return s.side==0 and g.warship(s))
+				for s in L: g.wd.cross(s,j)
+				g.wd.enter(j)
+				g.wd.look(j)
+				for s in g.ships.duplicate():
+					if s.side!=0:
+						g.gone(s)
+						s.queue_free()
+				g.gt.sleepers.clear()
+				L=g.ships.filter(func(s): return s.side==0)
+				var a0=g.hud.strength(L)
+				var v=a0/odds
+				g.fn.dig_in(j,v)
+				var F=g.ships.filter(func(s): return s.has_meta("gar"))
+				var n0=L.size()
+				var f0=F.size()
+				for x in L.size():
+					L[x].position=Vector3(-14+x*7,4,130)
+					L[x].order="move"
+					L[x].goal=Vector3(0,6,40)
+				var t=0
+				while t<420:
+					run(3.0,.1)
+					t+=3
+					g.party=9e9
+					if L.filter(func(s): return g.valid(s)).is_empty() or F.filter(func(s): return g.valid(s)).is_empty(): break
+				var la=L.filter(func(s): return g.valid(s))
+				var fa=F.filter(func(s): return g.valid(s))
+				print("GARFIGHT odds %.2f side %d  %d ships %d against %d ships %d: %s in %ds, ours left %d (hull %d%%), theirs left %d"%[odds,g.fn.side(j),n0,int(a0),f0,int(v),"WON" if fa.is_empty() else "LOST" if la.is_empty() else "undecided",t,la.size(),int(100.0*la.map(func(s): return s.hp/s.maxhp).reduce(func(x,y): return x+y,0.0)/maxf(1.0,la.size())),fa.size()])
+				await get_tree().process_frame
+		print("DONE")
 	if "levels" in want:
 		# city levels past six, and the last step of research
 		g.hud.menu(false); g.late_game(); run(1); var c=g.mine().filter(func(x): return x.kind=="garden")[0]; print("LEVELS top now ",g.level_max()," galaxies reached ",g.gals_reached())
@@ -1141,10 +1200,11 @@ func _ready():
 		run(5.0); calm.call(); var far=W.W.keys().filter(func(i): return i!=0 and W.hub(i)!=null); print("SLEEP places ",W.W.keys()," with cities ",far)
 		if far.size()>0: W.look(far[0]); for k in 3: var fs=g.add_ship("corvette",0,Vector3(20+k*6,4,30)); fs.nm="Sleeper %d"%k; fs.xp=50.0+k
 		run(5.0); W.look(0); run(20.0); calm.call(); await get_tree().process_frame
-		var n0=Performance.get_monitor(Performance.OBJECT_NODE_COUNT); var m0=ms.call(); var t0=tally.call(); var r0=g.rate.duplicate(); print("SLEEP awake ",W.W.size()," nodes ",n0," ms ",snappedf(m0,.01)," ",t0)
+		var n0=Performance.get_monitor(Performance.OBJECT_NODE_COUNT); var m0=ms.call(); var t0=tally.call(); var r0=g.rate.duplicate(); for k in g.tr.inn: r0[k]=r0.get(k,0.0)-g.tr.inn[k]
+		;print("SLEEP awake ",W.W.size()," nodes ",n0," ms ",snappedf(m0,.01)," ",t0)
 		g.op.v.keep_n=0.0; g.op.v.keep_t=.5; for k in 40: run(3.0); calm.call()
 		await get_tree().process_frame; var n1=Performance.get_monitor(Performance.OBJECT_NODE_COUNT); var m1=ms.call(); var t1=tally.call(); print("SLEEP asleep ",W.Z.keys()," awake ",W.W.keys()," nodes ",n1," ms ",snappedf(m1,.01)," same tally ",t1.bubbles==t0.bubbles and t1.levels==t0.levels," ships ",t0.ships,"->",t1.ships)
-		var dr=[]; for k in ["cr","food","metal","ore","energy"]: dr.append("%s %.2f->%.2f"%[k,r0[k],g.rate[k]])
+		var dr=[]; for k in ["cr","food","metal","ore","energy"]: dr.append("%s %.2f->%.2f (+%.2f carried home)"%[k,r0[k],g.rate[k]-g.tr.inn.get(k,0.0),g.tr.inn.get(k,0.0)])
 		print("SLEEP income ",dr)
 		g.save(); var tt=Time.get_ticks_msec(); g.load_game(); print("SLEEP reloaded in ",Time.get_ticks_msec()-tt," ms, asleep ",W.Z.keys()," tally same ",tally.call().bubbles==t1.bubbles and tally.call().ships==t1.ships); g.ev_t=9e9; g.rv.next=9e9; g.bj.next=9e9; g.sg.sky_t=9e9; g.sg.fest_t=9e9
 		if W.Z.size()>0:

@@ -42,7 +42,7 @@ Rules: change a model in place, keeping its size, footing and place. Nothing flo
 - The look to hit is a detailed, lived-in, warmly lit industrial miniature under glass. More detail is better everywhere; nothing should look like plain clay.
 - The player is warm brass, copper, cream and rust. The Dominion is black and red. Ancient things are cold blue and violet. Nothing glows until it's white.
 - Life in space must be inside a Terrashell. Leave plenty of room between bubbles.
-- Start with one Home City and grow a network, up to about 150 player bubbles. No fiddly city-building chores: a few meaningful choices, never lists of tiny ones.
+- Start with one Home City and grow a network, with no fixed limit on bubbles. No fiddly city-building chores: a few meaningful choices, never lists of tiny ones.
 - Upgrades have to be visible. Every boss is its own thing, with attacks you can see coming. Discoveries need a purpose. What people say should fit their world.
 - The interface is brushed dark plate with brass edges. Use what hud.gd already has: `plate()` for boxes, `card()` for anything you can look at or do, `chip()` and `cost_chips()` for numbers, `tabs_row()`, `banner()`. Icons are line drawings in `scripts/icons.gd`. Photographs are in `icons/pic` and taken in the game by `pics.sh`: retake one when what it shows changes. The main menu keeps its own plainer look.
 - The Foundry 2, Home City, Shipyards, Mining World 2 and hangar looks are settled: don't change them. Keep the menu's look and colours.

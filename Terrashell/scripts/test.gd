@@ -973,6 +973,11 @@ func _ready():
 					for rk in [["metal","foundry"],["ore","mining"],["energy","energy"],["food","farm"],["water","ice"],["rp","research"],["hull","shipyard"]]:
 						if g.rate.get(rk[0],0.0)<[2.0,1.5,1.0,.6,.6,1.5,.5][short_.size()]*Data.PAY[g.tier_()]*(1.0+g.total_bubbles()/12.0):
 							short_.append(rk[1])
+					if g.res.cr>15000 and g.res.metal<800.0*g.cost_k():
+						# rich and short of metal: more mines and furnaces, wherever they fit
+						for q in ["mining","foundry"]:
+							if not q in short_:
+								short_.push_front(q)
 					for h in homes:
 						if not did and h.has_meta("full_kinds") and g.slots(h)<g.slot_max(h):
 							for k in short_:
@@ -1046,7 +1051,8 @@ func _ready():
 				if g.T>float(g.get_meta("busy",0.0)):
 					for a in g.wd.W.keys():
 						var gv=g.fn.garrison(a)
-						if gv<=0.0 or sf<gv*1.35:
+						var ask=maxf(.8,1.6-.02*maxf(0.0,(g.T-float(g.get_meta("busy",0.0)))/60.0-5.0))
+						if gv<=0.0 or sf<gv*ask:
 							continue
 						var oo=g.cur
 						g.wd.enter(a)
@@ -1057,7 +1063,17 @@ func _ready():
 						g.wd.store()
 						g.wd.enter(oo)
 						g.set_meta("busy",g.T+150.0+90.0*gv/maxf(1.0,sf))
-						g.res.metal=maxf(0.0,g.res.metal-gv*.05)
+						# what a real fight at those odds costs, as measured by the garfight test
+						var fl_=clampf(.62*exp(-(sf/maxf(1.0,gv)-1.1)*1.1),0.0,.6)
+						for x in g.wd.fleet():
+							if not x is Mem and is_instance_valid(x) and g.warship(x) and randf()<fl_:
+								var oq=g.cur
+								g.wd.enter(x.ar)
+								g.gone(x)
+								g.sel.erase(x)
+								x.queue_free()
+								g.wd.store()
+								g.wd.enter(oq)
 						print("%5.1f min  cleared %s (galaxy %d) garrison %d with %d"%[g.T/60,Data.AREAS[a].name,Data.gal_of(a),gv,sf])
 						break
 				for a in g.wd.W.keys():
@@ -3712,6 +3728,55 @@ func _ready():
 		run(1.0)
 		await shot("front_system")
 		print("DONE")
+	if "garfight" in want:
+		# a real fight against a garrison at set odds, with the late fleet: who wins, how long it takes and what it costs
+		for odds in [1.1,1.35,1.8]:
+			for sd in [1,2]:
+				g.hud.menu(false)
+				g.late_game()
+				run(1)
+				g.ev_t=9e9
+				g.rv.next=9e9
+				g.nest_t=9e9
+				g.party=9e9
+				var j=-1
+				for q in range(1,14):
+					if j<0 and not g.wd.has(q):
+						j=q
+				g.wd.open_area(j)
+				var L=g.ships.filter(func(s): return s.side==0 and g.warship(s))
+				for s in L:
+					g.wd.cross(s,j)
+				g.wd.enter(j)
+				g.wd.look(j)
+				for s in g.ships.duplicate():
+					if s.side!=0:
+						g.gone(s)
+						s.queue_free()
+				g.gt.sleepers.clear()
+				L=g.ships.filter(func(s): return s.side==0)
+				var a0=g.hud.strength(L)
+				var v=a0/odds
+				g.fn.dig_in(j,v)
+				var F=g.ships.filter(func(s): return s.has_meta("gar"))
+				var n0=L.size()
+				var f0=F.size()
+				for x in L.size():
+					L[x].position=Vector3(-14+x*7,4,130)
+					L[x].order="move"
+					L[x].goal=Vector3(0,6,40)
+				var t=0
+				while t<420:
+					run(3.0,.1)
+					t+=3
+					g.party=9e9
+					if L.filter(func(s): return g.valid(s)).is_empty() or F.filter(func(s): return g.valid(s)).is_empty():
+						break
+				var la=L.filter(func(s): return g.valid(s))
+				var fa=F.filter(func(s): return g.valid(s))
+				print("GARFIGHT odds %.2f side %d  %d ships %d against %d ships %d: %s in %ds, ours left %d (hull %d%%), theirs left %d"%[odds,g.fn.side(j),n0,int(a0),f0,int(v),"WON" if fa.is_empty() else "LOST" if la.is_empty() else "undecided",t,la.size(),int(100.0*la.map(func(s): return s.hp/s.maxhp).reduce(func(x,y): return x+y,0.0)/maxf(1.0,la.size())),fa.size()])
+				await get_tree().process_frame
+		print("DONE")
 	if "levels" in want:
 		# city levels past six, and the last step of research
 		g.hud.menu(false)
@@ -3789,6 +3854,8 @@ func _ready():
 		var m0=ms.call()
 		var t0=tally.call()
 		var r0=g.rate.duplicate()
+		for k in g.tr.inn:
+			r0[k]=r0.get(k,0.0)-g.tr.inn[k]
 		print("SLEEP awake ",W.W.size()," nodes ",n0," ms ",snappedf(m0,.01)," ",t0)
 		g.op.v.keep_n=0.0
 		g.op.v.keep_t=.5
@@ -3802,7 +3869,7 @@ func _ready():
 		print("SLEEP asleep ",W.Z.keys()," awake ",W.W.keys()," nodes ",n1," ms ",snappedf(m1,.01)," same tally ",t1.bubbles==t0.bubbles and t1.levels==t0.levels," ships ",t0.ships,"->",t1.ships)
 		var dr=[]
 		for k in ["cr","food","metal","ore","energy"]:
-			dr.append("%s %.2f->%.2f"%[k,r0[k],g.rate[k]])
+			dr.append("%s %.2f->%.2f (+%.2f carried home)"%[k,r0[k],g.rate[k]-g.tr.inn.get(k,0.0),g.tr.inn.get(k,0.0)])
 		print("SLEEP income ",dr)
 		g.save()
 		var tt=Time.get_ticks_msec()

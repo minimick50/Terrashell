@@ -2,7 +2,6 @@ class_name Front
 extends RefCounted
 # the ground between the strongholds. every frontier place starts in the enemy's hands: a garrison to clear before anyone can settle.
 # after that they want it back, so somewhere there is always a front, and it moves. and a place you keep grows in rank and takes on a role
-const GV=[0.0,650.0,2300.0,7500.0,14500.0,23000.0,31000.0]     # how strong a garrison is, by how hard the place is
 const RANK=["Unsettled","Outpost","Settlement","Colony","Province","Crown Colony","Second Home"]
 const RX=[0.0,0.0,900.0,3200.0,9500.0,26000.0,70000.0]
 const NB=[0,1,3,4,6,8,11]      # and how many bubbles it takes to be called one
@@ -36,8 +35,12 @@ func undump(d):
 # ---- the ground
 func wild(i): return bool(Data.AREAS[i].get("fr",false))
 func side(i): return 1 if Data.GAL[Data.gal_of(i)].theme=="dominion" else 2
-func press(): return 1.0+.06*ground() if Data.big else 1.0      # the more you take, the harder they dig in, guardians and all
-func force(i): return GV[Data.AREAS[i].t]*press()*(1.0+.22*(int(Data.AREAS[i].get("dep",1))-1))*[.75,1.0,1.2,1.4][g.diff]*lerpf(1.0,g.pace,.3)
+func press(): return 1.0+.04*ground() if Data.big else 1.0      # guardians have been watching you take ground all this while
+func force(i):
+	# sized to the fleet you'd have by now: a little at first, then about a thousand more for every place you hold
+	var n=float(ground())
+	var a=Data.AREAS[i]
+	return (600.0*a.t+1150.0*n*n/(n+4.0))*(1.0+.12*(int(a.get("dep",1))-1))*[.75,1.0,1.2,1.4][g.diff]*lerpf(1.0,g.pace,.3)
 func garrison(i):
 	# how much of it is left. a place nobody has seen yet still has all of it
 	if not wild(i) or g.areas[i].won: return 0.0

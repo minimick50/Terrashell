@@ -1,4 +1,4 @@
-TERRASHELL - version 8.4: places that sleep, haulers that haul (Claude build)
+TERRASHELL - version 8.5: a map five times the size, and a front that moves (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,26 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 8.5
+Start a new game to see the bigger map. Saves from before 8.5 still load and keep the map they had.
+A map five times the size. There are 68 places to hold now instead of 14. The named places and their guardians are
+  still there. Between them lie 54 frontier places, different every game, each good for something of its own.
+The frontier is held against you. Each frontier place has an enemy camp and a garrison. Beat the garrison and you
+  can settle. No guardian blocks the lanes there, so you can fly through to see what's on the other side.
+A front that moves. They want their ground back. You get two and a half minutes' warning, then they come. Lose the
+  home city there and the place goes dark and is theirs again. Beat them there and its lamps are relit.
+The more you take, the harder they dig in: garrisons, attacks and guardians all grow with the ground you hold.
+Places grow up. Outpost, Settlement, Colony, Province, Crown Colony, Second Home. Each step makes everything there
+  work faster and gives room for another bubble, and the later steps need more bubbles.
+Places have a purpose. At Colony a place can become the Works, the Granary, the Bastion, the Exchange or the
+  Academy, and the places next door lean on it. The choice is for good, and at Crown Colony it counts double.
+A bigger fleet. Every frontier place you hold lets you crew one more warship.
+Cities go to level 10, one more level for each new galaxy you reach. Brass collars show how far they've got.
+Research has a sixth step in every branch.
+More bubbles. The limit of 150 in one place is gone, and each extra bubble adds less to the price of the next.
+Empire has a proper map of each galaxy, with the front in red. The Next card tells you what to defend, what you're
+  strong enough to take, and what's ready to settle.
 
 WHAT'S NEW IN 8.4
 Places that sleep. Your PC only runs the part of your empire that needs it. Two sliders in Settings decide how

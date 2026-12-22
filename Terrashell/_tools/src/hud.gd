@@ -416,6 +416,7 @@ func guide_upd():
 	var vs=get_viewport_rect().size; gbox.reset_size(); gbox.position=Vector2(vs.x-gbox.size.x-18,vs.y-gbox.size.y-226)
 func refresh():
 	if g==null or body==null: return
+	g.sel=g.sel.filter(func(x): return g.valid(x))
 	if g.started: var nb_=g.total_bubbles(); var op={market=nb_>=3,paths=nb_>=4 or g.known_nem or g.wd.opened()>1,site=g.unlocked>=2,research=nb_>=3,council=nb_>=5,fleet=nb_>=2}; for k in op: if op[k] or g.stats_.has("tab_"+k): tabs[k].show(); g.stats_["tab_"+k]=1
 			else: tabs[k].hide()
 	for k in tabs: dress_btn(tabs[k],"on" if k==panel else "",4); tabs[k].add_theme_color_override("font_color",Color("ffe3b0") if k==panel else INK)
