@@ -1,4 +1,4 @@
-TERRASHELL - version 8.3: a new face, and a duel (Claude build)
+TERRASHELL - version 8.4: places that sleep, haulers that haul (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,19 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 8.4
+Places that sleep. Your PC only runs the part of your empire that needs it. Two sliders in Settings decide how
+  much: how many places with your warships in them keep running, and how long any other place keeps running after
+  you leave it. A sleeping place still earns, still remembers everything, and wakes at once if raiders come, if a
+  ship of yours is sent there, or if you go and look. Home never sleeps.
+Goods are really somewhere. What an outpost makes stays there until a ship brings it home, and it stops when it's
+  full. What it needs has to be brought to it.
+Haulers really haul. Freighters, haulers and bulk carriers buy where goods are cheap, carry them, and sell them
+  where they're dear. They keep outposts supplied, bring their goods home and follow your standing orders. Lose
+  one and you lose what she was carrying. Market has a page showing what each of them is doing.
+Real prices. The Combine and the Accord each have their own stock. They make some goods and use up others, and
+  prices come from what they have, so every load you buy or sell moves them. Prices no longer wander by themselves.
 
 WHAT'S NEW IN 8.3
 A new interface. Everything is on a bar down the left side now, always one click away, with a number on anything

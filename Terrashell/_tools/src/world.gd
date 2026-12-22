@@ -1,11 +1,18 @@
 class_name World
 extends RefCounted
-# one empire, all of it alive. every opened area keeps its own cities, ships and roads, and they all run at once.
+# one empire, and only part of it awake. W holds the places that are running: their cities, ships and roads, all at once.
+# Z holds the ones asleep, as plain records with no models: they go on earning, and they wake when something happens there.
+# which ones stay awake is up to two settings: how many places with your warships in them, and how long any other goes on running.
 # the rest of the game always works on "the current area": enter(i) says which one that is
 const KEYS=["cities","ships","signals","links","portals","deps","junk","hulks","rings","tram_data","bolts","net","scen","sig_t","party","nest_t","local_rate","sv","gt","fa","rd2","rx","said"]
 var g
 var W={}
 var acc={}
+var Z={}              # asleep: {s=its record, t=when it dozed off, c=cities, h=ships, party, nest, sig, dug}
+var seen={}           # when each place was last looked at, or last had something going on
+var went={}           # when you were last there yourself
+var zt=0.0
+var nuid=1
 var trip={}
 var sum_t=0.0
 var turn=0
@@ -14,6 +21,10 @@ func reset():
 		if is_instance_valid(W[i].net): W[i].net.queue_free()
 	W={}
 	acc={}
+	Z={}
+	seen={}
+	went={}
+	nuid=1
 	trip={}
 	make(0)
 	load_(0)
@@ -30,6 +41,8 @@ func make(i):
 	for k in ["sv","gt","fa","rd2","rx"]: w[k].g=g
 	W[i]=w
 	acc[i]=randf()*.2
+	seen[i]=g.T
+	if not went.has(i): went[i]=g.T
 func load_(i):
 	var w=W[i]
 	for k in KEYS: g.set(k,w[k])
@@ -39,18 +52,186 @@ func store():
 	var w=W[g.cur]
 	for k in KEYS: w[k]=g.get(k)
 func enter(i):
-	if i==g.cur or not W.has(i): return
+	if i==g.cur: return
+	if Z.has(i): wake(i)
+	if not W.has(i): return
 	store()
 	load_(i)
 func live(): return W.keys()
-func has(i): return W.has(i)
+func has(i): return W.has(i) or Z.has(i)
+func opened(): return W.size()+Z.size()
+func all(): return W.keys()+Z.keys()
+# ---- sleeping and waking
+func keep_n(): return int(g.op.v.keep_n)
+func keep_t(): return float(g.op.v.keep_t)*60.0
+func always(): return float(g.op.v.keep_t)>=30.0
+func rest(dt):
+	# who is awake, who should be, and what the sleepers are doing
+	for i in Z.keys():
+		var z=Z[i]
+		var a=g.areas[i]
+		if route(i,0)!=null: a.sup=maxf(float(a.get("sup",0.0)),g.T+330.0)
+		a.fed=supplied(i)
+		z.ec=float(z.get("ec",0.0))+dt
+		if z.ec>=10.0:
+			dream(i,z.ec)
+			z.ec=0.0
+		z.party-=dt
+		z.nest-=dt
+		if z.party<=0.0 and int(a.n)>=3:
+			# raiders are at the door: that has to be seen to properly
+			wake(i)
+			W[i].party=0.0
+			seen[i]=g.T-keep_t()+45.0
+	zt-=dt
+	if zt>0.0 or always(): return
+	zt=2.0
+	went[g.view]=g.T
+	seen[g.view]=g.T
+	store()
+	var garrison=[]
+	for i in W.keys():
+		if i==0 or i==g.view or i==g.cur: continue
+		if busy(i):
+			seen[i]=maxf(seen[i],g.T-maxf(0.0,keep_t()-30.0))
+			continue
+		if W[i].ships.any(func(s): return is_instance_valid(s) and s.side==0 and s.drone==null and not s.cls in Data.CIV): garrison.append(i)
+	garrison.sort_custom(func(a,b): return went[a]>went[b])
+	var held=garrison.slice(0,keep_n())
+	for i in W.keys():
+		if i==0 or i==g.view or i==g.cur or i in held or busy(i): continue
+		if g.T-float(seen[i])<keep_t(): continue
+		doze(i)
+		return        # one at a time, so it never costs a visible moment
+func busy(i):
+	# somewhere that has to be watched: a fight, a guardian, a ship on an errand, something being built
+	var w=W[i]
+	if w.gt.f!=null or g.rv.at==i or (g.pilot!=null and is_instance_valid(g.pilot) and g.pilot.ar==i): return true
+	if g.bj.on!=null and (int(g.bj.on.a)==i or int(g.bj.on.get("to",-1))==i): return true
+	if g.sg.here!=null and int(g.sg.here.a)==i: return true
+	if g.sg.sky!=null and int(g.sg.sky.a)==i: return true
+	if g.sg.fest!=null:
+		for c in w.cities: if c.id==int(g.sg.fest.c): return true
+	for s in w.ships:
+		if not is_instance_valid(s) or s.hp<=0: continue
+		if s.sel or s.has_meta("feat"): return true
+		if s.side in [1,2] and s.order=="raid": return true
+		if s.side!=0 or s.drone!=null: continue
+		if s.duty.get("k","") in ["colony","feat"] or (s.way.size()>0 and not s.cls in Data.FREIGHT): return true
+		if s.duty.is_empty() and s.cls in Data.FREIGHT: continue
+		if s.duty.is_empty() and not s.cls in Data.CIV and s.order in ["move","attack","survey","repair"]: return true
+	for c in w.cities:
+		if c.owner_id==0 and (c.queue.size()>0 or c.fix>0 or c.rep or g.T-c.hit_at<20.0): return true
+	for q in g.bd.items:
+		for c in w.cities: if c.id==int(q.c): return true
+	return false
+func doze(i):
+	# write the place down, then put its models away
+	if not W.has(i) or i==g.view: return
+	var o=g.cur
+	if o==i: o=g.view
+	enter(i)
+	sums(i)
+	for s in g.ships:
+		if is_instance_valid(s) and s.side==0: s.set_meta("uid",s.get_meta("uid",newid()))
+	for s in g.ships.duplicate(): if is_instance_valid(s) and s.side==0 and s.hp>0 and s.cls in Data.FREIGHT and s.duty.is_empty(): g.tr.leave(s,i)
+	var d=g.snap(g.ships.filter(func(s): return is_instance_valid(s) and s.hp>0))
+	var z={s=d,t=g.T,party=g.party,nest=g.nest_t,sig=g.sig_t,dug={}}
+	for k in W[i].get("dug",{}): z.dug[k]=W[i].dug[k][0]/maxf(60.0,g.T-float(W[i].dug[k][1]))*.8
+	# convoys to and from here start afresh when somebody is about
+	for j in W:
+		for s in (g.ships if j==i else W[j].ships).duplicate():
+			if is_instance_valid(s) and s.duty.get("k","")=="convoy" and (int(s.duty.a)==i or int(s.duty.b)==i):
+				(g.ships if j==i else W[j].ships).erase(s)
+				g.tr.drop(int(s.duty.a if s.duty.out else s.duty.b),s.duty.get("cg",{}))
+				s.queue_free()
+	store()
+	var n=W[i].net
+	W[i].sv.clear()
+	W[i].gt.clear()
+	W[i].fa.clear()
+	enter(o)
+	W.erase(i)
+	acc.erase(i)
+	n.queue_free()
+	lay(i,z)
+	nets()
+func lay(i,z):
+	z.c=z.s.c.map(func(e): return Mem.of_city(e,i))
+	z.h=z.s.s.map(func(e): return Mem.of_ship(e,i))
+	Z[i]=z
+	for c in z.c: g.nid=maxi(g.nid,c.id+1)
+	for h in z.h: nuid=maxi(nuid,h.uid+1)
+func newid():
+	nuid+=1
+	return nuid-1
+func wake(i):
+	if not Z.has(i): return
+	var z=Z[i]
+	Z.erase(i)
+	var o=g.cur
+	make(i)
+	store()
+	load_(i)
+	g.unsnap(z.s)
+	g.party=maxf(1.0,z.party)
+	g.nest_t=maxf(1.0,z.nest)
+	g.sig_t=maxf(1.0,z.sig-(g.T-float(z.t)))
+	g.areas[i].seen=true
+	g.areas[i].gr=g.gr.area_fx()
+	for c in g.cities: if c.owner_id==0: g.apply_city(c)
+	if g.rv.posts.has(i): g.rv.show_post()
+	sums(i)
+	store()
+	seen[i]=g.T
+	load_(o)
+	nets()
+func real(x)->Variant:
+	# the thing itself, waking its place if it has to
+	if not x is Mem: return x
+	var i=x.ar
+	wake(i)
+	store()
+	if not W.has(i): return null
+	for q in (W[i].cities if x.city_ else W[i].ships):
+		if not is_instance_valid(q): continue
+		if x.city_ and q.id==x.id: return q
+		if not x.city_ and int(q.get_meta("uid",0))==x.uid and x.uid>0: return q
+	return null
+func dream(i,dt):
+	# a sleeping place goes on working: the same sums as ever, done on its record
+	var z=Z[i]
+	var o=g.cur
+	store()
+	var none={cities=z.c,ships=[],signals=[],links=[],portals=[],deps=[],junk=[],hulks=[],rings=[],tram_data=[],bolts=[],net=null,scen=[],sig_t=0.0,party=0.0,nest_t=0.0,local_rate={},said=[]}
+	for k in ["sv","gt","fa","rd2","rx"]: none[k]=W[o][k]
+	for k in KEYS: g.set(k,none[k])
+	g.cur=i
+	var r=g.area_econ(dt,true)
+	for k in z.dug: r[k]+=z.dug[k]
+	g.areas[i].rate=r
+	load_(o)
+func dug(i,k,n):
+	# what the miners here have landed, so it can carry on while the place sleeps
+	if not W.has(i): return
+	if not W[i].has("dug"): W[i].dug={}
+	var q=W[i].dug.get(k)
+	if q==null or g.T-float(q[1])>600.0: q=[0.0,g.T-60.0]
+	q[0]+=n
+	W[i].dug[k]=q
+func dump(): 
+	var o={}
+	for i in Z: o[str(i)]={t=Z[i].t,party=Z[i].party,nest=Z[i].nest,sig=Z[i].sig,dug=Z[i].dug}
+	return o
 func fleet():
 	# every ship of yours, wherever it is
 	store()
 	var o=[]
 	for i in W:
 		for s in W[i].ships:
-			if s.side==0: o.append(s)
+			if is_instance_valid(s) and s.side==0: o.append(s)
+	for i in Z: for s in Z[i].h: if s.side==0: o.append(s)
+	for s in g.tr.away(): o.append(s)
 	return o
 func bubbles():
 	store()
@@ -58,6 +239,7 @@ func bubbles():
 	for i in W:
 		for c in W[i].cities:
 			if c.owner_id==0: o.append(c)
+	for i in Z: for c in Z[i].c: if c.owner_id==0: o.append(c)
 	return o
 func capital()->Variant:
 	store()
@@ -70,8 +252,10 @@ func city(id)->Variant:
 	for i in W:
 		for c in W[i].cities:
 			if c.id==id: return c
+	for i in Z: for c in Z[i].c: if c.id==id: return c
 	return null
 func area_of(c):
+	if c is Mem: return c.ar
 	store()
 	for i in W:
 		if c is City and c in W[i].cities: return i
@@ -92,8 +276,11 @@ func nets():
 		nd.visible=near(j,g.view)
 		nd.position=off(j)-off(g.view) if near(j,g.view) else Vector3.ZERO
 func look(i):
-	# put another area on the screen. nothing starts or stops because of it
-	if not W.has(i): return
+	# put another area on the screen
+	if not has(i): return
+	went[i]=g.T
+	wake(i)
+	seen[i]=g.T
 	if i!=g.cur or i!=g.view:
 		enter(i)
 		g.view=i
@@ -106,7 +293,7 @@ func look(i):
 func nearest(p):
 	var b=g.view
 	var bd=p.length()
-	for j in W:
+	for j in all():
 		if j==g.view or not near(j,g.view): continue
 		var d=p.distance_to(off(j)-off(g.view))*1.15
 		if d<bd:
@@ -123,7 +310,7 @@ func drift_view():
 	g.ct_g-=d
 	look(j)
 func go_look(i,d=170.0):
-	if not W.has(i): return
+	if not has(i): return
 	g.follow=null
 	if g.pilot: g.leave_pilot()
 	if i==g.view:
@@ -162,7 +349,7 @@ func trip_tick(dt):
 			g.cinematic=0.0
 # ---- opening a new part of the map
 func open_area(i):
-	if W.has(i): return
+	if has(i): return
 	var o=g.cur
 	make(i)
 	enter(i)
@@ -175,7 +362,7 @@ func open_area(i):
 	for e in Gates.edges():
 		if i in e:
 			var b=e[1] if e[0]==i else e[0]
-			if W.has(b) and g.gt.opened(e[0],e[1]): quiet_gate(b,e[0],e[1])
+			if has(b) and g.gt.opened(e[0],e[1]): quiet_gate(b,e[0],e[1])
 func quiet_gate(i,a,b):
 	# a gate beaten from one side is beaten from both
 	var o=g.cur
@@ -190,6 +377,7 @@ func quiet_gate(i,a,b):
 		if g.gt.f==s: g.gt.f=null
 	enter(o)
 func portal(i,to)->Variant:
+	wake(i)
 	var l=W[i].portals if i!=g.cur else g.portals
 	for q in l:
 		if q.to==to: return q
@@ -204,7 +392,7 @@ func route(a,b)->Variant:
 		for e in Gates.edges():
 			if not c in e: continue
 			var o=e[1] if e[0]==c else e[0]
-			if from.has(o) or not W.has(o) or not g.gt.open(c,o): continue
+			if from.has(o) or not has(o) or not g.gt.open(c,o): continue
 			from[o]=c
 			if o==b:
 				var r=[b]
@@ -214,7 +402,8 @@ func route(a,b)->Variant:
 	return null
 func send(list,to,goal=null):
 	var n=0
-	for s in list:
+	for s_ in list:
+		var s=real(s_)
 		if not g.valid(s): continue
 		var r=route(s.ar,to)
 		if r==null: continue
@@ -246,6 +435,10 @@ func travel(s):
 	if s.position.distance_to(q.pos)<13.0+s.size()*.5: cross(s,s.way.pop_front())
 func cross(s,to):
 	var a=g.cur
+	if not has(to): return
+	if Z.has(to) and s.cls in Data.FREIGHT and s.duty.is_empty(): return g.tr.afar(s,to)
+	wake(to)
+	seen[to]=g.T
 	var w=W[to]
 	var q=portal(to,a)
 	var p=q.pos if q!=null else Vector3(-120,4,90)
@@ -291,8 +484,10 @@ func others(dt):
 			left-=.25
 	enter(o)
 func slow(dt):
+	rest(dt)
 	var o=g.cur
 	for i in W.keys():
+		if not W.has(i): continue
 		enter(i)
 		if g.ships.any(func(s): return not is_instance_valid(s)):
 			g.ships=g.ships.filter(func(s): return is_instance_valid(s))
@@ -325,6 +520,10 @@ func sums(i):
 	a.hub=M.any(func(c): return c.kind=="home" and not c.dead)
 # ---- outposts and the lanes that feed them
 func hub(i)->Variant:
+	if Z.has(i):
+		for c in Z[i].c: if c.owner_id==0 and c.kind=="home": return c
+		return null
+	if not W.has(i): return null
 	var l=W[i].cities if i!=g.cur else g.cities
 	for c in l:
 		if c.owner_id==0 and c.kind=="home": return c
@@ -338,7 +537,7 @@ func found_cost(i):
 	var k=Data.COST[Data.AREAS[i].t]*g.pace
 	return {cr=int(420*k),metal=int(260*k),food=int(60*k),hull=int(40*k)}
 func found_why(i):
-	if not W.has(i): return "Its gate is still held."
+	if not has(i): return "Its gate is still held."
 	if hub(i)!=null: return "You're already there."
 	if route(0,i)==null: return "There's no open way there."
 	for s in fleet():
@@ -411,6 +610,10 @@ func duty(s):
 					s.goal=null
 					if s.duty.wait<5.0: return false
 					s.duty.wait=0.0
+					# hand over what she brought, and load what the other end needs
+					g.tr.drop(there,s.duty.get("cg",{}))
+					var hn=g.tr.convoy_hold(i)
+					s.duty.cg=g.tr.clear_out(i,hn) if s.duty.out else g.tr.fill(b,i,hn)
 					if s.duty.out:
 						if not supplied(i): g.quiet("Supplies have reached %s."%h.title,"8fd07a")
 						g.areas[i].sup=g.T+330.0
@@ -435,13 +638,17 @@ func lanes(i,dt):
 		if s.duty.get("k","")=="convoy" and int(s.duty.a)==i: return
 	var b=up(i)
 	if b<0 or hub(b)==null: return
+	if Z.has(b):
+		# the next place along is asleep, so nobody needs to see the convoy make the trip
+		a.sup=g.T+330.0
+		return
 	if a.get("cv",0)>0 and g.T<float(a.cv): return
 	var o=g.cur
 	enter(b)
 	var h=hub(b)
 	var s=g.add_ship("freighter",0,h.position+Vector3(randf_range(-6,6),4,h.radius()+8))
 	s.title="Supply convoy"
-	s.duty={k="convoy",a=i,b=b,out=true}
+	s.duty={k="convoy",a=i,b=b,out=true,cg=g.tr.fill(b,i,g.tr.convoy_hold(i))}
 	s.maxhp*=1.0+.5*Data.AREAS[i].t
 	s.hp=s.maxhp
 	store()
@@ -452,6 +659,7 @@ func convoy_lost(s):
 	if s.duty.k=="colony": return g.notify("The colony ship is lost, and everyone who wanted to live in %s."%Data.AREAS[int(s.duty.to)].name,"ff7a5c")
 	var i=int(s.duty.a)
 	g.areas[i].cv=g.T+90.0
+	for k in s.duty.get("cg",{}): g.tr.lost+=float(s.duty.cg[k])*Data.PRICE[k]
 	g.notify("The convoy to %s has been destroyed. Another will try in a minute and a half."%Data.AREAS[i].name,"ff9a7a")
 # ---- one great work in every place, felt everywhere
 func work_why(i):

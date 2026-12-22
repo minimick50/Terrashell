@@ -683,6 +683,7 @@ func restage(h,st):
 # ---- officers
 const OFF={iona="Quicker and turns better",mara="Repairs faster, and her own crew patch the hull",rusk="Finds more in every wreck",voss="Hits harder",nyra="Takes less damage",orin="Stronger shields"}
 func post(h,k):
+	h=g.wd.real(h)
 	for s in g.all_ships():
 		if s.side==0 and s.officer==k:
 			s.officer=""

@@ -42,12 +42,14 @@ func heavy():
 	return clampf((g.pilot.size()-3.0)/14.0,0.0,1.0)
 
 func enter(s=null):
+	s=g.wd.real(s)
 	if s==null:
 		s=g.sel[0] if g.sel.size()>0 and is_instance_valid(g.sel[0]) and g.sel[0].side==0 else null
 	if s==null:
 		for h in g.all_ships():
 			if h.side==0 and h.cls=="scout":
 				s=h
+	s=g.wd.real(s)
 	if s==null:
 		return
 	if s.ar!=g.view:

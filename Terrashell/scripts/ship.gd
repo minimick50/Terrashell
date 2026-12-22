@@ -529,6 +529,9 @@ func steer(dt):
 	var sp=d.spd*Data.SPV*spdk
 	var want=Vector3.ZERO
 	var aim=null
+	# a hauler opens up once she's clear of traffic
+	if cls in Data.FREIGHT and tgt==null and goal!=null:
+		sp*=1.0+1.2*clampf((position.distance_to(goal)-30.0)/60.0,0.0,1.0)
 	if tgt!=null and is_instance_valid(tgt) and d.dmg>0:
 		var tp=tgt.position
 		var to=tp-position

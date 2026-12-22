@@ -71,6 +71,7 @@ func spot_(up,q=0):
 		q=1 if randf()<.5 else -1
 	return Vector3(q*randf_range(5.8,14.0),0.02,randf_range(-36,38))
 func open(h):
+	h=g.wd.real(h)
 	if h==null:
 		return
 	build()

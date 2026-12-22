@@ -96,16 +96,16 @@ func base(k):
 func depth():
 	return 1.0+g.total_bubbles()/26.0*Data.PAY[g.tier_()]
 func push(k,n):
-	g.price[k]=clampf(g.price[k]*exp(n*.0009/depth()),Data.PRICE[k]*.3,Data.PRICE[k]*3.5)
+	g.tr.push(k,n)
 func quote(k,buying):
 	var edge=min(.11,(.04 if g.factions[0].get("join",false) else 0.0)+g.cf("rusk",.01)+g.gr.v("trade")+g.fm0("trade")*.5)
 	return g.price[k]*(1.12*(1.0-edge) if buying else .88*(1.0+edge))
 func haul():
-	return (.5+.45*g.all_ships().filter(func(s): return s.cls in Data.FREIGHT and s.duty.is_empty()).reduce(func(a,s): return a+Data.FREIGHT[s.cls],0))*depth()*g.fm("haul")
+	return .5*depth()
 # ---- the tick
 func tick(dt):
 	for k in K:
-		g.price[k]=clampf(g.price[k]+(base(k)-g.price[k])*(1.0-exp(-.006*dt))+randfn(0,.010)*Data.PRICE[k]*sqrt(min(dt,2.0)),Data.PRICE[k]*.3,Data.PRICE[k]*3.5)
+		g.price[k]=(g.tr.price(0,k)+g.tr.price(1,k))*.5
 	hist_t-=dt
 	if hist_t<=0:
 		hist_t=8.0
@@ -122,6 +122,8 @@ func tick(dt):
 		var n=NEWS.pick_random()
 		if not news.any(func(x): return x.k==n[0]):
 			news.append({k=n[0],m=n[1],s=n[2],t=randf_range(150,260)})
+			for f in 2:
+				g.tr.st[f][n[0]]*=1.0/n[1] if n[1]>1.0 else 1.0+.9*(1.0-n[1])*2.0
 			g.quiet("Market: "+n[2],"f2c46d")
 	plan_cd=max(0.0,plan_cd-dt)
 	run_auto(dt)
@@ -151,7 +153,7 @@ func run_auto(dt):
 			flow[k]=-n/dt
 			push(k,-n)
 		elif a[0]=="buy" and g.res[k]<keep:
-			var n=min(v,keep-g.res[k])
+			var n=min(min(v,keep-g.res[k]),g.tr.on_offer(k))
 			var p=quote(k,true)*n
 			if g.res.cr>p+150.0:
 				g.res[k]+=n

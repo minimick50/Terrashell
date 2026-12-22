@@ -170,7 +170,10 @@ func dist_open(c): return DIST.has(c.kind) and c.dist.size()<mini(3,slots(c))
 func grow(c,i): if dist_open(c): c.dist.append(i); g.play("build"); gain("mara",6); changed()
 # ---- captains of named ships
 func cap_open(s): return s.nm!="" and s.rk>=2 and s.tr<0
-func cap_take(s,i): s.tr=i; g.play("good"); g.apply_ship(s)
+func cap_take(s,i):
+	s=g.wd.real(s)
+	if s==null: return
+	s.tr=i; g.play("good"); g.apply_ship(s)
 func waiting():
 	var n=0; for k in g.crew: n+=maxi(0,open_picks(k))
 	for c in g.mine(): n+=int(dist_open(c))+mini(1,gov_open(c))

@@ -187,6 +187,8 @@ func face(dir:Vector3,dt:float,rate:float):
 	var yaw=signf((-basis.z).cross(-dir).y)*min(a,1.0); bank=lerpf(bank,clampf(-yaw*.7,-.6,.6) if size()<8 else 0.0,min(1,dt*3)); mi.rotation.z=bank
 func steer(dt):
 	var d=D(); var sp=d.spd*Data.SPV*spdk; var want=Vector3.ZERO; var aim=null
+	# a hauler opens up once she's clear of traffic
+	if cls in Data.FREIGHT and tgt==null and goal!=null: sp*=1.0+1.2*clampf((position.distance_to(goal)-30.0)/60.0,0.0,1.0)
 	if tgt!=null and is_instance_valid(tgt) and d.dmg>0:
 		var tp=tgt.position; var to=tp-position; var dist=to.length(); var tr=tgt.radius() if tgt is City else tgt.size()*.4
 		if cls in ["fighter","dart"]: # strafing passes

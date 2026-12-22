@@ -713,7 +713,7 @@ func refresh():
 		return
 	if g.started:
 		var nb_=g.total_bubbles()
-		var op={market=nb_>=3,paths=nb_>=4 or g.known_nem or g.wd.W.size()>1,site=g.unlocked>=2,research=nb_>=3,council=nb_>=5,fleet=nb_>=2}
+		var op={market=nb_>=3,paths=nb_>=4 or g.known_nem or g.wd.opened()>1,site=g.unlocked>=2,research=nb_>=3,council=nb_>=5,fleet=nb_>=2}
 		for k in op:
 			if op[k] or g.stats_.has("tab_"+k):
 				tabs[k].show()
@@ -1016,6 +1016,8 @@ func p_fleet():
 	var H=g.hg
 	if hship!=null and (not is_instance_valid(hship) or hship.hp<=0 or not hship in g.all_ships()):
 		hship=null
+	if hship is Mem:
+		hship=g.wd.real(hship)
 	if hship!=null:
 		return p_ship(hship)
 	if not g.bay.on:
@@ -1052,7 +1054,7 @@ func p_ships():
 		pick_card("The crew of %s have made veteran. What are they known for?"%sname(s),Grow.CAPX,func(i): g.gr.cap_take(s,i); refresh())
 	for s in L:
 		var m=H.manned(s)
-		var where_=(". In %s"%Data.AREAS[s.ar].name if g.wd.W.size()>1 else "")+(", on the way to %s"%Data.AREAS[s.way[-1]].name if s.way.size() else "")
+		var where_=(". In %s"%Data.AREAS[s.ar].name if g.wd.opened()>1 else "")+(", on the way to %s"%Data.AREAS[s.way[-1]].name if s.way.size() else "")
 		var p=card(sname(s),Data.SHIP[s.cls].name+(", "+Yard.RANK[s.rk].to_lower() if s.rk>0 else "")+(". "+Data.CREW[s.officer].name+" aboard" if s.officer!="" else "")+{"repair":". In dock" if s.docked else ". Going for repairs","survey":". Exploring"}.get(s.order,"")+where_,"","Hangar",func(): hship=s; hslot=-1; refresh(),false,"","s_"+s.cls)
 		var v=p.get_meta("v")
 		var hr=HBoxContainer.new()
@@ -1509,12 +1511,16 @@ func p_market():
 	ptitle.text="Market"
 	for n in E.news:
 		body.add_child(lab(n.s,Color("f2c46d"),16))
-	head("Prices in "+g.A_().name)
-	var lr=row([lab("Trade in lots of",DIM,16)])
+	tabs_row([["prices","Prices"],["haulers","Haulers",g.tr.mine_().size()],["stock","Stock"]],ktab,func(k): ktab=k)
+	if ktab=="haulers":
+		return m_haulers()
+	if ktab=="stock":
+		return m_stock()
+	body.add_child(lab("A price is what somebody's stock makes it: cheap where there's plenty, dear where it's short. Your haulers make their living on the difference.",Color("aaa195"),16))
+	var lr=row([lab("Buy and sell by the",DIM,16)])
 	for q in [20,100,500]:
 		lr.add_child(tab(str(q),func(): E.lot=q; refresh(),E.lot==q))
 	for k in Econ.K:
-		var up=g.price[k]/Data.PRICE[k]
 		var pc=PanelContainer.new()
 		pc.add_theme_stylebox_override("panel",p_card(5))
 		var r=HBoxContainer.new()
@@ -1528,20 +1534,19 @@ func p_market():
 		nv.add_child(lab(Data.RNAME[k],INK,17,true))
 		nv.add_child(lab("You have "+short(g.res[k]),DIM,14))
 		r.add_child(nv)
-		var sp_=spark(k)
-		sp_.size_flags_vertical=SIZE_SHRINK_CENTER
-		r.add_child(sp_)
-		var pl=lab("%.1f"%g.price[k],Color("8fd07a") if up<.85 else Color("ff9a7a") if up>1.2 else INK,19,true)
-		pl.size_flags_horizontal=SIZE_SHRINK_END
-		pl.size_flags_vertical=SIZE_SHRINK_CENTER
-		pl.custom_minimum_size.x=40
-		pl.tooltip_text="Cheap just now" if up<.85 else "Dear just now" if up>1.2 else "About the usual price"
-		pl.mouse_filter=MOUSE_FILTER_PASS
-		r.add_child(pl)
+		for f in 2:
+			var fp=g.tr.price(f,k)/Data.PRICE[k]
+			var fl_=lab("%s %.1f"%[["Combine","Accord"][f],g.tr.price(f,k)],Color("8fd07a") if fp<.85 else Color("ff9a7a") if fp>1.15 else DIM,14)
+			fl_.autowrap_mode=TextServer.AUTOWRAP_OFF
+			fl_.size_flags_horizontal=SIZE_SHRINK_END
+			fl_.custom_minimum_size.x=76
+			fl_.tooltip_text="%s has %s, and %s it"%[g.factions[f].name,nice(g.tr.st[f][k]),"makes" if k in Trade.MAKES[f] else "uses"]
+			fl_.mouse_filter=MOUSE_FILTER_PASS
+			r.add_child(fl_)
 		r.add_child(btn("Buy",func(): g.trade(k,E.lot); refresh(),g.res.cr<E.quote(k,true)*E.lot))
 		r.add_child(btn("Sell",func(): g.trade(k,-E.lot); refresh(),g.res[k]<1))
 	head("Standing orders")
-	body.add_child(lab("Your freighters trade on their own. More freighters move more. Now earning %+.1f credits a second."%E.sold,DIM,16))
+	body.add_child(lab("Tell your haulers what they may sell from home, and what to keep topped up. The neighbours' own traders call by too, but they don't carry much.",DIM,16))
 	for k in Econ.K:
 		var a=E.auto.get(k,["",0])
 		var r=row([ico(k,18,Color(Data.RCOL[k])),lab(Data.RNAME[k],INK,17)])
@@ -1549,6 +1554,38 @@ func p_market():
 			r.add_child(btn("-",func(): E.nudge(k,.5); refresh()))
 			r.add_child(btn("+",func(): E.nudge(k,2.0); refresh()))
 		r.add_child(btn({"":"Off","sell":"Sell above %d"%a[1],"buy":"Buy up to %d"%a[1]}[a[0]],func(): E.cycle(k); refresh()))
+var ktab="prices"
+func m_haulers():
+	var L=g.tr.mine_()
+	body.add_child(chips([chip("fleet","%d"%L.size(),INK,"Haulers you own"),chip("cr",nice(g.tr.earned),Color("9fdc86"),"Made by trading so far"),chip("warn",nice(g.tr.lost),Color("ff9a7a") if g.tr.lost>0 else DIM,"Worth of cargo lost to raiders")]))
+	if L.is_empty():
+		card("No haulers","A freighter buys where goods are cheap, carries them, and sells them where they're dear. She also brings home what your outposts make. Build one at a Shipyard.","","Build one",func(): ftab="yard"; hship=null; show_panel("fleet"),false,"",["fleet",ACC])
+		return
+	body.add_child(lab("They find their own work: supplies for whoever is short first, then your standing orders, then whatever pays best. Raiders like a full hold, so keep a warship near.",Color("aaa195"),16))
+	L.sort_custom(func(a,b): return Data.FREIGHT[a.cls]>Data.FREIGHT[b.cls])
+	for s in L.slice(0,40):
+		var md=float(s.q.get("mde",0.0)) if s is Mem else float(s.get_meta("made",0.0))
+		var v=card(sname(s),g.tr.doing(s)+".","","Find",func(): g.focus(s,60.0),s is Mem,"","s_"+s.cls).get_meta("v")
+		var cl=[chip("market","%s tons"%nice(g.tr.hold(s)),INK,"What she can carry")]
+		if md!=0.0:
+			cl.append(chip("cr",nice(md),Color("9fdc86"),"What she has made you"))
+		v.add_child(chips(cl))
+func m_stock():
+	body.add_child(lab("What each place has by it. An outpost keeps what it makes until a ship brings it home, and stops when it's full.",Color("aaa195"),16))
+	for i in g.wd.all():
+		if i==0 or g.wd.hub(i)==null:
+			continue
+		var S=g.tr.store(i)
+		var top_=g.tr.most(i)
+		var L=[]
+		for k in Econ.K:
+			var n=float(S.get(k,0.0))
+			var sh_=g.tr.short(i,k)>g.tr.want(i,k)*.5
+			if n>30.0 or sh_:
+				L.append(chip(k,short(n),Color("ff8a6a") if sh_ else Color("f2c46d") if n>=top_*.95 else INK,"%s: %s%s"%[Data.RNAME[k],nice(n),", running short" if sh_ else ", and there's no room for more" if n>=top_*.95 else ""]))
+		card(Data.AREAS[i].name,"Asleep, and working." if g.wd.Z.has(i) else "","","Go there",func(): g.wd.go_look(i),false,"",["city",ACC]).get_meta("v").add_child(chips(L))
+	if g.wd.opened()<2:
+		body.add_child(lab("Only home, so far. Everything you make is already here.",DIM,16))
 func mmss(t):
 	return "%d:%02d"%[int(t)/60,int(t)%60]
 func ring_tab():
@@ -2219,6 +2256,34 @@ func settings():
 			s.drag_ended.connect(func(_c): g.play("order"))
 			h.add_child(s)
 			h.add_child(n)
+		# how much of the empire runs at once
+		for q in [["Places kept running","keep_n",0.0,14.0,1.0,func(x): return "%d"%x,"Places with your warships in them that go on running, most recently visited first. More is livelier. Fewer is quicker."],["Others run for","keep_t",.5,30.0,.5,func(x): return "always" if x>=30.0 else "%s min"%(("%.1f" if x<5.0 and fmod(x,1.0)>0.0 else "%d")%x),"How long any other place goes on running after you leave it. After that it sleeps: it still earns, and it wakes if it's attacked or you go back."]]:
+			var h=HBoxContainer.new()
+			h.add_theme_constant_override("separation",12)
+			h.tooltip_text=q[6]
+			v.add_child(h)
+			var l=lab(q[0],INK,20)
+			l.size_flags_horizontal=SIZE_SHRINK_BEGIN
+			l.custom_minimum_size.x=170
+			h.add_child(l)
+			var s=HSlider.new()
+			s.min_value=q[2]
+			s.max_value=q[3]
+			s.step=q[4]
+			s.value=O.v[q[1]]
+			s.size_flags_horizontal=SIZE_EXPAND_FILL
+			s.custom_minimum_size=Vector2(230,28)
+			s.focus_mode=FOCUS_NONE
+			s.tooltip_text=q[6]
+			var n=lab(q[5].call(s.value),ACC,18,true)
+			n.size_flags_horizontal=SIZE_SHRINK_END
+			n.custom_minimum_size.x=62
+			n.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+			s.value_changed.connect(func(x): O.put(q[1],x); n.text=q[5].call(x))
+			h.add_child(s)
+			h.add_child(n)
+		if g.started:
+			v.add_child(lab("Running now: %d of %d places."%[g.wd.W.size(),g.wd.opened()],DIM,16))
 		for q in [["Graphics",["Fast","Balanced","High"],g.quality,func(i): set_quality(i); O.put("quality",i)],["Text size",["Small","Normal","Large","Huge"],[.85,1.0,1.2,1.4].find(O.v.ui),func(i): O.put("ui",[.85,1.0,1.2,1.4][i])],["Up and down in flight",["Normal","Flipped"],1 if O.v.flip else 0,func(i): O.put("flip",i==1)],["Window",["Window","Fullscreen"],1 if get_window().mode==Window.MODE_FULLSCREEN else 0,func(i): O.put("full",i==1); if i==0: get_window().mode=Window.MODE_WINDOWED]]:
 			var h=HBoxContainer.new()
 			h.add_theme_constant_override("separation",5)
@@ -2664,6 +2729,8 @@ func p_paths():
 			body.add_child(lab("%d enemy ships are attacking it now."%st.foe,Color("ff7a5c"),17))
 		if i==g.view:
 			body.add_child(lab("You're looking at it.",ACC,16))
+		elif g.wd.Z.has(i):
+			body.add_child(lab("Asleep. It goes on earning, and wakes if anything happens there.",DIM,16))
 		else:
 			body.add_child(btn("Go there",func(): g.wd.go_look(i)))
 		if st.n==0:

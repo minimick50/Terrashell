@@ -61,6 +61,7 @@ var bj=Feats.new()
 var nb=Neigh.new()
 var ph=Photo.new()
 var vy=Vey.new()
+var tr=Trade.new()
 var ax_t=0.0
 var ng=0
 var routes={}
@@ -186,6 +187,7 @@ func _ready():
 	bj.g=self
 	nb.g=self
 	vy.g=self
+	tr.g=self
 	op.g=self
 	op.load_()
 	eco.g=self
@@ -413,6 +415,7 @@ func clear():
 	bj.reset()
 	nb.reset()
 	vy.reset()
+	tr.reset()
 	st.found={}
 	st.clear()
 	fl.best={}
@@ -592,11 +595,16 @@ func miner_ai(s,dt):
 		s.goal=b.position+(s.position-b.position).normalized()*(b.radius()+3.5+s.size()*.4)
 		s.steer(dt)
 		if bd<7.0+s.size()*.5:
+			var S_=tr.store(cur)
 			for k in s.hold:
-				res[k]+=s.hold[k]
+				S_[k]=S_.get(k,0.0)+s.hold[k]
 				if s.say_ or s.cls=="barge":
 					hud.float_text(s.position,"+%d %s"%[s.hold[k],Data.RNAME[k].to_lower()],Color(Data.RCOL[k]))
-			res[s.lk]+=s.load if s.hold.is_empty() else 0.0
+			if s.hold.is_empty():
+				wd.dug(cur,s.lk,s.load)
+				S_[s.lk]=S_.get(s.lk,0.0)+s.load
+			for k in s.hold:
+				wd.dug(cur,k,s.hold[k])
 			s.hold={}
 			s.load=0.0
 			s.goal=null
@@ -950,7 +958,7 @@ func warp_tick(dt):
 	if warp.t>=1.0:
 		warp={}
 func pack(s):
-	return {pnt=s.get_meta("paint",""),trm=s.get_meta("trim",""),dm=s.get_meta("domes",[]),sg=s.stage,c=s.cls,s=s.side,p=v3(s.position),h=v3(s.home),hp=s.hp,sh=s.sh,g=s.group,t=s.title,r=v3(s.rotation),ld=s.load,lk=s.lk,hu=s.hush,nm=s.nm,xp=s.xp,kl=s.kl,rk=s.rk,tr=s.tr,rt=v3(s.ret) if s.ret!=null else null,od=s.order if s.order=="repair" else "",pt=s.parts,cw=s.crew,of=s.officer,lc=s.local,du=s.duty,wy=s.way,mx=[s.maxhp,s.maxsh,s.dmgk] if s.side!=0 else null}
+	return {pnt=s.get_meta("paint",""),trm=s.get_meta("trim",""),dm=s.get_meta("domes",[]),sg=s.stage,c=s.cls,s=s.side,p=v3(s.position),h=v3(s.home),hp=s.hp,sh=s.sh,g=s.group,t=s.title,r=v3(s.rotation),ld=s.load,lk=s.lk,hu=s.hush,nm=s.nm,xp=s.xp,kl=s.kl,rk=s.rk,tr=s.tr,rt=v3(s.ret) if s.ret!=null else null,od=s.order if s.order=="repair" else "",pt=s.parts,cw=s.crew,of=s.officer,lc=s.local,du=s.duty,wy=s.way,cgo=tr.note(s,"cg"),jbo=tr.note(s,"jb"),mde=s.get_meta("made",0.0),uid=int(s.get_meta("uid",0)),mm=[s.maxhp,s.maxsh,s.dmgk,s.spdk,s.rngk,s.dk,s.fx.get("run",5.0)],mx=[s.maxhp,s.maxsh,s.dmgk] if s.side!=0 else null}
 func arrive(to,list,fly_):
 	var lead=pilot if pilot and is_instance_valid(pilot) else null
 	if lead:
@@ -1102,6 +1110,8 @@ func add_city(k,p,own,lv=1):
 	c.gov=People.new_gov(gr)
 	return c
 func apply_city(c):
+	if c is Mem:
+		return
 	c.vary()
 	c.stats()
 	if c.owner_id==0:
@@ -1320,6 +1330,8 @@ func foe_paint(h):
 	if h.side==2 and T_.paint!="" and h.boss==null:
 		h.repaint(T_.paint)
 func apply_ship(h):
+	if h is Mem:
+		return
 	if h.boss!=null:
 		return
 	if h.side!=0:
@@ -1767,7 +1779,7 @@ func mult(c):
 	m*=fm("out")*(.85+.3*c.mood/100.0)*(1.0+bon.get("all",0.0))*{tireless=1.04,grumbler=1.06}.get(c.gov.get("t",""),1.0)
 	for b in boosts:
 		m*=b[0]
-	return m*eco.out_k(c)*sg.out_k(c)*sg.fest_k(c)*health(c)*maxf(rd2.k(c),fm0("roadfloor"))*rv.tax(cur)*(1.0 if areas[cur].get("fed",true) else .5)
+	return m*eco.out_k(c)*sg.out_k(c)*sg.fest_k(c)*health(c)*maxf(c.roadk if c is Mem else rd2.k(c),fm0("roadfloor"))*rv.tax(cur)*(1.0 if areas[cur].get("fed",true) else .5)
 func economy(dt):
 	var tot={}
 	for k in Data.RES:
@@ -1776,11 +1788,23 @@ func economy(dt):
 	for i in wd.live():
 		wd.enter(i)
 		var x=area_econ(dt)
-		for k in x:
-			tot[k]+=x[k]
+		if i!=0:
+			# goods stay where they're made until a ship brings them home. money and ideas travel by themselves
+			tr.bank(i,x,dt)
+			for k in ["cr","rp"]:
+				tot[k]+=x[k]
+		else:
+			for k in x:
+				tot[k]+=x[k]
+	for i in wd.Z:
+		var x=areas[i].get("rate",{})
+		tr.bank(i,x,dt)
+		for k in ["cr","rp"]:
+			tot[k]+=float(x.get(k,0.0))
+	tr.tick(dt)
 	wd.enter(o_)
 	empire_econ(dt,tot)
-func area_econ(dt):
+func area_econ(dt,asleep=false):
 	var r={}
 	for k in Data.RES:
 		r[k]=0.0
@@ -1791,8 +1815,9 @@ func area_econ(dt):
 		var d=Data.CITY[c.kind]
 		var m=mult(c)
 		var e=1.0
+		var S_=tr.store(cur)
 		for k in d.use:
-			if res[k]<d.use[k]*m*dt*2:
+			if S_.get(k,0.0)<d.use[k]*m*minf(dt,2.0)*2:
 				e=min(e,.35 if c.kind!="foundry" else .1)
 		c.eff=lerpf(c.eff,e,.3)
 		for k in d.use:
@@ -1812,7 +1837,8 @@ func area_econ(dt):
 		c.mood=move_toward(c.mood,clampf(mt,5,95),dt*.06)
 	local_rate=r
 	areas[cur].rate=r.duplicate()
-	area_work(dt)
+	if not asleep:
+		area_work(dt)
 	return r
 func empire_econ(dt,r):
 	var tk=1.0+cf("rusk",.04)
@@ -1835,10 +1861,9 @@ func empire_econ(dt,r):
 	for f in factions:
 		if f.pact:
 			r.cr+=(1.5+f.rel*.03)*tk
-	r.cr+=wd.fleet().filter(func(s): return s.cls in Data.FREIGHT and s.duty.is_empty()).reduce(func(a,s): return a+Data.FREIGHT[s.cls],0)*.8*tk*fm("haul")
 	for k in r:
 		res[k]=max(0.0,res[k]+r[k]*dt)
-		rate[k]=r[k]
+		rate[k]=r[k]+tr.inn.get(k,0.0)
 	eco.tick(dt)
 	if rp_target!="":
 		var need=tech_cost(rp_target)
@@ -2052,6 +2077,10 @@ func order_ship(k):
 	play("click")
 func trade(k,n):
 	var pr=eco.quote(k,n>0)
+	if n>0:
+		n=mini(n,int(tr.on_offer(k)))
+		if n<=0:
+			return notify("The neighbours have none to spare. Give them time to make more.","ff9a7a")
 	if n>0 and res.cr<pr*n:
 		notify("Not enough credits.","ff9a7a")
 		return
@@ -2163,7 +2192,7 @@ func docked_near(h):
 	# close enough to a working yard, and nobody shooting at her
 	if T-h.hitT<8.0:
 		return false
-	var l=cities if h.ar==cur else wd.W[h.ar].cities if wd.has(h.ar) else []
+	var l=cities if h.ar==cur else wd.W[h.ar].cities if wd.W.has(h.ar) else []
 	return l.any(func(c): return c.owner_id==0 and c.hp>0 and c.kind in ["shipyard","home"] and c.position.distance_to(h.position)<c.radius()+130.0)
 func yards():
 	return mine().filter(func(c): return c.hp>0 and c.kind in ["shipyard","home"])
@@ -2174,6 +2203,9 @@ func yard_near(p):
 	y.sort_custom(func(a,b): return a.position.distance_to(p)*(1.0 if a.kind=="shipyard" else 1.6)<b.position.distance_to(p)*(1.0 if b.kind=="shipyard" else 1.6))
 	return y[0]
 func send_repair(s,back=false):
+	s=wd.real(s)
+	if s==null:
+		return
 	var y=yard_near(s.position)
 	if y==null:
 		return notify("You need a Shipyard or a Home City to repair ships.","ff9a7a")
@@ -2750,8 +2782,10 @@ func ship_ai(s,dt):
 				return
 	if s.way.size()>0 and s.order in ["move","idle"]:
 		wd.travel(s)
-		if s.ar!=cur:
+		if s.ar!=cur or s.hp<=0:
 			return
+	if s.cls in Data.FREIGHT and s.side==0 and s.duty.is_empty() and s!=pilot and s.order in ["idle","move"]:
+		tr.ai(s,dt)
 	if s.cls=="tender" and s.side==0 and s.order in ["idle","guard"] and tend(s,dt):
 		return
 	if s.cls=="surveyor" and s.side==0 and s.order=="idle":
@@ -2866,12 +2900,6 @@ func ship_ai(s,dt):
 			s.order="idle"
 			s.home=s.goal
 			s.goal=null
-		if s.cls in Data.FREIGHT and s.side==0 and s.duty.is_empty() and s.order=="idle" and s.goal==null:
-			var m=mine()
-			if m.size()>1:
-				var c=m.pick_random()
-				s.goal=c.position+Vector3(0,c.radius()+4,0)
-				s.order="move"
 		if s.cls=="freighter" and s.side==3 and s.goal==null:
 			s.goal=s.route.pick_random() if s.route.size()>0 else null
 	if s.order=="survey":
@@ -3324,6 +3352,8 @@ func hurt(t,d,by):
 			D_[kk]=D_.get(kk,0)+1
 		if t.side==0 and not t.duty.is_empty():
 			wd.convoy_lost(t)
+		if t.side==0 and t.has_meta("cg"):
+			tr.sunk(t)
 		elif t.side==0 and t.drone==null:
 			stats_.lost+=1
 			if t==pilot:
@@ -3676,6 +3706,9 @@ func _process(dt):
 	trams.visible_instance_count=n
 	gate.rotate_object_local(Vector3(0,0,1),dt*.002)
 func focus(c,d=0.0):
+	c=wd.real(c)
+	if c==null:
+		return
 	var ar_=c.ar if c is Ship else wd.area_of(c)
 	if ar_!=view:
 		wd.look(ar_)
@@ -3879,6 +3912,10 @@ func pick_portal(mp):
 				return q
 	return null
 func select(x,add=false):
+	if x is Mem:
+		x=wd.real(x)
+		if x==null:
+			return
 	if x is City and x!=sel_city and started and x.owner_id in [0,3] and pilot==null and cd<1400.0:
 		cine={c=x,t=0.0,T=5.5,y0=cyaw,cp=cpitch}
 	if not add:
@@ -4107,8 +4144,8 @@ func _unhandled_input(e):
 			KEY_M:
 				if cd_g<900 and not pilot:
 					follow=null
-					ct_g=Vector3.ZERO if wd.W.size()<2 else -wd.off(view)*.5
-					cd_g=1080.0 if wd.W.size()<2 else 2700.0
+					ct_g=Vector3.ZERO if wd.opened()<2 else -wd.off(view)*.5
+					cd_g=1080.0 if wd.opened()<2 else 2700.0
 					cp_g=1.2
 				elif not pilot:
 					focus(sel_city if sel_city else seat())
@@ -4162,10 +4199,12 @@ func _unhandled_input(e):
 				hud.toast("Group %d set."%n)
 			else:
 				select(null)
-				for s in wd.fleet():
-					if s.side==0 and s.group==n:
-						sel.append(s)
-						s.sel=true
+				for s_ in wd.fleet():
+					if s_.side==0 and s_.group==n:
+						var s=wd.real(s_)
+						if s!=null:
+							sel.append(s)
+							s.sel=true
 				hud.refresh()
 	if pilot:
 		return
@@ -4343,7 +4382,7 @@ func v3(v):
 	return [snappedf(v.x,.01),snappedf(v.y,.01),snappedf(v.z,.01)]
 func snap(list):
 	var d={known=known_nem,nem=nem.duplicate(true),cur=cur}
-	d.c=cities.filter(func(c): return not (c.owner_id==1 and c.title=="Hidden yard")).map(func(c): return {k=c.kind,l=c.level,o=c.owner_id,p=v3(c.position),i=c.id,par=c.parent_i,t=c.title,hp=c.hp,dead=c.dead,q=c.queue,gov=c.gov,mood=c.mood,x=c.extra,ds=c.dist,fx=c.fix,rp=c.rep,fm=c.form,mk=c.mechs,bl=c.blds})
+	d.c=cities.filter(func(c): return not (c.owner_id==1 and c.title=="Hidden yard")).map(func(c): return {k=c.kind,l=c.level,o=c.owner_id,p=v3(c.position),i=c.id,par=c.parent_i,t=c.title,hp=c.hp,dead=c.dead,q=c.queue,gov=c.gov,mood=c.mood,x=c.extra,ds=c.dist,fx=c.fix,rp=c.rep,fm=c.form,mk=c.mechs,bl=c.blds,mxh=c.maxhp,rad=c.radius(),rok=rd2.k(c) if c.owner_id==0 else 1.0})
 	d.links=links.map(func(l): return [l.a.id,l.b.id])
 	d.s=list.filter(func(s): return s.boss==null and s.drone==null and s.side!=4 and s.order!="scout" and not s.duty.get("k","") in ["convoy","feat"] and not s.has_meta("feat")).map(pack)
 	d.wr=sv.snap()
@@ -4365,6 +4404,14 @@ func old_dist(q):
 func vet(s,q):
 	if q.has("dm"):
 		s.set_meta("domes",q.dm)
+	if int(q.get("uid",0))>0:
+		s.set_meta("uid",int(q.uid))
+	if q.get("cgo",null)!=null:
+		s.set_meta("cg",q.cgo)
+	if q.get("jbo",null)!=null:
+		s.set_meta("jb",q.jbo)
+	if float(q.get("mde",0.0))!=0.0:
+		s.set_meta("made",float(q.mde))
 	if str(q.get("pnt",""))!="":
 		s.repaint(q.pnt)
 	if str(q.get("trm",""))!="":
@@ -4481,9 +4528,11 @@ func save():
 	for i in wd.live():
 		wd.enter(i)
 		areas[i].s=snap(ships)
+	for i in wd.Z:
+		areas[i].s=wd.Z[i].s
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}
-	d.merge({v=8,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
 	if f==null:
@@ -4639,7 +4688,9 @@ func load_game(path=SAVE):
 	st.allies=d.get("sal_",{})
 	st.clear()
 	bd.undump(d.get("bd",{}))
-	wake_all()
+	wake_all(d.get("zz",{}),v_)
+	for k_ in d.get("went",{}):
+		wd.went[int(k_)]=float(d.went[k_])
 	gr.recount()
 	wd.apply_all()
 	nid=max(nid,int(d.nid))
@@ -4649,6 +4700,7 @@ func load_game(path=SAVE):
 	bj.undump(d.get("bj",{}))
 	nb.undump(d.get("nb",[]))
 	vy.undump(d.get("vy",{}))
+	tr.undump(d.get("trd",{}))
 	sg.undump(d.get("sg",{}))
 	gr.recount()
 	wd.apply_all()
@@ -4659,11 +4711,16 @@ func load_game(path=SAVE):
 	wd.slow(.01)
 	sel_city=seat()
 	focus(sel_city,60)
-func wake_all():
-	# every place you have opened comes back at once
+func wake_all(zz={},v_=0):
+	# the places that were awake come back at once. the ones asleep stay asleep, whatever size the empire is
 	for i in areas.size():
 		var a=areas[i]
 		if a.get("s")==null:
+			continue
+		if zz.has(str(i)) and i!=0 and i!=v_:
+			var z=zz[str(i)]
+			wd.lay(i,{s=a.s,t=float(z.t),party=float(z.party),nest=float(z.nest),sig=float(z.sig),dug=z.dug})
+			a.s=null
 			continue
 		if not wd.has(i):
 			wd.make(i)
@@ -4675,7 +4732,8 @@ func wake_all():
 	wd.enter(0)
 	wd.store()
 	for i in rv.posts:
-		rv.post_in(i)
+		if wd.W.has(i):
+			rv.post_in(i)
 func one_world(d,v):
 	# before version 7 one area was open and the rest were put away. now they all open together
 	for a in areas:
@@ -4818,11 +4876,9 @@ func gal_goals(k):
 	var S=SIG.get(G.theme)
 	var P=Data.PAY[G.t]
 	var gun=false
-	for a in G.areas:
-		if wd.has(a):
-			for c in wd.W[a].cities:
-				if c.owner_id==0 and bl.guns(c).size()>0:
-					gun=true
+	for c in wd.bubbles():
+		if wd.area_of(c) in G.areas and bl.guns(c).size()>0:
+			gun=true
 	return [
 		{id="hold",t="Settle every place in %s"%G.name,n=gal_held(k),of=G.areas.size(),r="wakes the guardian at the way out"},
 		{id="planets",t="Claim two of its planets",n=rl.owned_in(k),of=2,r="+%d credits"%int(1500*P),fx={cr=int(1500*P)}},
@@ -4973,7 +5029,7 @@ func pick_place(mp):
 	var t=cosmos.tier(cd)
 	var best=-1
 	var bd=34.0
-	for i in (range(Data.AREAS.size()) if cd>9500 else wd.W.keys()):
+	for i in (range(Data.AREAS.size()) if cd>9500 else wd.all()):
 		if i==view:
 			continue
 		var w=cosmos.spot_of(i,t) if cd>9500 else (wd.off(i)-wd.off(view) if cd>700 and wd.near(i,view) else null)

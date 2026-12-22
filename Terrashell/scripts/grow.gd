@@ -286,6 +286,9 @@ func grow(c,i):
 func cap_open(s):
 	return s.nm!="" and s.rk>=2 and s.tr<0
 func cap_take(s,i):
+	s=g.wd.real(s)
+	if s==null:
+		return
 	s.tr=i
 	g.play("good")
 	g.apply_ship(s)

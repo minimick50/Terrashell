@@ -1,0 +1,464 @@
+class_name Trade
+extends RefCounted
+# goods are somewhere, and ships move them. every place has its own stock: home's is g.res, an outpost's is areas[i].st, and the two
+# neighbours have theirs. prices come from how much a place has. haulers buy where there's plenty, carry it, and sell where it's short
+const MAKES=[["ore","metal","energy","ammo"],["food","water","circuits","crystal"]]
+const HOLD=120.0
+var g
+var st=[{},{}]
+var far=[]
+var inn={}
+var landed={}
+var earned=0.0
+var lost=0.0
+var ct=0.0
+func reset():
+	st=[{},{}]
+	far=[]
+	inn={}
+	landed={}
+	earned=0.0
+	lost=0.0
+	ct=0.0
+	for f in 2:
+		for k in Econ.K:
+			st[f][k]=level(k)*(1.5 if k in MAKES[f] else .5)
+func dump():
+	return {st=st,far=far,e=earned,l=lost}
+func undump(d):
+	reset()
+	if not d is Dictionary or d.is_empty():
+		return
+	for f in 2:
+		for k in d.st[f]:
+			st[f][k]=float(d.st[f][k])
+	far=d.far
+	for q in far:
+		q.to=int(q.to)
+	earned=float(d.e)
+	lost=float(d.l)
+# ---- stock and prices
+func level(k):
+	return 1400.0/Data.PRICE[k]*(g.eco.depth() if g!=null and g.started else 1.0)
+func price(f,k):
+	return Data.PRICE[k]*clampf(exp(.55*(1.0-st[f][k]/maxf(1.0,level(k)))),.45,2.0)
+func deal(f,k,n):
+	# the price of a whole load, bought (more than nothing) or sold (less). every ton moves it
+	var L=maxf(1.0,level(k))
+	var x=st[f][k]
+	var p=0.0
+	for i in 4:
+		p+=Data.PRICE[k]*clampf(exp(.55*(1.0-maxf(0.0,x-n*(i+.5)/4.0)/L)),.45,2.0)
+	return p/4.0
+func store(i):
+	if i==0:
+		return g.res
+	var a=g.areas[i]
+	if not a.has("st"):
+		a.st={}
+		for k in Econ.K:
+			a.st[k]=120.0
+	return a.st
+func most(i):
+	return 400.0+260.0*maxi(1,int(g.areas[i].n))*Data.PAY[Data.AREAS[i].t]
+func want(i,k):
+	# how much a place likes to have by: five minutes of whatever it uses
+	var r=float(g.areas[i].get("rate",{}).get(k,0.0))
+	return maxf(60.0,-r*300.0) if r<-.005 else 0.0
+func spare(i,k):
+	return maxf(0.0,store(i).get(k,0.0)-want(i,k)-20.0)
+func short(i,k):
+	return maxf(0.0,want(i,k)-store(i).get(k,0.0))
+func bank(i,r,dt):
+	# an outpost keeps what it makes, and lives on what it has, until a ship comes
+	var S=store(i)
+	var top=most(i)
+	for k in Econ.K:
+		S[k]=clampf(S.get(k,0.0)+float(r.get(k,0.0))*dt,0.0,maxf(top,S.get(k,0.0)))
+func land(k,n):
+	landed[k]=landed.get(k,0.0)+n
+func push(k,n):
+	# somebody has bought (or, below nothing, sold) at the exchange: it comes out of real stock
+	var f=0 if (st[0][k]>st[1][k])==(n>0) else 1
+	st[f][k]=maxf(0.0,st[f][k]-n)
+func on_offer(k):
+	return maxf(0.0,maxf(st[0][k],st[1][k])-level(k)*.12)
+func tick(dt):
+	for f in 2:
+		for k in Econ.K:
+			var L=level(k)
+			var goal=L*(1.7 if k in MAKES[f] else .32)
+			st[f][k]=move_toward(st[f][k],goal,L/420.0*dt)
+	for k in Econ.K:
+		inn[k]=inn.get(k,0.0)*exp(-dt/90.0)+landed.get(k,0.0)/90.0
+		landed[k]=0.0
+	for i in g.wd.all():
+		if i==0 or g.wd.hub(i)==null:
+			continue
+		var b=g.wd.up(i)
+		if b>=0 and (g.wd.Z.has(i) or g.wd.Z.has(b)):
+			flow(i,b,dt)
+	for q in far.duplicate():
+		if g.T>=float(q.eta):
+			arrive(q)
+func flow(i,b,dt):
+	# the supply run between two places when nobody is there to watch it
+	if not g.wd.has(b):
+		return
+	var v=1.8*(1.0+.5*Data.AREAS[i].t)*dt
+	var A=store(i)
+	var B=store(b)
+	for k in Econ.K:
+		var n=minf(short(i,k),minf(v,maxf(0.0,B.get(k,0.0)-want(b,k)*.5)))
+		if n>0.0:
+			B[k]-=n
+			A[k]+=n
+	for k in by_worth(i):
+		var n=minf(spare(i,k),v)
+		if n<=0.0:
+			continue
+		A[k]-=n
+		v-=n
+		B[k]=B.get(k,0.0)+n
+		if b==0:
+			land(k,n)
+func by_worth(i):
+	var L=Econ.K.duplicate()
+	L.sort_custom(func(a,c): return spare(i,a)*Data.PRICE[a]>spare(i,c)*Data.PRICE[c])
+	return L
+# ---- the supply convoys carry real goods too
+func fill(from,to,cap):
+	# what somebody going from here to there ought to take
+	var o={}
+	var A=store(from)
+	for k in by_worth(to) if from==0 else Econ.K:
+		if cap<=0.0:
+			break
+		var n=minf(cap,minf(short(to,k),maxf(0.0,A.get(k,0.0)-want(from,k)*.5)))
+		if n>1.0:
+			A[k]-=n
+			o[k]=n
+			cap-=n
+	return o
+func clear_out(i,cap):
+	var o={}
+	var A=store(i)
+	for k in by_worth(i):
+		if cap<=0.0:
+			break
+		var n=minf(cap,spare(i,k))
+		if n>1.0:
+			A[k]-=n
+			o[k]=n
+			cap-=n
+	return o
+func drop(i,cg):
+	var A=store(i)
+	for k in cg:
+		A[k]=A.get(k,0.0)+float(cg[k])
+		if i==0:
+			land(k,float(cg[k]))
+func convoy_hold(i):
+	return 260.0*(1.0+.5*Data.AREAS[i].t)
+# ---- haulers
+func note(s,k):
+	return s.get_meta(k) if s.has_meta(k) else null
+func hold(s):
+	return HOLD*Data.FREIGHT[s.cls]*Data.PAY[Data.AREAS[0].t]*(1.0+g.gr.v("trade"))*g.fm("haul")
+func mine_():
+	return g.wd.fleet().filter(func(s): return s.cls in Data.FREIGHT and s.duty.is_empty() and s.drone==null)
+func spot(t):
+	# a stop is ["n",neighbour] or ["a",place]
+	var c=g.wd.city(int(g.factions[int(t[1])].cities[0])) if t[0]=="n" else g.wd.hub(int(t[1]))
+	return c
+func name_(t):
+	return g.factions[int(t[1])].name if t[0]=="n" else Data.AREAS[int(t[1])].name if int(t[1])!=0 else "home"
+func ai(s,dt):
+	# true while it has the ship in hand
+	if s.order=="move" and s.goal!=null and s.has_meta("tg") and s.goal!=s.get_meta("tg") and s.way.is_empty():
+		return
+	if s.order=="move" and not s.has_meta("tg"):
+		return
+	var j=note(s,"jb")
+	if j==null:
+		var w=float(s.get_meta("tw",0.0))-dt
+		s.set_meta("tw",w)
+		if w>0.0:
+			return
+		s.set_meta("tw",2.0+randf())
+		j=plan(s)
+		if j==null:
+			if s.ar!=0 and s.way.is_empty():
+				g.wd.send([s],0,null)
+				s.set_meta("tg",s.goal)
+			return
+		s.set_meta("jb",j)
+	var t=j.a if int(j.ph)==0 else j.b
+	var to=0 if t[0]=="n" else int(t[1])
+	if s.ar!=to:
+		if s.way.is_empty():
+			if g.wd.send([s],to,Vector3(randf_range(-20,20),4,40))==0:
+				quit(s)
+		s.set_meta("tg",s.goal)
+		return
+	var c=spot(t)
+	if c==null or c is Mem or (t[0]=="a" and c.dead):
+		return quit(s)
+	var d=s.position-c.position
+	if d.length()>c.radius()+9.0+s.size()*.6:
+		var p=c.position+d.normalized()*(c.radius()+5.0+s.size()*.4)
+		if s.goal==null or s.goal.distance_to(p)>14.0 or s.order!="move":
+			s.goal=p
+			s.order="move"
+			s.set_meta("tg",p)
+		return
+	s.goal=null
+	s.order="idle"
+	j.w=float(j.get("w",0.0))+dt
+	if j.w<3.0:
+		return
+	j.w=0.0
+	if int(j.ph)==0:
+		buy(s,j)
+	else:
+		sell(s,j)
+func quit(s):
+	# whatever she's carrying goes to the nearest place of yours
+	s.remove_meta("jb")
+	var cg=note(s,"cg")
+	if cg!=null:
+		s.set_meta("jb",{a=["a",0],b=["a",0],k=cg.k,n=cg.n,ph=1})
+func take(j,cap):
+	if j.a[0]=="n" and j.b[0]=="n" and float(j.n)>5.0:
+		cap=minf(cap,float(j.n))
+	# load up at the first stop. returns the cargo, or nothing if it has gone since
+	var k=j.k
+	var n=0.0
+	var paid=0.0
+	if j.a[0]=="n":
+		var f=int(j.a[1])
+		n=minf(cap,maxf(0.0,st[f][k]-level(k)*.12))
+		n=minf(n,maxf(0.0,g.res.cr-60.0)/deal(f,k,n))
+		if n<5.0:
+			return null
+		paid=deal(f,k,n)*n
+		g.res.cr-=paid
+		st[f][k]-=n
+	else:
+		var i=int(j.a[1])
+		n=minf(cap,home_spare(k) if i==0 and j.b[0]=="n" else maxf(0.0,store(i).get(k,0.0)-(want(0,k) if i==0 else want(i,k))))
+		if n<5.0:
+			return null
+		store(i)[k]-=n
+	return {k=k,n=n,c=paid}
+func give(j,cg):
+	# and hand it over at the second. returns what it made
+	var k=cg.k
+	var n=float(cg.n)
+	if j.b[0]=="n":
+		var f=int(j.b[1])
+		var got=deal(f,k,-n)*n
+		st[f][k]+=n
+		g.res.cr+=got
+		g.factions[f].rel=minf(100.0,g.factions[f].rel+.06)
+		return got-float(cg.c)
+	var i=int(j.b[1])
+	store(i)[k]=store(i).get(k,0.0)+n
+	if i==0:
+		land(k,n)
+	return 0.0
+func buy(s,j):
+	var cg=take(j,hold(s))
+	if cg==null:
+		s.remove_meta("jb")
+		return
+	s.set_meta("cg",cg)
+	j.ph=1
+	j.n=cg.n
+	if s.ar==g.view:
+		g.hud.float_text(s.position,"%d %s aboard"%[cg.n,Data.RNAME[cg.k].to_lower()],Color(Data.RCOL[cg.k]))
+func sell(s,j):
+	var cg=note(s,"cg")
+	if cg!=null:
+		var made=give(j,cg)
+		if j.b[0]=="n":
+			earned+=made
+		s.set_meta("made",float(s.get_meta("made",0.0))+made)
+		if s.ar==g.view:
+			g.hud.float_text(s.position,"+%d credits"%(made+float(cg.c)) if j.b[0]=="n" else "+%d %s"%[cg.n,Data.RNAME[cg.k].to_lower()],Color("f2c46d") if j.b[0]=="n" else Color(Data.RCOL[cg.k]))
+		s.remove_meta("cg")
+	s.remove_meta("jb")
+	s.set_meta("tw",0.0)
+func home_spare(k):
+	# you say what may be sold from home, with a standing order
+	var a=g.eco.auto.get(k,["",0])
+	return maxf(0.0,g.res[k]-float(a[1])) if a[0]=="sell" else 0.0
+func home_short(k):
+	var a=g.eco.auto.get(k,["",0])
+	return maxf(0.0,float(a[1])-g.res[k]) if a[0]=="buy" else 0.0
+func plan(s):
+	var cap=hold(s)
+	var sp=maxf(4.0,Data.SHIP[s.cls].spd*s.spdk*Data.SPV)*2.2
+	var others={}
+	for o in mine_():
+		if o==s or o is Mem:
+			continue
+		var q=note(o,"jb")
+		if q!=null:
+			others[str(q.a)+q.k]=others.get(str(q.a)+q.k,0)+1
+	var top={j=null,v=.02}
+	var try_=func(a,b,k,n,v,time):
+		if n<8.0 or v<=0.0:
+			return
+		var x=v/time/(1.0+.9*others.get(str(a)+k,0))
+		if x>top.v:
+			top.v=x
+			top.j={a=a,b=b,k=k,n=n,ph=0}
+	var here=s.ar
+	if here!=0:
+		for k in Econ.K:
+			try_.call(["a",here],["a",0],k,minf(cap,spare(here,k)),minf(cap,spare(here,k))*Data.PRICE[k],60.0)
+		return top.j
+	var P=[]
+	for f in 2:
+		var c=spot(["n",f])
+		P.append(c.position if c!=null else Vector3.ZERO)
+	var h=g.wd.hub(0)
+	if h==null:
+		return top.j
+	for k in Econ.K:
+		for f in 2:
+			var o=1-f
+			var n=minf(cap,maxf(0.0,st[f][k]-level(k)*.12))
+			var full=n
+			# a smaller load can be worth more than one that floods the place
+			var bp=0.0
+			for q in [.25,.5,.75,1.0]:
+				var y=full*q
+				var z=(deal(o,k,-y)*.96-deal(f,k,y)*1.04)*y
+				if z>bp:
+					bp=z
+					n=y
+			try_.call(["n",f],["n",o],k,n,(deal(o,k,-n)*.96-deal(f,k,n)*1.04)*n,(s.position.distance_to(P[f])+P[f].distance_to(P[o]))/sp+8.0)
+			var hn=minf(cap,home_spare(k))
+			try_.call(["a",0],["n",f],k,hn,deal(f,k,-hn)*hn*1.3,(s.position.distance_to(h.position)+h.position.distance_to(P[f]))/sp+8.0)
+			var bn=minf(full,home_short(k))
+			try_.call(["n",f],["a",0],k,bn,(Data.PRICE[k]*2.4-price(f,k))*bn*1.5,(s.position.distance_to(P[f])+h.position.distance_to(P[f]))/sp+8.0)
+	for i in g.wd.all():
+		if i==0 or g.wd.hub(i)==null:
+			continue
+		var r=g.wd.route(0,i)
+		if r==null:
+			continue
+		var tm=30.0+80.0*r.size()
+		for k in Econ.K:
+			var sn=minf(cap,minf(short(i,k),maxf(0.0,g.res[k]-60.0)))
+			try_.call(["a",0],["a",i],k,sn,Data.PRICE[k]*sn*4.0,tm)
+			var up_=minf(cap,spare(i,k))
+			try_.call(["a",i],["a",0],k,up_,Data.PRICE[k]*up_*1.6,tm*1.6)
+	return top.j
+# ---- crossing places that are asleep
+func afar(s,to):
+	# there's nobody to see her go by, so she's a line in a book until she's somewhere awake again
+	var j=note(s,"jb")
+	var goal=s.way[-1] if s.way.size()>0 else to
+	s.set_meta("uid",s.get_meta("uid",g.wd.newid()))
+	var q=g.pack(s)
+	q.way=[]
+	far.append({q=q,to=int(goal),eta=g.T+(45.0+45.0*s.way.size())/maxf(.5,s.spdk),from=g.cur})
+	g.gone(s)
+	s.hp=0.0
+	s.queue_free()
+func leave(s,i):
+	# the place she's in is about to sleep. she's between jobs or on her way, so she goes on without it
+	var j=note(s,"jb")
+	var to=0
+	if j!=null:
+		var t=j.a if int(j.ph)==0 else j.b
+		to=0 if t[0]=="n" else int(t[1])
+	if to==i:
+		# she was here on business: let her finish it before she goes
+		if j!=null and int(j.ph)==0:
+			var got=take(j,hold(s))
+			if got==null:
+				s.remove_meta("jb")
+			else:
+				s.set_meta("cg",got)
+				j.ph=1
+		elif j!=null and note(s,"cg")!=null:
+			give(j,s.get_meta("cg"))
+			s.remove_meta("cg")
+			s.remove_meta("jb")
+		to=0
+	s.way=[]
+	afar(s,to)
+func arrive(e):
+	var i=int(e.to)
+	var q=e.q
+	var j=q.get("jbo",null)
+	if g.wd.Z.has(i) and j!=null:
+		# she does her business there and turns for home
+		var cg=q.get("cgo",null)
+		if int(j.ph)==1 and cg!=null and j.b[0]=="a" and int(j.b[1])==i:
+			give(j,cg)
+			q.cgo=null
+			q.jbo=null
+			j=null
+		var cap=HOLD*Data.FREIGHT[q.c]*(1.0+g.gr.v("trade"))*g.fm("haul")
+		if j!=null and int(j.ph)==0:
+			var got=take(j,cap)
+			if got!=null:
+				q.cgo=got
+				j.ph=1
+			else:
+				q.jbo=null
+		elif j==null:
+			var k=by_worth(i)[0]
+			if spare(i,k)>10.0:
+				j={a=["a",i],b=["a",0],k=k,n=0,ph=0}
+				var got=take(j,cap)
+				if got!=null:
+					j.ph=1
+					q.cgo=got
+					q.jbo=j
+		var r=g.wd.route(i,0)
+		e.to=0
+		e.eta=g.T+45.0*maxi(1,r.size() if r!=null else 1)+10.0
+		return
+	far.erase(e)
+	var o=g.cur
+	g.wd.enter(i)
+	var from=null
+	var r2=g.wd.route(i,int(e.get("from",0)))
+	if r2!=null and r2.size()>0:
+		from=g.wd.portal(i,r2[0])
+	if from==null and g.portals.size()>0:
+		from=g.portals[0]
+	var p=from.pos if from!=null else Vector3(120,5,90)
+	q.p=g.v3(p-p.normalized()*22.0)
+	q.h=q.p
+	var s=g.add_ship(q.c,0,Vector3(q.p[0],q.p[1],q.p[2]))
+	s.title=q.t
+	s.group=int(q.g)
+	g.vet(s,q)
+	s.hp=minf(s.maxhp,float(q.hp))
+	g.wd.enter(o)
+func away():
+	return far.map(func(e): return Mem.of_ship(e.q,int(e.to)))
+func sunk(s):
+	# a hauler has been destroyed, and everything in her
+	var cg=note(s,"cg")
+	if cg==null:
+		return
+	lost+=float(cg.n)*Data.PRICE[cg.k]
+	g.notify("A %s has been lost, with %d %s aboard."%[Data.SHIP[s.cls].name.to_lower(),cg.n,Data.RNAME[cg.k].to_lower()],"ff9a7a")
+func doing(s):
+	# one line for the list
+	if s is Mem:
+		return "On the way to %s"%Data.AREAS[s.ar].name if far.any(func(e): return int(e.q.get("uid",0))==s.uid) else "Asleep in %s"%Data.AREAS[s.ar].name
+	var j=note(s,"jb")
+	if j==null:
+		return "Waiting. Nothing's worth the trip just now"
+	var k=Data.RNAME[j.k].to_lower()
+	return "Fetching %s from %s, for %s"%[k,name_(j.a),name_(j.b)] if int(j.ph)==0 else "Carrying %d %s to %s"%[j.n,k,name_(j.b)]
+

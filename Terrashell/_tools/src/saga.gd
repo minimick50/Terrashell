@@ -502,7 +502,7 @@ func invite(c):
 	g.bd.add("event",e,c,700.0)
 	g.quiet("%s, in %s. See Missions."%[F.n,c.title],"ffd9a0",true)
 func hold(a):
-	var c=g.wd.city(int(a[0]))
+	var c=g.wd.real(g.wd.city(int(a[0])))
 	if c==null: return
 	dark_down()
 	fest={c=c.id,t=0.0,T=150.0 if int(a[1])==1 else 90.0,big=int(a[1])==1,k=c.kind,n=0,nx=1.0}

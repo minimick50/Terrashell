@@ -256,6 +256,14 @@ func _ready():
 		print("map ",Data.GAL.map(func(G): return "%s:%s"%[G.theme,G.areas]))
 		while g.T<float(OS.get_environment("MINS") if OS.has_environment("MINS") else "420")*60.0*maxf(1.0,g.pace) and not g.won:
 			g.T+=1.0; g.economy(1.0); g.outer(1.0); g.event_tick(1.0); g.hg.tick(1.0); tick+=1
+			# nothing flies in this test, so the supply runs and any haulers it owns are done as sums
+			var outs=g.wd.W.keys().filter(func(i): return i!=0 and g.wd.hub(i)!=null)
+			if outs.size()>0:
+				var fr=0.0; for q in g.wd.fleet(): if q.cls in Data.FREIGHT and q.duty.is_empty(): fr+=Data.FREIGHT[q.cls]
+				for i in outs: var b=g.wd.up(i); if b>=0: g.tr.flow(i,b,1.0+.9*fr/outs.size())
+				if tick%40==0 and fr<outs.size()+1:
+					var o_=g.cur; g.wd.enter(0); if g.mine().any(func(c): return c.kind=="shipyard" and c.queue.is_empty()) and g.can(Data.SHIP.freighter.cost): g.order_ship("freighter")
+					g.wd.enter(o_)
 			if tick%600==0: await get_tree().process_frame
 			if g.ev and g.ev.done=="":
 				for i in g.ev.e.o.size(): var o=g.ev.e.o[i]; if g.ev.done=="" and not (o.has("crew") and not g.crew.has(o.crew)) and not (o.has("c") and not g.can(o.c)): g.choose(i)
@@ -355,9 +363,10 @@ func _ready():
 		g.hud.refresh(); await get_tree().create_timer(.3).timeout; await shot("L7"); g.hud.show_panel(""); var b=g.gt.sleepers[0]; g.follow=null; g.ct_g=b.c; g.cd_g=130; g.cp_g=.3; settle(); run(1); await shot("L8")
 	if "soak" in want:
 		seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 1); g.hud.menu(false); g.diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1; g.new_game({name="Elias Vale",look="elias",mods={},contact="iona"}); frontier() if OS.has_environment("LATE") else null; g.pace=.55; var ord=["mining","foundry","energy","ice","farm","shipyard","research","garden","military"]; var H=g.hg; g.set_meta("dbg",{}); var mins=float(OS.get_environment("MIN")) if OS.has_environment("MIN") else 60.0; var nl=g.T; mins+=g.T/60.0
+		if OS.has_environment("KEEP"): g.op.v.keep_n=0.0; g.op.v.keep_t=.5
 		while g.T<mins*60.0 and not g.won:
 			if not OS.has_environment("NOFRAMES"): await get_tree().process_frame
-			if int(g.T)%600<4: print("objects ",Performance.get_monitor(Performance.OBJECT_COUNT)," nodes ",Performance.get_monitor(Performance.OBJECT_NODE_COUNT)," orphans ",Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)," mem ",int(Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.0))
+			if int(g.T)%600<4: print("asleep ",g.wd.Z.keys()," awake ",g.wd.W.keys()," objects ",Performance.get_monitor(Performance.OBJECT_COUNT)," nodes ",Performance.get_monitor(Performance.OBJECT_NODE_COUNT)," orphans ",Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)," mem ",int(Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.0))
 			run(4); g.res.merge({cr=g.res.cr+14,metal=g.res.metal+9,circuits=g.res.circuits+2,hull=g.res.hull+5,crystal=g.res.crystal+3,energy=g.res.energy+4,rp=g.res.rp+3,ammo=g.res.ammo+3},true); if g.mine().is_empty(): g.wd.look(0)
 			;choose_all(); var m=g.mine(); var hh=m[0]
 			if g.bj.offer!=null and g.gt.f==null: print("%d big job: %s, %d against %d"%[g.T/60,g.bj.title(g.bj.offer),g.bj.budget(),g.hud.strength(g.wd.fleet().filter(func(x): return not x.cls in Data.CIV and x.drone==null))]); g.bj.take()
@@ -939,6 +948,55 @@ func _ready():
 			g.room.open(c,id); for i in int({archive=205,greenhouse=205,market=205,workshop=205,lab=25,observatory=25,bathhouse=25,theatre=25}.get(id,15)): g._process(.1)
 			await snap.call("b_"+id); g.room.close()
 		print("DONE")
+	if "haul" in want:
+		# haulers that really carry things: between the neighbours, for home, for outposts awake and asleep, and lost with all aboard
+		g.hud.menu(false); seed(7); g.late_game(); var W=g.wd; var R=g.tr; g.op.v.keep_t=30.0
+		var calm=func(): g.ev_t=9e9; g.sg.sky_t=9e9; g.sg.fest_t=9e9; g.rv.next=9e9; g.bj.next=9e9; g.party=9e9; g.nest_t=9e9; for i in W.W: W.W[i].party=9e9; W.W[i].nest_t=9e9
+		calm.call(); run(3.0); print("HAUL prices ore C %.2f A %.2f  food C %.2f A %.2f"%[R.price(0,"ore"),R.price(1,"ore"),R.price(0,"food"),R.price(1,"food")])
+		for s in g.ships.duplicate(): if s.side==0 and s.cls in Data.FREIGHT and s.duty.is_empty(): g.gone(s); s.queue_free()
+		var h=g.seat(); var F=[]; for k in ["freighter","hauler","bulk"]: F.append(g.add_ship(k,0,h.position+Vector3(30,5,20)))
+		var c0=R.earned; var seen={}; var t0=g.T
+		for k in 130: run(2.0,.2); calm.call(); for s in F: if is_instance_valid(s): seen[R.doing(s).left(60)]=1
+		print("HAUL after %d s: earned %d, each made %s"%[g.T-t0,R.earned-c0,str(F.map(func(s): return [s.cls,int(s.get_meta("made",0.0))]))]); print("HAUL what they did ",seen.keys().slice(0,14))
+		g.eco.auto={}; g.res.metal=500.0; g.eco.auto.metal=["buy",3000.0]; g.eco.auto.food=["sell",200.0]; var m0=g.res.metal; var f0=g.res.food; for k in 70: run(2.0,.2); calm.call()
+		print("HAUL standing orders: metal %d -> %d, food %d -> %d"%[m0,g.res.metal,f0,g.res.food]); g.eco.auto={}
+		var i=W.W.keys().filter(func(x): return x!=0 and W.hub(x)!=null)[0]; for k in Econ.K: R.store(i)[k]=20.0
+		R.store(i).crystal=900.0; g.areas[i].rate={crystal=.4,food=-.5,water=-.4}; var j0=g.res.crystal; print("HAUL outpost ",Data.AREAS[i].name," wants food ",int(R.want(i,"food"))," spare crystal ",int(R.spare(i,"crystal")))
+		for k in 90: run(2.0,.2); calm.call()
+		print("HAUL awake outpost: crystal there %d, food there %d, crystal home %+d"%[R.store(i).crystal,R.store(i).food,g.res.crystal-j0])
+		g.op.v.keep_n=0.0; g.op.v.keep_t=.5; for k in 30: run(3.0,.2); calm.call()
+		R.store(i).crystal=900.0; R.store(i).food=5.0; var w0=W.Z.keys(); var far_=0; j0=g.res.crystal; for k in 110: run(2.0,.2); calm.call(); far_=maxi(far_,R.far.size())
+		print("HAUL asleep ",w0," still asleep ",W.Z.keys(),": crystal there %d, food there %d, crystal home %+d, most ships in between %d"%[R.store(i).crystal,R.store(i).food,g.res.crystal-j0,far_])
+		var n0=R.mine_().size(); g.save(); g.load_game(); calm.call(); run(2.0); print("HAUL after a save: haulers ",n0,"->",R.mine_().size()," earned kept ",R.earned>0)
+		var v=g.ships.filter(func(s): return s.side==0 and s.has_meta("cg")); var t=0; while v.is_empty() and t<150: run(2.0); t+=2; calm.call(); v=g.ships.filter(func(s): return s.side==0 and s.has_meta("cg"))
+		if v.size()>0: var l0=R.lost; g.hurt(v[0],1e9,null); print("HAUL sunk with cargo: lost value ",int(R.lost-l0)," said ",g.journal[0].s)
+		g.hud.show_panel("market"); for q in ["prices","haulers","stock"]: g.hud.ktab=q; g.hud.refresh(); g.hud.toasts=[]; run(.2); await shot("haul_"+q)
+		g.hud.show_panel(""); v=g.ships.filter(func(s): return s.side==0 and s.cls in Data.FREIGHT and s.duty.is_empty()); if v.size()>0: g.focus(v[0],40.0); g.cp_g=.35; settle(); run(1.0); g.hud.toasts=[]; await shot("haul_ship")
+		g.op.v.keep_n=5.0; g.op.v.keep_t=5.0; print("DONE")
+	if "sleep" in want:
+		# places that sleep: what they earn, what they remember, what wakes them, and what it saves
+		g.hud.menu(false); g.late_game(); var W=g.wd; g.ev_t=9e9; g.sg.sky_t=9e9; g.sg.fest_t=9e9; g.rv.next=9e9; g.bj.next=9e9; g.op.v.keep_t=30.0
+		var ms=func(): var t0=Time.get_ticks_usec(); run(20.0); return (Time.get_ticks_usec()-t0)/200000.0
+		var tally=func(): return {bubbles=W.bubbles().size(),levels=W.bubbles().map(func(c): return c.level).reduce(func(a,x): return a+x,0),ships=W.fleet().filter(func(x): return x.duty.is_empty() and x.drone==null).size(),names=W.fleet().filter(func(x): return x.nm!="").map(func(x): return x.nm)}
+		var calm=func(): for i in W.W: W.W[i].party=9e9; W.W[i].nest_t=9e9
+			;g.party=9e9; g.nest_t=9e9
+		run(5.0); calm.call(); var far=W.W.keys().filter(func(i): return i!=0 and W.hub(i)!=null); print("SLEEP places ",W.W.keys()," with cities ",far)
+		if far.size()>0: W.look(far[0]); for k in 3: var fs=g.add_ship("corvette",0,Vector3(20+k*6,4,30)); fs.nm="Sleeper %d"%k; fs.xp=50.0+k
+		run(5.0); W.look(0); run(20.0); calm.call(); await get_tree().process_frame
+		var n0=Performance.get_monitor(Performance.OBJECT_NODE_COUNT); var m0=ms.call(); var t0=tally.call(); var r0=g.rate.duplicate(); print("SLEEP awake ",W.W.size()," nodes ",n0," ms ",snappedf(m0,.01)," ",t0)
+		g.op.v.keep_n=0.0; g.op.v.keep_t=.5; for k in 40: run(3.0); calm.call()
+		await get_tree().process_frame; var n1=Performance.get_monitor(Performance.OBJECT_NODE_COUNT); var m1=ms.call(); var t1=tally.call(); print("SLEEP asleep ",W.Z.keys()," awake ",W.W.keys()," nodes ",n1," ms ",snappedf(m1,.01)," same tally ",t1.bubbles==t0.bubbles and t1.levels==t0.levels," ships ",t0.ships,"->",t1.ships)
+		var dr=[]; for k in ["cr","food","metal","ore","energy"]: dr.append("%s %.2f->%.2f"%[k,r0[k],g.rate[k]])
+		print("SLEEP income ",dr)
+		g.save(); var tt=Time.get_ticks_msec(); g.load_game(); print("SLEEP reloaded in ",Time.get_ticks_msec()-tt," ms, asleep ",W.Z.keys()," tally same ",tally.call().bubbles==t1.bubbles and tally.call().ships==t1.ships); g.ev_t=9e9; g.rv.next=9e9; g.bj.next=9e9; g.sg.sky_t=9e9; g.sg.fest_t=9e9
+		if W.Z.size()>0:
+			var i=W.Z.keys().filter(func(x): return W.hub(x)!=null)[0]; var S=W.fleet().filter(func(x): return x is Mem and x.nm.begins_with("Sleeper")); print("SLEEP remembered ships ",S.map(func(x): return [x.nm,x.xp,int(x.maxhp)]))
+			g.hud.show_panel("fleet"); g.hud.show_panel("crew"); g.hud.show_panel("paths"); g.hud.sel_area=i; g.hud.refresh(); run(.3); await shot("sleep_empire"); g.hud.show_panel("")
+			if S.size()>0: var n=W.send([S[0]],0,Vector3(0,5,40)); print("SLEEP ordered one home: sent ",n," woke ",W.W.has(S[0].ar)," awake now ",W.W.keys())
+			var j=W.Z.keys().filter(func(x): return int(g.areas[x].n)>=3); if j.size()>0: W.Z[j[0]].party=1.0; run(3.0); print("SLEEP raid on ",j[0]," woke it ",W.W.has(j[0])," raiders ",W.W[j[0]].ships.filter(func(s): return s.side==2 and s.order=="raid").size() if W.W.has(j[0]) else -1)
+			tt=Time.get_ticks_msec(); for x in W.Z.keys(): W.wake(x)
+			print("SLEEP woke the rest in ",Time.get_ticks_msec()-tt," ms, awake ",W.W.size()," tally ",tally.call())
+		g.op.v.keep_n=5.0; g.op.v.keep_t=5.0; g.hud.menu(true); g.hud.stab="view"; g.hud.settings(); await shot("sleep_settings"); print("DONE")
 	if "tales" in want:
 		# events that need a building, and ones that come back for a second part
 		g.hud.menu(false); g.late_game(); run(1); var c=g.mine().filter(func(x): return x.kind=="garden")[0]; g.bd.items=[]
