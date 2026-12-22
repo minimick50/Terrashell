@@ -403,7 +403,7 @@ func clear():
 	routes={}
 	res_t=1500.0
 	gd.reset()
-	res={cr=320.0,food=90.0,water=90.0,energy=70.0,ore=70.0,metal=190.0,crystal=20.0,circuits=24.0,hull=20.0,ammo=40.0,rp=0.0,glass=90.0,parts=6.0}
+	res={cr=320.0,food=90.0,water=90.0,energy=70.0,ore=70.0,metal=190.0,crystal=20.0,circuits=24.0,hull=20.0,ammo=40.0,rp=0.0,glass=150.0,parts=6.0}
 	for k in Data.RES:
 		if not res.has(k):
 			res[k]=0.0
@@ -1952,6 +1952,7 @@ func area_econ(dt,asleep=false):
 	for k in Data.RES:
 		r[k]=0.0
 	sort_kin()
+	ind.wish={}
 	for c in mine():
 		if c.hp<=0:
 			c.eff=0
@@ -1989,6 +1990,7 @@ func area_econ(dt,asleep=false):
 		var mt=60.0+3.0*c.comf+eco.mood()+fn.mood(cur)+gr.v("mood")+gr.cv(c,"mood")-(18.0 if c.hp<c.maxhp*.5 else 0.0)+A_().get("mood",0)+fm0("mood")+{farm=3.0,garden=6.0}.get(c.kind,0.0)*c.mechs+sg.mood()+({beloved=14,grumbler=-10}.get(c.gov.get("t",""),0))-(22 if c.eff<.8 else 0)
 		c.mood=move_toward(c.mood,clampf(mt,5,95),dt*.06)
 	gr.keep(null)
+	areas[cur].wn=ind.wish
 	kin=null
 	rd2.by=null
 	for k in r:

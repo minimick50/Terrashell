@@ -44,7 +44,7 @@ func tick(dt):
 		if step>=STEPS.size(): g.notify("That's the start done. From here the Next card says what's most worth doing.","f2c46d")
 func show_me(what):
 	match what:
-		"build","research","missions","paths","fleet": g.hud.show_panel(what)
+		"build","research","missions","paths","fleet","market": g.hud.show_panel(what)
 		"city": var h=g.seat(); if h: g.select(h); g.focus(h)
 		"system": g.hud.show_panel(""); g.follow=null; g.cd_g=Cosmos.VIEW[2]; g.cinematic=2.5
 # ---- after the tutorial: what most wants doing now. [title, why, show]

@@ -93,10 +93,16 @@ func tick(dt):
 var flow={}   # what standing orders move each second, so the top bar tells the truth
 func run_auto(dt):
 	var v=haul()*dt; sold=0.0; flow={}
-	for k in auto:
-		var a=auto[k]; var keep=float(a[1])
+	for k in Data.K:
+		var a=auto.get(k,["",0]); var keep=float(a[1]); var fair=1.0
+		if a[0]=="":
+			# nobody has said anything about it: once the warehouse is full, whoever calls by takes what's over
+			keep=g.ind.room.get(k,1e9)*.94
+			if g.res[k]<=keep: continue
+			a=["sell",keep]
+			fair=.5
 		if a[0]=="sell" and g.res[k]>keep:
-			var n=min(v*(3.0 if k in ["ore","water","energy","food"] else 1.0),g.res[k]-keep); var p=quote(k,false)*n; g.res[k]-=n; g.res.cr+=p; sold+=p/dt; flow[k]=-n/dt; push(k,-n)
+			var n=min(v*(3.0 if k in ["ore","water","energy","food"] else 1.0),g.res[k]-keep); var p=quote(k,false)*n*fair; g.res[k]-=n; g.res.cr+=p; sold+=p/dt; flow[k]=-n/dt; push(k,-n)
 		elif a[0]=="buy" and g.res[k]<keep:
 			var n=min(min(v,keep-g.res[k]),g.tr.on_offer(k)); var p=quote(k,true)*n
 			if g.res.cr>p+150.0: g.res[k]+=n; g.res.cr-=p; sold-=p/dt; flow[k]=n/dt; push(k,n)

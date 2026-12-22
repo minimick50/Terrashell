@@ -29,61 +29,30 @@ func auto_lines():
 	var I=g.ind
 	var want_={}
 	for k in Data.K:
-		if not k in Data.BAR:
-			want_[k]=I.room.get(k,400.0)*.12
-	for q in I.cx.values():
-		for k in q.need:
-			want_[k]=want_.get(k,0.0)+minf(q.need[k],I.room.get(k,1e6)*.8)
+		want_[k]=I.aim(k)
 	for k in ["glass","parts","cloth","brandy","instr","engine"]:
-		if g.res.cr>3000.0 and g.res[k]<want_[k]*.6 and k!="engine":
+		if k=="glass" and g.res.glass<60.0 and g.res.cr>400.0:
+			g.eco.auto[k]=["buy",90.0]
+		elif g.res.cr>3000.0 and g.res[k]<want_[k]*.6 and k!="engine":
 			g.eco.auto[k]=["buy",want_[k]*.6]
 		else:
 			g.eco.auto.erase(k)
 	# nobody sits and starves: what's nearly gone is bought, and somebody is set to making it
 	for k in ["food","water","energy","ore","crystal"]:
-		var lo=g.res[k]<minf(250.0,I.room.get(k,400.0)*.1) and g.rate.get(k,0.0)<.15
-		if lo:
-			g.eco.auto[k]=["buy",I.room.get(k,400.0)*.15]
-		elif g.res[k]>I.room.get(k,400.0)*.14 and g.eco.auto.get(k,["",0])[0]=="buy":
+		var lo=g.res[k]<I.room.get(k,400.0)*(.08 if g.res.cr<8000.0 else .2)
+		if lo and g.res.cr>450.0:
+			g.eco.auto[k]=["buy",I.room.get(k,400.0)*(.1 if g.res.cr<8000.0 else .25)]
+		elif lo:
 			g.eco.auto.erase(k)
-	var o_=g.cur
-	var moved=0
-	for i in g.wd.W.keys():
-		g.wd.enter(i)
-		for c in g.mine():
-			var L=I.lines(c)
-			if L.size()<2 or c.dead or not c.need.is_empty() or c.fit>0.0:
-				continue
-			var bs_=Data.CITY[c.kind].out.keys()[0]
-			if c.line>0 and g.res.get(bs_,0.0)<150.0 and g.rate.get(bs_,0.0)<0.0:
-				I.set_line(c,0)
-				continue
-			if c.line>0:
-				var k=I.outs(c).keys()[0]
-				if g.res.get(k,0.0)>maxf(want_.get(k,0.0)*1.6,I.room.get(k,1e6)*.5):
-					I.set_line(c,0)
-				continue
-			if moved>1:
-				continue
-			var base=Data.CITY[c.kind].out.keys()[0]
-			if g.rate.get(base,0.0)<.35 and g.res.get(base,0.0)<I.room.get(base,1e6)*.5:
-				continue
-			var best=-1
-			var bv=.0
-			for j in range(1,L.size()):
-				if I.line_why(c,j)!="":
-					continue
-				var k=I.native(i) if L[j].has("nat") else L[j].out.keys()[0]
-				if k=="crystal" or k=="circuits":
-					want_[k]=want_.get(k,I.room.get(k,400.0)*.1)
-				var lack=1.0-g.res.get(k,0.0)/maxf(1.0,want_.get(k,1.0))-g.rate.get(k,0.0)*120.0/maxf(60.0,want_.get(k,60.0))
-				if lack>bv+.1:
-					bv=lack
-					best=j
-			if best>0:
-				I.set_line(c,best)
-				moved+=1
-	g.wd.enter(o_)
+		elif g.res[k]>I.room.get(k,400.0)*.24 and g.eco.auto.get(k,["",0])[0]=="buy":
+			g.eco.auto.erase(k)
+	# and what there's plenty of is sold
+	for k in ["food","water","energy","ore","metal","crystal","glass"]:
+		if g.res[k]>I.room.get(k,400.0)*.7 and not I.cx.values().any(func(q): return q.need.has(k)):
+			g.eco.auto[k]=["sell",I.room.get(k,400.0)*.55]
+		elif g.eco.auto.get(k,["",0])[0]=="sell" and g.res[k]<I.room.get(k,400.0)*.5:
+			g.eco.auto.erase(k)
+	I.arrange()
 func auto_planets(did):
 	if did:
 		return true
@@ -978,6 +947,9 @@ func _ready():
 					if q.cls in Data.FREIGHT and q.duty.is_empty():
 						fr+=Data.FREIGHT[q.cls]
 				for i in outs:
+					g.areas[i].sup=g.T+330.0
+					g.areas[i].fed=true
+				for i in outs:
 					var b=g.wd.up(i)
 					if b>=0:
 						g.tr.flow(i,b,1.0+.9*fr/outs.size())
@@ -1007,13 +979,13 @@ func _ready():
 				if g.res.metal>1200.0*g.cost_k() or randf()<.25:
 					did=auto_blds(did)
 			if g.res.cr>4000:
-				g.eco.auto.metal=["buy",900.0*g.cost_k()]
-				g.eco.auto.circuits=["buy",120.0*g.cost_k()]
-				g.eco.auto.hull=["buy",200.0*g.cost_k()]
+				for q in [["metal",900.0],["circuits",160.0],["hull",300.0],["ammo",300.0]]:
+					if g.res[q[0]]<q[1]*g.cost_k():
+						g.eco.auto[q[0]]=["buy",minf(g.ind.room.get(q[0],1e6)*.5,q[1]*g.cost_k())]
 			else:
-				g.eco.auto.erase("metal")
-				g.eco.auto.erase("circuits")
-				g.eco.auto.erase("hull")
+				for q in ["metal","circuits","hull","ammo"]:
+					if g.eco.auto.get(q,["",0])[0]=="buy":
+						g.eco.auto.erase(q)
 			var o_=g.cur
 			for a in g.wd.W.keys():
 				g.wd.enter(a)
@@ -1026,6 +998,19 @@ func _ready():
 					var have=g.specialists(h).map(func(c): return c.kind)
 					var allow=ord if a==0 else ord.filter(func(k): return k in Data.place(a).kinds)
 					var miss_=allow.filter(func(k): return not k in have)
+					if g.slots(h)>=g.slot_max(h):
+						miss_=[]
+					var scarce=func(q):
+						var pk=Data.CITY[q].out.keys()[0]
+						return .45 if pk in ["cr","rp"] else 1.0-g.res.get(pk,0.0)/maxf(1.0,g.ind.room.get(pk,400.0))
+					if a>0:
+						miss_.sort_custom(func(x,y): return scarce.call(x)>scarce.call(y))
+					# short of metal, with too few furnaces: nothing else gets built until there's another
+					if g.total_bubbles()>14 and g.res.metal<g.ind.room.get("metal",400.0)*.05 and g.wd.bubbles().filter(func(c): return c.kind=="foundry").size()<g.total_bubbles()/7:
+						if "foundry" in miss_:
+							miss_=["foundry"]
+						elif a>0 and not "foundry" in allow:
+							continue
 					if miss_.size()>0:
 						if not did and g.can_here(g.build_cost(miss_[0])):
 							g.build(miss_[0],h)
@@ -1040,6 +1025,9 @@ func _ready():
 					for rk in [["metal","foundry"],["ore","mining"],["energy","energy"],["food","farm"],["water","ice"],["rp","research"],["hull","shipyard"]]:
 						if g.rate.get(rk[0],0.0)<[2.0,1.5,1.0,.6,.6,1.5,.5][short_.size()]*Data.PAY[g.tier_()]*(1.0+g.total_bubbles()/12.0):
 							short_.append(rk[1])
+					if g.res.metal<g.ind.room.get("metal",400.0)*.04:
+						short_.erase("foundry")
+						short_.push_front("foundry")
 					if g.res.cr>15000 and g.res.metal<800.0*g.cost_k():
 						# rich and short of metal: more mines and furnaces, wherever they fit
 						for q in ["mining","foundry"]:
@@ -1053,7 +1041,16 @@ func _ready():
 									did=true
 				if Data.big and a>0 and not did and homes.size()>0 and g.slots(homes[0])<g.slot_max(homes[0]):
 					var ks=Data.place(a).kinds
-					var kk=ks[g.slots(homes[0])%ks.size()]
+					# whatever there's least of
+					var kk=ks[0]
+					var kv=-1.0
+					for q in ks:
+						var pk=Data.CITY[q].out.keys()[0]
+						var v_=.55 if pk in ["cr","rp"] else 1.0-g.res.get(pk,0.0)/maxf(1.0,g.ind.room.get(pk,400.0))
+						v_-=.04*g.specialists(homes[0]).filter(func(c): return c.kind==q).size()+(.25 if q in ["military","shipyard"] else 0.0)
+						if v_>kv:
+							kv=v_
+							kk=q
 					var bc=g.build_cost(kk)
 					if g.can_here(bc) and g.res.cr>bc.get("cr",0)*2.5:
 						g.build(kk,homes[0])
@@ -1063,18 +1060,19 @@ func _ready():
 						if did or g.res[q[0]]>400.0 or g.rate.get(q[0],0.0)>.4*g.wd.W.size()**.5:
 							continue
 						for h in homes:
-							if not did and g.slots(h)<g.slot_max(h) and (a==0 or q[1] in Data.place(a).kinds) and g.can_here(g.build_cost(q[1])):
+							var lacks=ord.filter(func(k): return a==0 and not k in g.specialists(h).map(func(c): return c.kind)).size()
+							if not did and g.slots(h)+maxi(0,lacks-int(not q[1] in g.specialists(h).map(func(c): return c.kind)))<g.slot_max(h) and (a==0 or q[1] in Data.place(a).kinds) and g.can_here(g.build_cost(q[1])):
 								g.build(q[1],h)
 								did=true
 				var low=m.filter(func(c): return c.level<g.level_max() and c.need.is_empty() and g.ind.grow_why(c)=="" and not g.gr.dist_open(c) and g.can_here(g.up_cost(c)))
 				low.sort_custom(func(x,y): return x.level<y.level)
-				if not did and low.size() and m.size()>=(6 if a==0 else 2) and g.can_here(g.up_cost(low[0])):
+				if not did and low.size() and m.size()>=(6 if a==0 else 1) and g.can_here(g.up_cost(low[0])):
 					g.upgrade(low[0])
 					did=true
 				if g.mine().any(func(c): return c.kind=="shipyard") and m.all(func(c): return c.queue.is_empty()):
 					for k in ["flagship","cruiser","frigate","corvette"]:
 						var d=Data.SHIP[k]
-						if (d.has("tech") and not g.tech.has(d.tech)) or g.cap_used()+d.cap>g.cap_max() or not g.can(d.cost) or g.res.cr<d.cost.cr*2.5:
+						if (d.has("tech") and not g.tech.has(d.tech)) or g.why_ship(k)!="" or g.cap_used()+d.cap>g.cap_max() or not g.can(d.cost) or g.res.cr<d.cost.cr*2.5:
 							continue
 						g.order_ship(k)
 						break
@@ -1204,6 +1202,22 @@ func _ready():
 						ln[g.ind.lines(c)[c.line].n]=ln.get(g.ind.lines(c)[c.line].n,0)+1
 				var wl=g.wd.bubbles().filter(func(c): return g.ind.wants(c).size()>0)
 				print("%5.1f min  GOODS %s | lines %s | wanting %d content %d | sites %d | levels %s"%[g.T/60,", ".join(fg),ln,wl.size(),wl.filter(func(c): return g.ind.content(c)).size(),g.wd.bubbles().filter(func(c): return not c.need.is_empty()).size(),str(range(1,11).map(func(q): return g.wd.bubbles().filter(func(c): return c.level==q).size()))])
+				var bg=[]
+				for k in Data.BAR:
+					bg.append("%s %d/%d %+.1f"%[k,g.res[k],minf(9e8,g.ind.room.get(k,9e8)),g.rate.get(k,0.0)])
+				var fr=Data.SHIP.frigate.cost
+				print("%5.1f min  BASICS %s | kinds %s | yards %d queued %d hulls %d/%d frigate lacks %s"%[g.T/60,", ".join(bg),str(Data.SPECIAL.map(func(q): return q.left(3)+str(g.wd.bubbles().filter(func(c): return c.kind==q).size()))),g.wd.bubbles().filter(func(c): return c.kind=="shipyard").size(),g.wd.bubbles().reduce(func(x,c): return x+c.queue.size(),0),g.hulls(),g.hull_max(),fr.keys().filter(func(q): return g.res[q]<fr[q])])
+				var wq=g.cur
+				var why_=[]
+				for a in g.wd.W.keys():
+					if a==0 or g.wd.hub(a)==null:
+						continue
+					g.wd.enter(a)
+					var hb=g.wd.hub(a)
+					why_.append("%s lv%d %d/%d supplied %s did %s up lacks %s wants '%s' dist %s build lacks %s"%[Data.AREAS[a].name,hb.level,g.slots(hb),g.slot_max(hb),g.wd.supplied(a),did,g.up_cost(hb).keys().filter(func(k): return g.res.get(k,0.0)<g.up_cost(hb)[k]),g.ind.grow_why(hb),g.gr.dist_open(hb),g.build_cost(Data.place(a).kinds[0]).keys().filter(func(k): return g.res.get(k,0.0)<g.build_cost(Data.place(a).kinds[0])[k])])
+				g.wd.enter(wq)
+				for w in why_.slice(0,4):
+					print("%5.1f min  OUTPOST %s"%[g.T/60,w])
 				for k in g.ind.cx:
 					print("%5.1f min  CROSSING %s %d%% still needs %s"%[g.T/60,k,int(100*g.ind.ready(k)),g.ind.cx[k].need])
 			if g.T>nlog:
@@ -4207,6 +4221,31 @@ func _ready():
 		print("CHAIN delivered after ",t," s, needs now ",x2.need if x2!=null else "gone"," awake ",g.wd.W.has(pl))
 		if x2==null or not x2.need.is_empty():
 			no_.call("never delivered")
+		# people away from home get what they want as well
+		g.wd.look(pl)
+		var hb2=g.wd.hub(pl)
+		hb2.level=6
+		hb2.comf=0.0
+		g.tr.store(pl).cloth=0.0
+		g.tr.store(pl).brandy=0.0
+		g.res.cloth=900.0
+		g.res.brandy=900.0
+		g.economy(.5)
+		print("CHAIN away from home they want ",I.wants(hb2)," and the place asks for cloth ",snappedf(g.tr.want(pl,"cloth"),.1)," brandy ",snappedf(g.tr.want(pl,"brandy"),.1))
+		var hid=hb2.id
+		g.wd.look(0)
+		t=0
+		while t<900:
+			run(5.0,.25)
+			t+=5
+			calm.call()
+			if g.tr.store(pl).get("cloth",0.0)>1.0 and g.tr.store(pl).get("brandy",0.0)>1.0:
+				break
+		run(60.0,.25)
+		var hc=g.wd.city(hid)
+		print("CHAIN cloth and brandy reached them after ",t," s, comfort ",snappedf(hc.comf,.1))
+		if t>=900:
+			no_.call("nobody brought what people want")
 		# the crossing
 		var e=Data.GAL[1].exit
 		I.begin(1,e[0],e[1])
@@ -4240,6 +4279,32 @@ func _ready():
 		print("CHAIN crossing done after ",t," s, next galaxy known ",g.gal_known(2)," place open ",g.wd.has(e[1]))
 		if not g.wd.has(e[1]):
 			no_.call("the crossing never opened the way")
+		# the whole empire's work from one page, and the guilds
+		for c in g.mine():
+			c.line=0
+			c.fit=0.0
+			c.level=maxi(c.level,4)
+		g.res.cr=9e5
+		var m0=I.made_by("glass")
+		var asl=g.wd.Z.size()
+		I.one_more("glass")
+		I.one_more("glass")
+		var m1=I.made_by("glass")
+		I.one_fewer("glass")
+		print("CHAIN one more, one more, one fewer: ",m0," -> ",m1," -> ",I.made_by("glass"))
+		if m1!=m0+2 or I.made_by("glass")!=m0+1:
+			no_.call("the plus and minus don't add up")
+		for k in Data.FINE:
+			g.res[k]=0.0
+		I.guilds=true
+		run(200.0,.25)
+		calm.call()
+		var w_={}
+		for k in Data.FINE:
+			w_[k]=I.made_by(k)
+		print("CHAIN the guilds put to work: ",w_," still plain ",I.plain())
+		if w_.values().reduce(func(x,y): return x+y,0)<3:
+			no_.call("the guilds sat on their hands")
 		# the market's pages, and a city's
 		I.keep=6
 		g.hud.toasts=[]

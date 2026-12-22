@@ -36,6 +36,8 @@ var keep=0            # how many haulers to keep, replacing any that are lost
 var kt=0.0
 var ct=0.0
 var full_said={}
+var guilds=false     # they decide who works on what
+var gt_=0.0
 func reset():
 	room={}
 	cx={}
@@ -43,11 +45,14 @@ func reset():
 	kt=0.0
 	ct=0.0
 	full_said={}
-func dump(): return {cx=cx,keep=keep}
+	guilds=false
+	gt_=0.0
+func dump(): return {cx=cx,keep=keep,gu=guilds}
 func undump(d):
 	reset()
 	if not d is Dictionary or d.is_empty(): return
 	keep=int(d.keep)
+	guilds=d.get("gu",false)
 	for k in d.cx:
 		var q=d.cx[k]
 		q.to=int(q.to)
@@ -102,6 +107,107 @@ func how(k):
 	if k in natives(): return "Set a Mining World in its own galaxy to the local seam"
 	for b in Data.CITY: if b!="nemesis" and b!="home" and Data.CITY[b].out.has(k): return "Build %s %s"%["an" if Data.CITY[b].name[0] in "AIEOU" else "a",Data.CITY[b].name]
 	return "Look for some"
+# ---- the whole empire's work at once: how many cities make a thing, one more, one fewer
+func maker(c,k,i):
+	# which of its lines makes k, or none
+	var L=lines(c)
+	for j in range(1,L.size()):
+		if L[j].has("nat"):
+			if native(i)==k: return j
+		elif L[j].out.has(k): return j
+	return -1
+func each(f):
+	# every city of yours, awake or not: f(city, place)
+	for i in g.wd.all():
+		for c in ((g.cities if i==g.cur else g.wd.W[i].cities) if g.wd.W.has(i) else g.wd.Z[i].c): if c.owner_id==0 and not c.dead: f.call(c,i)
+func made_by(k):
+	var n=[0]
+	each(func(c,i): if c.line>0 and maker(c,k,i)==c.line: n[0]+=1)
+	return n[0]
+func can_make(k):
+	for b in LINE: for l in LINE[b]: if l.has("out") and (l.out.has(k) or (l.has("nat") and k in natives())): return true
+	return false
+func plain():
+	# how many of each kind are still on what they do anyway
+	var o={}
+	each(func(c,_i): if c.line==0: o[c.kind]=o.get(c.kind,0)+1)
+	return o
+func one_more(k):
+	# the best city that can be spared: a high level, and not the last of its kind on the basics
+	var P=plain()
+	var best={s=-1.0}
+	each(func(c,i):
+		var j=maker(c,k,i)
+		if j<0 or c.line!=0 or c.fit>0.0 or not c.need.is_empty() or c.level<int(lines(c)[j].get("lv",1)): return
+		var s=c.level*Data.PAY[Data.AREAS[i].t]*(1.0 if P.get(c.kind,0)>1 else .1)
+		if s>best.s:
+			best.s=s
+			best.id=c.id
+			best.i=i
+			best.j=j)
+	if best.s<=0.0: return false
+	return put_on(best.i,best.id,best.j)
+func one_fewer(k):
+	var worst={s=1e9}
+	each(func(c,i):
+		if c.line==0 or maker(c,k,i)!=c.line: return
+		var s=c.level*Data.PAY[Data.AREAS[i].t]
+		if s<worst.s:
+			worst.s=s
+			worst.id=c.id
+			worst.i=i)
+	if worst.s>=1e9: return false
+	return put_on(worst.i,worst.id,0)
+func put_on(i,id,j):
+	var o=g.cur
+	var ok=false
+	g.wd.enter(i)
+	for c in g.cities:
+		if c.id==id:
+			set_line(c,j)
+			ok=c.line==j
+	g.wd.enter(o)
+	return ok
+func aim(k):
+	# glass is what bubbles are made of, so there's always a use for it
+	# how much of a fine good it's wise to have by: something for the people, and whatever the expedition is short of
+	var a=room.get(k,400.0)*.12
+	for q in cx.values(): a+=minf(q.need.get(k,0.0),room.get(k,1e6)*.8)
+	return a
+func arrange():
+	# the guilds: see what's short, spare a city for it, and let it go when there's plenty. a couple of changes at a time
+	var P=plain()
+	for k in Data.K:
+		if not can_make(k): continue
+		var have=g.res.get(k,0.0)
+		if have>maxf(aim(k)*1.6,room.get(k,1e6)*.5) and g.rate.get(k,0.0)>0.0 and made_by(k)>0: one_fewer(k)
+	# the basics come first
+	for q in [["metal","foundry"],["food","farm"],["water","ice"],["energy","energy"],["ore","mining"]]:
+		if g.res.get(q[0],0.0)<room.get(q[0],400.0)*.03 and g.rate.get(q[0],0.0)<.2:
+			for k in Data.K:
+				if can_make(k) and made_by(k)>0 and LINE[q[1]].any(func(l): return l.has("out") and l.out.has(k)) and g.res.get(k,0.0)>30.0:
+					one_fewer(k)
+					break
+	# and nobody makes gears out of the last of the metal
+	var bare=g.res.get("metal",0.0)<room.get("metal",400.0)*.02 and g.res.get("parts",0.0)>40.0
+	if bare and made_by("parts")>0: one_fewer("parts")
+	var L=[]
+	for k in Data.K:
+		if k=="parts" and bare: continue
+		if not can_make(k) or k in ["crystal","circuits"] and g.res.get(k,0.0)>room.get(k,400.0)*.1: continue
+		var a=maxf(1.0,aim(k))
+		var lack=1.0-g.res.get(k,0.0)/a-g.rate.get(k,0.0)*180.0/a
+		if lack>.1: L.append([lack,k])
+	L.sort_custom(func(x,y): return x[0]>y[0])
+	var n=0
+	for q in L:
+		if n>=2: break
+		# somebody who can be spared, that is: not the last one doing the basics
+		var ok=false
+		for b in LINE:
+			var bk=Data.CITY[b].out.keys()[0]
+			if (P.get(b,0)>1 or g.res.get(bk,0.0)>room.get(bk,1e6)*.4) and LINE[b].any(func(l): return l.has("out") and (l.out.has(q[1]) or (l.has("nat") and q[1] in natives()))): ok=true
+		if ok and one_more(q[1]): n+=1
 # ---- people
 func wants(c):
 	# what this city's people have come to want: [good, how much a second, why]
@@ -134,15 +240,13 @@ func serve(c,r,S,dt):
 	var n=0.0
 	var all_=true
 	for w in wants(c):
+		wish[w[0]]=wish.get(w[0],0.0)+w[1]
 		if S.get(w[0],0.0)>w[1]*dt*4.0:
 			r[w[0]]=r.get(w[0],0.0)-w[1]
 			if all_: n+=1.0
-		else:
-			# still counted as wanted, so that somebody brings it
-			short_[w[0]]=short_.get(w[0],0.0)+w[1]
-			all_=false
+		else: all_=false
 	c.comf=move_toward(c.comf,n,dt*.05)
-var short_={}
+var wish={}          # all that the people of the place in hand want, whether it's there or not, so that somebody brings it
 # ---- room for things
 func size_of(k): var p=Data.PRICE.get(k,4.0); return 1.3 if p<=4.0 else 1.0 if p<=9.0 else .7 if p<=14.0 else .35 if p<=40.0 else .15
 func measure():
@@ -266,15 +370,19 @@ func tick(dt):
 	ct=2.0
 	measure()
 	sites()
+	gt_-=2.0
+	if guilds and gt_<=0.0:
+		gt_=24.0
+		arrange()
 	kt-=2.0
 	if kt<=0.0:
 		kt=12.0
 		hire_haulers()
 	for k in Data.K:
-		var f=full(0,k)
+		var f=g.res.get(k,0.0)>=room.get(k,1e9)*.94
 		if f and not full_said.has(k):
 			full_said[k]=1
-			g.quiet("There's no more room at home for %s. Whoever makes it has stopped. Use it, sell it, or grow your Home Cities."%Data.RNAME[k].to_lower(),"ffb08a")
+			g.quiet("There's hardly room at home for more %s. What's over goes cheaply to whoever calls by. Use it, make something finer of it, or grow your Home Cities."%Data.RNAME[k].to_lower(),"ffb08a")
 		elif not f and g.res.get(k,0.0)<room.get(k,1e9)*.8: full_said.erase(k)
 func hire_haulers():
 	if keep<=0 or g.tr.mine_().size()+g.tr.far.size()+coming()>=keep: return
@@ -289,6 +397,7 @@ func coming():
 	return n
 # ---- what the Next card says about all this
 func word():
+	if g.cur==0 and g.res.get("glass",0.0)<24.0 and g.rate.get("glass",0.0)<.25 and g.total_bubbles()<60: return ["You're nearly out of glass","Every new bubble is made of it. Buy some at the Market, or put a second Foundry on the Glassworks.","market",""]
 	for k in cx:
 		var q=cx[k]
 		var miss=q.need.keys().filter(func(x): return g.res.get(x,0.0)<minf(q.need[x],60.0) and g.rate.get(x,0.0)<.05)

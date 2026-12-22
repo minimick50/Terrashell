@@ -452,6 +452,7 @@ func p_build():
 	if g.cur!=0 and not g.wd.supplied(g.cur): body.add_child(lab("Supplies aren't getting through. Nothing can be built here until a convoy arrives.",Color("ff9a7a"),17))
 	# what the empire is running short of, so the right card is obvious
 	var need=[]; for k in ["food","water","energy","ore","metal"]: if g.rate.get(k,0.0)<-.02 and g.res.get(k,0.0)<g.rate.get(k,0.0)*-240.0: need.append(k)
+	if g.res.get("glass",0.0)<24.0 and g.rate.get("glass",0.0)<.25: body.add_child(lab("Nearly out of glass, and every bubble needs some. Buy it at the Market, or put a second Foundry on the Glassworks.",Color("ffb08a"),17))
 	if need.size()>0: var fix={food="an Agri World",water="an Ice World",energy="a Reactor World",ore="a Mining World",metal="a Foundry"}; body.add_child(lab("Running short of %s. Build %s."%[" and ".join(need.map(func(k): return Data.RNAME[k].to_lower())),", ".join(need.map(func(k): return fix[k]))],Color("ffb08a"),16))
 	if g.cur!=0: body.add_child(lab("Out here you pay the credits now. The rest is brought from home, and the bubble opens when it's all arrived.",Color("8fc8e8"),16)); great_work(g.cur)
 	var allowed=Data.SPECIAL if g.cur==0 else Data.place(g.cur).kinds
@@ -893,10 +894,14 @@ func m_goods():
 	var G=GGROUP.duplicate()
 	var nv=g.ind.natives().filter(func(k): return g.res.get(k,0.0)>0.0 or range(5).any(func(q): return g.gal_known(q) and Data.NATIVE.get(Data.GAL[q].theme,"")==k))
 	if nv.size()>0: G.append(["From one galaxy only",nv])
+	var gb=btn("The guilds decide who works on what" if g.ind.guilds else "Let the guilds decide who works on what",func(): g.ind.guilds=not g.ind.guilds; g.ind.gt_=1.0; refresh())
+	dress_btn(gb,"on" if g.ind.guilds else "",7)
+	gb.tooltip_text="They watch what's short, spare a city for it, and let it go when there's plenty. You can still change anything yourself."
+	body.add_child(gb)
 	for q in G:
 		head(q[0])
 		for k in q[1]: good_row(k)
-	body.add_child(lab("Home has room for more as your Home Cities grow and your empire spreads. When there's no room left, whoever makes it stops.",DIM,16))
+	body.add_child(lab("Home has room for more as your Home Cities grow and your empire spreads. When it's nearly full, passing traders take what's over, and not at a good price. If they can't keep up, whoever makes it stops.",DIM,16))
 func good_row(k):
 	var pc=PanelContainer.new()
 	pc.add_theme_stylebox_override("panel",p_card(6))
@@ -924,6 +929,23 @@ func good_row(k):
 	var mk=g.ind.makers(k)
 	v.add_child(lab("From: %s. For: %s."%[" or ".join(mk.slice(0,2)) if mk.size()>0 else "nobody yet",GFOR.get(k,"people in other galaxies, from level 9, and expeditions").to_lower()],DIM,14))
 	pc.tooltip_text="Made by: %s"%", ".join(mk)
+	if g.ind.can_make(k):
+		var n=g.ind.made_by(k)
+		var z=HBoxContainer.new()
+		z.add_theme_constant_override("separation",6)
+		z.size_flags_vertical=SIZE_SHRINK_CENTER
+		r.add_child(z)
+		z.add_child(btn("-",func(): g.ind.one_fewer(k); refresh(),n<=0))
+		var nl=lab(str(n),INK if n>0 else DIM,18,true)
+		nl.autowrap_mode=TextServer.AUTOWRAP_OFF
+		nl.size_flags_horizontal=SIZE_SHRINK_CENTER
+		nl.tooltip_text="Cities put to making it"
+		nl.mouse_filter=MOUSE_FILTER_PASS
+		z.add_child(nl)
+		z.add_child(btn("+",func(): more_of(k)))
+func more_of(k):
+	if not g.ind.one_more(k): toast("Nobody can be spared for %s. It takes: %s."%[Data.RNAME[k].to_lower()," or ".join(g.ind.makers(k).filter(func(x): return x.contains("(")).slice(0,2))],"ffb08a")
+	refresh()
 func m_trade():
 	var E=g.eco
 	body.add_child(lab("A price is what somebody's stock makes it: cheap where there's plenty, dear where it's short. The button on the right is your standing order: what your haulers may sell from home, or should keep you topped up with.",Color("aaa195"),16))
@@ -961,7 +983,7 @@ func m_trade():
 		var a=E.auto.get(k,["",0])
 		var o=HBoxContainer.new()
 		o.add_theme_constant_override("separation",5)
-		var ob=btn({"":"No standing order","sell":"Sell what's above %s"%nice(a[1]),"buy":"Keep %s by"%nice(a[1])}[a[0]],func(): E.cycle(k); refresh())
+		var ob=btn({"":"No order: only what there's no room for","sell":"Sell what's above %s"%nice(a[1]),"buy":"Keep %s by"%nice(a[1])}[a[0]],func(): E.cycle(k); refresh())
 		ob.size_flags_horizontal=SIZE_EXPAND_FILL
 		ob.add_theme_font_size_override("font_size",15)
 		o.add_child(ob)

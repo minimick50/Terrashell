@@ -17,9 +17,9 @@ const MECHS={mining=["Digger","Output +10%."],farm=["Reaper","Food +10%, and moo
 	energy=["Linesman","Mends cracked glass by itself, slowly, with no repair crew."],research=["Seeker","Research +10%."],military=["Warden","City guns hit 40% harder and reach further."],
 	shipyard=["Rigger","Ships are built here 15% quicker."],foundry=["Smelter","Output +10%."]}
 const CITY={
- home={name="Home City",scale=1.0,desc="Markets, reactors and workshops stacked round a sunken plaza. Anchors a cluster of specialists.",cost={cr=420,metal=220,crystal=60,circuits=30,glass=60},out={cr=2.1,ore=0.3,metal=0.34,glass=0.02},use={food=0.12,water=0.12}},
+ home={name="Home City",scale=1.0,desc="Markets, reactors and workshops stacked round a sunken plaza. Anchors a cluster of specialists.",cost={cr=420,metal=220,crystal=60,circuits=30,glass=60},out={cr=2.1,ore=0.3,metal=0.44,glass=0.04},use={food=0.12,water=0.12}},
  mining={name="Mining World",scale=.58,desc="Terraced quarry. Supplies the ore that everything else is built from.",cost={cr=90,metal=40,glass=12},out={ore=0.85},use={energy=0.06}},
- foundry={name="Foundry",scale=.66,desc="Smelts ore into metal round an open crucible.",cost={cr=120,metal=45,glass=14},out={metal=0.88},use={ore=0.72,energy=0.12}},
+ foundry={name="Foundry",scale=.66,desc="Smelts ore into metal round an open crucible.",cost={cr=120,metal=45,glass=14},out={metal=1.20},use={ore=0.80,energy=0.12}},
  ice={name="Ice World",scale=.62,desc="Drills a living glacier for water and blue crystal.",cost={cr=110,metal=50,glass=14},out={water=0.45,crystal=0.16},use={energy=0.06}},
  farm={name="Agri World",scale=.58,desc="Glasshouse and terraces. Turns water into food.",cost={cr=90,metal=35,water=15,glass=16},out={food=0.55},use={water=0.2}},
  energy={name="Reactor World",scale=.58,desc="A plasma column that powers the whole network.",cost={cr=130,metal=60,crystal=8,glass=14},out={energy=0.9},use={}},

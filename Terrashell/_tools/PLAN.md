@@ -13,14 +13,12 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
 - [x] (8.5) Places that grow in rank and take on a role their neighbours lean on; city levels to 10; a sixth step of research (test `levels`)
 - [x] (8.5) No fixed limit on bubbles. Price per extra bubble is 16% on the big map, was 26%. What follows is how it stood before. The 150 in `main.gd` (`build`) is per place, not for the whole empire. Once sectors sleep, take it out and let the place you're in be limited only by what runs smoothly. What really keeps empires small is the price: each bubble in a place adds 26% to the next (`build_cost`), and a home city takes nine (`slot_max`). Rework both or lifting the limit changes nothing
 - [x] (8.4) Haulers that carry real goods, stock kept place by place, neighbours with real stock, prices made by stock (`trade.gd`)
-- [ ] **Rebuild the rest of the economy.** Still to do: longer production chains, places that can't supply themselves with everything, storage limits at home, materials that have to be delivered before anything is built, and prices at your own places. What was found before 8.4: The owner calls the balance awful, and the code agrees:
-  - `res` is one pot for the whole empire. Ore mined in one galaxy is in every foundry at once, so distance, routes and freighters hardly matter
-  - The market has endless goods. A price is a base figure plus random drift and random news (`econ.gd`, `tick`), tied to nobody making or using anything. It slides back by itself in minutes, and the bigger the empire the less a sale moves it (`depth`)
-  - No limit on what can be stored, and almost no chains: ore to metal is about the longest
-  - It has only ever been tested for whether a campaign finishes, never for whether trading or shortages are interesting
-  What to take from other games. X4: each station sets its own price from its own stock, goods are really made, carried and used up, and stations and ships are built out of them. Anno 1800: people move up in tiers, each wants more complicated goods, and some of those can't be made where you are, so you have to expand and set up routes. Avorion: only nearby or busy sectors run.
-  **Aim for X4** (the owner's choice). Haulers are the heart of it: trading was always meant to be ships carrying goods. Today a hauler is only a number that raises how fast standing orders sell (`haul()`); it carries nothing. Each one should buy where stock is high, load up, fly there, and sell where it's short, on its own or on a route you set, and lose the cargo if it's destroyed.
-  So for this game: stock kept place by place, prices set by each place's own stock, chains three or four steps long, no galaxy able to supply itself with everything, storage that fills up, freighters that really carry it and can be raided. Do a fuller review of these games before writing any of it.
+- [x] (8.6) **The rest of the economy** (`industry.gd`): chains three and four steps long, a good from each galaxy, people's wants, storage limits, materials delivered before anything is built away from home, expeditions to provision, haulers' orders, the guilds. What the review of other games gave it:
+  - X4: goods go raw, refined, parts, ships. A full store stops the works. Building sites wait for deliveries. Its players complain that haulers need too much looking after and that war is the only thing that uses goods up, so here haulers look after themselves and cities use goods too
+  - Anno 1800: people move up a tier at a time and want finer things each time, some of them only found far away
+  - Patrician: a town that's short pays more and does worse
+  - Satisfactory: each new stage opens with one big delivery, and each needs a longer chain than the last
+- [ ] Still to come here: prices at your own places, and neighbours in the later galaxies to trade with
 - [ ] Fleets of dozens, then hundreds, commanded in groups
 - [ ] An empire that looks its size: busy traffic, whole regions to run
 - [ ] A calmer interface: fewer cards and badges, more of the screen for the world. The owner says it feels like a mobile game

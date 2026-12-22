@@ -1,4 +1,4 @@
-TERRASHELL - version 8.5: a map five times the size, and a front that moves (Claude build)
+TERRASHELL - version 8.6: an economy worth running (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,24 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 8.6
+Six finer goods: glass, machine parts, cloth, brandy, instruments and engines. Each is made out of other things.
+Cities choose their work. A Foundry can smelt metal, blow glass, cut machine parts or build engines. Farms can turn
+  to weaving or distilling, and so on. Open a city and look under What it works on.
+Or do it all from one page. Market, Goods lists everything you have, how much there's room for, and how many cities
+  make it. Press + and the best city that can be spared changes over. Or let the guilds decide it all for you.
+Something from every galaxy. Each enemy galaxy has one good that no other does, so old places go on mattering.
+People want things. From level 3 a city wants cloth, then brandy, then instruments, then things from far away. Give
+  them what they want and they work better. Without it the city won't grow any further.
+Room for things. Home can only store so much. When it's nearly full, passing traders take what's over at half price.
+Building away from home. You pay the credits, then haulers and supply convoys bring the glass, metal and parts from
+  home. The scaffolding comes down when it's all arrived.
+Expeditions. Beating a galaxy's guardian clears the way, but the next galaxy is a long way off, and somebody has to
+  provision the trip. What's needed is listed under Empire, and it loads as you make it.
+Haulers take orders: carry whatever's needed, only between your own places, or only trade. And your yards can keep up
+  the number you want, replacing any that are lost.
+Foundries smelt a third more metal, because now everything needs it.
 
 WHAT'S NEW IN 8.5
 Start a new game to see the bigger map. Saves from before 8.5 still load and keep the map they had.

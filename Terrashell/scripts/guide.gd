@@ -66,7 +66,7 @@ func tick(dt):
 			g.notify("That's the start done. From here the Next card says what's most worth doing.","f2c46d")
 func show_me(what):
 	match what:
-		"build","research","missions","paths","fleet":
+		"build","research","missions","paths","fleet","market":
 			g.hud.show_panel(what)
 		"city":
 			var h=g.seat()

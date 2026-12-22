@@ -52,7 +52,8 @@ func most(i): return 400.0+260.0*maxi(1,int(g.areas[i].n))*Data.PAY[Data.AREAS[i
 func want(i,k):
 	# how much a place likes to have by: five minutes of whatever it uses
 	var r=float(g.areas[i].get("rate",{}).get(k,0.0))
-	return (maxf(60.0*g.ind.size_of(k),-r*300.0) if r<-.005 else 0.0)+(float(g.areas[i].get("nd",{}).get(k,0.0)) if i!=0 else 0.0)
+	var w=float(g.areas[i].get("wn",{}).get(k,0.0))      # what people there want counts, even while they have none
+	return maxf(maxf(60.0*g.ind.size_of(k),-r*300.0) if r<-.005 else 0.0,maxf(12.0,w*400.0) if w>0.0 else 0.0)+(float(g.areas[i].get("nd",{}).get(k,0.0)) if i!=0 else 0.0)
 func spare(i,k): return maxf(0.0,store(i).get(k,0.0)-want(i,k)-20.0)
 func short(i,k): return maxf(0.0,want(i,k)-store(i).get(k,0.0))
 func bank(i,r,dt):

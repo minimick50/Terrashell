@@ -56,7 +56,7 @@ func wipe_area():
 func clear():
 	wipe_area(); wd.reset(); rocks_clear(); free=false; areas=[]; for i in Data.AREAS.size(): areas.append({seen=i==0,won=i==0,s=null,rate={},cap=0,used=0,n=0,pow=0.0})
 	tech={}; crew={}; journal=[]; won=false; nid=1; T=0; rp_target=""; known_nem=false; nem={power=0.0,next=300.0,raid=1100.0,res=0.0}; stats_={kills=0,lost=0,built=0,found=0}; speed=1.0; founder={}; ev=null; ev_t=75.0; ev_last=[]; boosts=[]; debt=0.0; sel_site=null; unlocked=3; bon={}; flat=0.0; said=[]; risen_q=[]; gal_said={}; hired=0; ng=0; routes={}; res_t=1500.0; gd.reset()
-	res={cr=320.0,food=90.0,water=90.0,energy=70.0,ore=70.0,metal=190.0,crystal=20.0,circuits=24.0,hull=20.0,ammo=40.0,rp=0.0,glass=90.0,parts=6.0}
+	res={cr=320.0,food=90.0,water=90.0,energy=70.0,ore=70.0,metal=190.0,crystal=20.0,circuits=24.0,hull=20.0,ammo=40.0,rp=0.0,glass=150.0,parts=6.0}
 	for k in Data.RES: if not res.has(k): res[k]=0.0
 	;for k in Data.PRICE: price[k]=Data.PRICE[k]
 	eco.reset(); rv.reset(); gt.reset(); hg.reset(); sv.reset(); yd.reset(); jb.reset(); gr.reset(); bd.reset(); rad.reset(); rl.reset(); sg.reset(); bj.reset(); nb.reset(); vy.reset(); tr.reset(); fn.reset(); ind.reset(); st.found={}; st.clear(); fl.best={}; fl.run=null; fl.rings_down(); sig_t=200.0
@@ -657,6 +657,7 @@ func slow_beat(d):
 func area_econ(dt,asleep=false):
 	var r={}; for k in Data.RES: r[k]=0.0
 	sort_kin()
+	ind.wish={}
 	for c in mine():
 		if c.hp<=0: c.eff=0; continue
 		if not c.up and not c.need.is_empty(): continue
@@ -678,6 +679,7 @@ func area_econ(dt,asleep=false):
 		if c.gov.get("t","")=="tinkerer": r.rp+=.02*c.level
 		var mt=60.0+3.0*c.comf+eco.mood()+fn.mood(cur)+gr.v("mood")+gr.cv(c,"mood")-(18.0 if c.hp<c.maxhp*.5 else 0.0)+A_().get("mood",0)+fm0("mood")+{farm=3.0,garden=6.0}.get(c.kind,0.0)*c.mechs+sg.mood()+({beloved=14,grumbler=-10}.get(c.gov.get("t",""),0))-(22 if c.eff<.8 else 0); c.mood=move_toward(c.mood,clampf(mt,5,95),dt*.06)
 	gr.keep(null)
+	areas[cur].wn=ind.wish
 	kin=null
 	rd2.by=null
 	for k in r: if r[k]>0.0: r[k]*=fn.out(cur,k)
