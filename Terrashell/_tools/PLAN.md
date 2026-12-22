@@ -5,6 +5,7 @@ Biggest gain for a player first. Finish one completely (build, test, look at pic
 The game is meant to be about size and scale, with 60+ hours in a campaign. Measured now: 14 places, about 8 warships to start with, under 6 hours. Until this is done, add no small extras.
 
 - [ ] **Sectors that sleep, as in Avorion. Do this before anything else here: it is what makes the rest fast enough.** What the owner asked for: a sector is kept alive either by how long ago you visited it or by how many places are kept at once, set with a slider in Settings. Today nothing sleeps: `World.live()` returns every opened area and they all run all the time, with their models in memory.
+  How Avorion does it, two limits working together: a count (`aliveSectorsPerPlayer`: how many sectors with your ships in them stay running, 5 online and 500 alone) and a time (`sectorUpdateTimeLimit`: how long any other sector stays in memory, 300 seconds). Copy that: one slider for the count, one for the time.
   Suggested, to confirm with the owner: a sleeping sector is stored as plain numbers with its ships and models freed, and when you come back its income, building and raids are worked out for the time you were away. The sector you're in, and any with a battle or your ships under orders, never sleep.
 - [ ] Many more places in each galaxy, with fronts to hold and ground that can be lost and retaken
 - [ ] Fleets of dozens, then hundreds, commanded in groups
