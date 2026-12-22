@@ -1291,6 +1291,26 @@ func _ready():
 		var sb=FileAccess.get_file_as_string(g.SAVE)
 		print("PERF both kinds of save the same: ",sa==sb," size ",sa.length())
 		print("PERF shortcuts that changed an answer: ",odd)
+		# every place that's awake gets its turn, fast computer or slow
+		for fps in [60.0,20.0,8.0]:
+			var pos0={}
+			for pl in g.wd.W:
+				if pl==g.view: continue
+				g.wd.enter(pl)
+				var sh=g.add_ship("scout",0,Vector3(0,40,0))
+				sh.order="move"
+				sh.goal=Vector3(400,40,0)
+				pos0[pl]=sh
+			g.wd.enter(g.view)
+			for i in int(fps*4.0): g.wd.others(1.0/fps)
+			var stuck=pos0.keys().filter(func(pl): return pos0[pl].position.distance_to(Vector3(0,40,0))<5.0)
+			print("PERF at %d pictures a second, places left standing still: %s of %d"%[int(fps),stuck,pos0.size()])
+			if stuck.size()>0: printerr("SCRIPT ERROR: places never get their turn: ",stuck)
+			for pl in pos0:
+				g.wd.enter(pl)
+				g.gone(pos0[pl])
+				pos0[pl].queue_free()
+			g.wd.enter(g.view)
 		# the frame loop's own pieces, one by one
 		var cp_=g.cam.global_position
 		for q in [["portals",func(): g.portal_tick(.016)],["sound",func(): g.au.tick(.016)],["planets spin",func(): g.eco.spin(.016)],["radio",func(): g.rad.tick(.016)],["area_step",func(): g.area_step(.016)],["others",func(): g.wd.others(.016)],["saga step",func(): g.sg.step(.016)],["bolts",func(): g.sim_bolts(.016)],["camera",func(): g.camera(.016)],["slide",func(): g.cosmos.slide_tick(.016)],["cosmos",func(): g.cosmos.update(g.cd,0)],["chatter",func(): g.chatter(.016)],["bubbles",func(): for c in g.cities: c.update_view(cp_,.016,0)],["ships",func(): for s in g.ships: s.view(cp_)],["landmarks",func(): g.st.view(cp_)],["neighbours",func(): g.nb.turn(.016)],["photo",func(): g.ph.tick(.016)],["portal models",func(): for w in g.portals: w.node.get_child(0).mesh=City.mesh("portal_0")],["whole, nothing due",func(): g.sim_acc=0.0; g.todo=[]; g.er=null; g.ax_t=9.0; g.autosave=0.0; g._process(.016)]]:
@@ -1338,6 +1358,21 @@ func _ready():
 					ks.sort_custom(func(a,b): return cn[a][1]>cn[b][1])
 					for k in ks.slice(0,14): print("WHAT %s %s x%d draws %d"%[v[0],k,cn[k][0],cn[k][1]])
 				print("PERF view %-9s draws %5d  things %5d  triangles %8d"%[v[0],Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+		print("DONE")
+	if "convoy" in want:
+		# one convoy, followed ship by ship
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; g.sg.sky_t=9e9; g.sg.fest_t=9e9; g.party=9e9; g.nest_t=9e9; g.rv.next=9e9; g.res_t=9e9; g.fn.next=9e9; run(2); var B=g.bj; seed(int(OS.get_environment("SEED") if OS.has_environment("SEED") else "2")); B.make("convoy"); print("CONVOY offer ",B.offer); B.take()
+		var took=g.T
+		var last=""
+		for i in 92:
+			run(10.0)
+			if B.on==null: break
+			var d=g.wd.city(B.on.c)
+			var now_=str(B.alive().map(func(s): return [s.ar,s.way,s.order]))
+			if now_!=last or i%20==19: print("CONVOY t",(i+1)*10," home ",B.on.home," to ",B.on.to," dest ",d.position if d!=null else null," | ",B.alive().map(func(s): return [s.ar,s.order,s.position.round(),s.goal.round() if s.goal!=null else null,s.way,snappedf(s.vel.length(),.1)]))
+			last=now_
+		print("CONVOY done ",B.done," lost ",B.lost)
+		if g.T-took>600.0: printerr("SCRIPT ERROR: the convoy got stuck")
 		print("DONE")
 	if "levels" in want:
 		# city levels past six, and the last step of research

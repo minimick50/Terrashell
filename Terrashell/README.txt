@@ -30,6 +30,8 @@ Research has a sixth step in every branch.
 More bubbles. The limit of 150 in one place is gone, and each extra bubble adds less to the price of the next.
 A smaller game. The download is a third smaller than 8.4 and the game takes up 280 MB instead of 410. Every model is
   the same, corner for corner: they're packed better, and old ones nothing used any more are gone.
+Fixed: on a slow computer, or with Places kept running set high, some of your places could stand still for good, and
+  ships that flew there never arrived.
 A smoother game. The small hitches twice a second and at every autosave are much shorter, and looking at your empire
   from far off takes about half the drawing.
 Empire has a proper map of each galaxy, with the front in red. The Next card tells you what to defend, what you're

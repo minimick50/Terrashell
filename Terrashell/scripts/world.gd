@@ -575,36 +575,31 @@ func cross(s,to):
 	if to==g.view:
 		g.ring(s.position,s.size()*1.4+3.0)
 # ---- the part of every area's clock that always runs
-func quiet(i):
-	var w=W[i]
-	for s in w.ships:
-		if is_instance_valid(s) and s.side!=0 and s.side!=3:
-			return false
-	return not (w.cities.any(func(c): return is_instance_valid(c) and c.owner_id==1)) and (g.gt.f==null or i!=g.view)
 func others(dt):
 	var o=g.cur
 	for i in W:
 		if i==g.view:
 			continue
 		acc[i]+=dt
+	# a few places in each picture, carrying on from where the last one left off so that nobody is passed over. more of them when pictures are slow
 	var done=0
 	var ks=W.keys()
+	var most=maxi(3,ceili(ks.size()*dt/.2))
 	for j in ks.size():
+		if done>=most:
+			break
 		turn=(turn+1)%ks.size()
 		var i=ks[turn]
-		if i==g.view or acc[i]<.2 or done>=3:
-			continue
-		# where nobody is fighting, bigger steps less often come to the same thing
-		var calm=quiet(i)
-		if calm and acc[i]<.45:
+		if i==g.view or acc[i]<.2:
 			continue
 		done+=1
 		var left=minf(acc[i],1.2)
 		acc[i]=0.0
 		enter(i)
 		while left>0.0:
-			g.area_step(minf(left,.5 if calm else .25))
-			left-=.5 if calm else .25
+			# no bigger than this: with half-second steps a ship flies past where it's going, turns round, and never gets there
+			g.area_step(minf(left,.25))
+			left-=.25
 	enter(o)
 func slow(dt):
 	rest(dt)

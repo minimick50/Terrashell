@@ -72,7 +72,7 @@ Last measured campaign (8.5, before masteries), normal pace and danger: second g
 
 ## Rules for this repository
 - It's **public**. No private documents, reference pictures, personal details or keys. The owner's own design documents are deliberately not here.
-- The playable download lives on one branch, `play`, and each version replaces the last (owner's rule: GitHub must not fill up with old downloads). The owner keeps their own backups.
+- The playable download lives on one branch, `play` (`pack.sh`, then `publish.sh`), and each version replaces the last (owner's rule: GitHub must not fill up with old downloads). The owner keeps their own backups.
 - Commit with a plain message saying what changed for the player. Builds and .glb files stay out of git (100 MB limit); see `.gitignore`.
 - Only use art, sound and code that's made here or that the owner supplied.
 
