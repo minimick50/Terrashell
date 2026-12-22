@@ -17,6 +17,7 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
   - No limit on what can be stored, and almost no chains: ore to metal is about the longest
   - It has only ever been tested for whether a campaign finishes, never for whether trading or shortages are interesting
   What to take from other games. X4: each station sets its own price from its own stock, goods are really made, carried and used up, and stations and ships are built out of them. Anno 1800: people move up in tiers, each wants more complicated goods, and some of those can't be made where you are, so you have to expand and set up routes. Avorion: only nearby or busy sectors run.
+  **Aim for X4** (the owner's choice). Haulers are the heart of it: trading was always meant to be ships carrying goods. Today a hauler is only a number that raises how fast standing orders sell (`haul()`); it carries nothing. Each one should buy where stock is high, load up, fly there, and sell where it's short, on its own or on a route you set, and lose the cargo if it's destroyed.
   So for this game: stock kept place by place, prices set by each place's own stock, chains three or four steps long, no galaxy able to supply itself with everything, storage that fills up, freighters that really carry it and can be raided. Do a fuller review of these games before writing any of it.
 - [ ] Fleets of dozens, then hundreds, commanded in groups
 - [ ] An empire that looks its size: busy traffic, whole regions to run
