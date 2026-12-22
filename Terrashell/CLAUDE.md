@@ -54,9 +54,7 @@ Rules: change a model in place, keeping its size, footing and place. Nothing flo
 ## Where things stand (22 December 2026)
 Version 8 is complete and playable from start to finish. The last work was a review of every model: 34 rebuilt in Blender, sizes and glows corrected.
 
-Last measured campaign, normal pace and danger: second galaxy at 72 minutes, third 151, fourth 186, fifth 239, won at 347. Credits level off by about 150,000. Guardian tables in gates.gd: HP 4000, 10000, 20000, 34000, 52000, 78000 and DPS 15, 35, 65, 105, 150, 210.
-
-Run again on 22 December: the whole standard list passed, and the campaign came out exactly the same.
+Last measured campaign (8.3), normal pace and danger: second galaxy at 73 minutes, third 158, fourth 209, fifth 275, won at 341. Up to 8.2 it was 72, 151, 186, 239 and 347: the three new buildings give the laboratories more to do in the middle. Credits level off by about 150,000. Guardian tables in gates.gd: HP 4000, 10000, 20000, 34000, 52000, 78000 and DPS 15, 35, 65, 105, 150, 210.
 
 **Version 8.1 (22 December)** fixed what the first picture review found and added crew stories, captains with a grudge, weather and deeds (`saga.gd`, words in `scripts/stories.gd`, test `saga`). **8.2** added big jobs, the battles you choose (`feats.gd`, `g.bj`, test `feats`; ships it sends carry the meta `feat`), the neighbours' stories (`neigh.gd`, `g.nb`, words in `Stories.NEAR`, models `y_*`, test `near`) and photo mode (`photo.gd`, `g.ph`, test `photo`). **8.3** rebuilt the interface and added Vey's letters and duel (`vey.gd`, `g.vy`, words in `Stories.VEY`, test `vey`), three buildings and events tied to buildings (`bld`, `then`, `wait` in people.gd, test `tales`). What to build next is in `_tools/PLAN.md`.
 
