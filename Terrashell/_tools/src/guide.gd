@@ -68,7 +68,7 @@ func next():
 	return ["Grow","Upgrade your cities, claim a planet, or hire another crew under Fleet.","build",""]
 func go(what):
 	if what.begins_with("city_"): var c=g.wd.city(int(what.substr(5))); if c: g.select(c); g.focus(c)
-	elif what.begins_with("galaxy_"): g.sel_gal=int(what.substr(7)); g.hud.sel_x="gal"; g.cd_g=Cosmos.VIEW[3]*1.15; g.hud.show_panel("site")
-	elif what=="galaxy": g.sel_gal=Data.gal_of(g.view); g.hud.sel_x="gal"; g.cd_g=Cosmos.VIEW[3]*1.15; g.hud.show_panel("site")
+	elif what.begins_with("galaxy_"): g.sel_gal=int(what.substr(7)); g.hud.sel_x="gal"; g.cd_g=g.view_d(3); g.hud.show_panel("site")
+	elif what=="galaxy": g.sel_gal=Data.gal_of(g.view); g.hud.sel_x="gal"; g.cd_g=g.view_d(3); g.hud.show_panel("site")
 	elif what=="crew": g.hud.show_panel("crew")
 	elif what!="": show_me(what)

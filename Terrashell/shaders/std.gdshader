@@ -38,7 +38,7 @@ void fragment() {
 	vec4 t = has_tex ? texture(albedo_tex, UV) : vec4(1.0);
 	vec3 alb = COLOR.rgb * COLOR.rgb * albedo.rgb * t.rgb;
 	float lum = dot(alb, vec3(0.3, 0.59, 0.11));
-	if (role == 1 && paint.a > 0.0) alb = mix(alb, paint.rgb * paint.rgb * lum * 2.4, paint.a);
+	if (role == 1 && paint.a > 0.0) alb = mix(alb, paint.rgb * paint.rgb * max(lum * 2.4, lum * 1.3 + 0.17), paint.a);
 	if (role == 2 && trim.a > 0.0) alb = mix(alb, trim.rgb * trim.rgb * lum * 2.2, trim.a);
 	alb *= tint;
 	vec3 n = normalize(wn);
@@ -57,5 +57,7 @@ void fragment() {
 	vec3 dif = alb * (1.0 - metal * 0.55) * L;
 	vec3 spec = F * (studio(r, r_) * ao * gain + L * (1.0 - r_) * 1.1 * (0.55 + 0.45 * n.y));
 	vec3 e = emis * emis_e * (has_etex ? texture(emis_tex, UV).rgb : (has_tex ? t.rgb : vec3(1.0))) * (role == 3 ? glow : 1.0) * 0.55;
-	ALBEDO = dif + spec + e * tint;
+	// a lit surface never burns out to white: above this it eases off and keeps its colour. windows and lamps still glow
+	vec3 lit = dif + spec; float top = max(lit.r, max(lit.g, lit.b)); if (top > 0.72) lit *= (0.72 + (top - 0.72) / (1.0 + (top - 0.72) * 2.6)) / top;
+	ALBEDO = lit + e * tint;
 }

@@ -310,6 +310,10 @@ func spawn_sig(p,tg,road=null):
 	s.title=S.n; s.set_meta("sig",th); s.maxhp*=S.hp; s.hp=s.maxhp; s.dmgk*=S.dmg; s.spdk*=S.sp; s.loot=hg.roll(hg.drop_tier(),.3); foe_paint(s)
 	s.home=p; s.order="raid"; s.guard=tg; s.road=road; s.fl=T+60.0; s.goal=tg.position if tg!=null else (road.pts[road.pts.size()/2] if road!=null else Vector3.ZERO)
 	if th=="abyss": s.cloak=true
+	if th=="undead":
+		# the lamp somebody left burning in her
+		var lp=MeshInstance3D.new(); lp.mesh=City.mesh("b_lamp_0"); lp.position=Vector3(0,6.6,7); lp.scale=Vector3.ONE*.75; lp.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; s.mi.add_child(lp)
+		var gm=ShaderMaterial.new(); gm.shader=load("res://shaders/sprite.gdshader"); gm.set_shader_parameter("col",Vector3(.4,1.0,.55)*.8); gm.set_shader_parameter("core",.05); gm.set_shader_parameter("rays",.4); gm.set_shader_parameter("fade",.6); var gq=QuadMesh.new(); gq.size=Vector2(2,2); var gn=MeshInstance3D.new(); gn.mesh=gq; gn.material_override=gm; gn.scale=Vector3.ONE*13.0; gn.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lp.add_child(gn)
 	quiet("%s: %s"%[S.n,S.d],"ffb08a"); if not gal_said.has("sig_"+th): gal_said["sig_"+th]=1; notify("A %s is with them. %s"%[S.n.to_lower(),S.d],"ffb08a")
 	return s
 func sig_ai(s,dt):
@@ -425,7 +429,7 @@ func link_mesh(pts,red,lk=""):
 			quad.call(a[0]+a[1]*u[0]+up*u[1],a[0]+a[1]*v[0]+up*v[1],b[0]+b[1]*v[0]+up*v[1],b[0]+b[1]*u[0]+up*u[1],nn,deck if j==3 else rail,lit if j<7 else .2,0.0,2 if j==3 else 3)
 		if i%2==0: box.call((a[0]+b[0])/2+up*.012,a[1],up,a[2],.03,.006,.22,Color(.9,.83,.65),.8,0.0)
 		if i%4==1 and i>1 and i<P.size()-2:
-			for sd in [-1,1]: box.call(a[0]+a[1]*.74*sd+up*.45,a[1],up,a[2],.03,.32,.03,rail,.5,0.0); box.call(a[0]+a[1]*.66*sd+up*.78,a[1],up,a[2],.11,.04,.07,lampc,.8,1.7)
+			for sd in [-1,1]: box.call(a[0]+a[1]*.74*sd+up*.45,a[1],up,a[2],.03,.32,.03,rail,.5,0.0); box.call(a[0]+a[1]*.66*sd+up*.78,a[1],up,a[2],.11,.04,.07,lampc,.7,.95)
 		if i%3==0: box.call(a[0]-up*.5,a[1],up,a[2],.36,.2,.08,rail,.22,0.0); box.call(a[0]-up*.2,a[1],up,a[2],.82,.05,.05,lampc,.3,.35 if i%6==0 else 0.0)
 		# each line takes something from the biome it serves
 		if lk in ["farm","garden"] and i%3==1: for sd in [-1,1]: box.call(a[0]+a[1]*.9*sd+up*.05,a[1],up,a[2],.12,.08,.2,Color(.45,.3,.18),.5,0.0); box.call(a[0]+a[1]*.9*sd+up*.17,a[1],up,a[2],.1,.06,.18,Color(.3,.62,.25) if lk=="farm" else Color(.5,.75,.35),.7,0.0)
@@ -440,12 +444,12 @@ func link_mesh(pts,red,lk=""):
 		# a pylon now and then, hanging into the dark with a beacon at the bottom
 		if i%11==5 and i>4 and i<P.size()-5:
 			box.call(a[0]-up*1.15,a[1],up,a[2],.07,.8,.07,rail,.3,0.0); box.call(a[0]-up*.45,a[1],up,a[2],.42,.05,.06,rail,.3,0.0)
-			box.call(a[0]-up*1.98,a[1],up,a[2],.09,.05,.09,lampc,.8,2.4)
+			box.call(a[0]-up*1.98,a[1],up,a[2],.09,.05,.09,lampc,.7,1.2)
 		# sign gantries near each end, high enough for the trams to pass under
 		if (i==7 or i==P.size()-8) and P.size()>20:
 			for sd in [-1,1]: box.call(a[0]+a[1]*.86*sd+up*1.2,a[1],up,a[2],.035,1.2,.035,rail,.6,0.0)
 			box.call(a[0]+up*2.36,a[1],up,a[2],.9,.05,.04,rail,.6,0.0); box.call(a[0]+up*2.12,a[1],up,a[2],.62,.16,.012,Color(.12,.26,.18),.5,0.0)
-			for sd in [-1,1]: box.call(a[0]+a[1]*.86*sd+up*2.46,a[1],up,a[2],.05,.05,.05,lampc,.8,2.0)
+			for sd in [-1,1]: box.call(a[0]+a[1]*.86*sd+up*2.46,a[1],up,a[2],.05,.05,.05,lampc,.7,1.1)
 		# banners on the lamp posts once the road is upgraded, in the colours of the place it serves
 		if rt>=2 and i%4==1 and i>1 and i<P.size()-2:
 			var bc={farm=Color(.35,.6,.25),garden=Color(.4,.7,.45),ice=Color(.6,.8,1.0),energy=Color(.3,.6,.95),mining=Color(.7,.45,.22),foundry=Color(.85,.35,.12),research=Color(.55,.4,.85),military=Color(.6,.15,.12),shipyard=Color(.9,.6,.15)}.get(lk,Color(.75,.55,.3))
@@ -1118,6 +1122,10 @@ func hurt(t,d,by):
 		if t.side!=0 and (by==null or (is_instance_valid(by) and by.side==0)): stats_.kills+=1; yd.credit(by,t); gr.gain("voss",.5+t.size()*.35); if by!=null and by==pilot: gr.gain("iona",3)
 			;rad.call_("kill",by); if t.side==1: rv.P=max(0.0,rv.P-.02*Data.SHIP[t.cls].cap); if t.title=="Dominion scout": rv.rel-=3
 		sv.died(t,by)
+		if str(t.get_meta("sig",""))=="swarm":
+			var ran=0
+			for o in ships: if o!=t and o.side==2 and o.boss==null and o.hp>0 and not o.has_meta("sig") and o.position.distance_to(t.position)<220.0: o.order="flee"; o.tgt=null; o.road=null; o.local=true; o.fl=T+26.0; o.goal=o.position+(o.position-t.position).normalized()*160.0+Vector3(randf_range(-30,30),randf_range(-20,20),randf_range(-30,30)); ran+=1
+			if ran>0: notify("The brood mother is dead, and the rest of them scatter.","f2c46d")
 		if t.side==2 and (t.has_meta("sig") or t.title.ends_with("captain") or t.title=="A Reed"): stats_["sig_g%d"%Data.gal_of(cur)]=int(stats_.get("sig_g%d"%Data.gal_of(cur),0))+1
 		if t.side==2 and t.boss==null and not t.has_meta("risen") and Data.GAL[Data.gal_of(cur)].theme=="undead" and T-float(t.get_meta("burn",-99.0))>3.0 and randf()<.35: risen_q.append({c=t.cls,p=t.position,t=T+2.6,a=cur,h=t.home,o=t.order,gd=t.guard})
 		if has_meta("dbg") and t.side==0 and t.drone==null: var kk="A%d %s %s by %s %s"%[cur,t.cls,t.order,by.side if is_instance_valid(by) and by!=null and by is Ship else "?",by.title if is_instance_valid(by) and by!=null and by is Ship else ""]; var D_=get_meta("dbg"); D_[kk]=D_.get(kk,0)+1
@@ -1179,7 +1187,7 @@ func sim_bolts(dt):
 		# light with an edge to it
 		for L in gt.f.lines:
 			var y=L[1]-L[0]; var x=y.normalized().cross((cam.global_position-L[0]).normalized()).normalized()
-			for w in [2.4,1.0]: bmm.set_instance_transform(n,Transform3D(Basis(x*L[2]*w*(1.0+.06*sin(T*31.0)),y,x.cross(y.normalized())),L[0]+y*.5)); bmm.set_instance_custom_data(n,Color(L[3].r,L[3].g,L[3].b,.16 if w>1.5 else .55)); n+=1
+			for w in [2.4,1.0]: bmm.set_instance_transform(n,Transform3D(Basis(x*L[2]*w*(1.0+.06*sin(T*31.0)),y,x.cross(y.normalized())),L[0]+y*.5)); bmm.set_instance_custom_data(n,Color(L[3].r,L[3].g,L[3].b,.08 if w>1.5 else .2)); n+=1
 	bmm.visible_instance_count=n
 	if env!=null: env.tonemap_exposure=lerpf(env.tonemap_exposure,1.05*(dark if gt.f!=null else 1.0),minf(1.0,dt*2.0))
 # ------------------------------------------------------------ frame
@@ -1762,10 +1770,11 @@ func gal_won(k):
 	gr.changed()
 func reveal(t):
 	unlocked=max(unlocked,t); if pilot: leave_pilot()
-	hud.show_panel(""); follow=null; cd_g=Cosmos.VIEW[t]; cinematic=9.0; cp_g=.62; hud.big(Cosmos.NAMES[t])
+	hud.show_panel(""); follow=null; cd_g=view_d(t); cinematic=9.0; cp_g=.62; hud.big(Cosmos.NAMES[t])
+func view_d(t): return Cosmos.VIEW[t]*(1.5 if t==3 else 1.0)   # far enough out to see all five galaxies
 func jump(t): if t>unlocked: return
 	;cinematic=4.0; if t==0: focus(sel_city if sel_city and is_instance_valid(sel_city) and sel_city.owner_id==0 else seat())
-	else: follow=null; cd_g=Cosmos.VIEW[t]
+	else: follow=null; cd_g=view_d(t)
 func zoom_out():
 	if not trip_free(): wd.trip={}
 	cinematic=0; var lim=2.2e7; var n=cd_g*(1.14 if cd_g<1200 else 1.36)

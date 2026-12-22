@@ -1172,6 +1172,28 @@ func spawn_sig(p,tg,road=null):
 	s.goal=tg.position if tg!=null else (road.pts[road.pts.size()/2] if road!=null else Vector3.ZERO)
 	if th=="abyss":
 		s.cloak=true
+	if th=="undead":
+		# the lamp somebody left burning in her
+		var lp=MeshInstance3D.new()
+		lp.mesh=City.mesh("b_lamp_0")
+		lp.position=Vector3(0,6.6,7)
+		lp.scale=Vector3.ONE*.75
+		lp.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		s.mi.add_child(lp)
+		var gm=ShaderMaterial.new()
+		gm.shader=load("res://shaders/sprite.gdshader")
+		gm.set_shader_parameter("col",Vector3(.4,1.0,.55)*.8)
+		gm.set_shader_parameter("core",.05)
+		gm.set_shader_parameter("rays",.4)
+		gm.set_shader_parameter("fade",.6)
+		var gq=QuadMesh.new()
+		gq.size=Vector2(2,2)
+		var gn=MeshInstance3D.new()
+		gn.mesh=gq
+		gn.material_override=gm
+		gn.scale=Vector3.ONE*13.0
+		gn.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lp.add_child(gn)
 	quiet("%s: %s"%[S.n,S.d],"ffb08a")
 	if not gal_said.has("sig_"+th):
 		gal_said["sig_"+th]=1
@@ -1471,7 +1493,7 @@ func link_mesh(pts,red,lk=""):
 		if i%4==1 and i>1 and i<P.size()-2:
 			for sd in [-1,1]:
 				box.call(a[0]+a[1]*.74*sd+up*.45,a[1],up,a[2],.03,.32,.03,rail,.5,0.0)
-				box.call(a[0]+a[1]*.66*sd+up*.78,a[1],up,a[2],.11,.04,.07,lampc,.8,1.7)
+				box.call(a[0]+a[1]*.66*sd+up*.78,a[1],up,a[2],.11,.04,.07,lampc,.7,.95)
 		if i%3==0:
 			box.call(a[0]-up*.5,a[1],up,a[2],.36,.2,.08,rail,.22,0.0)
 			box.call(a[0]-up*.2,a[1],up,a[2],.82,.05,.05,lampc,.3,.35 if i%6==0 else 0.0)
@@ -1507,7 +1529,7 @@ func link_mesh(pts,red,lk=""):
 		if i%11==5 and i>4 and i<P.size()-5:
 			box.call(a[0]-up*1.15,a[1],up,a[2],.07,.8,.07,rail,.3,0.0)
 			box.call(a[0]-up*.45,a[1],up,a[2],.42,.05,.06,rail,.3,0.0)
-			box.call(a[0]-up*1.98,a[1],up,a[2],.09,.05,.09,lampc,.8,2.4)
+			box.call(a[0]-up*1.98,a[1],up,a[2],.09,.05,.09,lampc,.7,1.2)
 		# sign gantries near each end, high enough for the trams to pass under
 		if (i==7 or i==P.size()-8) and P.size()>20:
 			for sd in [-1,1]:
@@ -1515,7 +1537,7 @@ func link_mesh(pts,red,lk=""):
 			box.call(a[0]+up*2.36,a[1],up,a[2],.9,.05,.04,rail,.6,0.0)
 			box.call(a[0]+up*2.12,a[1],up,a[2],.62,.16,.012,Color(.12,.26,.18),.5,0.0)
 			for sd in [-1,1]:
-				box.call(a[0]+a[1]*.86*sd+up*2.46,a[1],up,a[2],.05,.05,.05,lampc,.8,2.0)
+				box.call(a[0]+a[1]*.86*sd+up*2.46,a[1],up,a[2],.05,.05,.05,lampc,.7,1.1)
 		# banners on the lamp posts once the road is upgraded, in the colours of the place it serves
 		if rt>=2 and i%4==1 and i>1 and i<P.size()-2:
 			var bc={farm=Color(.35,.6,.25),garden=Color(.4,.7,.45),ice=Color(.6,.8,1.0),energy=Color(.3,.6,.95),mining=Color(.7,.45,.22),foundry=Color(.85,.35,.12),research=Color(.55,.4,.85),military=Color(.6,.15,.12),shipyard=Color(.9,.6,.15)}.get(lk,Color(.75,.55,.3))
@@ -3257,6 +3279,19 @@ func hurt(t,d,by):
 				if t.title=="Dominion scout":
 					rv.rel-=3
 		sv.died(t,by)
+		if str(t.get_meta("sig",""))=="swarm":
+			var ran=0
+			for o in ships:
+				if o!=t and o.side==2 and o.boss==null and o.hp>0 and not o.has_meta("sig") and o.position.distance_to(t.position)<220.0:
+					o.order="flee"
+					o.tgt=null
+					o.road=null
+					o.local=true
+					o.fl=T+26.0
+					o.goal=o.position+(o.position-t.position).normalized()*160.0+Vector3(randf_range(-30,30),randf_range(-20,20),randf_range(-30,30))
+					ran+=1
+			if ran>0:
+				notify("The brood mother is dead, and the rest of them scatter.","f2c46d")
 		if t.side==2 and (t.has_meta("sig") or t.title.ends_with("captain") or t.title=="A Reed"):
 			stats_["sig_g%d"%Data.gal_of(cur)]=int(stats_.get("sig_g%d"%Data.gal_of(cur),0))+1
 		if t.side==2 and t.boss==null and not t.has_meta("risen") and Data.GAL[Data.gal_of(cur)].theme=="undead" and T-float(t.get_meta("burn",-99.0))>3.0 and randf()<.35:
@@ -3455,7 +3490,7 @@ func sim_bolts(dt):
 			var x=y.normalized().cross((cam.global_position-L[0]).normalized()).normalized()
 			for w in [2.4,1.0]:
 				bmm.set_instance_transform(n,Transform3D(Basis(x*L[2]*w*(1.0+.06*sin(T*31.0)),y,x.cross(y.normalized())),L[0]+y*.5))
-				bmm.set_instance_custom_data(n,Color(L[3].r,L[3].g,L[3].b,.16 if w>1.5 else .55))
+				bmm.set_instance_custom_data(n,Color(L[3].r,L[3].g,L[3].b,.08 if w>1.5 else .2))
 				n+=1
 	bmm.visible_instance_count=n
 	if env!=null:
@@ -4867,10 +4902,12 @@ func reveal(t):
 		leave_pilot()
 	hud.show_panel("")
 	follow=null
-	cd_g=Cosmos.VIEW[t]
+	cd_g=view_d(t)
 	cinematic=9.0
 	cp_g=.62
 	hud.big(Cosmos.NAMES[t])
+func view_d(t):
+	return Cosmos.VIEW[t]*(1.5 if t==3 else 1.0)
 func jump(t):
 	if t>unlocked:
 		return
@@ -4879,7 +4916,7 @@ func jump(t):
 		focus(sel_city if sel_city and is_instance_valid(sel_city) and sel_city.owner_id==0 else seat())
 	else:
 		follow=null
-		cd_g=Cosmos.VIEW[t]
+		cd_g=view_d(t)
 func zoom_out():
 	if not trip_free():
 		wd.trip={}

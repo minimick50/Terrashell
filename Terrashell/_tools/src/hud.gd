@@ -65,7 +65,8 @@ func guide_box():
 func guide_upd():
 	if gbox==null: return
 	var on=g.started and g.pilot==null and menu_n==null and not g.room.on and not g.bay.on and g.gt.f==null and not card_ev.visible
-	gbox.visible=on; if not on: return
+	var was=gbox.visible; gbox.visible=on; if not on: return
+	gbox.modulate.a=1.0 if was else 0.0   # it is the wrong height until its words have been laid out once
 	var n=g.gd.next(); gtitle.text=n[0]; gtext.text=n[1]; gwhat=n[2]; gstep.text=n[3]; gshow.visible=n[2]!="" and not gmin; gtext.visible=not gmin
 	var sk=gbox.get_child(0).get_child(3).get_node_or_null("skip"); if sk: sk.visible=n[3]!="" and not gmin
 	gbox.get_child(0).get_child(3).visible=not gmin; gbox.size=Vector2.ZERO
@@ -557,7 +558,7 @@ func _process(dt):
 		tick=.25; if g.ev!=null and g.ev.done=="" and card_ev.visible and Engine.get_process_frames()%40==0: show_event()
 		if gbox==null: guide_box()
 		guide_upd()
-		for k in top: var r=g.rate.get(k,0.0); top[k].text=("%s  %s%s" if fitx>=100 else "%s %s%s")%[short(g.res[k]),"+" if r>=0 else "",("%.1f"%r if absf(r)<100 and fitx>=80 else "%d"%r)]; top[k].tooltip_text="%d, %+.2f a second"%[g.res[k],r]; top[k].add_theme_color_override("font_color",INK if r>-.005 else Color("ffb08a"))
+		for k in top: var r=g.rate.get(k,0.0)+g.eco.flow.get(k,0.0); top[k].text=("%s  %s%s" if fitx>=100 else "%s %s%s")%[short(g.res[k]),"+" if r>=0 else "",("%.1f"%r if absf(r)<100 and fitx>=80 else "%d"%r)]; top[k].tooltip_text="%d, %+.2f a second"%[g.res[k],r]; top[k].add_theme_color_override("font_color",INK if r>-.005 else Color("ffb08a"))
 		if side.visible and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): side_refresh()
 		var n=g.sel.size(); selbox.visible=n>0 and g.pilot==null and menu_n==null and not g.bay.on
 		if n>0: var by={}; var hp=0.0; var mh=0.0; for s in g.sel: by[s.title]=by.get(s.title,0)+1; hp+=s.hp+s.sh; mh+=s.maxhp+s.maxsh
@@ -707,7 +708,7 @@ var sel_x=""
 func tier_now(): return clampi(g.cosmos.tier(g.cd_g),2,3) if g.cd_g>9500 else 2
 func p_site():
 	var t=tier_now(); var R=g.rl; var far_=g.cd_g>9500
-	var tb=row([]); for i in [2,3]: tb.add_child(tab(["","","Star system","Galaxies"][i],func(): g.sel_site=null; sel_x=""; g.sel_gal=-1; g.cinematic=2.5; g.follow=null; g.cd_g=Cosmos.VIEW[i]*(1.0 if i==2 else 1.15); refresh(),far_ and i==t))
+	var tb=row([]); for i in [2,3]: tb.add_child(tab(["","","Star system","Galaxies"][i],func(): g.sel_site=null; sel_x=""; g.sel_gal=-1; g.cinematic=2.5; g.follow=null; g.cd_g=g.view_d(i); refresh(),far_ and i==t))
 	ptitle.text=Cosmos.NAMES[t]
 	if not far_: body.add_child(lab("Everything past your bubbles: the planets of this star system, and the galaxies beyond it. Choose one and go and look.",DIM,17)); summary(); return
 	var s=g.sel_site; var k=g.cosmos.gal_k
@@ -857,7 +858,7 @@ func _draw():
 		var col={"world":Color("9fe0a8"),"derelict":Color("d0b48a"),"anomaly":Color("c79bff"),"cache":Color("f2c46d"),"raiders":Color("ff7a5c"),"distress":Color("ffb08a"),"ruin":Color("c8a890")}[s.type]; var d=cp.distance_to(s.pos); if d<26: continue
 		var k=7.0; draw_colored_polygon(PackedVector2Array([p+Vector2(0,-k),p+Vector2(k,0),p+Vector2(0,k),p+Vector2(-k,0)]),Color(0,0,0,.6)); draw_polyline(PackedVector2Array([p+Vector2(0,-k),p+Vector2(k,0),p+Vector2(0,k),p+Vector2(-k,0),p+Vector2(0,-k)]),col,2,true); if s.get("prog",0.0)>0: draw_arc(p,12,-PI/2,-PI/2+TAU*s.prog,32,col,2.5,true)
 		if g.cd<150*Data.SP or s.type=="distress" or s==sel_sig or p.distance_to(get_local_mouse_position())<60: txt(p+Vector2(0,24),g.sig_name(s)+("  "+mmss(s.get("t",0)) if s.type=="distress" else ""),col,15)
-	if not far and g.cd<1300*Data.SP: for w in g.sv.wrecks: if not cam.is_position_behind(w.pos) and (w.parts.size()>0 or g.sel.any(func(h): return h.cls=="salvager") or g.pilot): var p=cam.unproject_position(w.pos); var d=cp.distance_to(w.pos); if d<420 and Rect2(Vector2.ZERO,vs).has_point(p): draw_arc(p,6,0,TAU,6,Color("d0b48a") if w.parts.is_empty() else Color("f2c46d"),1.8,true); if w.parts.size()>0 and d<260: txt(p+Vector2(0,20),g.sv.name_of(w),Color("f2c46d"),14)
+	if not far and g.cd<1300*Data.SP: for w in g.sv.wrecks: if not cam.is_position_behind(w.pos) and (w.parts.size()>0 or g.sel.any(func(h): return h.cls=="salvager") or g.pilot): var p=cam.unproject_position(w.pos); var d=cp.distance_to(w.pos); if d<420 and Rect2(Vector2.ZERO,vs).has_point(p): draw_arc(p,6,0,TAU,6,Color("d0b48a") if w.parts.is_empty() else Color("f2c46d"),1.8,true); if w.parts.size()>0 and d<260 and not g.pilot: txt(p+Vector2(0,20),g.sv.name_of(w),Color("f2c46d"),14)
 	if g.gt.f!=null and g.valid(g.gt.f.s): boss_bar(vs,cam)
 	var many=g.sel.size()>8
 	for s in g.ships:

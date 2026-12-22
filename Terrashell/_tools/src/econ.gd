@@ -89,15 +89,17 @@ func tick(dt):
 		if w.left>0:
 			w.left-=dt
 			if w.left<=0: w.left=0.0; w.st+=1; finished_stage(id)
+var flow={}   # what standing orders move each second, so the top bar tells the truth
 func run_auto(dt):
-	var v=haul()*dt; sold=0.0; var r=1.0
+	var v=haul()*dt; sold=0.0; flow={}
 	for k in auto:
 		var a=auto[k]; var keep=float(a[1])
 		if a[0]=="sell" and g.res[k]>keep:
-			var n=min(v*(3.0 if k in ["ore","water","energy","food"] else 1.0),g.res[k]-keep); var p=quote(k,false)*n; g.res[k]-=n; g.res.cr+=p; sold+=p/dt; push(k,-n)
+			var n=min(v*(3.0 if k in ["ore","water","energy","food"] else 1.0),g.res[k]-keep); var p=quote(k,false)*n; g.res[k]-=n; g.res.cr+=p; sold+=p/dt; flow[k]=-n/dt; push(k,-n)
 		elif a[0]=="buy" and g.res[k]<keep:
 			var n=min(v,keep-g.res[k]); var p=quote(k,true)*n
-			if g.res.cr>p+150.0: g.res[k]+=n; g.res.cr-=p; sold-=p/dt; push(k,n)
+			if g.res.cr>p+150.0: g.res[k]+=n; g.res.cr-=p; sold-=p/dt; flow[k]=n/dt; push(k,n)
+	flow.cr=sold
 func cycle(k):
 	var lv=level(k); var a=auto.get(k,["",0])
 	if a[0]=="": auto[k]=["sell",lv]

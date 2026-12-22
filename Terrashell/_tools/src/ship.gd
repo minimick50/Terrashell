@@ -15,8 +15,8 @@ func setup(c,s,st=0):
 	if not mats.has(key): mats[key]=City.city_mat(); mats[key].set_shader_parameter("tscale",.3); mats[key].set_shader_parameter("gain",1.05)
 	if pm==null: pm=CylinderMesh.new(); pm.top_radius=1.0; pm.bottom_radius=.12; pm.height=1.0; pm.radial_segments=12; pm.rings=6; pm.cap_top=false; pm.cap_bottom=false
 	if not pmat.has(key): pmat[key]=ShaderMaterial.new(); pmat[key].shader=load("res://shaders/plume.gdshader"); pmat[key].set_shader_parameter("col",Vector3(1.0,.22,.08) if key=="r" else Vector3(.22,.5,1.0)); pmat[key].render_priority=1
-	mi=MeshInstance3D.new(); mi.material_override=mats[key] if not has_meta("paint") else painted(mats[key],get_meta("paint")); mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.scale=Vector3.ONE*Data.SS*(Data.ALIAS[cls][1] if Data.ALIAS.has(cls) else 1.0); add_child(mi); set_lod(1)
-	for e in City.mesh(pre()+"_0").get_meta("info").paths:
+	mi=MeshInstance3D.new(); mi.material_override=mats[key] if not has_meta("paint") else painted(mats[key],get_meta("paint")); mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.scale=Vector3.ONE*Data.SS*(Data.ALIAS[cls][1] if Data.ALIAS.has(cls) else 1.0); add_child(mi); set_lod(1); if pre()=="b_cath": mi.rotation.y=-2.214   # the model was drawn facing another way
+	;for e in City.mesh(pre()+"_0").get_meta("info").paths:
 		if e.name=="dome": glass(e)
 		if e.name!="engine": continue
 		var q=e.pts[0]; var r=e.pts[1][0]; var n=MeshInstance3D.new(); n.mesh=plume_mesh(); n.material_override=pmat[key]; n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.scale=Vector3(r*.8,r*.8,r*9.0); n.position=Vector3(q[0],q[1],q[2]); mi.add_child(n); plumes.append(n)

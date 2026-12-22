@@ -41,7 +41,7 @@ static func parts(am,life,spread,v0,v1,grav,s0,s1,c0,c1,add_=true):
 			;q.material=mt; _spk.append(q)
 	p.draw_pass_1=_spk[0 if add_ else 1]; return p
 static func burn(sz):
-	var p=parts(18,1.3,35,.2*sz,.5*sz,Vector3(0,.1*sz,0),.10*sz,.26*sz,Color(1,.5,.15,.9),Color(.15,.03,.01,0)); p.process_material.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_BOX; p.process_material.emission_box_extents=Vector3(.05,.05,.28)*sz; p.local_coords=false; return p
+	var p=parts(34,1.1,35,.2*sz,.5*sz,Vector3(0,.1*sz,0),.04*sz,.13*sz,Color(.62,.2,.05,.42),Color(.12,.02,.01,0)); p.process_material.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_BOX; p.process_material.emission_box_extents=Vector3(.05,.05,.28)*sz; p.local_coords=false; return p
 func add_prop(d,r):
 	match d[0]:
 		"clock": if level>=3 and owner_id==0: prop_node("v_clock",Vector3(d[1][0],d[1][1],d[1][2]),"spin",.06,1.0,0.0); props[-1].n.scale=Vector3.ONE*.085
@@ -219,7 +219,7 @@ func set_near(b):
 		if ground or path.name=="street":
 			for lane in [[1,.80],[-1,.98],[1,-.98],[-1,-.80]].slice(0,mini(2 if mechs>0 else 4,1+int(round(fill()*3.0)))): var v=r.randf_range(.85,1.2)*lane[0]; var o=r.randf()*L
 				;for i in 1+int(fill()>.55): add_mover("person%d"%r.randi_range(1,8),pts,loop,clampf(fposmod(o+i*L*.5,float(L)),L*.14,L*.86) if not loop else fposmod(o+i*L*.5,float(L)),v,lane[1],-.22,2)
-	add_mechs(); add_statues(info)
+	add_mechs(); add_statues(info); if info.paths.is_empty(): stand_mechs(info)
 func add_statues(info):
 	# the people, mechs and trucks that were part of the city's own model stand exactly where they stood, wearing the current models
 	statues=City.figures(self,info,hash(kind)+id*7)
@@ -231,6 +231,18 @@ static func figures(parent,info,seed_)->Array:
 		n.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(q[4])))*Basis.from_scale((truck_k(n.mesh) if k=="truck" else Vector3.ONE)*float(q[5])),Vector3(q[1],q[2],q[3])); out.append(n)
 		if k=="person": n.set_meta("who",true)
 	return out
+func stand_mechs(info):
+	# no road to walk in this design: they work where there's most room, in place of whoever was standing there
+	if mechs<=0 or not Data.MECHS.has(kind): return
+	var S=info.get("spots",[]); var L=[]
+	for i in mini(S.size(),statues.size()):
+		if str(S[i][0])!="person": continue
+		var near_=9.0; var p=Vector3(S[i][1],S[i][2],S[i][3])
+		for j in S.size(): if j!=i: near_=minf(near_,p.distance_to(Vector3(S[j][1],S[j][2],S[j][3])))
+		L.append([near_,i])
+	L.sort_custom(func(a,b): return a[0]>b[0])
+	for k in mini(mechs,L.size()):
+		var n=statues[L[k][1]]; n.mesh=mesh("w_"+kind+"_0"); skin(n,mvm(0)); n.scale=Vector3.ONE*.5; if n.has_meta("who"): n.remove_meta("who")
 func add_mechs():
 	if mechs<=0 or not Data.MECHS.has(kind): return
 	var info=mesh(shape()+"_0").get_meta("info"); if info.paths.is_empty(): return

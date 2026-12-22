@@ -126,6 +126,8 @@ func setup(c,s,st=0):
 	mi.scale=Vector3.ONE*Data.SS*(Data.ALIAS[cls][1] if Data.ALIAS.has(cls) else 1.0)
 	add_child(mi)
 	set_lod(1)
+	if pre()=="b_cath":
+		mi.rotation.y=-2.214
 	for e in City.mesh(pre()+"_0").get_meta("info").paths:
 		if e.name=="dome":
 			glass(e)

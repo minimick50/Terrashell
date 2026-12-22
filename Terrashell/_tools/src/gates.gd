@@ -112,15 +112,15 @@ func wake_body(k,key_,n,c,portal):
 		"unheard": b.s=part(b,"frigate","core",H*.64,Vector3.ZERO,1.25,4,"b_manta"); hide(b)
 		"cathedral":
 			b.s=part(b,"flagship","core",H*.54,Vector3.ZERO,1.35,4,"b_cath")
-			part(b,"gun","port",H*.10,Vector3(9.5,-1.5,-2),1.5); part(b,"gun","star",H*.10,Vector3(-9.5,-1.5,-2),1.5); part(b,"node","heart",H*.14,Vector3(0,25,-2.5),1.5,4,"b_lamp"); part(b,"node","rose",H*.12,Vector3(0,6,16.5),1.2,4,"b_lamp")
+			part(b,"gun","port",H*.10,Vector3(9.6,-6.0,0),1.5); part(b,"gun","star",H*.10,Vector3(-9.6,-6.0,0),1.5); part(b,"node","heart",H*.14,Vector3(0,8.5,11.6),1.3,4,"b_lamp"); part(b,"node","rose",H*.12,Vector3(0,2.5,13.6),1.0,4,"b_lamp")
 		"throne":
 			b.s=part(b,"core","core",H*.56,Vector3.ZERO,2.6,1,"b_throne"); for i in 5: part(b,"node","lamp",H*.07,Vector3(cos(i*TAU/5)*72,(i%3-1)*16.0,sin(i*TAU/5)*72),2.4,1,"b_lamp")
 		"fort":
 			b.s=part(b,"core","core",H*.40,Vector3.ZERO,1.9,1,"b_fort"); for i in 2: part(b,"node","lamp",H*.15,Vector3(30 if i else -30,2,0),1.4,1,"b_pylon")
-			for i in 4: part(b,"gun","gun",H*.065,Vector3(cos(i*TAU/4+.5)*14,5 if i%2 else -5,sin(i*TAU/4+.5)*14),1.1,1)
+			for i in 4: part(b,"gun","gun",H*.065,[Vector3(14,5.4,6),Vector3(-6,5.4,14),Vector3(-14,5.4,-6),Vector3(6,5.4,-14)][i],1.1,1)
 		"post":
 			b.s=part(b,"core","core",H*.5,Vector3.ZERO,1.5,1,"b_post"); for i in 2: part(b,"node","lamp",H*.14,Vector3(24 if i else -24,2,0),1.1,1,"b_pylon")
-			for i in 3: part(b,"gun","gun",H*.07,Vector3(cos(i*TAU/3)*11,4,sin(i*TAU/3)*11),.9,1)
+			for i in 3: part(b,"gun","gun",H*.07,[Vector3(-8,6.6,0),Vector3(7.5,5.8,7.5),Vector3(-1,6.0,-9)][i],.9,1)
 	for s in b.parts: s.title=INFO[k][0] if s.role=="core" else {lamp="Shield generator" if k in ["post","fort"] else "Lamp",gun="Battery",heart="The great bell",rose="The rose window",port="Port guns",star="Starboard guns",rib="Rib",tail="Tail",voice="Voice"}[s.role] if s.role!="voice" else ("The Cantor" if k=="cantor" else "The voice that "+{guard="guards",mend="mends",call="calls",slow="slows",shout="shouts"}[s.song]); s.face(-c if c.length()>1 else Vector3.FORWARD,1,99)
 	b.full=b.parts.map(func(s): return s.maxhp).reduce(func(a,x): return a+x,0.0); sleepers.append(b); shut(b); return b
 func alive(b,role): return b.parts.filter(func(s): return g.valid(s) and s.role==role)
@@ -207,7 +207,7 @@ func tick(dt):
 	for b in sleepers.duplicate():
 		if not g.valid(b.s): continue
 		if not b.on:
-			b.t+=dt; for s in b.parts: if g.valid(s) and s.role!="core": s.position=b.c+s.off.rotated(Vector3.UP,b.t*.05)
+			b.t+=dt; for s in b.parts: if g.valid(s) and s.role!="core": s.position=seat_(b,s) if fixed(b,s) else b.c+s.off.rotated(Vector3.UP,b.t*.05)
 			if g.valid(b.s): b.s.rotate_y(dt*.04 if b.s.cls=="core" else 0.0)
 			if foes(b.c,50.0).size()>0: wake(b)
 			elif not b.get("warned",false) and foes(b.c,90.0).size()>0: near_(b)
@@ -231,7 +231,9 @@ func gun(s,b,share,cdn,rng,list,n=2):
 	var t=null; for q in list: if q.position.distance_to(s.position)<rng: t=q; break
 	if t==null: return
 	s.cd=cdn*randf_range(.85,1.15); for i in n: g.fire(s,t,b.dps*share*cdn/n*t.dk,i)
-func spin(b,dt,w): for s in b.parts: if g.valid(s) and s.role!="core": s.position=b.s.position+s.off.rotated(Vector3.UP,b.t*w)
+func fixed(b,s): return g.valid(b.s) and (b.kind=="cathedral" or s.role=="gun")   # bolted on, so it turns with the body
+func seat_(b,s): return b.s.position+b.s.global_basis.orthonormalized()*s.off
+func spin(b,dt,w): for s in b.parts: if g.valid(s) and s.role!="core": s.position=seat_(b,s) if fixed(b,s) else b.s.position+s.off.rotated(Vector3.UP,b.t*w)
 # ---------------------------------------------------------------- marks: you always see it coming
 # {k:"ball"|"line"|"cone"|"wave", p, d, r, w, t (until it lands), T, dmg, n (node), fx}
 var marks=[]
@@ -399,7 +401,7 @@ func beam(b,dt,N,n,len_,w,c=Color(1.0,.86,.55)):
 	for i in n:
 		var a=b.ang+i*TAU/n
 		var d=Vector3(cos(a),sin(b.t*.31+i)*.12,sin(a)).normalized()
-		b.lines.append([b.s.position,b.s.position+d*len_,w,c])
+		b.lines.append([b.s.position+Vector3(0,9.5 if b.kind=="lock" else 0.0,0),b.s.position+d*len_,w,c])
 		for s in N:
 			var q=s.position-b.s.position
 			var t=q.dot(d)
