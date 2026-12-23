@@ -48,10 +48,12 @@ func gifts():
 func tick(dt):
 	if not Data.war:
 		return
-	t-=dt
-	if t>0.0:
-		return
-	t=1.0
+	# a second at a time, however long it's been: on a slow machine this can come round late
+	t+=dt
+	while t>=1.0:
+		t-=1.0
+		second()
+func second():
 	if g.rv.over!="" or g.won:
 		# nobody left to answer to. whatever is on the road now is the night's
 		for h in H.duplicate():

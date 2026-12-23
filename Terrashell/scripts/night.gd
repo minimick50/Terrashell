@@ -85,10 +85,11 @@ func shade(k):
 func tick(dt):
 	if not Data.war or done or not g.won or g.eco.ending=="":
 		return
-	t-=dt
-	if t>0.0:
-		return
-	t=1.0
+	t+=dt
+	while t>=1.0 and not done:
+		t-=1.0
+		second()
+func second():
 	if not on:
 		if g.gals_reached()<5:
 			return

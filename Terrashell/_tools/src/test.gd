@@ -2862,7 +2862,7 @@ func _ready():
 		print("NIGHT first stage: ",N.L["0"].all)
 		var m9=float(N.L["0"].need.metal)
 		g.res.metal=50000.0
-		run(5.0,.5)
+		run(8.0,.1)
 		if float(N.L["0"].need.get("metal",0.0))>=m9: no9.call("the lantern isn't being built: %.1f of %.1f, metal %.0f, on %s, stands at %d won %s, speed %.1f, event %s, crews %d, t %.2f"%[N.L["0"].need.metal,m9,g.res.metal,N.on,N.L["0"].at,g.areas[int(N.L["0"].at)].won,g.speed,g.ev!=null,g.cw.crews(),N.t])
 		var g9=N.dark(k9).reduce(func(a_,i): return a_+g.fn.garrison(i),0.0)
 		for j in 2: N.L[str(k9)].need={}; N.load_up(k9)
