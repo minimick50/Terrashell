@@ -1653,7 +1653,7 @@ func _process(dt):
 			;if n==1 and g.sel[0].nm!="": a=["The %s[/b], %s[b]"%[g.sel[0].nm.trim_prefix("The "),g.sel[0].title.to_lower()]]
 			;if n==1 and g.sel[0].rk>0: a[0]+=", %s, %d kills"%[Yard.RANK[g.sel[0].rk].to_lower(),g.sel[0].kl]
 			;sellab.text="[b]%s[/b]   strength %d%%   %s"%[", ".join(a),100*hp/max(1,mh),{"idle":"mining" if g.sel[0].cls=="miner" else "holding","move":"moving","attack":"attacking","guard":"guarding","survey":"exploring","repair":"in dock" if g.sel[0].docked else "heading for repairs"}.get(g.sel[0].order,"")]
-		hint.visible=not g.room.on and (g.pilot!=null or g.gd.step<99 or help_t>0.0)      # once you know your way about it's only in the way. Settings lists every key
+		hint.visible=not g.room.on and (g.pilot!=null or not knows() or help_t>0.0)      # once you know your way about it's only in the way. Settings lists every key
 		hint.text=("W S throttle   A D slide   Shift boost   Q dodge   E special   T target   G autopilot   V view   F leave" if g.pilot else "Click a marked world to see it   wheel zoom   right drag orbit   Page Up and Page Down change level   H home" if g.cd>9500 else "Left click select   right click order   right drag turn   wheel zoom   WASD move   F fly   J missions   G warships   O photo   Space trouble   Esc for every key" if help_t>0 else "") if menu_n==null and not g.bay.on else ""
 	var vr=get_viewport_rect().size
 	if size!=vr: position=Vector2.ZERO; size=vr
@@ -2459,6 +2459,28 @@ func draw_far_(cam,vs):
 		;var wd_=0.0; for q in L_: wd_=maxf(wd_,F.get_string_size(q[0],0,-1,q[2]).x)
 		;var o=mp+Vector2(20,14); o.x=minf(o.x,vs.x-wd_-24); o.y=minf(o.y,vs.y-22.0*L_.size()-14); draw_rect(Rect2(o,Vector2(wd_+18,20.0*L_.size()+10)),Color(.03,.028,.03,.86)); for k in L_.size(): txt(o+Vector2(9,20+20*k),L_[k][0],L_[k][1],L_[k][2],false)
 	var G=Data.GAL[co.gal_k]; txt(Vector2(vs.x/2,vs.y-58),"%s: %d of %d places, %d of 6 planets yours"%[G.name,g.gal_held(co.gal_k),G.areas.size(),R.owned_in(co.gal_k)]+(". The sun: stage %d of 5. The belt: %d lines"%[R.sun,R.belt] if co.gal_k==0 else ""),Color("e8d5b0"),18,true)
+func gal_places(cam,k,r):
+	# your empire, seen from outside the galaxy: a light for every place, in the colour of whoever holds it
+	if r<54.0: return
+	var P={}
+	var tc=Color(Data.THEMES[Data.GAL[k].theme].col)
+	for i in Data.GAL[k].areas:
+		if not (g.wd.has(i) or g.safe(i)): continue
+		var w=g.cosmos.gal_at(k,i)
+		if not cam.is_position_behind(w): P[i]=cam.unproject_position(w)
+	for i in P:
+		for o in Data.AREAS[i].to:
+			if P.has(o) and g.areas[i].won and g.areas[o].won: draw_line(P[i],P[o],Color(1.0,.82,.5,.42),1.1,true)
+	for i in P:
+		var mine_=g.areas[i].won
+		var pw=g.pe.holds(i)
+		var c=Color(1.0,.86,.55) if mine_ else Color(Peoples.WHO[pw].col) if pw>0 else tc
+		var z=2.7 if not g.fn.wild(i) else 1.9
+		if g.wr.use(i)=="keep" and g.wr.stands(i): draw_arc(P[i],5.0,0,TAU,18,Color(c,.95),1.4,true)
+		draw_circle(P[i],z*2.6,Color(c,.16 if mine_ or pw>0 else .10))
+		draw_circle(P[i],z if mine_ or pw>0 else 1.4,Color(c.lightened(.25),.98 if mine_ or pw>0 else .8))
+		if (g.fn.on!=null and int(g.fn.on.i)==i) or int(g.areas[i].get("foe",0))>0: draw_arc(P[i],6.0+2.0*absf(sin(g.T*4.0)),0,TAU,20,Color(1,.36,.26),1.8,true)
+	fleet_marks(self,func(i): return P.get(i),.8)
 func draw_gals(cam,vs,mp):
 	# the five galaxies, what lives in each, and how far you've got
 	var co=g.cosmos; var hv=-1; var hd=80.0; var me=Data.gal_of(g.view)
@@ -2468,7 +2490,8 @@ func draw_gals(cam,vs,mp):
 		var r=clampf(cam.unproject_position(co.world(2,Cosmos.GPOS[k]+cam.global_basis.x*Cosmos.GR*.7)).distance_to(p),26.0,260.0)
 		var c=Color(T_.col) if kn else Color(.6,.57,.54)
 		if p.distance_to(mp)<maxf(r,40.0) and p.distance_to(mp)<hd: hd=p.distance_to(mp); hv=k
-		draw_arc(p,r,0,TAU,64,Color(c,.18 if kn else .08),1.2,true)
+		if kn: gal_places(cam,k,r)
+		if hv==k: draw_arc(p,r,0,TAU,64,Color(c,.35),1.2,true)
 		if k==g.sel_gal: draw_arc(p,r+6,0,TAU,64,Color(1,1,1,.7),1.6,true)
 		txt(p+Vector2(0,r+22),G.name if kn else "An unknown galaxy",c,20 if kn else 17,true,FB)
 		var sub=T_.who+(", all %d places yours"%G.areas.size() if g.gal_done(k) else ", %d of %d places yours"%[g.gal_held(k),G.areas.size()] if kn else "")

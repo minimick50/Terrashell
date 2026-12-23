@@ -5,9 +5,9 @@ const U=[1.0,40.0,4000.0,4.0e5,4.0e7,1.3e10]
 const VIEW=[34.0,390.0,1.0e5,8.6e6,8.8e8,1.05e10,4.42e11]
 const NAMES=["City","Network","Star system","Galaxies"]
 const PMAX=30000.0
-# where the five galaxies sit, in units of 4,000. the order is the order you cross them in
-const GPOS=[Vector3(0,0,0),Vector3(760,40,-420),Vector3(1380,-30,140),Vector3(900,50,760),Vector3(160,-40,900)]
-const GR=230.0
+# where the five galaxies sit round the middle of them, in units of 4,000. the order is the order you cross them in
+const GPOS=[Vector3(-690,0,-250),Vector3(20,40,-640),Vector3(740,-30,-190),Vector3(420,50,480),Vector3(-430,-40,520)]
+const GR=265.0
 var g; var L=[null]; var home=[Vector3.ZERO,Vector3(-400,38,-275),Vector3.ZERO,Vector3.ZERO,Vector3.ZERO,Vector3.ZERO]
 var h0=[]; var sun_m; var cor_m; var sunk=1.0; var mats=[[],[],[],[],[],[]]; var planets=[]; var glow; var sunpos=Vector3.ZERO; var P=34.0; var F=Vector3.ZERO; var cdr=34.0; var slide={}
 var gspot=[]; var gal_n=[]; var gal_k=-1; var lane_n=[]; var lane_m; var here_n; var dimk=1.0; var dn=[]; var dm={1:[],2:[],3:[],4:[]}; var spinners=[]
@@ -56,10 +56,11 @@ func galaxies():
 		for n in q.nodes: if is_instance_valid(n): n.queue_free()
 	for n in lane_n: if is_instance_valid(n): n.queue_free()
 	gal_n=[]; lane_n=[]; gspot=[]; mats[2]=[]
+	deep_field()
 	var r=RandomNumberGenerator.new(); r.seed=21+maxi(0,Data.gseed)
 	for k in 5:
 		var T=Data.THEMES[Data.GAL[k].theme]; var gc=T.glow; var tilt=Basis.from_euler(Vector3(r.randf_range(-.35,.35),r.randf()*TAU,r.randf_range(-.3,.3)))
-		var PP=PackedVector3Array(); var CC=PackedColorArray(); var n_=9000 if k==0 else 7000; var R=GR*(1.0 if k==0 else r.randf_range(.75,.95))
+		var PP=PackedVector3Array(); var CC=PackedColorArray(); var n_=8000 if k==0 else 6500; var R=GR*(1.0 if k==0 else r.randf_range(.75,.95))
 		for i in n_:
 			var d=R*pow(r.randf(),.75); var p
 			if i%5==0: var a=r.randf()*TAU; d*=.9; p=Vector3(cos(a)*d,0,sin(a)*d)
@@ -72,7 +73,15 @@ func galaxies():
 		var pm=sm("pts"); pm.set_shader_parameter("size",1.7); var pn=put(2,points(PP,CC),pm); mats[2].append(pm)
 		var cm=sm("sprite"); cm.set_shader_parameter("col",Vector3(1,.72,.45).lerp(Vector3(gc[0],gc[1],gc[2]),.5 if k>0 else 0.0)); cm.set_shader_parameter("core",.14); var cn=put(2,quad(2),cm,GPOS[k],R*.62)
 		var sp=GPOS[k]+tilt*(arm(R*.55,0,0,r)+Vector3(0,1.2,0)); gspot.append(sp)
-		gal_n.append({nodes=[pn,cn],pm=pm,cm=cm})
+		# the light and the dust between the stars
+		var dm_=sm("galaxy")
+		dm_.set_shader_parameter("look",Vector4(.13+k*.17,.9 if k==3 else .5,fposmod(k*.37,1.0),1.0))
+		if k>0: dm_.set_shader_parameter("hue",Vector3(gc[0],gc[1],gc[2])*.8+Vector3(.12,.14,.2))
+		var pl_=PlaneMesh.new()
+		pl_.size=Vector2(2,2)
+		var dn_=put(2,pl_,dm_,GPOS[k])
+		dn_.transform=Transform3D(tilt.scaled(Vector3.ONE*R*1.32),GPOS[k])
+		gal_n.append({nodes=[pn,cn,dn_],pm=pm,cm=cm,dm=dm_,tilt=tilt,R=R})
 	# the road from one galaxy to the next: through the gate each galaxy's last guardian keeps
 	lane_m=sm("route"); lane_m.set_shader_parameter("speed",30.0)
 	for k in 4:
@@ -88,6 +97,47 @@ func galaxies():
 	var hn=put(2,quad(2),here_n,Vector3.ZERO,7.0); hn.name="here"; gal_n[0].nodes.append(hn)
 	if h0.size()>2: h0[2]=gspot[0]
 	home[2]=gspot[0]
+var field=[]
+func deep_field():
+	# what's behind them: a great many faint galaxies nobody will ever reach, and the stars between
+	for n in field: if is_instance_valid(n): n.queue_free()
+	field=[]
+	var r=RandomNumberGenerator.new()
+	r.seed=77
+	var PP=PackedVector3Array()
+	var CC=PackedColorArray()
+	for i in 5200:
+		var v=Vector3(r.randfn(),r.randfn(),r.randfn()).normalized()*r.randf_range(5200,7600)
+		var c=Color(.62,.74,1.0).lerp(Color(1.0,.8,.6),r.randf())
+		c.a=.16+.84*pow(r.randf(),5)
+		PP.append(v)
+		CC.append(c)
+	var pm=sm("pts")
+	pm.set_shader_parameter("size",1.5)
+	var a=put(2,points(PP,CC),pm)
+	var q=QuadMesh.new()
+	q.size=Vector2(2,2)
+	var mm=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.use_custom_data=true
+	mm.mesh=q
+	mm.instance_count=150
+	for i in 150:
+		var v=Vector3(r.randfn(),r.randfn(),r.randfn()).normalized()
+		var b=Basis.looking_at(v,Vector3.UP if absf(v.y)<.9 else Vector3.RIGHT)*Basis.from_euler(Vector3(r.randf_range(-1.1,1.1),r.randf_range(-.5,.5),r.randf()*TAU))
+		mm.set_instance_transform(i,Transform3D(b.scaled(Vector3.ONE*r.randf_range(45,150)),v*r.randf_range(5000,7000)))
+		mm.set_instance_custom_data(i,Color(r.randf(),r.randf(),r.randf(),.22+.5*pow(r.randf(),2.0)))
+	var mi=MultiMeshInstance3D.new()
+	mi.multimesh=mm
+	mi.material_override=sm("galaxy")
+	mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb=AABB(Vector3.ONE*-1e5,Vector3.ONE*2e5)
+	L[2].add_child(mi)
+	field=[a,mi]
+func gal_at(k,i):
+	# where one of a galaxy's places lies inside it
+	var o=Data.off_of(i)
+	return world(2,GPOS[k]+gal_n[k].tilt*(Vector3(o.x,o.y*.4,o.z)*(.86*gal_n[k].R/8300.0)))
 func gal_spot(k): return world(2,gspot[k])
 func gal_centre(k): return world(2,GPOS[k])
 func theme_planets(k):
@@ -165,10 +215,13 @@ func update(cd,reach):
 	for q in [[1,v1],[2,v2]]: for m in dm[q[0]]: m.set_shader_parameter("fade",q[1])
 	cor_m.set_shader_parameter("fade",v1*lerpf(sunk*.26,.8,lf(12000,60000,cd))*dimk)
 	var gk=Data.gal_of(g.view) if g!=null else 0
+	var far_=lf(2.2e6,7e6,cd)
 	for k in gal_n.size():
 		var q=gal_n[k]; var known=g==null or g.gal_known(k); var me=k==gk
 		q.pm.set_shader_parameter("fade",v2*(.45+.55*lf(1e6,6e6,cd))*(1.0 if me else .8 if known else .4))
-		q.cm.set_shader_parameter("fade",v2*(1.0-.86*lf(1.2e7,1.2e8,cd)+.3)*(.6 if me else .45 if known else .22))
+		q.cm.set_shader_parameter("fade",v2*(1.0-.75*far_)*(.6 if me else .45 if known else .22))
+	for k in gal_n.size(): gal_n[k].dm.set_shader_parameter("fade",v2*(.25+.5*far_)*(1.0 if g==null or g.gal_known(k) else .55))
+	for n in field: if is_instance_valid(n): n.material_override.set_shader_parameter("fade",far_*v2)
 	if here_n: here_n.set_shader_parameter("fade",v2*(.6+.4*sin(Time.get_ticks_msec()*.004)))
 	for n in lane_n:
 		var k=int(n.get_meta("k")); var st=g.gal_state(k) if g!=null else 0

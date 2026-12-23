@@ -2080,7 +2080,7 @@ func gal_won(k):
 func reveal(t):
 	unlocked=max(unlocked,t); if pilot: leave_pilot()
 	hud.show_panel(""); follow=null; cd_g=view_d(t); cinematic=9.0; cp_g=.62; hud.big(Cosmos.NAMES[t])
-func view_d(t): return Cosmos.VIEW[t]*(1.5 if t==3 else 1.0)   # far enough out to see all five galaxies
+func view_d(t): return Cosmos.VIEW[t]*(1.1 if t==3 else 1.0)   # far enough out to see all five galaxies
 func jump(t): if t>unlocked: return
 	;cinematic=4.0; if t==0: focus(sel_city if sel_city and is_instance_valid(sel_city) and sel_city.owner_id==0 else seat())
 	else: follow=null; cd_g=view_d(t)

@@ -5353,7 +5353,7 @@ func reveal(t):
 	cp_g=.62
 	hud.big(Cosmos.NAMES[t])
 func view_d(t):
-	return Cosmos.VIEW[t]*(1.5 if t==3 else 1.0)
+	return Cosmos.VIEW[t]*(1.1 if t==3 else 1.0)
 func jump(t):
 	if t>unlocked:
 		return

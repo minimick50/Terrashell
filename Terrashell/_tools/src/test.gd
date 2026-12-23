@@ -2176,6 +2176,44 @@ func _ready():
 		g.focus(g.cities[0],150); g.cp_g=.4; run(1.0); settle(); g.hud.rail_fit(); g.hud.guide_upd(); g.hud.toasts=[]; run(.6); await shot("calm")
 		g.hud.show_panel("market"); run(.4); g.hud.rail_fit(); await shot("calm_panel"); g.hud.show_panel("")
 		print("DONE")
+	if "bigplay" in want:
+		# a real late game played for real: FROM a saved campaign, with fleets under orders and a steward in every galaxy
+		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
+		g.hud.menu(false)
+		g.op.v.keep_n=5.0
+		g.op.v.keep_t=5.0
+		g.load_game()
+		run(2.0)
+		for k in 5: if g.sd.can(k): g.sd.hire(k,2 if k>0 else 1); g.sd.charter(k,Steward.CH.keys()[(k+1)%6])
+		var lo=g.ad.loose()
+		lo.sort_custom(func(a,b): return a.maxhp>b.maxhp)
+		var n1=g.ad.form(lo.filter(func(s): return lo.find(s)%3!=2))
+		var n2=g.ad.form(lo.filter(func(s): return lo.find(s)%3==2))
+		var kk=range(5).filter(func(k): return g.gal_known(k) and Data.GAL[k].areas.any(func(i): return g.wd.has(i) and g.fn.camped(i)))
+		if n1>0 and kk.size()>0: g.ad.order(n1,"war",kk[-1]); g.ad.F[n1].want=g.ad.ships(n1).size()
+		if n2>0: g.ad.order(n2,"guard",kk[-1] if kk.size()>0 else 0)
+		print("BIG places ",g.wd.all().size()," bubbles ",g.total_bubbles()," warships ",lo.size()," fleets ",g.ad.F.keys())
+		var t0=g.T
+		var nl=g.T
+		var ms0=Time.get_ticks_msec()
+		var worst=[0.0,0.0]
+		while g.T-t0<float(OS.get_environment("MIN") if OS.has_environment("MIN") else "40")*60.0:
+			var u0=Time.get_ticks_usec()
+			g._process(.05)
+			g.hud._process(.05)
+			var u=(Time.get_ticks_usec()-u0)/1000.0
+			worst[0]=maxf(worst[0],u)
+			if g.ev and g.ev.done=="":
+				for i in g.ev.e.o.size(): if g.ev.done=="" and not g.ev.e.o[i].has("crew") and not (g.ev.e.o[i].has("c") and not g.can(g.ev.e.o[i].c)): g.choose(i)
+				g.close_event()
+			for k in g.pe.P: if not g.pe.P[k].want.is_empty() and g.pe.why_send(k)=="": g.pe.send(k)
+			if g.T>nl:
+				nl=g.T+240.0
+				await get_tree().process_frame
+				var f=g.ad.F.get(n1,{st="gone",won=0})
+				print("BIG %3d min  awake %d of %d  bubbles %d  won %d  worst picture %.0f ms  speed x%.1f  | %s (%d ships, taken %d) | %s | %s"%[int((g.T-t0)/60),g.wd.W.size(),g.wd.all().size(),g.total_bubbles(),g.areas.filter(func(a): return a.won).size(),worst[0],(g.T-t0)*1000.0/maxf(1.0,Time.get_ticks_msec()-ms0),f.st,g.ad.ships(n1).size(),f.won,g.ad.F.get(n2,{st="gone"}).st,str(range(5).map(func(k): return [g.sd.S[k].nb,g.sd.S[k].ng] if g.sd.S.has(k) else 0))])
+				worst[0]=0.0
+		print("DONE")
 	if "warlook" in want:
 		# what a late galaxy looks like on the screens: FROM a saved campaign
 		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
