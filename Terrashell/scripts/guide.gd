@@ -142,6 +142,8 @@ func front_word():
 		var nm=Data.AREAS[i].name
 		if g.fn.open_role(i):
 			return ["Decide what %s is for"%nm,"It has grown big enough to be known for something.","place_"+str(i),""]
+		if g.pe.holds(i)>0 and not g.pe.sieged(i):
+			continue
 		if g.areas[i].won or g.areas[i].get("fallen",false) and g.fn.garrison(i)<=0.0:
 			continue
 		var v=g.fn.garrison(i)

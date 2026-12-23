@@ -54,7 +54,7 @@ func force(i):
 	return (600.0*a.t+1150.0*n*n/(n+4.0)*(1.0+(n/80.0 if Data.war and n>10.0 else 0.0)))*deep(Data.gal_of(i))*g.wr.mult(i)*(1.0+.12*(int(a.get("dep",1))-1))*[.75,1.0,1.2,1.4][g.diff]*lerpf(1.0,g.pace,.3)
 func garrison(i):
 	# how much of it is left. a place nobody has seen yet still has all of it
-	if not wild(i) or g.areas[i].won:
+	if not wild(i) or g.areas[i].won or (g.pe.holds(i)>=0 and not g.pe.sieged(i)):
 		return 0.0
 	var a=g.areas[i]
 	if g.wd.W.has(i):
@@ -64,6 +64,12 @@ func garrison(i):
 				n+=s.hp+s.sh
 		a.gar=n
 	return float(a.get("gar",force(i)))
+func way_in(i):
+	# where the enemy would come from
+	for q in (g.portals if i==g.cur else g.wd.W[i].portals if g.wd.W.has(i) else []):
+		if not g.safe(q.to):
+			return q.pos-q.pos.normalized()*26.0
+	return Vector3(-150,6,90)
 func dig_in(i,v):
 	# the current place gets its defenders, spread round the middle
 	var sd=side(i)
@@ -96,6 +102,7 @@ func pitch(dt):
 		return
 	pt=1.0
 	g.wd.store()
+	g.pe.pitch()
 	for p in g.tr.open_ports():
 		# somewhere for the haulers to tie up
 		var a=g.tr.port_at(p)
@@ -232,7 +239,7 @@ func seen_from(i):
 func near(i):
 	return Data.lanes(i)
 func exposed(i):
-	return near(i).any(func(k): return not g.areas[k].won)
+	return near(i).any(func(k): return not g.safe(k))
 # ---- the enemy comes back for it
 func tick(dt):
 	if not Data.big:
@@ -272,6 +279,8 @@ func tick(dt):
 	if near(i).any(func(q): return role(q)=="bastion"):
 		v*=.75
 	v*=g.wr.push(i)
+	if g.pe.sworn(Data.gal_of(i)):
+		v*=.8
 	on={i=i,v=v,t=150.0,here=false}
 	var w=who(i)
 	if g.wr.reg(i)>=0:

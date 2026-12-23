@@ -52,7 +52,7 @@ func use(i):
 func reg(i):
 	return int(Data.AREAS[i].get("rg",-1))
 func stands(i):
-	return not g.areas[i].won and float(g.areas[i].get("gar",1.0))>0.0
+	return g.pe.holds(i)<0 and not g.areas[i].won and float(g.areas[i].get("gar",1.0))>0.0
 func left(r,u):
 	var n=0
 	for i in Data.REG[r].areas:
@@ -70,9 +70,10 @@ func broken(r):
 func mult(i):
 	# how much stronger a garrison is for what's round it
 	var r=reg(i)
+	var hp_=.9 if g.pe.sworn(Data.gal_of(i)) else 1.0
 	if r<0:
-		return 1.0
-	var m=1.0+.12*left(r,"works")-(.12 if use(i)=="works" and stands(i) else 0.0)
+		return hp_
+	var m=hp_+.12*left(r,"works")-(.12 if use(i)=="works" and stands(i) else 0.0)
 	if left(r,"store")==0 and Data.REG[r].areas.any(func(q): return use(q)=="store"):
 		m*=.8
 	if use(i)=="keep":

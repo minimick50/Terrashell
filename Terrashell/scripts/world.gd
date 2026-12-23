@@ -734,6 +734,8 @@ func found_why(i):
 		return "Its gate is still held."
 	if hub(i)!=null:
 		return "You're already there."
+	if g.pe.holds(i)>0:
+		return "%s live here."%Peoples.WHO[g.pe.holds(i)].n
 	if g.fn.garrison(i)>0.0:
 		return "%s hold it. Clear them out first."%g.fn.who(i)
 	if route(0,i)==null:

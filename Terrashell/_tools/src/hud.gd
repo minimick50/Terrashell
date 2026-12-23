@@ -747,7 +747,7 @@ func fleet_btns(i,o,x):
 	for n in g.ad.F:
 		var f=g.ad.F[n]
 		if g.ad.ships(n).is_empty(): continue
-		var on_=f.o==o and (f.at if o=="take" else f.r)==x
+		var on_=f.o==o and (f.at if o=="take" else f.r if o=="region" else f.k)==x
 		body.add_child(btn("%s are on it"%f.nm if on_ else "Send %s (%s)"%[f.nm,nice(int(g.ad.might(g.ad.ships(n))))],func(): g.ad.order(n,o,x); refresh(),on_))
 func fleet_marks(c,at,sc=1.0):
 	# a flag for each fleet, and a line to wherever it's bound. at: place -> point on this drawing, or null
@@ -1367,6 +1367,11 @@ func p_diplomacy():
 		if not jn: g1.add_child(btn("Invite to join",func(): g.diplomacy(f,"join"); refresh()))
 		g1.add_child(btn("Go and see",func(): if g.cur==0: g.focus(g.city(f.cities[0]),130),g.cur!=0))
 		for b in g1.get_children(): b.size_flags_horizontal=SIZE_EXPAND_FILL
+	var met_=range(1,5).filter(func(k): return g.pe.met(k))
+	if Data.war:
+		head("Further out","galaxy")
+		if met_.is_empty(): body.add_child(lab("There are people in the later galaxies too, with places of their own. You haven't met any yet.",DIM,16))
+		for k in met_: people_card(k)
 	body.add_child(lab("Contracts, under Missions, are the surest way to be liked. A gift to one side is noticed by the other.",DIM,16))
 func strength(a):
 	var t=0.0
@@ -1781,7 +1786,7 @@ func p_paths():
 	if Data.war: the_war(gsel)
 	if g.fn.on!=null: body.add_child(lab("%s: %s."%[Data.AREAS[int(g.fn.on.i)].name,g.fn.line(int(g.fn.on.i)).to_lower()],Color("ff9a7a"),17))
 	if g.rv.line()!="": body.add_child(lab(g.rv.line(),Color("ff9a7a"),17))
-	var a=Data.AREAS[sel_area]; var st=g.areas[sel_area]; body.add_child(lab(a.name,INK,24,true)); body.add_child(lab("Yours" if st.won else "Held by the Dominion" if g.rv.held.has(sel_area) and g.rv.stage>=3 else "Theirs, for now" if g.fn.garrison(sel_area)>0.0 else "Nobody's yet",Color("f0d09a") if st.won else Color("ff7a5c") if g.rv.held.has(sel_area) and g.rv.stage>=3 else DIM,18)); body.add_child(lab(a.rule,DIM,17)); if Data.big: place_front(sel_area)
+	var a=Data.AREAS[sel_area]; var st=g.areas[sel_area]; body.add_child(lab(a.name,INK,24,true)); body.add_child(lab("Yours" if st.won else "Home of %s"%Peoples.WHO[g.pe.holds(sel_area)].n if g.pe.holds(sel_area)>0 else "Held by the Dominion" if g.rv.held.has(sel_area) and g.rv.stage>=3 else "Theirs, for now" if g.fn.garrison(sel_area)>0.0 else "Nobody's yet",Color("f0d09a") if st.won else Color("ff7a5c") if g.rv.held.has(sel_area) and g.rv.stage>=3 else DIM,18)); body.add_child(lab(a.rule,DIM,17)); if Data.big: place_front(sel_area)
 	else: body.add_child(lab("Raiders here: %s."%a.foe,DIM,16))
 	if g.rv.posts.has(sel_area): body.add_child(lab("The Dominion has an outpost here.",Color("ff7a5c"),17))
 	var live_=g.wd.has(sel_area); var i=sel_area
@@ -1846,14 +1851,16 @@ func draw_ground(c,k):
 		var kn_=g.wd.has(i) or st.won
 		var fr=g.fn.wild(i)
 		var r=(6.0+.9*g.fn.rank(i)) if fr else 10.0
-		var col=Color("f2c46d") if st.won else tc if kn_ else Color(.58,.56,.54)
+		var pw=g.pe.holds(i) if kn_ else -1
+		var col=Color("f2c46d") if st.won else Color(Peoples.WHO[pw].col) if pw>0 else tc if kn_ else Color(.58,.56,.54)
 		if i==sel_area: c.draw_arc(p,r+6,0,TAU,30,Color.WHITE,1.8,true)
 		c.draw_circle(p,r+2,Color(.03,.03,.035))
 		if st.won: c.draw_circle(p,r,col)
 		else:
 			c.draw_circle(p,r,Color(col,.16 if kn_ else .05))
 			c.draw_arc(p,r,0,TAU,26,Color(col,.95 if kn_ else .7),2.0,true)
-			if kn_ and fr: c.draw_line(p-Vector2(3,3),p+Vector2(3,3),col,1.6,true); c.draw_line(p-Vector2(3,-3),p+Vector2(3,-3),col,1.6,true)
+			if pw>0: c.draw_circle(p,r*.55,col)
+			elif kn_ and fr: c.draw_line(p-Vector2(3,3),p+Vector2(3,3),col,1.6,true); c.draw_line(p-Vector2(3,-3),p+Vector2(3,-3),col,1.6,true)
 		if i==g.view: c.draw_circle(p,3.4,Color(.05,.04,.03) if st.won else Color.WHITE)
 		if not st.won and kn_ and g.wr.use(i)!="" and g.wr.stands(i):
 			# what they use it for
@@ -1885,9 +1892,43 @@ func ground_click(e,k):
 		sel_area=b
 		g.play("click")
 		refresh()
+func people_card(k):
+	# one of the peoples: how they feel, what they'd like, and what's after them
+	var p=g.pe.P[k]
+	var w=Peoples.WHO[k]
+	var c=card(w.n,w.s,"","",Callable(),false,"",[w.ic,Color(w.col)])
+	var v=c.get_meta("v")
+	var q=g.pe.step(k)
+	var br=Control.new()
+	br.custom_minimum_size=Vector2(0,24)
+	br.size_flags_horizontal=SIZE_EXPAND_FILL
+	br.mouse_filter=MOUSE_FILTER_IGNORE
+	br.draw.connect(func():
+		var W_=br.size.x
+		br.draw_rect(Rect2(0,0,W_,8),Color(.03,.027,.027))
+		br.draw_rect(Rect2(1,1,(W_-2)*p.rel/100.0,6),Color(w.col))
+		for m in [[45,"friend"],[65,"ally"],[85,"sworn"]]:
+			var x=W_*m[0]/100.0
+			br.draw_rect(Rect2(x-1,-2,2,12),INK if p.rel>=m[0] else Color(.5,.45,.4))
+			br.draw_string(F,Vector2(x-16,22),m[1],HORIZONTAL_ALIGNMENT_LEFT,-1,14,INK if p.rel>=m[0] else DIM))
+	v.add_child(br)
+	v.add_child(lab("%s. %s"%[q[1],q[2]],INK,16))
+	v.add_child(lab("%s: %s."%["What they share with you" if g.pe.friend(k) else "What they'd share with a friend",w.g.left(1).to_lower()+w.g.substr(1)],Color("8fc8e8"),15))
+	v.add_child(lab("%d places in %s."%[g.pe.places(k).size(),Data.GAL[k].name],DIM,15))
+	if p.sg!=null: v.add_child(lab("Under attack at %s, strength %s."%[Data.AREAS[int(p.sg.i)].name,nice(int(p.sg.v))] if p.sg.here else "%s will be attacked in %s, strength %s. They're asking for help."%[Data.AREAS[int(p.sg.i)].name,mmss(p.sg.t),nice(int(p.sg.v))],Color("ff9a7a"),16))
+	if not p.want.is_empty():
+		var why=g.pe.why_send(k)
+		v.add_child(lab("They're asking for %s %s, for %s credits."%[nice(p.want.n),Data.RNAME[p.want.k].to_lower(),nice(p.want.cr)],ACC,16))
+		v.add_child(btn("Send it" if why=="" else why,func(): g.pe.send(k); refresh(),why!=""))
+	return c
 func place_front(i):
 	# what a frontier place is worth, who has it, and what it has become
 	var a=g.areas[i]
+	if g.pe.holds(i)>0 and g.pe.met(g.pe.holds(i)):
+		people_card(g.pe.holds(i))
+		if g.pe.P[g.pe.holds(i)].sg!=null and int(g.pe.P[g.pe.holds(i)].sg.i)==i: fleet_btns(i,"guard",Data.gal_of(i))
+		if not g.pe.sieged(i): return
+	if g.pe.can_give(i): card("Give it back","This was home to %s. They'd not forget it."%Peoples.WHO[g.pe.theirs(i)].n,"","Give it back",func(): g.pe.give(i); refresh(),false,"",["gift",Color(Peoples.WHO[g.pe.theirs(i)].col)])
 	if g.fn.on!=null and int(g.fn.on.i)==i:
 		var df=g.all_ships().filter(func(s): return not s.cls in Data.CIV and s.drone==null and s.cls!="scout")
 		head("%s want it back"%g.fn.who(i),"sword")
@@ -2130,6 +2171,8 @@ func _draw():
 	if not far and g.cd<1300*Data.SP: for w in g.sv.wrecks: if not cam.is_position_behind(w.pos) and (w.parts.size()>0 or g.sel.any(func(h): return h.cls=="salvager") or g.pilot): var p=cam.unproject_position(w.pos); var d=cp.distance_to(w.pos); if d<420 and Rect2(Vector2.ZERO,vs).has_point(p): draw_arc(p,6,0,TAU,6,Color("d0b48a") if w.parts.is_empty() else Color("f2c46d"),1.8,true); if w.parts.size()>0 and d<260 and not g.pilot: ntxt(p+Vector2(0,20),g.sv.name_of(w),Color("f2c46d"),14)
 	if g.gt.f!=null and g.valid(g.gt.f.s): boss_bar(vs,cam)
 	var many=g.sel.size()>8
+	# with a crowd about, a name is only for whoever you've picked or are pointing at
+	var crowd_=0 if far else g.ships.reduce(func(x,s): return x+int(s.side==0 and s.nm!=""),0)
 	for s in g.ships:
 		if far: break
 		if cam.is_position_behind(s.position): continue
@@ -2144,7 +2187,7 @@ func _draw():
 		if r<7: var q=3.2+s.size()*.16; draw_colored_polygon(PackedVector2Array([p+Vector2(0,-q),p+Vector2(q,q),p+Vector2(-q,q)]),col)
 		if (s.sel and not many) or s.side in [1,2] or s.hp<s.maxhp*.97: if r>6 or s.sel: bar(p+Vector2(0,-r-9),clampf(r*1.2,18,70),s.hp/s.maxhp,col); if s.sh>1: bar(p+Vector2(0,-r-14),clampf(r*1.2,18,70),s.sh/s.maxsh,Color(.5,.7,1,.8))
 		if s.sel and not many and s.side==0 and r>6: txt(p+Vector2(0,-r-20),"%d  /  %d"%[s.hp,s.sh],INK,13)
-		if s.side==0 and s.drone==null and ((s.title=="Wayfarer" and d>25) or (s.nm!="" and d>18 and d<170)): ntxt(p+Vector2(0,r+16),"Wayfarer" if s.title=="Wayfarer" else s.nm,col,14)
+		if s.side==0 and s.drone==null and ((s.title=="Wayfarer" and d>25) or (s.nm!="" and d>18 and d<170 and (crowd_<=16 or s.sel or p.distance_to(get_local_mouse_position())<60.0))): ntxt(p+Vector2(0,r+16),"Wayfarer" if s.title=="Wayfarer" else s.nm,col,14)
 		elif s.title.ends_with("captain"): txt(p+Vector2(0,r+16),s.title,Color("ffb08a"),14)
 	if cp.y>-1e9 and g.cd>700 and not far and g.pilot==null: draw_empire(cam)
 	for q in pings: if not cam.is_position_behind(q.p): draw_arc(cam.unproject_position(q.p),6+26*(1-q.l),0,TAU,40,Color(q.c,q.l),2,true)
@@ -2172,7 +2215,7 @@ func _draw():
 			if cam.is_position_behind(q.pos): continue
 			var p=cam.unproject_position(q.pos); if not Rect2(Vector2.ZERO,vs).has_point(p): continue
 			var a=Data.AREAS[q.to]; var r=cam.unproject_position(q.pos+cam.global_basis.y*13).distance_to(p); var c=Color(Data.DCOL[a.t]) if not g.areas[q.to].won else Color("9fd8ff"); if r<9: draw_arc(p,7,0,TAU,24,c,2,true); r=9
-			if r<260: txt(p+Vector2(0,r+16),a.name,c,17,true,FB); txt(p+Vector2(0,r+34),((("Their "+g.wr.word(q.to) if g.wr.word(q.to)!="" else "Held by "+g.fn.who(q.to)) if g.wd.has(q.to) and g.fn.garrison(q.to)>0.0 else "Nobody has been there" if not g.wd.has(q.to) else "Open") if q.k>.5 else "The expedition is loading" if g.ind.barred(g.cur,q.to) else Gates.INFO[g.gt.holder(g.cur,q.to)][0]+" is here"),Color(c,.85),15)
+			if r<260: txt(p+Vector2(0,r+16),a.name,c,17,true,FB); txt(p+Vector2(0,r+34),(("Home of "+Peoples.WHO[g.pe.holds(q.to)].n if g.wd.has(q.to) and g.pe.holds(q.to)>0 else ("Their "+g.wr.word(q.to) if g.wr.word(q.to)!="" else "Held by "+g.fn.who(q.to)) if g.wd.has(q.to) and g.fn.garrison(q.to)>0.0 else "Nobody has been there" if not g.wd.has(q.to) else "Open") if q.k>.5 else "The expedition is loading" if g.ind.barred(g.cur,q.to) else Gates.INFO[g.gt.holder(g.cur,q.to)][0]+" is here"),Color(c,.85),15)
 	if g.fa.near(): txt(Vector2(vs.x/2,vs.y-128),"R  Drift with the herd",Color("8fe0d4"),22)
 	if not far and menu_n==null and g.started:
 		var q=g.jb.job(); var yb=vs.y-74.0; var xb=12.0 if rail_off else 94.0
@@ -2254,6 +2297,7 @@ func draw_talk(cam,vs):
 		var p=cam.unproject_position(q.n.global_position+Vector3.UP*1.0*q.n.get_parent().scale.x)-Vector2(0,20); var a=clampf(min(q.l,4.2-q.l)*4.0,0,1); var w=F.get_string_size(q.t,0,-1,16).x; p.x=clampf(p.x,w/2+150,vs.x-w/2-150); var r=Rect2(p.x-w/2-9,p.y-25,w+18,26); draw_style_box(sb(Color(.93,.89,.81,.95*a),Color(0,0,0,0),7,0),r); draw_colored_polygon(PackedVector2Array([Vector2(p.x-5,p.y),Vector2(p.x+5,p.y),Vector2(p.x,p.y+8)]),Color(.93,.89,.81,.95*a)); draw_string(F,Vector2(p.x-w/2,p.y-6),q.t,0,-1,16,Color(.13,.10,.08,a))
 func place_word(i):
 	# what a place you don't hold is to you
+	if g.pe.holds(i)>0 and g.wd.has(i): return "home of "+Peoples.WHO[g.pe.holds(i)].n
 	if g.fn.garrison(i)>0.0 and g.wd.has(i): return ("their %s"%g.wr.word(i) if g.wr.word(i)!="" else "held by "+g.fn.who(i))
 	if g.wd.has(i): return "open to settle"
 	return "nobody has been there" if g.fn.wild(i) else "behind a gate"
@@ -2268,7 +2312,7 @@ func place_mark(p,i,f=1.0,off=Vector2(0,28),show=true):
 	var st=g.areas[i]; var c=Color("f0d09a") if st.won else Color("9fd8ff"); var trouble=int(st.get("foe",0))>0; if trouble: c=Color(1,.45,.35)
 	draw_circle(p,22,Color(c,.06*f)); draw_circle(p,13,Color(c,.10*f)); draw_arc(p,9.0+(3.0*absf(sin(g.T*4.0)) if trouble else 0.0),0,TAU,36,Color(c,.95*f),2,true); draw_circle(p,2.6,Color(c,f))
 	if not show: return
-	txt(p+off,Data.AREAS[i].name,Color(c,f),17,true,FB); var sub="under attack" if trouble else "cut off" if st.won and not g.wd.supplied(i) else "%d bubble%s"%[st.n,"" if int(st.n)==1 else "s"] if st.n>0 else ("their "+g.wr.word(i) if g.wr.word(i)!="" else "held by "+g.fn.who(i)) if g.fn.garrison(i)>0.0 else "not settled"
+	txt(p+off,Data.AREAS[i].name,Color(c,f),17,true,FB); var sub="under attack" if trouble else "cut off" if st.won and not g.wd.supplied(i) else "%d bubble%s"%[st.n,"" if int(st.n)==1 else "s"] if st.n>0 else "home of "+Peoples.WHO[g.pe.holds(i)].n if g.pe.holds(i)>0 else ("their "+g.wr.word(i) if g.wr.word(i)!="" else "held by "+g.fn.who(i)) if g.fn.garrison(i)>0.0 else "not settled"
 	txt(p+off+Vector2(0,17),sub,Color(INK,.8*f),14)
 func lane_line(a,b,ok,red=false):
 	var c=Color(1,.4,.3) if red else Color(ACC) if ok else Color(.6,.5,.45); draw_line(a,b,Color(c,.35),1.6,true); var L=a.distance_to(b); if not ok or L<8: return
@@ -2291,9 +2335,9 @@ func draw_far(cam,vs):
 	for i in order:
 		if plain(i,P[i]):
 			# a frontier place is a small light until you point at it
-			var pc=Color("f0d09a") if g.areas[i].won else Color(Data.THEMES[Data.GAL[Data.gal_of(i)].theme].col) if g.wd.has(i) else Color(.6,.58,.55)
+			var pc=Color("f0d09a") if g.areas[i].won else Color(Peoples.WHO[g.pe.holds(i)].col) if g.pe.holds(i)>0 and g.wd.has(i) else Color(Data.THEMES[Data.GAL[Data.gal_of(i)].theme].col) if g.wd.has(i) else Color(.6,.58,.55)
 			draw_circle(P[i],7,Color(pc,.10))
-			if g.areas[i].won: draw_circle(P[i],3.6,Color(pc,.95))
+			if g.areas[i].won or (g.pe.holds(i)>0 and g.wd.has(i)): draw_circle(P[i],3.6,Color(pc,.95))
 			elif g.wd.has(i) and g.wr.use(i)!="" and g.wr.stands(i): draw_texture_rect(Icons.tex(War.USE[g.wr.use(i)].ic),Rect2(P[i]-Vector2(7,7),Vector2(14,14)),false,Color(pc,.95))
 			else: draw_arc(P[i],3.8,0,TAU,20,Color(pc,.9 if g.wd.has(i) else .45),1.5,true)
 			continue

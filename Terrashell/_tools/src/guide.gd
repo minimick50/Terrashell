@@ -82,6 +82,7 @@ func front_word():
 		if i==0: continue
 		var nm=Data.AREAS[i].name
 		if g.fn.open_role(i): return ["Decide what %s is for"%nm,"It has grown big enough to be known for something.","place_"+str(i),""]
+		if g.pe.holds(i)>0 and not g.pe.sieged(i): continue
 		if g.areas[i].won or g.areas[i].get("fallen",false) and g.fn.garrison(i)<=0.0: continue
 		var v=g.fn.garrison(i)
 		if g.wd.found_why(i)=="" and g.can(g.wd.found_cost(i)): return ["Settle %s"%nm,"%s Nobody is left to stop you."%Data.AREAS[i].rule,"place_"+str(i),""]

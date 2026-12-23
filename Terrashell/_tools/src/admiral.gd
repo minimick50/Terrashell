@@ -118,14 +118,14 @@ func hurt_yard(n):
 	var best=-1
 	var bd=999
 	for i in g.wd.all():
-		if not g.areas[i].won or not yard_at(i): continue
+		if not yard_at(i): continue
 		var r=g.wd.route(a,i)
 		if r!=null and r.size()<bd:
 			bd=r.size()
 			best=i
 	return best
 func yard_at(i):
-	if not g.areas[i].won: return false
+	if not g.areas[i].won: return g.pe.holds(i)>0 and g.pe.friend(g.pe.holds(i))
 	var L=(g.cities if i==g.cur else g.wd.W[i].cities) if g.wd.W.has(i) else g.wd.Z[i].c if g.wd.Z.has(i) else []
 	return L.any(func(c): return c.owner_id==0 and not c.dead and c.kind in ["shipyard","home"])
 func go(L,i):
@@ -171,7 +171,7 @@ func act(n):
 	assault(n,f.at,L,me,all)
 func left(f):
 	var A=Data.REG[f.r].areas if f.o=="region" else Data.GAL[f.k].areas if f.k>=0 else []
-	return A.any(func(i): return g.fn.wild(i) and not g.areas[i].won)
+	return A.any(func(i): return g.fn.wild(i) and not g.safe(i))
 func done(n):
 	var f=F[n]
 	g.notify("%s have finished: %s. They're standing by."%[f.nm,"%s's ground is yours"%g.wr.lord(f.r) if f.o=="region" else "nobody is left to fight in %s"%Data.GAL[f.k].name],"f2c46d")
@@ -212,6 +212,9 @@ func assault(n,i,L,me,all):
 		return mend(n,L,me,all)
 	var out=go(L,i)
 	f.st="On the way to %s."%nm if there.is_empty() else "Fighting in %s. %s of them left, %s of us."%[nm,g.hud.nice(int(g.fn.garrison(i))),g.hud.nice(int(me))]
+	press(i,there)
+func press(i,there):
+	# nobody stands about: each goes for whoever is nearest
 	if there.is_empty() or not g.wd.W.has(i): return
 	var foe=g.wr.gars(i)
 	if foe.is_empty(): return
@@ -262,7 +265,10 @@ func mend(n,L,me,all):
 	if g.wd.W.has(y):
 		var o=g.cur
 		g.wd.enter(y)
-		for s in there: if not s is Mem and s.hp<s.maxhp*.97 and s.order!="repair" and s.way.is_empty(): g.send_repair(s,true)
+		if g.pe.holds(y)>0:
+			# in a friend's dock
+			for s in there: if not s is Mem: s.hp=minf(s.maxhp,s.hp+s.maxhp*.012*2.0)
+		else: for s in there: if not s is Mem and s.hp<s.maxhp*.97 and s.order!="repair" and s.way.is_empty(): g.send_repair(s,true)
 		g.wd.enter(o)
 	var hp=L.reduce(func(x,s): return x+s.hp,0.0)/maxf(1.0,L.reduce(func(x,s): return x+s.maxhp,0.0))
 	f.st="Mending in %s: %d%%."%[Data.AREAS[y].name,int(hp*100)] if out<L.size() else "Going back to %s to mend."%Data.AREAS[y].name
@@ -274,11 +280,13 @@ func guard(n,L,me,all):
 	var f=F[n]
 	var to=-1
 	if g.fn.on!=null and Data.gal_of(int(g.fn.on.i))==f.k: to=int(g.fn.on.i)
+	if to<0 and g.pe.met(f.k) and g.pe.P[f.k].sg!=null: to=int(g.pe.P[f.k].sg.i)
 	if to<0:
 		for i in Data.GAL[f.k].areas: if i<g.areas.size() and g.areas[i].won and int(g.areas[i].get("foe",0))>0 and (to<0 or i==f.at): to=i
 	if to>=0 and me>all*.35:
 		f.at=to
 		var out=go(L,to)
+		press(to,L.filter(func(s): return s.ar==to))
 		f.st="%s %s."%["Defending" if out<L.size() else "On the way to defend",Data.AREAS[to].name]
 		return
 	f.at=-1

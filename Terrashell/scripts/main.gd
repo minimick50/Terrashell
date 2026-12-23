@@ -64,6 +64,7 @@ var fn=Front.new()
 var ind=Industry.new()
 var wr=War.new()
 var ad=Admiral.new()
+var pe=Peoples.new()
 var ax_t=0.0
 var ng=0
 var routes={}
@@ -194,6 +195,7 @@ func _ready():
 	ind.g=self
 	wr.g=self
 	ad.g=self
+	pe.g=self
 	op.g=self
 	op.load_()
 	eco.g=self
@@ -433,6 +435,7 @@ func clear():
 	ind.reset()
 	wr.reset()
 	ad.reset()
+	pe.reset()
 	st.found={}
 	st.clear()
 	fl.best={}
@@ -526,7 +529,7 @@ func fill_area(r):
 		var d=r.randf_range(150,250)*Data.SP
 		sv.add(Vector3(cos(b)*d,r.randf_range(-40,40)*Data.SP,sin(b)*d),"cruiser" if t>2 else "frigate",Vector3.ZERO,1,[hg.roll(t,.1)])
 	gt.place()
-	if a.get("fr",false) and not areas[cur].won:
+	if a.get("fr",false) and not areas[cur].won and pe.holds(cur)<0:
 		fn.dig_in(cur,fn.force(cur))
 func add_deposits(r):
 	var a=A_()
@@ -950,7 +953,7 @@ func why_sealed(to):
 	if not (to in A_().to or to in parents_of(cur)):
 		return "There's no gate from here. Try from %s."%" or ".join((Data.AREAS[to].to+parents_of(to)).filter(func(q): return areas[q].won).map(func(q): return Data.AREAS[q].name)) if (Data.AREAS[to].to+parents_of(to)).any(func(q): return areas[q].won) else "You can't reach it yet."
 	if Data.big and to==13 and not throne_ready() and not gt.opened(cur,to):
-		return "The Throne's gate stays shut until everything this side of it in %s is yours: %d of %d so far."%[Data.GAL[4].name,this_side().filter(func(i): return areas[i].won).size(),this_side().size()]
+		return "The Throne's gate stays shut until everything this side of it in %s is yours: %d of %d so far."%[Data.GAL[4].name,this_side().filter(func(i): return safe(i)).size(),this_side().size()]
 	if not exit_ready(cur,to) and not gt.opened(cur,to) and not Data.is_exit(cur,to):
 		return wr.why_gate(cur,to)
 	if not exit_ready(cur,to) and not gt.opened(cur,to):
@@ -1963,6 +1966,7 @@ func slow_beat(d):
 	vy.tick(d)
 	fn.tick(d)
 	ad.tick(d)
+	pe.tick(d)
 	if won and eco.ending=="" and ev==null:
 		ev={e=throne_choice(),c=seat(),done=""}
 		hud.show_event()
@@ -3777,6 +3781,7 @@ func _process(dt):
 	if started and sd>0:
 		fa.tick(sd)
 		eco.spin(sd)
+		pe.spin(sd)
 		rad.tick(sd)
 		if pilot:
 			jb.c.flown+=sd
@@ -4782,7 +4787,7 @@ func save(quietly=false):
 		areas[i].s=wd.Z[i].s
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}
-	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),adm=ad.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),adm=ad.dump(),peo=pe.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	if quietly:
 		var cp=d.duplicate(true)
@@ -4960,6 +4965,7 @@ func load_game(path=SAVE):
 	ind.undump(d.get("ind",{}))
 	wr.undump(d.get("war",{}))
 	ad.undump(d.get("adm",{}))
+	pe.undump(d.get("peo",{}))
 	sg.undump(d.get("sg",{}))
 	gr.recount()
 	wd.apply_all()
@@ -5092,8 +5098,10 @@ func theme_known(th):
 		if Data.GAL[k].theme==th and gal_known(k):
 			return true
 	return false
+func safe(i):
+	return areas[i].won or pe.holds(i)>0
 func gal_held(k):
-	return Data.GAL[k].areas.filter(func(a): return a<areas.size() and areas[a].won).size()
+	return Data.GAL[k].areas.filter(func(a): return a<areas.size() and safe(a)).size()
 func gal_done(k):
 	return gal_held(k)>=Data.GAL[k].areas.size()
 func gal_state(k):
@@ -5110,7 +5118,7 @@ func exit_ready(a,b):
 	return gal_done(mini(Data.gal_of(a),Data.gal_of(b))) if Data.is_exit(a,b) else wr.gate_ready(a,b)
 func throne_ready():
 	# it won't trouble to look up until everything this side of it is yours. what can only be reached through it doesn't count, or it would never wake
-	return this_side().all(func(i): return areas[i].won)
+	return this_side().all(func(i): return safe(i))
 func this_side():
 	var G=Data.GAL[Data.gal_of(13)].areas
 	var o=[G[0]]

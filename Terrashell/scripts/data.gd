@@ -232,6 +232,23 @@ static var open_end=false      # maps made from 8.6 on hide nothing behind the T
 static var war=false      # maps made from 8.7 on: more places, and every one the enemy holds has a job (war.gd)
 static var REG=[]         # their regions: {k galaxy, m stronghold, keep, areas}
 static var laneof={}
+static func peoples(A,own,r):
+	# in each later galaxy a branch of three to five places belongs to somebody else entirely
+	for k in range(1,5):
+		var best=[]
+		for m in GAL[k].areas:
+			for i in own.keys():
+				if own[i]!=m or int(A[i].dep)<2: continue
+				var L=[i]
+				var n=0
+				while n<L.size():
+					for o in A[L[n]].to: if own.get(o,-1)==m and not o in L and int(A[o].dep)>int(A[L[n]].dep): L.append(o)
+					n+=1
+				if L.size()<2 or L.size()>6: continue
+				if best.is_empty() or absi(L.size()-4)<absi(best.size()-4) or (absi(L.size()-4)==absi(best.size()-4) and r.randf()<.4): best=L
+		for i in best:
+			A[i].pw=k
+			own.erase(i)
 static func regions(A,own,r):
 	# each stronghold's ground is a region, or two or three if there's a lot of it. the place furthest in is the keep, and the rest are given jobs
 	REG=[]
@@ -243,17 +260,17 @@ static func regions(A,own,r):
 			var q=[m]
 			while q.size()>0:
 				var c=q.pop_front()
-				for o in A[c].to: if o in all and not par.has(o):
+				for o in A[c].to: if o in all and not par.has(o) and not A[o].has("pw"):
 					par[o]=c
 					q.append(o)
-			# cut the tree from its far ends inward: eight or more hanging together is a region of its own
+			# cut the tree from its far ends inward: seven or more hanging together is a region of its own
 			var deep_=all.duplicate()
 			deep_.sort_custom(func(a,b): return A[a].dep>A[b].dep if A[a].dep!=A[b].dep else a<b)
 			var hang={}
 			var groups=[]
 			for i in all: hang[i]=[i]
 			for i in deep_:
-				if hang[i].size()>=8:
+				if hang[i].size()>=7:
 					groups.append(hang[i])
 					continue
 				if par[i]!=m: hang[par[i]].append_array(hang[i])
@@ -361,7 +378,9 @@ static func wilds(A,r):
 					if A[i].ln.size()<3 and A[o].ln.size()<3: join(A,i,o)
 		G.areas=G.areas+fresh
 		owned.merge(own)
-	if war: regions(A,owned,r)
+	if war:
+		peoples(A,owned,r)
+		regions(A,owned,r)
 static func join(A,a,b):
 	A[a].to.append(b)
 	if not A[a].has("ln"): A[a].ln=[]

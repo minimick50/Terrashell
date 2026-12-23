@@ -1019,6 +1019,11 @@ func _ready():
 				auto_lines()
 			lap.call("lines")
 			g.wr.tick(1.0)
+			g.pe.tick(1.0)
+			if tick%30==0:
+				for k in g.pe.P:
+					if not g.pe.P[k].want.is_empty() and g.pe.why_send(k)=="":
+						g.pe.send(k)
 			lap.call("war")
 			if due:
 				g.outer(float(sp))
@@ -4184,6 +4189,32 @@ func _ready():
 				if i>4:
 					g.wd.doze(i)
 			run(4.0)
+		if OS.has_environment("BATTLE"):
+			# a very large fight, and you're watching it
+			var bi=g.wd.all().filter(func(i): return i>0)[0]
+			g.wd.look(bi)
+			run(2.0)
+			for n in int(OS.get_environment("BATTLE")):
+				var b=n*2.4
+				var s=g.add_ship(["corvette","frigate","cruiser","flagship","frigate"][n%5],0,Vector3(cos(b),0,sin(b))*(20+n*.6)+Vector3(-90,8,0))
+				s.crew=g.hg.need(s)
+				g.apply_ship(s)
+				s.hp=s.maxhp
+				s.group=1
+			g.fn.dig_in(bi,60000.0)
+			g.ad.F[1]=g.ad.blank(1)
+			g.areas[bi].won=false
+			g.ad.press(bi,g.ships.filter(func(s): return s.group==1))
+			g.areas[bi].won=true
+			g.follow=null
+			g.ct_g=Vector3(-30,0,0)
+			g.cd_g=170.0
+			g.cp_g=.5
+			run(6.0,.05)
+			print("PERF battle: ships here ",g.ships.size()," bolts ",g.bolts.size())
+			if not DisplayServer.get_name()=="headless":
+				settle()
+				await shot("battle")
 		print("PERF places ",g.wd.all().size()," awake ",g.wd.W.size()," bubbles ",g.wd.bubbles().size()," ships ",g.wd.fleet().size()," nodes ",Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 		var C=[["economy",func(): g.economy(.5)],["world slow",func(): g.wd.slow(.5)],["world works",func(): g.wd.works_tick(.5)],["outer",func(): g.outer(.5)],["sights",func(): g.st.tick(.5)],["rival",func(): g.rv.tick(.5)],["hangar",func(): g.hg.tick(.5)],["jobs",func(): g.jb.tick(.5)],["saga",func(): g.sg.tick(.5)],["feats",func(): g.bj.tick(.5)],["neigh",func(): g.nb.tick(.5)],["vey",func(): g.vy.tick(.5)],["front",func(): g.fn.tick(.5)],["guide",func(): g.gd.tick(.5)],["ind measure",func(): g.ind.measure()],["ind sites",func(): g.ind.sites()],["ind guilds",func(): g.ind.arrange()],["ind tick",func(): g.ind.ct=0.0; g.ind.tick(.5)],["survey",func(): g.tr.survey()],["war tick",func(): g.wr.t=0.0; g.wr.t60=0.0; g.wr.tick(2.0)],["front tick",func(): g.fn.tick(.5)],["dreams",func(): for i in g.wd.Z.keys().slice(0,14): g.wd.dream(i,10.0)],["rest",func(): g.wd.rest(.5)],["trade tick",func(): g.tr.pt=9.0; g.tr.tick(.5)],["home alone",func(): g.area_econ(.5,true)],["hauler plan",func(): for x in g.tr.mine_(): if not x is Mem: g.tr.plan(x)],["h mine",func(): g.tr.mine_()],["h spots",func(): g.tr.spot(["n",0]); g.tr.spot(["n",1]); g.wd.hub(0)],["h ports",func(): g.tr.open_ports()],["h lists",func(): print("lists ",g.tr.needs.size()," ",g.tr.overs.size()," haulers ",g.tr.mine_().size())],["h waits",func(): for q in g.tr.overs: g.ind.waiting(q[1])],["h deals",func(): for k in Data.K: for f in 2: for q in 10: g.tr.deal(f,k,50.0)],["events",func(): g.event_tick(.5)],
 			["* area_step",func(): g.area_step(.016)],["* others",func(): g.wd.others(.016)],["* fx",func(): g.fx_tick(.016)],["* fauna",func(): g.fa.tick(.016)],["* city view",func(): for c in g.cities: c.update_view(g.cam.global_position,.016,0)],["* ship view",func(): for s in g.ships: s.view(g.cam.global_position)],["* chatter",func(): g.chatter(.016)],["* cosmos",func(): g.cosmos.update(g.cd,0)],["* annexes",func(): g.ax_t=0.0; g._process(.0001)],["* hud",func(): g.hud._process(.016)],["hud refresh",func(): g.hud.refresh()],["next card",func(): g.gd.next()],["badges",func(): g.hud.badges()],["trams",func(): var k=g.tram_data; g.tram_data=[]; var a=Time.get_ticks_usec(); g._process(.0001); a=Time.get_ticks_usec()-a; g.tram_data=k; g._process(.0001); g.set_meta("tr",a)],["save",func(): g.save()]]
@@ -4834,7 +4865,7 @@ func _ready():
 				break
 		var now_=Data.REG[r].areas.filter(func(i): return g.areas[i].won).size()
 		print("FLEETS why no more ships: '",A.stuck(n1),"'")
-		g.hired+=30
+		g.hired+=60
 		for i in g.wd.W:
 			for c in g.wd.W[i].cities:
 				if c.kind=="shipyard":
@@ -4843,7 +4874,7 @@ func _ready():
 		for n in 4:
 			A.bt=0.0
 			A.tick(.5)
-		print("FLEETS with room for them, on order: ",A.coming(n1))
+		print("FLEETS with room for them, on order: ",A.coming(n1)," '",A.stuck(n1),"' ",g.cap_used()," of ",g.cap_max()," hulls ",g.hulls()," of ",g.hull_max()," lacks ",["flagship","cruiser","frigate","corvette"].map(func(k): return [k,g.why_ship(k),Data.SHIP[k].cost.keys().filter(func(q): return g.res[q]<Data.SHIP[k].cost[q])]))
 		if A.coming(n1)<=had:
 			no4.call("the yards built nothing")
 		print("FLEETS places settled ",won0," -> ",now_," ships ",A.ships(n1).size()," of ",A.F[n1].want)
@@ -4894,6 +4925,163 @@ func _ready():
 		print("FLEETS after a save: ",g.ad.F.keys()," ",g.ad.F[n1].nm," order ",g.ad.F[n1].o," ",g.ad.F[n1].r," ships ",g.ad.ships(n1).size())
 		if str(g.ad.F[n1].nm)+str(g.ad.ships(n1).size())+str(g.ad.F[n1].want)!=a0 or g.ad.F[n1].o!="region":
 			no4.call("the save lost it")
+		print("DONE")
+	if "peoples" in want:
+		# the others who live out there: met, helped, attacked, defended, lost, given back, and fighting beside you
+		var no5=func(w):
+			printerr("SCRIPT ERROR: PEOPLES ",w)
+		var sz=[]
+		for sd in 60:
+			Data.make(sd*97+11,3)
+			for k in range(1,5):
+				var L=Data.GAL[k].areas.filter(func(i): return int(Data.AREAS[i].get("pw",-1))==k)
+				sz.append(L.size())
+				if L.size()<2:
+					no5.call("map %d galaxy %d has nobody"%[sd,k])
+		print("PEOPLES 240 galaxies, places each from ",sz.min()," to ",sz.max())
+		g.hud.menu(false)
+		g.late_game()
+		run(1.0)
+		for k in 2:
+			for i in Data.GAL[k].areas:
+				g.areas[i].won=true if int(Data.AREAS[i].get("pw",-1))<0 and k==0 else g.areas[i].won
+		var m1=int(Data.GAL[1].areas[0])
+		if not g.wd.has(m1):
+			g.wd.open_area(m1)
+		if g.wd.hub(m1)==null:
+			g.wd.settle(m1,4)
+		var E=g.pe
+		var home_=E.places(1)
+		for i in home_:
+			if not g.wd.has(i):
+				g.wd.open_area(i)
+		run(5.0,.25)
+		var i0=home_[0]
+		print("PEOPLES met ",Peoples.WHO[1].n," at ",home_.map(func(i): return Data.AREAS[i].name)," rel ",E.rel(1)," garrison there ",g.fn.garrison(i0)," settle? '",g.wd.found_why(i0),"' held count ",g.gal_held(1))
+		if not E.met(1) or g.fn.garrison(i0)>0.0 or g.wd.found_why(i0)=="":
+			no5.call("they weren't at home")
+		g.wd.look(i0)
+		g.follow=null
+		g.ct_g=Vector3(0,2,0)
+		g.cd_g=150.0
+		g.cp_g=.34
+		run(3.0)
+		settle()
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("people_town")
+		g.cd_g=74.0
+		g.cp_g=.22
+		run(2.0)
+		settle()
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("people_close")
+		g.wd.look(0)
+		# what they ask for
+		E.ask(1)
+		var w=E.P[1].want.duplicate()
+		g.res[w.k]=0.0
+		if E.send(1):
+			no5.call("sent what you haven't got")
+		g.ind.room[w.k]=1e6
+		g.res[w.k]=float(w.n)+5.0
+		var c0=g.res.cr
+		var r0=E.rel(1)
+		E.send(1)
+		print("PEOPLES sent ",w," credits +",int(g.res.cr-c0)," rel ",r0," -> ",E.rel(1)," left ",g.res[w.k])
+		if E.rel(1)<=r0 or g.res.cr<=c0:
+			no5.call("no thanks for it")
+		E.warm(1,8.0)
+		print("PEOPLES now ",E.step(1)[1]," they share ",E.gifts()," trade bonus ",snappedf(g.gr.v("trade"),.001)," fleets can mend there ",g.ad.yard_at(i0))
+		if not g.ad.yard_at(i0):
+			no5.call("a friend shut the door")
+		g.hud.ctab="diplomacy"
+		g.hud.show_panel("council")
+		run(.3)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		g.hud.side.get_child(0).get_node("S").scroll_vertical=99999
+		run(.1)
+		g.hud.toasts=[]
+		await shot("people_panel")
+		g.hud.show_panel("")
+		# attacked, with nobody there: they stand or fall by themselves
+		E.P[1].str=0.0
+		E.P[1].sg={i=i0,v=9e9,t=1.0,here=false,r=0}
+		run(5.0,.25)
+		print("PEOPLES attacked alone and beaten: holds ",E.holds(i0)," garrison ",int(g.fn.garrison(i0)))
+		if E.holds(i0)>0 or g.fn.garrison(i0)<=0.0:
+			no5.call("they weren't driven out")
+		g.wd.enter(i0)
+		for s in g.ships.duplicate():
+			if s.has_meta("gar"):
+				g.gone(s)
+				s.queue_free()
+		g.wd.sums(i0)
+		g.wd.store()
+		g.wd.enter(0)
+		var r1=E.rel(1)
+		print("PEOPLES cleared: can be given back ",E.can_give(i0)," or settled '",g.wd.found_why(i0),"'")
+		if not E.can_give(i0) or g.wd.found_why(i0)!="":
+			no5.call("no choice about it")
+		E.give(i0)
+		print("PEOPLES given back: holds ",E.holds(i0)," rel ",r1," -> ",E.rel(1))
+		if E.holds(i0)!=1 or E.rel(1)<=r1:
+			no5.call("not given back")
+		# attacked, with your ships there: a real fight
+		g.wd.enter(i0)
+		var mine_=[]
+		for n in 8:
+			var s=g.add_ship("flagship",0,Vector3(-24+n*7,6,30))
+			s.crew=g.hg.need(s)
+			g.apply_ship(s)
+			s.hp=s.maxhp
+			s.group=3
+			mine_.append(s)
+		g.wd.store()
+		g.wd.enter(0)
+		g.ad.F[3]=g.ad.blank(3)
+		g.ad.order(3,"guard",1)
+		var r2=E.rel(1)
+		E.P[1].sg={i=i0,v=9000.0,t=1.0,here=false,r=0}
+		var t1=g.T
+		var peak=0.0
+		while E.P[1].sg!=null and g.T-t1<420.0:
+			g.ev_t=9e9
+			g.fn.next=9e9
+			g.rv.next=9e9
+			g.party=9e9
+			run(4.0,.25)
+			peak=maxf(peak,g.fn.garrison(i0))
+		print("PEOPLES defended with a fleet: attackers ",int(peak),", over after ",int(g.T-t1)," s, holds ",E.holds(i0)," rel ",r2," -> ",E.rel(1)," fleet: ",g.ad.F[3].st)
+		if peak<1000.0 or E.holds(i0)!=1 or E.rel(1)<=r2:
+			no5.call("the defence counted for nothing")
+		# allies take ground
+		E.warm(1,40.0)
+		E.P[1].str=9e9
+		var n0=E.places(1).size()
+		E.advance(1)
+		run(3.0,.25)
+		print("PEOPLES allied: places ",n0," -> ",E.places(1).size()," sworn ",E.sworn(1)," the galaxy counts ",g.gal_held(1))
+		if E.places(1).size()<=n0:
+			no5.call("they stayed at home")
+		g.hud.gsel=1
+		g.hud.sel_area=i0
+		g.hud.show_panel("paths")
+		run(.3)
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("people_map")
+		g.hud.show_panel("")
+		var was=[E.rel(1),E.places(1),E.P[1].took,E.P[1].kept]
+		g.save()
+		g.load_game()
+		run(1.0)
+		var now_=[g.pe.rel(1),g.pe.places(1),int(g.pe.P[1].took),int(g.pe.P[1].kept)]
+		print("PEOPLES saved ",was," loaded ",now_)
+		if str(was)!=str(now_):
+			no5.call("the save lost something")
 		print("DONE")
 	if "warlook" in want:
 		# what a late galaxy looks like on the screens: FROM a saved campaign
@@ -4953,7 +5141,7 @@ func _ready():
 					seen_[i]=1
 			for k in range(1,5):
 				for i in Data.GAL[k].areas:
-					if i>=14 and not seen_.has(i):
+					if i>=14 and not seen_.has(i) and not Data.AREAS[i].has("pw"):
 						bad_.append("%d %d has no region"%[sd,i])
 			var nm={}
 			for i in Data.AREAS.size():
@@ -4973,7 +5161,15 @@ func _ready():
 		if bad_.size()>0:
 			no3.call("maps")
 		g.hud.menu(false)
-		g.new_game({name="Elias Vale",look="elias",mods={}},77)
+		# a map whose first region past home has one of everything
+		var sd_=77
+		while true:
+			Data.make(sd_,3)
+			var ok_=Data.REG.filter(func(R): return R.m==int(Data.GAL[1].areas[0]))
+			if ok_.size()>0 and ["yard","works","store","watch"].all(func(u): return ok_[0].areas.any(func(i): return Data.AREAS[i].get("use","")==u and i!=ok_[0].keep)) and ok_[0].areas.size()>=7:
+				break
+			sd_+=1
+		g.new_game({name="Elias Vale",look="elias",mods={}},sd_)
 		run(1.0)
 		for i in Data.GAL[0].areas:
 			g.areas[i].won=true
@@ -5195,6 +5391,7 @@ func _ready():
 		print("WAR older maps: places ",Data.AREAS.size()," regions ",Data.REG.size()," war ",Data.war)
 		if Data.AREAS.size()!=68 or Data.war:
 			no3.call("older maps changed")
+		Data.make(sd_,3)
 		print("DONE")
 	if "throne" in want:
 		# the Throne sleeps until the rest of the last galaxy is yours, then wakes, can be beaten, and the game can be won
