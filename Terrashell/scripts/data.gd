@@ -226,6 +226,7 @@ const NAME2=["Reach","Shoal","Hollow","Cross","Stair","Narrows","Landing","Gap",
 const NAME3=["ford","wick","stead","haven","gate","holm","bury","ham"]
 const WILDS=[10,11,11,11,11]      # how many frontier places each galaxy has
 static var big=false
+static var open_end=false      # maps made from 8.6 on hide nothing behind the Throne. a map is made again from its seed, so older saves keep theirs
 static var laneof={}
 static func lane(a,b): return laneof.has(gkey(a,b))
 static func lanes(i):
@@ -269,7 +270,7 @@ static func wilds(A,r):
 		var own={}
 		for i in fresh:
 			var best=majors[0]
-			for m in majors: if A[m].o.distance_to(A[i].o)<A[best].o.distance_to(A[i].o): best=m
+			for m in majors: if (m!=13 or not open_end) and A[m].o.distance_to(A[i].o)<A[best].o.distance_to(A[i].o): best=m
 			own[i]=best
 		var near0=fresh.duplicate()
 		near0.sort_custom(func(a,b): return A[a].o.length()<A[b].o.length())
@@ -310,7 +311,8 @@ static func join(A,a,b):
 	A[a].ln.append(b); A[b].ln.append(a)
 	laneof[gkey(a,b)]=1
 static func make(seed_:int,big_=false)->Array:
-	big=big_ and seed_>=0
+	big=int(big_)>=1 and seed_>=0
+	open_end=big and int(big_)>=2
 	# seed -1 is the old fixed map, for games saved before galaxies
 	gseed=seed_
 	var r=RandomNumberGenerator.new()

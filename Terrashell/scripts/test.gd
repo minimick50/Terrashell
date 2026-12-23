@@ -24,6 +24,67 @@ func auto_research():
 		if not g.tech.has(k) and g.why_locked(k)=="":
 			g.rp_target=k
 			return
+func throne_(kind_,no2):
+	var G4=Data.GAL[4].areas
+	for k in 4:
+		for i in Data.GAL[k].areas:
+			g.areas[i].won=true
+			g.areas[i].seen=true
+			g.gal_said[str(k)]=1
+	var side_=g.this_side()
+	var door=side_.filter(func(i): return 13 in Data.AREAS[i].to or i in Data.AREAS[13].to)
+	print("THRONE map ",kind_," last galaxy ",G4.size()," places, this side ",side_.size()," beyond it ",G4.filter(func(i): return i!=13 and not i in side_)," gate from ",door)
+	if door.is_empty():
+		no2.call("nothing leads to it")
+	var last=side_.filter(func(i): return not i in door)
+	var hold_=last[-1] if last.size()>0 else door[-1]
+	for i in side_:
+		g.areas[i].won=true
+		g.wd.open_area(i)
+		if g.wd.hub(i)==null:
+			g.wd.settle(i)
+	g.areas[hold_].won=false
+	g.gal_said.erase("throne")
+	for i in door:
+		g.wd.enter(i)
+		g.gt.place()
+		print("THRONE from ",Data.AREAS[i].name," with ",Data.AREAS[hold_].name," still theirs: ready ",g.exit_ready(i,13)," guardian there ",g.gt.for_gate(13)!=null," says '",g.why_sealed(13),"'")
+		if g.exit_ready(i,13) or g.gt.for_gate(13)!=null:
+			no2.call("awake too soon")
+	g.areas[hold_].won=true
+	g.gal_check()
+	var beaten_=false
+	for i in door:
+		g.wd.enter(i)
+		var b=g.gt.for_gate(13)
+		print("THRONE from ",Data.AREAS[i].name," with everything held: ready ",g.exit_ready(i,13)," guardian ",Gates.INFO[b.kind][0] if b!=null else "MISSING"," strength ",g.gt.rec(i,13)," says '",g.why_sealed(13),"'")
+		if b==null:
+			no2.call("it never woke")
+			continue
+		if beaten_:
+			continue
+		g.wd.look(i)
+		g.save()
+		g.load_game()
+		run(1.0)
+		g.wd.look(i)
+		b=g.gt.for_gate(13)
+		if b==null:
+			no2.call("it was gone after a save")
+			continue
+		g.gt.won(b,b.c)
+		beaten_=true
+		print("THRONE gate beaten: open ",g.gt.open(i,13)," place known ",g.wd.has(13)," barred ",g.ind.barred(i,13))
+		if not g.gt.open(i,13) or not g.wd.has(13):
+			no2.call("the way in never opened")
+	if g.wd.has(13):
+		if g.wd.hub(13)==null:
+			g.wd.settle(13)
+		g.rv.fallen()
+		run(2.0)
+		print("THRONE fallen: won ",g.won," over ",g.rv.over)
+		if not g.won:
+			no2.call("beating it doesn't win the game")
 func auto_lines():
 	# the test player's idea of running an economy: see what's short, put a spare city to it, and take it off again when there's plenty
 	var I=g.ind
@@ -3616,8 +3677,16 @@ func _ready():
 	if "front" in want:
 		# the bigger map: is it sound, can ground be taken, held, lost and won back, and do ranks and roles do what they say
 		var bad=[]
-		for sd in 40:
-			Data.make(sd*137+5,true)
+		var behind=[0,0]
+		for sd in 80:
+			Data.make((sd/2)*137+5,1+sd%2)
+			var T_=g.this_side()
+			var beyond=Data.GAL[4].areas.filter(func(x): return x!=13 and not x in T_)
+			behind[sd%2]+=beyond.size()
+			if not Gates.edges().any(func(e): return 13 in e and (e[0] in T_ or e[1] in T_)):
+				bad.append("%d no way to the Throne"%sd)
+			if sd%2==1 and beyond.size()>0:
+				bad.append("%d still hides %d places behind the Throne"%[sd,beyond.size()])
 			var N=Data.AREAS.size()
 			var nm={}
 			for a in Data.AREAS:
@@ -3653,7 +3722,9 @@ func _ready():
 						bad.append("%d galaxy %d guardian bypassed"%[sd,k])
 			if Data.lanes(0).size()<2:
 				bad.append("%d home has %d lanes"%[sd,Data.lanes(0).size()])
-		print("FRONT maps checked 40, places ",Data.AREAS.size()," faults ",bad.slice(0,6))
+		print("FRONT maps checked 80, places ",Data.AREAS.size()," faults ",bad.slice(0,6)," hidden behind the Throne: 8.5 maps ",behind[0],", new maps ",behind[1])
+		if bad.size()>0:
+			printerr("SCRIPT ERROR: FRONT ",bad.slice(0,6))
 		var SD=4242
 		while true:
 			Data.make(SD,true)
@@ -4537,6 +4608,27 @@ func _ready():
 		await shot("port_market")
 		g.hud.show_panel("")
 		print("NATIVE five minutes on: home ",g.res[k]," there ",G1.slice(0,3).map(func(i): return g.tr.store(i).get(k,0.0))," rate ",G1.slice(0,3).map(func(i): return g.areas[i].rate.get(k,0.0))," need ",I.cx["1"].need.get(k,0.0) if I.cx.has("1") else "done")
+		print("DONE")
+	if "throne" in want:
+		# the Throne sleeps until the rest of the last galaxy is yours, then wakes, can be beaten, and the game can be won
+		var no2=func(w):
+			printerr("SCRIPT ERROR: THRONE ",w)
+		g.hud.menu(false)
+		for kind_ in [2,1]:
+			g.new_game({name="Elias Vale",look="elias",mods={}},4242)
+			if kind_==1:
+				# the same game on a map from 8.5, which has places behind the Throne
+				Data.make(4242,1)
+				g.cosmos.galaxies()
+				g.save()
+				var js=JSON.parse_string(FileAccess.get_file_as_string(g.SAVE))
+				js.big=true
+				var fw=FileAccess.open(g.SAVE,FileAccess.WRITE)
+				fw.store_string(JSON.stringify(js))
+				fw.close()
+				g.load_game()
+			run(1.0)
+			await throne_(kind_,no2)
 		print("DONE")
 	if "levels" in want:
 		# city levels past six, and the last step of research

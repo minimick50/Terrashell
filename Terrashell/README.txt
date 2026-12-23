@@ -29,8 +29,8 @@ Supplies reach the far end of your empire. A place now asks for what everywhere 
   the best goods travel first.
 Haulers take orders: carry whatever's needed, only between your own places, or only trade. And your yards can keep up
   the number you want, replacing any that are lost.
-Later galaxies are held in more strength, to match what you can build now. The Throne's gate stays shut until every
-  other place in the last galaxy is yours.
+Later galaxies are held in more strength, to match what you can build now. The Throne's gate stays shut until
+  everything this side of it in the last galaxy is yours.
 Fixed: garrisons and attacks lost their extra strength whenever you finished a piece of research.
 The last few ships of a beaten garrison run for it, so you needn't hunt them down.
 Foundries smelt a third more metal, because now everything needs it.
