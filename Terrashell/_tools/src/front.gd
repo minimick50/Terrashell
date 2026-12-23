@@ -45,7 +45,7 @@ func force(i):
 	# sized to the fleet you'd have by now: a little at first, then about a thousand more for every place you hold
 	var n=float(ground())
 	var a=Data.AREAS[i]
-	return (600.0*a.t+1150.0*n*n/(n+4.0)*(1.0+(n/80.0 if Data.war and n>10.0 else 0.0)))*deep(Data.gal_of(i))*g.wr.mult(i)*(1.0+.12*(int(a.get("dep",1))-1))*[.75,1.0,1.2,1.4][g.diff]*lerpf(1.0,g.pace,.3)
+	return (600.0*a.t+1150.0*n*n/(n+4.0)*(1.0+(minf(n/80.0,1.12) if Data.war and n>10.0 else 0.0)))*deep(Data.gal_of(i))*g.wr.mult(i)*(1.0+.12*(int(a.get("dep",1))-1))*[.75,1.0,1.2,1.4][g.diff]*lerpf(1.0,g.pace,.3)
 func garrison(i):
 	# how much of it is left. a place nobody has seen yet still has all of it
 	if not wild(i) or g.areas[i].won or (g.pe.holds(i)>=0 and not g.pe.sieged(i)): return 0.0
