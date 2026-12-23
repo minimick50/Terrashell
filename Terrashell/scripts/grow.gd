@@ -3,7 +3,7 @@ extends RefCounted
 # everything that gets better over time. small steps, and nearly every step is a choice that closes another door.
 # keys: out, out_<kind>, r_<resource>, use, hull, shield, dmg, speed, sensor, yard, build, up, upkeep, repair, salvage,
 #       trade, mood, cap, mining, cityhp, cityguns, survey, trips, fly, xp
-const WORD={calm="fewer raids",out="output",use="running costs",hull="ship hull",shield="ship shields",dmg="ship damage",speed="ship speed",sensor="sensor range",yard="shipyard speed",build="building costs",up="upgrade costs",upkeep="fleet wages",repair="repair speed",salvage="salvage",trade="better market prices",mood="mood",room="room for goods",cap="berths",mining="mining speed",craft="better parts",hands="recruits",cityhp="bubble strength",cityguns="bubble guns",survey="survey speed",trips="expedition crews",fly="flying speed",xp="experience gained"}
+const WORD={haul="what supply lines carry",shed="room for goods in every place",books="the cost of running the empire",calm="fewer raids",out="output",use="what cities use up",hull="ship hull",shield="ship shields",dmg="ship damage",speed="ship speed",sensor="sensor range",yard="shipyard speed",build="building costs",up="upgrade costs",upkeep="fleet wages",repair="repair speed",salvage="salvage",trade="better market prices",mood="mood",room="room for goods",cap="berths",mining="mining speed",craft="better parts",hands="recruits",cityhp="bubble strength",cityguns="bubble guns",survey="survey speed",trips="expedition crews",fly="flying speed",xp="experience gained"}
 const BRANCH=[["ind","Industry"],["fleet","Fleet"],["science","Science"],["civic","Cities"],["trade","Trade"]]
 # id, tier, research cost, then two choices: name, what it means, effects
 const TREE=[

@@ -69,7 +69,7 @@ func store(i):
 			a.st[k]=0.0 if not k in Data.BAR else 120.0
 	return a.st
 func most(i):
-	return 400.0+260.0*maxi(1,int(g.areas[i].n))*Data.PAY[Data.AREAS[i].t]
+	return (400.0+260.0*maxi(1,int(g.areas[i].n))*Data.PAY[Data.AREAS[i].t])*(1.0+g.gr.v("shed"))
 # ---- what lies beyond. a place asks for its own needs and for those of everywhere supplied through it, or nothing would ever get further
 # than the next place along
 var past={}
@@ -118,6 +118,7 @@ func survey():
 	# and what's wanted and what's over, everywhere, for the haulers to choose from: worked out once for all of them
 	needs=[]
 	overs=[]
+	most_of={}
 	hops={0:0}
 	q.reverse()
 	for i in q:
@@ -132,11 +133,18 @@ func survey():
 				needs.append([i,k,-left])
 			elif left>=28.0:
 				overs.append([i,k,left-20.0])
+				# whoever has most of it in each galaxy, so a neighbour in need can be sent there and not all the way home
+				var gk=Data.gal_of(i)
+				if not most_of.has(gk):
+					most_of[gk]={}
+				if not most_of[gk].has(k) or most_of[gk][k][1]<left:
+					most_of[gk][k]=[i,left-20.0]
+var most_of={}
 var needs=[]
 var overs=[]
 var hops={}
 func busy(i):
-	return 1.0+.6*(int(behind.get(i,1))-1)
+	return (1.0+.6*(int(behind.get(i,1))-1))*g.fr.carry(Data.gal_of(i))
 func want(i,k):
 	return own_want(i,k)+(float(past.get(i,{}).get(k,0.0)) if i!=0 else 0.0)
 func own_want(i,k):
@@ -144,6 +152,9 @@ func own_want(i,k):
 	var r=float(g.areas[i].get("rate",{}).get(k,0.0))
 	var w=float(g.areas[i].get("wn",{}).get(k,0.0))
 	return maxf(maxf(60.0*g.ind.size_of(k),-r*300.0) if r<-.005 else 0.0,maxf(12.0,w*400.0) if w>0.0 else 0.0)+(float(g.areas[i].get("nd",{}).get(k,0.0)) if i!=0 else 0.0)
+func can_give(i,k):
+	# what a place can let go of for somebody who needs it more
+	return maxf(0.0,store(i).get(k,0.0)-maxf(own_want(i,k)*.5,g.fr.reserve(k) if i==0 else 0.0))
 func spare(i,k):
 	return maxf(0.0,store(i).get(k,0.0)-want(i,k)-20.0)
 func short(i,k):
@@ -164,6 +175,7 @@ func on_offer(k):
 	return maxf(0.0,maxf(st[0][k],st[1][k])-level(k)*.12)
 func tick(dt,later=null):
 	# later: a list to leave the long parts in, so they can be done in another picture
+	g.fr.look()
 	for f in 2:
 		for k in Data.K:
 			var L=level(k)
@@ -203,14 +215,13 @@ func flow(i,b,dt):
 	var A=store(i)
 	var B=store(b)
 	for k in Data.K:
-		var n=minf(short(i,k),minf(v,maxf(0.0,B.get(k,0.0)-own_want(b,k)*.5)))
+		var n=minf(short(i,k),minf(v,can_give(b,k)))
 		if n>0.0:
 			B[k]-=n
 			A[k]+=n
 	for k in by_worth(i):
 		var n=minf(spare(i,k),v)
-		if b==0:
-			n=minf(n,g.ind.space(k))
+		n=minf(n,takes(b,k))
 		if n<=0.0:
 			continue
 		A[k]-=n
@@ -218,12 +229,15 @@ func flow(i,b,dt):
 		B[k]=B.get(k,0.0)+n
 		if b==0:
 			land(k,n)
+func takes(b,k):
+	# how much more of a thing the next place will have: home until it's full, and anywhere on the way a good deal more than it holds
+	return g.ind.space(k) if b==0 else maxf(0.0,most(b)*g.ind.size_of(k)*1.5-store(b).get(k,0.0))
 func by_worth(i):
 	var L=Data.K.duplicate()
 	# the dearest first, ton for ton, and before that whatever home is waiting for
 	var w={}
 	for k in L:
-		w[k]=0.0 if spare(i,k)<1.0 else Data.PRICE[k]*(5.0 if g.ind.waiting(k) else 1.0)
+		w[k]=0.0 if spare(i,k)<1.0 else Data.PRICE[k]*g.fr.pull(k)*(3.0 if g.ind.waiting(k) else 1.0)
 	L.sort_custom(func(a,c): return w[a]>w[c])
 	return L
 func by_need(i):
@@ -289,7 +303,7 @@ func fill(from,to,cap):
 	for k in by_need(to):
 		if cap<=0.0:
 			break
-		var n=minf(cap,minf(short(to,k),maxf(0.0,A.get(k,0.0)-own_want(from,k)*.5)))
+		var n=minf(cap,minf(short(to,k),can_give(from,k)))
 		if n>1.0:
 			A[k]-=n
 			o[k]=n
@@ -298,10 +312,13 @@ func fill(from,to,cap):
 func clear_out(i,cap):
 	var o={}
 	var A=store(i)
+	var b=g.wd.up(i)
 	for k in by_worth(i):
 		if cap<=0.0:
 			break
 		var n=minf(cap,spare(i,k))
+		if b>=0:
+			n=minf(n,takes(b,k))
 		if n>1.0:
 			A[k]-=n
 			o[k]=n
@@ -410,7 +427,7 @@ func take(j,cap):
 		port_stock(p)[k]-=n
 	else:
 		var i=int(j.a[1])
-		n=minf(cap,home_spare(k) if i==0 and j.b[0]!="a" else maxf(0.0,store(i).get(k,0.0)-(want(0,k) if i==0 else want(i,k))))
+		n=minf(cap,home_spare(k) if i==0 and j.b[0]!="a" else can_give(0,k) if i==0 else maxf(0.0,store(i).get(k,0.0)-want(i,k)))
 		if n<5.0:
 			return null
 		store(i)[k]-=n
@@ -551,9 +568,14 @@ func plan(s):
 					try_.call(["p",p],["n",f],k,sn,(deal(f,k,-sn)*.96-port_price(p,k,sn)*1.04)*sn,tm*2.0+20.0)
 	if job!=2:
 		for q in needs:
-			var sn=minf(cap,minf(q[2],maxf(0.0,g.res.get(q[1],0.0)-60.0)))
+			var sn=minf(cap,minf(q[2],can_give(0,q[1])-60.0))
 			if sn>=8.0:
 				try_.call(["a",0],["a",q[0]],q[1],sn,Data.PRICE[q[1]]*sn*4.0,30.0+80.0*hops[q[0]])
+			var z=most_of.get(Data.gal_of(q[0]),{}).get(q[1],null)
+			if z!=null and z[0]!=q[0]:
+				sn=minf(cap,minf(q[2],z[1]))
+				if sn>=8.0:
+					try_.call(["a",z[0]],["a",q[0]],q[1],sn,Data.PRICE[q[1]]*sn*4.0,30.0+80.0*(hops[z[0]]+maxi(1,absi(hops[z[0]]-hops[q[0]]))))
 		for q in overs:
 			var up_=minf(minf(cap,q[2]),g.ind.space(q[1]))
 			if up_>=8.0:

@@ -1627,7 +1627,10 @@ func p_research():
 		var sv_=card("Saving up for: "+t.name,t.desc,"","",Callable(),false,"","b_"+t.bld if t.has("bld") else ["research",ACC],true).get_meta("v")
 		sv_.add_child(slim(minf(1.0,g.res.rp/maxf(1.0,c)),Color("b48cff"),8))
 		sv_.add_child(lab("%s of %s research"%[nice(mini(int(g.res.rp),c)),nice(c)],INK,15))
-	var sec=[["Buildings for your cities",func(t): return t.has("bld") and not t.has("theme")],["Planet jobs",func(t): return t.has("fac")],["Ships",func(t): return not t.has("bld") and not t.has("fac") and not t.has("theme")]]
+		var mt_=t.get("mat",{})
+		if not mt_.is_empty():
+			sv_.add_child(chips(mt_.keys().map(func(q): return chip(q,nice(mt_[q]),INK if g.res.get(q,0.0)>=mt_[q] else Color("ff9a7a"),"%s: you have %s"%[Data.RNAME[q],nice(g.res.get(q,0.0))]))))
+	var sec=[["Buildings for your cities",func(t): return t.has("bld") and not t.has("theme")],["Planet jobs",func(t): return t.has("fac")],["Ships",func(t): return not t.has("bld") and not t.has("fac") and not t.has("theme") and not t.has("late")],["Running an empire",func(t): return t.has("late")]]
 	for q in sec:
 		proj_section(q[0],Data.TECH.keys().filter(func(k): return q[1].call(Data.TECH[k])))
 	var unk=0
@@ -1661,7 +1664,9 @@ func proj_section(title,ids,col=INK):
 		var c=g.tech_cost(k)
 		if g.rp_target==k:
 			continue
-		card(t.name,t.desc,{rp=c},"Choose",func(): g.rp_target=k; refresh(),false,"","b_"+t.bld if t.has("bld") else ["site" if t.has("fac") else "star" if t.has("theme") else "fleet",ACC])
+		var kc={rp=c}
+		kc.merge(t.get("mat",{}))
+		card(t.name,t.desc,kc,"Choose",func(): g.rp_target=k; refresh(),false,"","b_"+t.bld if t.has("bld") else ["site" if t.has("fac") else "star" if t.has("theme") else "paths" if t.has("late") else "fleet",ACC])
 	if later.size()>0:
 		body.add_child(lab("Later: "+"; ".join(later)+".",Color(.55,.52,.48),14))
 func pick_card(title,two,f,dis=false):
@@ -1784,7 +1789,7 @@ func p_market():
 	ptitle.text="Market"
 	for n in E.news:
 		body.add_child(lab(n.s,Color("f2c46d"),16))
-	tabs_row([["goods","Goods"],["prices","Trade"],["haulers","Haulers",g.tr.mine_().size()],["stock","Places"]],ktab,func(k): ktab=k)
+	tabs_row([["goods","Goods"],["prices","Trade"],["haulers","Haulers",g.tr.mine_().size()],["books","Books"],["stock","Places"]],ktab,func(k): ktab=k)
 	match ktab:
 		"goods":
 			m_goods()
@@ -1792,6 +1797,8 @@ func p_market():
 			m_trade()
 		"haulers":
 			m_haulers()
+		"books":
+			m_books()
 		"stock":
 			m_stock()
 const GGROUP=[["Dug up and grown",["food","water","energy","ore","crystal"]],["Made",["metal","glass","circuits","hull","ammo"]],["Finely made",["parts","cloth","brandy","instr","engine"]]]
@@ -1944,6 +1951,73 @@ func m_haulers():
 			hb.tooltip_text=Trade.JOBS[hj][1]
 			hb.add_theme_font_size_override("font_size",15)
 			v.add_child(hb)
+func ledger_row(nm,v,strong=false):
+	# one line of the accounts: what it is, and what it does to the credits every second
+	var h=HBoxContainer.new()
+	var a=lab(nm,INK if strong else Color("cfc4b2"),18 if strong else 16,strong)
+	a.size_flags_horizontal=SIZE_EXPAND_FILL
+	h.add_child(a)
+	var b=lab(("%+.1f" if absf(v)<100.0 else "%+.0f")%v,ACC if strong else Color("9fdc86") if v>=0.0 else Color("ff9a7a"),18 if strong else 16,strong)
+	b.autowrap_mode=TextServer.AUTOWRAP_OFF
+	b.size_flags_horizontal=SIZE_SHRINK_END
+	h.add_child(b)
+	return h
+func m_books():
+	# where the credits come from and go, and what's stopping goods getting home
+	var F=g.fr
+	var pc=PanelContainer.new()
+	pc.add_theme_stylebox_override("panel",p_card(9))
+	var v=VBoxContainer.new()
+	v.add_theme_constant_override("separation",1)
+	pc.add_child(v)
+	body.add_child(pc)
+	var tot=0.0
+	var run_=0.0
+	for k in 5:
+		run_+=F.spent[k]
+		tot+=F.gross[k]-F.spent[k]
+		if F.gross[k]>.05:
+			v.add_child(ledger_row(Data.GAL[k].name,F.gross[k]))
+	if run_>.05:
+		v.add_child(ledger_row("Running it all",-run_))
+	for q in F.bk:
+		v.add_child(ledger_row(q[0],q[1]))
+		tot+=q[1]
+	if absf(g.eco.sold)>.05:
+		v.add_child(ledger_row("Buying and selling",g.eco.sold))
+		tot+=g.eco.sold
+	v.add_child(ledger_row("Credits a second",tot,true))
+	body.add_child(lab("An empire under %d bubbles runs itself. After that, the larger it is and the further away a galaxy is, the more of what it earns goes on running it. A counting house brings that down."%int(Freight.FREE),DIM,15))
+	var t=F.idling()
+	if t[1]>0:
+		var bad_=t[1]>t[0]*.3
+		body.add_child(lab("%d of your %d cities have nowhere to put what they make, so they've stopped."%[t[1],t[0]] if bad_ else "%d of your %d cities are waiting for room."%[t[1],t[0]],Color("ffb08a") if bad_ else INK,17))
+		var fb=btn("Put them onto something else",func():
+			toast("They're changing over. Give them a minute." if g.ind.busy_up(-1,40) else "Nobody can be spared. There's either plenty of everything already, or it's better lines they need.","8fd07a")
+			for k in 5:
+				F.count(k)
+			refresh())
+		fb.tooltip_text="Every city that has stopped is offered other work: whatever home is shortest of, and there's room for where they are."
+		body.add_child(fb)
+	for k in 5:
+		if g.gal_known(k):
+			way_card(k)
+func way_card(k):
+	# one galaxy: how its goods get home, and how much of its money does
+	var F=g.fr
+	var q=F.idle.get(k,[0,0])
+	head(Data.GAL[k].name,"galaxy")
+	var n=F.lines(k)
+	var c=F.line_cost(k)
+	var w=F.line_why(k)
+	var d="Everything made here comes home on these%s. They carry %s what they first did."%[", and so does everything from further out" if range(k+1,5).any(func(j): return g.gal_known(j)) else "",F.times(F.carry(k))] if n>0 else "Everything made here comes home on these%s."%(", and so does everything from further out" if range(k+1,5).any(func(j): return g.gal_known(j)) else "")
+	var a=card("%s  %d of %d"%[Freight.LN[n],n,Freight.LINES],d,{} if w!="" else c,"" if n>=Freight.LINES else "Better lines",func(): F.build_line(k); refresh(),w!="" or not g.can(c),w if w!="" else short_of(c),["paths",ACC])
+	if q[0]>0:
+		a.get_meta("v").add_child(tag("Waiting for room",slim(float(q[1])/q[0],Color("ffb08a") if q[1]>q[0]*.3 else Color("8fd07a"),6)))
+	n=F.house(k)
+	c=F.house_cost(k)
+	w=F.house_why(k)
+	card("%s  %d of %d"%[Freight.HN[n],n,Freight.HOUSES],"%d%% of what %s earns goes on running it%s."%[int(roundf(F.share(k)*100.0)),Data.GAL[k].name,", %s credits a second"%nice(F.spent[k]) if F.spent[k]>=1.0 else ""],{} if w!="" else c,"" if n>=Freight.HOUSES else "Build it up",func(): F.build_house(k); refresh(),w!="" or not g.can(c),w if w!="" else short_of(c),["market",ACC])
 func m_stock():
 	body.add_child(lab("What each place has by it. An outpost keeps what it makes until a ship brings it home, and stops when it's full.",Color("aaa195"),16))
 	for i in g.wd.all():
@@ -3116,6 +3190,8 @@ func p_paths():
 		the_war(gsel)
 	lamp_road(gsel)
 	steward_card(gsel)
+	if g.gal_known(gsel) and g.fr.held(gsel)>=3:
+		body.add_child(btn("Supply lines and running costs",func(): ktab="books"; show_panel("market")))
 	if g.fn.on!=null:
 		body.add_child(lab("%s: %s."%[Data.AREAS[int(g.fn.on.i)].name,g.fn.line(int(g.fn.on.i)).to_lower()],Color("ff9a7a"),17))
 	if g.rv.line()!="":
@@ -3395,7 +3471,7 @@ func steward_card(k):
 	var on_=g.sd.has(k)
 	var s=g.sd.S.get(k,{p=0,ch="any"})
 	head("Its steward","crew")
-	body.add_child(lab(g.sd.line(k) if on_ else "%s will build this galaxy up for you: cities, levels, districts, what each place is for, and settlers for anywhere you clear. You can still do any of it yourself."%Steward.NAMES[k],INK if on_ else DIM,16))
+	body.add_child(lab(g.sd.line(k) if on_ else "%s will build this galaxy up for you: cities, levels, districts, supply lines, what each place is for, and settlers for anywhere you clear. You can still do any of it yourself."%Steward.NAMES[k],INK if on_ else DIM,16))
 	var r=[]
 	for n in 3:
 		r.append(btn(Steward.PURSE[n][0],func(): g.sd.hire(k,n); refresh(),s.p==n))

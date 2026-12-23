@@ -69,6 +69,7 @@ var sd=Steward.new()
 var hs=Recall.new()
 var cw=Causeway.new()
 var nt=Night.new()
+var fr=Freight.new()
 var hushed=false
 var ax_t=0.0
 var ng=0
@@ -205,6 +206,7 @@ func _ready():
 	hs.g=self
 	cw.g=self
 	nt.g=self
+	fr.g=self
 	op.g=self
 	op.load_()
 	eco.g=self
@@ -455,6 +457,7 @@ func clear():
 	hs.reset()
 	cw.reset()
 	nt.reset()
+	fr.reset()
 	hushed=false
 	st.found={}
 	st.clear()
@@ -1949,7 +1952,7 @@ func economy(dt):
 # the same sums a few places at a time, so a big empire doesn't do them all between two pictures
 var er=null
 func econ_begin(dt):
-	er={dt=dt,tot={},L=wd.live()+wd.Z.keys(),k=0}
+	er={dt=dt,tot={},by={},L=wd.live()+wd.Z.keys(),k=0}
 	jb.memo={}
 	for k in Data.RES:
 		er.tot[k]=0.0
@@ -1968,6 +1971,8 @@ func econ_some(n):
 			x=areas[i].get("rate",{})
 		else:
 			continue
+		var gk=Data.gal_of(i)
+		er.by[gk]=er.by.get(gk,0.0)+float(x.get("cr",0.0))
 		if i!=0:
 			# goods stay where they're made until a ship brings them home. money and ideas travel by themselves
 			tr.bank(i,x,er.dt)
@@ -1983,7 +1988,7 @@ func econ_some(n):
 	er=null
 	tr.tick(q.dt,todo if beating else null)
 	wd.enter(o_)
-	empire_econ(q.dt,q.tot)
+	empire_econ(q.dt,q.tot,q.by)
 	return true
 var todo=[]
 var beating=false
@@ -2025,6 +2030,7 @@ func slow_beat(d):
 	hs.tick(d)
 	cw.tick(d)
 	nt.tick(d)
+	fr.tick(d)
 	if won and eco.ending=="" and ev==null:
 		ev={e=throne_choice(),c=seat(),done=""}
 		hud.show_event()
@@ -2083,35 +2089,52 @@ func area_econ(dt,asleep=false):
 	if not asleep:
 		area_work(dt)
 	return r
-func empire_econ(dt,r):
+func empire_econ(dt,r,by={}):
+	fr.bk=[]
+	var c0=[float(r.cr)]
+	# what each thing did to the credits, for the Books
+	var note_=func(nm):
+		if absf(r.cr-c0[0])>.005:
+			fr.bk.append([nm,r.cr-c0[0]])
+		c0[0]=r.cr
+	r.cr-=fr.settle(by)
+	c0[0]=r.cr
 	var tk=1.0+cf("rusk",.04)
 	r.ore+=fm0("ore")
 	for fk in rl.flat:
 		r[fk]+=rl.flat[fk]
+	note_.call("Planets")
 	for k in routes:
 		if float(routes[k].cut)<=0.0:
 			var rr=route_pay(k)
 			r[rr[0]]+=rr[1]
+	note_.call("Trade routes")
 	if debt>0:
 		r.cr-=.35
 		debt=max(0.0,debt-.35*dt)
 		if debt<=0:
 			notify("The last of the debt is paid. {0} owes nobody.".format([founder.get("name","The founder")]),"f2c46d")
+	note_.call("Paying off the debt")
 	r.cr-=eco.upkeep()*max(.4,1.0+gr.v("upkeep"))
+	note_.call("Crews and ships")
 	r.cr+=gt.toll()
+	note_.call("Gate tolls")
 	if stats_.get("vtrade",0) and rv.over!="fallen":
 		r.cr+=(2.0+rv.rel*.03)*tk
 	for f in factions:
 		if f.pact:
 			r.cr+=(1.5+f.rel*.03)*tk
+	note_.call("Treaties")
 	for k in r:
 		res[k]=max(0.0,res[k]+r[k]*dt if k in ["cr","rp"] or r[k]<=0.0 else maxf(res[k],minf(res[k]+r[k]*dt,ind.room.get(k,1e9))))
 		rate[k]=r[k]+tr.inn.get(k,0.0)
 	eco.tick(dt)
 	if rp_target!="":
 		var need=tech_cost(rp_target)
-		if res.rp>=need:
+		var mat=Data.TECH[rp_target].get("mat",{})
+		if res.rp>=need and can(mat):
 			res.rp-=need
+			pay(mat)
 			tech[rp_target]=true
 			notify("Research complete: "+Data.TECH[rp_target].name+".","c79bff")
 			play("research")
@@ -2200,7 +2223,7 @@ func throne_choice():
 		e.o.append({l="Light every lamp in every galaxy",fx={ending="lamps"},r="Five galaxies, one evening, every window. You can see it from the edge of everything."})
 	return e
 func score():
-	# the final count: what you built, what you finished, how fast, and how hard you made it
+	# the final count: what you built, what you finished, and how hard you made it. taking your time costs nothing
 	var S=stats_
 	var gp_=0
 	for k in 5:
@@ -2210,9 +2233,10 @@ func score():
 	for k in 5:
 		gals_+=int(gal_done(k))
 	var rows=[["Bubbles lit",total_bubbles(),total_bubbles()*120],["Galaxies finished",gals_,gals_*2500],["Galaxy goals met",goals_,goals_*350],["Great project stages",gp_,gp_*600],["Gates opened",gt.beaten(),gt.beaten()*400],["Ships destroyed",S.kills,S.kills*6],["Signals searched",S.found,S.found*40]]
-	var hrs=T/3600.0
-	var fast=int(maxf(0.0,7.0-hrs)*1500.0)
-	rows.append(["Time: %dh %02dm"%[int(hrs),int(T/60.0)%60],"",fast])
+	var lines_=0
+	for k in 5:
+		lines_+=fr.lines(k)+fr.house(k)
+	rows.append(["Supply lines and counting houses",lines_,lines_*250])
 	var base=0
 	for r in rows:
 		base+=int(r[2])
@@ -3663,13 +3687,22 @@ func city_down(c,by):
 		c.rep=false
 		c.hp=c.maxhp*.3 if c.kind=="home" else 0.0
 		if c.kind=="home":
-			for k in ["cr","metal","food","water"]:
-				res[k]*=.75
+			# they take what's in her own warehouses, not everybody's, and there's nothing left to take from a place that's just been robbed
+			var again=T-float(c.get_meta("robbed",-999.0))<300.0
+			var hs_=0
+			for q in wd.bubbles():
+				hs_+=int(q.kind=="home" and wd.area_of(q)==0)
+			if not again:
+				var f=clampf(.5/maxf(1.0,hs_),.04,.25)
+				for k in ["cr","metal","food","water"]:
+					res[k]*=1.0-f
+				c.set_meta("robbed",T)
+			notify("%s was sacked. %s"%[c.title,"There was nothing left to take." if again else "Her stores are gone, but she stands."],"ff7a5c")
 		else:
 			c.dead=true
 			c.queue=[]
 			gr.recount()
-		notify(c.title+(" was sacked. Stores are gone, but she stands." if c.kind=="home" else " has gone dark. It can be rebuilt."),"ff7a5c")
+			notify("%s has gone dark. It can be rebuilt."%c.title,"ff7a5c")
 		play("alert")
 		for s in ships:
 			if s.tgt==c:
@@ -4852,7 +4885,7 @@ func save(quietly=false):
 		areas[i].s=wd.Z[i].s
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}
-	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),adm=ad.dump(),peo=pe.dump(),std=sd.dump(),rcl=hs.dump(),cwy=cw.dump(),ngt=nt.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),adm=ad.dump(),peo=pe.dump(),std=sd.dump(),rcl=hs.dump(),cwy=cw.dump(),ngt=nt.dump(),frt=fr.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	if quietly:
 		var cp=d.duplicate(true)
@@ -5058,6 +5091,7 @@ func load_game(path=SAVE):
 	hs.undump(d.get("rcl",{}))
 	cw.undump(d.get("cwy",{}))
 	nt.undump(d.get("ngt",{}))
+	fr.undump(d.get("frt",{}))
 	sg.undump(d.get("sg",{}))
 	gr.recount()
 	wd.apply_all()
@@ -5169,6 +5203,8 @@ func why_locked(k):
 		return "Needs "+Data.TECH[t.need].name
 	if t.has("theme") and not theme_known(t.theme):
 		return "Something to learn from %s, once you reach them."%Data.THEMES[t.theme].who.to_lower()
+	if t.has("won") and not won:
+		return "Opens once the Throne is yours"
 	if t.has("reach") and gals_reached()<=int(t.reach):
 		return "Opens when you reach the %s galaxy"%["","second","third","fourth","fifth"][int(t.reach)]
 	if t.has("when"):

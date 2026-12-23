@@ -107,7 +107,7 @@ func quote(k,buying):
 	var edge=min(.11,(.04 if g.factions[0].get("join",false) else 0.0)+g.cf("rusk",.01)+g.gr.v("trade")+g.fm0("trade")*.5)
 	return g.price[k]*(1.12*(1.0-edge) if buying else .88*(1.0+edge))
 func haul():
-	return .5*depth()
+	return .5*depth()*(1.0+.4*g.fr.lines(0))
 # ---- the tick
 func tick(dt):
 	for k in Data.K:

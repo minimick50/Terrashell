@@ -32,9 +32,9 @@ const CROSS=[
 # on the larger maps there's an empire three times the size to provision it from
 const CROSSW=[
 	{metal=1200,food=900,glass=450,cloth=220},
-	{metal=40000,food=22000,glass=16000,parts=12000,cloth=20000,nat=12000},
-	{metal=160000,water=70000,parts=120000,brandy=30000,instr=45000,nat=50000},
-	{metal=320000,energy=250000,parts=200000,brandy=60000,instr=90000,engine=9000,nat=60000}]
+	{metal=60000,food=34000,glass=24000,parts=16000,cloth=26000,nat=14000},
+	{metal=420000,water=160000,parts=190000,brandy=60000,instr=60000,nat=70000},
+	{metal=950000,energy=600000,parts=400000,brandy=140000,instr=130000,engine=14000,nat=110000}]
 var g
 var room={}           # how much home has room for, by good
 var cx={}             # the crossings under way: galaxy -> {to, from, all, need, on, t}
@@ -237,18 +237,62 @@ func arrange():
 			var bk=Data.CITY[b].out.keys()[0]
 			if (P.get(b,0)>1 or g.res.get(bk,0.0)>room.get(bk,1e6)*.4) and LINE[b].any(func(l): return l.has("out") and (l.out.has(q[1]) or (l.has("nat") and q[1] in natives()))): ok=true
 		if ok and one_more(q[1]): n+=1
+	# one galaxy a time, so nobody ever feels it
+	turn=(turn+1)%5
+	busy_up(turn,clampi(1+g.wd.all().size()/8,2,9))
+var turn=0
+func busy_up(gal,most_):
+	# anybody whose sheds are full could be making something else, if home is short of it and there's room for it where they are. gal -1 is everywhere
+	var L=[]
+	for i in g.wd.all():
+		if i==0 or gal>=0 and Data.gal_of(i)!=gal: continue
+		var S=g.tr.store(i)
+		var nv=native(i)
+		for c in g.sd.cities(i):
+			if c.dead or c.fit>0.0 or not c.need.is_empty() or not idle(c,i): continue
+			var ls=lines(c)
+			var bj=-1
+			var bk=""
+			var bv=0.0
+			for j in ls.size():
+				var l=ls[j]
+				if j==c.line or c.level<int(l.get("lv",1)): continue
+				var k=nv if l.has("nat") else l.out.keys()[0] if l.has("out") else Data.CITY[c.kind].out.keys()[0]
+				if k=="" or k in ["cr","rp"]: continue
+				var f=g.res.get(k,0.0)/maxf(1.0,room.get(k,1e6))
+				if f>.45 or full(i,k): continue
+				var v=1.0-f
+				# not much good without something to make it from
+				for u in l.get("use",{}): if S.get(u,0.0)<40.0: v*=.3
+				if v>bv:
+					bv=v
+					bj=j
+					bk=k
+			if bj>=0 and bv>.25: L.append([bv*c.level*Data.PAY[Data.AREAS[i].t],i,c.id,bj,bk])
+	L.sort_custom(func(a,b): return a[0]>b[0])
+	var n=0
+	# spread over the goods, or everybody would turn to the same one
+	var by={}
+	for q in L:
+		if n>=most_: break
+		if int(by.get(q[4],0))>most_/3: continue
+		if put_on(q[1],q[2],q[3]):
+			n+=1
+			by[q[4]]=int(by.get(q[4],0))+1
+	return n>0
 # ---- people
 func wants(c):
 	# what this city's people have come to want: [good, how much a second, why]
 	var o=[]
 	if c.owner_id!=0 or not Data.big and g.T<0.0: return o
+	var ts=g.fr.taste()
 	for w in WANTS:
 		if c.level<w[0]: break
 		var k=w[1]
 		if k=="nat":
 			k=foreign(c)
 			if k=="": continue
-		o.append([k,w[2]*(3.0 if c.kind=="home" else 1.0)*(1.0+.1*(c.level-w[0])),w[3]])
+		o.append([k,w[2]*ts*(3.0 if c.kind=="home" else 1.0)*(1.0+.1*(c.level-w[0])),w[3]])
 	return o
 func foreign(c):
 	# something from another galaxy than their own. not the same for every city

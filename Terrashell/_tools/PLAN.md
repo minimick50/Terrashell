@@ -51,6 +51,7 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
 
 - [x] New interface: side bar, icons, photographs, tabs, key pages (8.3)
 - [x] Bathhouse, observatory, theatre; events tied to buildings and events in two parts (8.3)
+- [x] (9.3) Supply lines, running costs, the Books, late technologies, and cities that don't stand idle (`freight.gd`)
 - [x] (9.2) Real people, with motion capture, in every room, street and the hangar (`_tools/people`, `folk.gd`)
 - [x] (9.0) Planet jobs have pictures (`fac_scene` in test.gd, `pics.sh f_`). No insides yet
 - [x] (9.0) Haulers, bulk carriers and the quarry ship have their own hulls

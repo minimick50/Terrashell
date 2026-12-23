@@ -208,6 +208,38 @@ func auto_lines():
 		if g.res[k]>I.room.get(k,400.0)*.7 and not I.cx.values().any(func(q): return q.need.has(k)): g.eco.auto[k]=["sell",I.room.get(k,400.0)*.55]
 		elif g.eco.auto.get(k,["",0])[0]=="sell" and g.res[k]<I.room.get(k,400.0)*.5: g.eco.auto.erase(k)
 	I.arrange()
+func auto_ways():
+	# better supply lines where most people stand about, and a counting house wherever it pays for itself in a couple of hours
+	var F=g.fr
+	F.keep_by()
+	if F.due>=0:
+		if g.can(F.line_cost(F.due)):
+			F.build_line(F.due)
+			print("%5.1f min  LINES %s"%[g.T/60,F.L])
+	for k in 5:
+		if F.house_why(k)=="" and g.can(F.house_cost(k)) and F.house_cost(k).cr<F.gross[k]*F.share(k)*.13*7200.0:
+			F.build_house(k)
+			print("%5.1f min  HOUSES %s"%[g.T/60,F.H])
+func books_line():
+	# how many cities have nowhere to put what they make, and what the ships bring home each second
+	var n=0
+	var idle_=0
+	var full_=0.0
+	var pl=0
+	for i in g.wd.all():
+		var L=g.cities if i==g.cur else g.wd.W[i].cities if g.wd.W.has(i) else g.wd.Z[i].c if g.wd.Z.has(i) else []
+		for c in L:
+			if c.owner_id!=0 or c.kind=="home": continue
+			n+=1
+			if g.ind.idle(c,i): idle_+=1
+		if i!=0:
+			pl+=1
+			full_+=float(g.tr.store(i).get("metal",0.0))/maxf(1.0,g.tr.most(i))
+	var o=[]
+	for k in Data.K: if g.tr.inn.get(k,0.0)>.05: o.append("%s %.1f"%[k,g.tr.inn[k]])
+	var h=[]
+	for k in ["metal","glass","parts","cloth","instr","engine","hull","circuits","energy","food"]: h.append("%s %d%%"%[k,int(100.0*g.res[k]/maxf(1.0,g.ind.room.get(k,1.0)))])
+	return "net %d of %d, running %d  idle %d of %d  metal sheds away %d%% full  | home %s | in %s"%[int(g.rate.get("cr",0.0)),int(g.fr.gross.reduce(func(a_,b_): return a_+b_,0.0)),int(g.fr.spent.reduce(func(a_,b_): return a_+b_,0.0)),idle_,n,int(100.0*full_/maxi(1,pl)),", ".join(h),", ".join(o)]
 func auto_planets(did):
 	if did: return true
 	var R=g.rl
@@ -471,7 +503,8 @@ func _ready():
 			if due: g.economy(float(sp))
 			lap.call("economy"); g.ind.tick(1.0); lap.call("industry"); if tick%45==0: auto_lines()
 			lap.call("lines")
-			;g.wr.tick(1.0); g.pe.tick(1.0)
+			;g.wr.tick(1.0); g.pe.tick(1.0); g.fr.tick(1.0)
+			if tick%60==0: auto_ways()
 			if g.won:
 				# after the Throne. NIGHT carries on through the last act
 				if g.eco.ending=="":
@@ -564,6 +597,7 @@ func _ready():
 					if g.slots(h)>=g.slot_max(h): miss_=[]
 					var scarce=func(q):
 						var pk=Data.CITY[q].out.keys()[0]
+						if a!=0 and not pk in ["cr","rp"] and g.ind.full(a,pk): return .1
 						return .45 if pk in ["cr","rp"] else 1.0-g.res.get(pk,0.0)/maxf(1.0,g.ind.room.get(pk,400.0))
 					if a>0: miss_.sort_custom(func(x,y): return scarce.call(x)>scarce.call(y))
 					# short of metal, with too few furnaces: nothing else gets built until there's another
@@ -591,6 +625,7 @@ func _ready():
 					for q in ks:
 						var pk=Data.CITY[q].out.keys()[0]
 						var v_=.55 if pk in ["cr","rp"] else 1.0-g.res.get(pk,0.0)/maxf(1.0,g.ind.room.get(pk,400.0))
+						if a!=0 and not pk in ["cr","rp"] and g.ind.full(a,pk): v_-=.9
 						v_-=.04*g.specialists(homes[0]).filter(func(c): return c.kind==q).size()+(.25 if q in ["military","shipyard"] else 0.0)
 						if v_>kv:
 							kv=v_
@@ -733,6 +768,7 @@ func _ready():
 				for w in why_.slice(0,4): print("%5.1f min  OUTPOST %s"%[g.T/60,w])
 				for k in g.ind.cx: print("%5.1f min  CROSSING %s %d%% still needs %s"%[g.T/60,k,int(100*g.ind.ready(k)),g.ind.cx[k].need])
 			if g.T>nlog: nlog=g.T+1200; var st2=g.hud.strength(g.wd.fleet()); print("%5.1f min  bubbles %d  str %d cap %d/%d  cr %d %+.1f  metal %d %+.1f  rp %d %+.1f  hull %+.2f  blds %d  tech %s  picks %d"%[g.T/60,g.total_bubbles(),st2,g.cap_used(),g.cap_max(),g.res.cr,g.rate.cr,g.res.metal,g.rate.metal,g.res.rp,g.rate.rp,g.rate.hull,g.wd.bubbles().reduce(func(x,c): return x+c.blds.size(),0),g.tech.size(),g.gr.pick.size()])
+				;print("%5.1f min  BOOKS %s"%[g.T/60,books_line()])
 		print("end ",int(g.T/60)," min won ",g.won," ",mk)
 		print("DONE")
 	if "old" in want:
@@ -1823,7 +1859,7 @@ func _ready():
 			print("PERF battle: ships here ",g.ships.size()," bolts ",g.bolts.size())
 			if not DisplayServer.get_name()=="headless": settle(); await shot("battle")
 		print("PERF places ",g.wd.all().size()," awake ",g.wd.W.size()," bubbles ",g.wd.bubbles().size()," ships ",g.wd.fleet().size()," nodes ",Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
-		var C=[["economy",func(): g.economy(.5)],["world slow",func(): g.wd.slow(.5)],["world works",func(): g.wd.works_tick(.5)],["outer",func(): g.outer(.5)],["sights",func(): g.st.tick(.5)],["rival",func(): g.rv.tick(.5)],["hangar",func(): g.hg.tick(.5)],["jobs",func(): g.jb.tick(.5)],["saga",func(): g.sg.tick(.5)],["feats",func(): g.bj.tick(.5)],["neigh",func(): g.nb.tick(.5)],["vey",func(): g.vy.tick(.5)],["front",func(): g.fn.tick(.5)],["guide",func(): g.gd.tick(.5)],["ind measure",func(): g.ind.measure()],["ind sites",func(): g.ind.sites()],["ind guilds",func(): g.ind.arrange()],["ind tick",func(): g.ind.ct=0.0; g.ind.tick(.5)],["survey",func(): g.tr.survey()],["war tick",func(): g.wr.t=0.0; g.wr.t60=0.0; g.wr.tick(2.0)],["front tick",func(): g.fn.tick(.5)],["dreams",func(): for i in g.wd.Z.keys().slice(0,14): g.wd.dream(i,10.0)],["rest",func(): g.wd.rest(.5)],["trade tick",func(): g.tr.pt=9.0; g.tr.tick(.5)],["home alone",func(): g.area_econ(.5,true)],["hauler plan",func(): for x in g.tr.mine_(): if not x is Mem: g.tr.plan(x)],["h mine",func(): g.tr.mine_()],["h spots",func(): g.tr.spot(["n",0]); g.tr.spot(["n",1]); g.wd.hub(0)],["h ports",func(): g.tr.open_ports()],["h lists",func(): print("lists ",g.tr.needs.size()," ",g.tr.overs.size()," haulers ",g.tr.mine_().size())],["h waits",func(): for q in g.tr.overs: g.ind.waiting(q[1])],["h deals",func(): for k in Data.K: for f in 2: for q in 10: g.tr.deal(f,k,50.0)],["events",func(): g.event_tick(.5)],
+		var C=[["economy",func(): g.economy(.5)],["idle cities",func(): g.ind.busy_up(3,0)],["the guilds",func(): g.ind.arrange()],["one galaxy counted",func(): g.fr.count(0)],["what home wants",func(): g.fr.look()],["what everybody wants",func(): g.tr.survey()],["world slow",func(): g.wd.slow(.5)],["world works",func(): g.wd.works_tick(.5)],["outer",func(): g.outer(.5)],["sights",func(): g.st.tick(.5)],["rival",func(): g.rv.tick(.5)],["hangar",func(): g.hg.tick(.5)],["jobs",func(): g.jb.tick(.5)],["saga",func(): g.sg.tick(.5)],["feats",func(): g.bj.tick(.5)],["neigh",func(): g.nb.tick(.5)],["vey",func(): g.vy.tick(.5)],["front",func(): g.fn.tick(.5)],["guide",func(): g.gd.tick(.5)],["ind measure",func(): g.ind.measure()],["ind sites",func(): g.ind.sites()],["ind guilds",func(): g.ind.arrange()],["ind tick",func(): g.ind.ct=0.0; g.ind.tick(.5)],["survey",func(): g.tr.survey()],["war tick",func(): g.wr.t=0.0; g.wr.t60=0.0; g.wr.tick(2.0)],["front tick",func(): g.fn.tick(.5)],["dreams",func(): for i in g.wd.Z.keys().slice(0,14): g.wd.dream(i,10.0)],["rest",func(): g.wd.rest(.5)],["trade tick",func(): g.tr.pt=9.0; g.tr.tick(.5)],["home alone",func(): g.area_econ(.5,true)],["hauler plan",func(): for x in g.tr.mine_(): if not x is Mem: g.tr.plan(x)],["h mine",func(): g.tr.mine_()],["h spots",func(): g.tr.spot(["n",0]); g.tr.spot(["n",1]); g.wd.hub(0)],["h ports",func(): g.tr.open_ports()],["h lists",func(): print("lists ",g.tr.needs.size()," ",g.tr.overs.size()," haulers ",g.tr.mine_().size())],["h waits",func(): for q in g.tr.overs: g.ind.waiting(q[1])],["h deals",func(): for k in Data.K: for f in 2: for q in 10: g.tr.deal(f,k,50.0)],["events",func(): g.event_tick(.5)],
 			["* area_step",func(): g.area_step(.016)],["* others",func(): g.wd.others(.016)],["* fx",func(): g.fx_tick(.016)],["* fauna",func(): g.fa.tick(.016)],["* city view",func(): for c in g.cities: c.update_view(g.cam.global_position,.016,0)],["* ship view",func(): for s in g.ships: s.view(g.cam.global_position)],["* chatter",func(): g.chatter(.016)],["* cosmos",func(): g.cosmos.update(g.cd,0)],["* annexes",func(): g.ax_t=0.0; g._process(.0001)],["* hud",func(): g.hud._process(.016)],["hud refresh",func(): g.hud.refresh()],["next card",func(): g.gd.next()],["badges",func(): g.hud.badges()],["trams",func(): var k=g.tram_data; g.tram_data=[]; var a=Time.get_ticks_usec(); g._process(.0001); a=Time.get_ticks_usec()-a; g.tram_data=k; g._process(.0001); g.set_meta("tr",a)],["save",func(): g.save()]]
 		for q in C:
 			var w=0.0
@@ -2579,6 +2615,7 @@ func _ready():
 				await get_tree().process_frame
 				var f=g.ad.F.get(n1,{st="gone",won=0})
 				hist.sort()
+				print("BIG BOOKS ",books_line(),"  lines ",g.fr.L," houses ",g.fr.H," sold ",int(g.eco.sold))
 				print("BIG %3d min  awake %d of %d  bubbles %d  won %d  picture %.1f ms, 1 in 20 %.0f, worst %.0f  speed x%.1f  | %s (%d ships, taken %d) | %s | %s"%[int((g.T-t0)/60),g.wd.W.size(),g.wd.all().size(),g.total_bubbles(),g.areas.filter(func(a): return a.won).size(),hist[hist.size()/2],hist[hist.size()*19/20],worst[0],(g.T-t0)*1000.0/maxf(1.0,Time.get_ticks_msec()-ms0),f.st,g.ad.ships(n1).size(),f.won,g.ad.F.get(n2,{st="gone"}).st,str(range(5).map(func(k): return [g.sd.S[k].nb,g.sd.S[k].ng] if g.sd.S.has(k) else 0))])
 				if g.nt.on or g.nt.done: print("BIG           NIGHT ",g.nt.line()," on the road ",g.hs.H.map(func(h): return [h.nm,int(h.v),Data.AREAS[int(h.to)].name,h.here])," lanterns ",g.nt.L.keys().map(func(k_): return snappedf(g.nt.L[k_].n+(g.nt.ready(int(k_)) if int(g.nt.L[k_].n)<4 else 0.0),.01)))
 				worst[0]=0.0
@@ -2776,6 +2813,140 @@ func _ready():
 		print("RECALL turned back ",g.hs.turned," gifts ",g.hs.gifts())
 		if g.hs.turned!=1 or g.gr.v("cap")<=0.0: no7.call("no thanks for it")
 		print("MEMORY %d MB, objects %d"%[Performance.get_monitor(Performance.MEMORY_STATIC)/1048576,Performance.get_monitor(Performance.OBJECT_COUNT)])
+		print("DONE")
+	if "books" in want:
+		# supply lines, running costs, idle cities given other work, late research that needs goods as well, and the page that shows it all
+		var noB=func(w): printerr("SCRIPT ERROR: BOOKS ",w)
+		g.start_war(); g.hud.menu(false); run(2.0)
+		var F=g.fr
+		var calmB=func(): g.ev_t=9e9; g.fn.next=9e9; g.rv.next=9e9; g.bj.next=9e9; g.party=9e9; g.hs.next=9e9
+		calmB.call()
+		print("BOOKS share of what's earned that goes on running it, home and the far galaxy: ",[40,60,165,400,800,1300,1650].map(func(n): return [n,int(100*F.share(0,n)),int(100*F.share(4,n))]))
+		if F.share(0,60)>0.0 or F.share(4,1650)>.75: noB.call("running costs out of bounds")
+		var up_=g.wd.all().filter(func(i): return i!=0 and g.wd.hub(i)!=null)
+		print("BOOKS places ",up_.size()," bubbles ",g.total_bubbles())
+		var i0=up_.filter(func(i): return Data.gal_of(i)==0)[0]
+		for k in g.res: g.res[k]=maxf(g.res[k],50000.0)
+		var h0=g.tr.convoy_hold(i0); var k0=Data.gal_of(i0); var c0=F.line_cost(k0); var r0=g.res.metal
+		if F.line_why(k0)!="": noB.call("can't better the lines: "+F.line_why(k0))
+		if not F.build_line(k0): noB.call("the lines weren't built")
+		print("BOOKS a convoy carries ",int(h0)," then ",int(g.tr.convoy_hold(i0))," for ",c0)
+		if g.tr.convoy_hold(i0)<h0*1.5 or absf(r0-g.res.metal-c0.metal)>1.0: noB.call("the lines cost or carry the wrong amount")
+		# a full home takes nothing, a bare one takes that first
+		for k in Data.K: g.res[k]=g.ind.room.get(k,400.0)*.99
+		g.res.metal=0.0; F.look()
+		var S0=g.tr.store(i0); for k in Data.K: S0[k]=g.tr.most(i0)*g.ind.size_of(k)*.9
+		var cg=g.tr.clear_out(i0,300.0)
+		print("BOOKS with home short of metal alone a ship loads ",cg)
+		if cg.keys().is_empty() or cg.keys()[0]!="metal": noB.call("it didn't bring what home is short of")
+		# somebody idle is given other work
+		var o_=g.cur
+		var who=[]
+		for i in up_:
+			for c in g.sd.cities(i):
+				if c.kind in ["foundry","ice","farm","mining"] and c.line==0 and c.need.is_empty() and who.size()<3:
+					c.level=maxi(c.level,4); c.fit=0.0
+					who.append([i,c.id])
+		for q in who:
+			var S1=g.tr.store(q[0]); for k in ["metal","ore","food","water","crystal"]: S1[k]=g.tr.most(q[0])*g.ind.size_of(k)
+			for k in ["glass","parts","cloth","brandy"]: S1[k]=0.0
+		for k in ["glass","parts","cloth","brandy"]: g.res[k]=0.0
+		for k in 5: F.count(k)
+		var id0=F.idling()
+		var did=g.ind.busy_up(-1,20)
+		for k in 5: F.count(k)
+		print("BOOKS idle before and after they were given other work ",id0,F.idling()," of those set up ",who.size())
+		if who.size()>0 and (not did or F.idling()[1]>=id0[1]): noB.call("nobody changed over")
+		# research that needs goods waits for them
+		for k in Data.TECH: if not Data.TECH[k].has("late"): g.tech[k]=true
+		print("BOOKS late research: ",Data.TECH.keys().filter(func(k): return Data.TECH[k].has("late")).map(func(k): return [k,g.why_locked(k),g.gr.fx_text(Data.TECH[k].fx)]))
+		var got0=F.carry(0)
+		g.tech.erase("gauge"); g.rp_target="gauge"; g.res.rp=g.tech_cost("gauge")+10.0; g.res.parts=0.0; g.economy(.1)
+		if g.tech.has("gauge"): noB.call("it was finished without its parts")
+		g.hud.show_panel("research"); run(.3); await shot("p_late_research"); g.hud.show_panel("")
+		g.res.parts=9000.0; g.res.metal=20000.0; g.res.rp=g.tech_cost("gauge")+10.0; g.economy(.1); run(.3)
+		if not g.tech.has("gauge") or F.carry(0)<=got0: noB.call("standard gauge does nothing")
+		# the accounts add up to what the top bar says
+		run(4.0); g.economy(.5)
+		var sum_=0.0; for k in 5: sum_+=F.gross[k]-F.spent[k]
+		for q in F.bk: sum_+=q[1]
+		print("BOOKS accounts ",snappedf(sum_,.1)," top bar ",snappedf(g.rate.cr,.1)," lines ",F.bk)
+		if absf(sum_-g.rate.cr)>1.0: noB.call("the accounts don't add up")
+		# one home city overrun costs its own share of the stores, once
+		var hc=g.mine().filter(func(c): return c.kind=="home")[0]
+		var nh=g.wd.bubbles().filter(func(c): return c.kind=="home" and g.wd.area_of(c)==0).size()
+		g.res.metal=10000.0; g.city_down(hc,null); var m1=g.res.metal; g.city_down(hc,null)
+		print("BOOKS a sacked home city, one of ",nh,", loses ",int(10000.0-m1)," of 10000 metal, and sacked again at once ",int(m1-g.res.metal))
+		if m1>=10000.0 or m1<7400.0 or g.res.metal<m1-1.0: noB.call("sacking takes the wrong amount")
+		hc.hp=hc.maxhp
+		F.build_house(0); g.res.cr=900000.0; g.res.glass=9000.0; g.res.cloth=9000.0; g.res.instr=900.0
+		var sh0=F.share(0,900.0); F.build_house(0)
+		if F.share(0,900.0)>=sh0: noB.call("a counting house saves nothing")
+		var keepL=F.L.duplicate(); var keepH=F.H.duplicate()
+		g.save(); F.reset(); g.load_game(); g.hud.menu(false)
+		if g.fr.L!=keepL or g.fr.H!=keepH: noB.call("lines or houses lost in a save: %s %s"%[g.fr.L,g.fr.H])
+		calmB.call(); run(5.0)
+		for k in 5: F.count(k)
+		g.hud.ktab="books"; g.hud.show_panel("market"); run(.4); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("p_books")
+		g.hud.side.get_child(0).get_node("S").scroll_vertical=520; run(.2); await shot("p_books2"); g.hud.show_panel("")
+		g.tech.erase("theatres")
+		print("BOOKS next card ",g.gd.next()," lines word ",F.word())
+		print("DONE")
+	if "ways" in want:
+		# do the stewards see to the supply lines by themselves? FROM is a late save
+		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
+		g.hud.menu(false); g.load_game(); g.ev=null; run(1.0)
+		for k in 5: if g.sd.can(k): g.sd.hire(k,2 if k>0 else 1)
+		for n in int(OS.get_environment("N") if OS.has_environment("N") else "12"):
+			for n2 in 40:
+				var m0=g.res.metal
+				var sd0=str(g.sd.S.keys().map(func(k): return [k,g.sd.S[k].nb,g.sd.S[k].ng]))
+				var L0=str(g.fr.L)
+				run(.25,.25)
+				if g.res.metal<m0-250.0: print("WAYS drop %d of metal at %d s: stewards %s then %s lines %s then %s  convoys carrying %s  in dock %s"%[int(m0-g.res.metal),n*10,sd0,g.sd.S.keys().map(func(k): return [k,g.sd.S[k].nb,g.sd.S[k].ng]),L0,g.fr.L,g.wd.fleet().filter(func(q): return q.duty.get("k","")=="convoy" and q.duty.get("cg",{}).has("metal")).map(func(q): return [q.ar,int(q.duty.a),q.duty.out,int(q.duty.cg.metal)]).slice(0,5),g.all_ships().filter(func(q): return q.side==0 and q.order=="repair").size()])
+			if n%6==5: print("WAYS metal wanted: lamp road ",g.cw.P.keys().map(func(k): return [k,g.cw.P[k].n,int(g.cw.P[k].need.get("metal",0)),int(g.cw.P[k].all.get("metal",0))])," peoples ",g.pe.P.keys().map(func(k): return g.pe.P[k].want)," expedition ",g.ind.cx.keys().map(func(k): return int(g.ind.cx[k].need.get("metal",0)))," in dock ",g.all_ships().filter(func(q): return q.side==0 and q.order=="repair").size()," orders ",g.eco.auto)
+			print("WAYS metal rate %+.1f in %.1f room %d reserve %d"%[g.rate.metal,g.tr.inn.get("metal",0.0),int(g.ind.room.metal),int(g.fr.reserve("metal"))])
+			print("WAYS %3d s  due %d saving %s  metal %d parts %d cr %d  idle %s  lines %s  stewards %s"%[n*10,g.fr.due,g.fr.saving,int(g.res.metal),int(g.res.parts),int(g.res.cr),g.fr.idle,g.fr.L,g.sd.S.keys().map(func(k): return [k,g.sd.S[k].p,snappedf(g.sd.S[k].tt,.1),snappedf(float(g.sd.S[k].get("wy",0.0))-g.T,.1)])])
+		print("DONE")
+	if "ledger" in want:
+		# an empire's books at one moment: what's made and used, at home and away, what stands idle, and where the money comes from. FROM is the save
+		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
+		g.hud.menu(false); g.load_game(); g.ev=null
+		for i in 60: g.T+=2.0; g.economy(2.0); g.ind.tick(2.0)
+		var K_=["cr","rp","metal","ore","energy","food","water","crystal","circuits","glass","parts","cloth","brandy","instr","engine","hull","ammo"]
+		var made_={}; var used_={}; var idle_={}; var kinds_={}; var src_={}; var need_={}
+		for k in K_: made_[k]=[0.0,0.0]; used_[k]=[0.0,0.0]; need_[k]=0.0
+		for i in g.wd.live()+g.wd.Z.keys():
+			g.wd.enter(i)
+			g.sort_kin()
+			for c in g.mine():
+				kinds_[c.kind]=int(kinds_.get(c.kind,0))+1
+				var away_=0 if i==0 else 1
+				for k in c.need: if need_.has(k): need_[k]+=c.need[k]
+				if c.hp<=0: continue
+				if g.ind.idle(c,i): idle_[c.kind]=int(idle_.get(c.kind,0))+1; continue
+				var m=g.mult(c)
+				var am=g.A_().mul
+				var o_=g.ind.outs(c,i)
+				for k in o_:
+					var v=o_[k]*m*c.eff*(1.0+g.bon.get(k,0.0)+g.gr.v("r_"+k)+g.gr.cv(c,"r_"+k))*Data.PAY[g.tier_()]*am.get(k,1.0)*am.get("all",1.0)*g.eco.res_k(k)
+					if made_.has(k): made_[k][away_]+=v
+					if k=="cr": src_[c.kind]=src_.get(c.kind,0.0)+v
+				var u_=g.ind.uses(c)
+				for k in u_: if used_.has(k): used_[k][away_]+=u_[k]*m*c.eff*max(.4,1.0+g.gr.v("use"))
+			g.kin=null
+		g.wd.enter(0)
+		print("LEDGER hour %.1f  places %d  bubbles %d  galaxies %d  %s"%[g.T/3600.0,g.wd.all().size(),g.total_bubbles(),g.gals_reached(),kinds_])
+		print("LEDGER idle for want of room: ",idle_)
+		for k in K_:
+			var st_=0.0
+			var mx_=0.0
+			for i in g.wd.live()+g.wd.Z.keys(): if i!=0: st_+=float(g.tr.store(i).get(k,0.0)); mx_+=g.tr.most(i)*g.ind.size_of(k)
+			print("LEDGER %-9s made home %8.1f away %8.1f | used home %8.1f away %8.1f | brought home %7.1f | home rate %+8.1f stock %9.0f of %9.0f | away stock %3.0f%% of what fits | wanted by building sites %.0f"%[k,made_[k][0],made_[k][1],used_[k][0],used_[k][1],g.tr.inn.get(k,0.0),g.rate.get(k,0.0),g.res.get(k,0.0),g.ind.room.get(k,0.0),100.0*st_/maxf(1.0,mx_),need_[k]])
+		print("LEDGER credits from bubbles ",src_," planets ",g.rl.flat.get("cr",0.0)," upkeep ",g.eco.upkeep()," tolls ",g.gt.toll()," routes ",g.routes.keys().map(func(k): return g.route_pay(k)))
+		var hm=g.mine().filter(func(c): return c.kind=="home")
+		hm.sort_custom(func(a_,b_): return a_.level>b_.level)
+		print("LEDGER prices: a level for the best home (%d) %s | flagship %s | study %s | bubble %s"%[hm[0].level,g.up_cost(hm[0]),Data.SHIP.flagship.cost,g.gr.scost(Grow.STUDY[0]),g.build_cost("mining")])
 		print("DONE")
 	if "shelves" in want:
 		# how full the shelves at home are in a saved campaign, and what the Lamp Road makes of them. FROM is the save

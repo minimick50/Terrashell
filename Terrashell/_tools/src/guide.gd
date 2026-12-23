@@ -45,6 +45,7 @@ func tick(dt):
 func show_me(what):
 	match what:
 		"build","research","missions","paths","fleet","market": g.hud.show_panel(what)
+		"books": g.hud.ktab="books"; g.hud.show_panel("market")
 		"city": var h=g.seat(); if h: g.select(h); g.focus(h)
 		"system": g.hud.show_panel(""); g.follow=null; g.cd_g=Cosmos.VIEW[2]; g.cinematic=2.5
 # ---- after the tutorial: what most wants doing now. [title, why, show]
@@ -62,12 +63,13 @@ func next():
 	if nw.size()>0: return nw
 	var need=[]; for k in ["food","water","energy","ore","metal"]: if g.rate.get(k,0.0)<-.02 and g.res.get(k,0.0)<g.rate.get(k,0.0)*-180.0: need.append(k)
 	if need.size()>0: var fix={food="an Agri World",water="an Ice World",energy="a Reactor World",ore="a Mining World",metal="a Foundry"}; return ["Running short of %s"%Data.RNAME[need[0]].to_lower(),"Build %s, or buy some at the Market."%fix[need[0]],"build",""]
-	if g.gr.waiting()>0: return ["Choose what your people learned","Somebody has earned a new skill. Open People or a city to choose.","crew",""]
 	if g.rp_target=="" and Data.TECH.keys().any(func(k): return not g.tech.has(k) and g.why_locked(k)==""): return ["Pick a research project","The laboratories have nothing to save up for.","research",""]
 	for c in g.mine():
 		if c.blds.size()<Builds.SLOTS and Builds.T.keys().any(func(id): return g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id))): return ["Put a building in %s"%c.title,"It has room for %d more, and you can afford one."%(Builds.SLOTS-c.blds.size()),"city_"+str(c.id),""]
 	var iw=g.ind.word()
 	if iw.size()>0: return iw
+	var lw=g.fr.word()
+	if lw.size()>0: return lw
 	var fw=front_word()
 	if fw.size()>0: return fw
 	var k=Data.gal_of(g.view)
@@ -78,6 +80,7 @@ func next():
 	for kk in g.routes: if float(g.routes[kk].cut)>0: return ["Clear the raid in %s"%Data.GAL[kk].name,"Raiders have cut the trade route. Send the fleet, or wait %d seconds."%int(g.routes[kk].cut),"galaxy_"+str(kk),""]
 	var rw=g.cw.word()
 	if rw.size()>0: return rw
+	if g.gr.waiting()>0: return ["Choose what your people learned","Somebody has earned a new skill. Open People or a city to choose.","crew",""]
 	return ["Grow","Upgrade your cities, claim a planet, or hire another crew under Fleet.","build",""]
 func host_word():
 	# the Recall comes before anything else

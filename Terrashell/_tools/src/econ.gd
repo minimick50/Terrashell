@@ -69,7 +69,7 @@ func depth():
 func push(k,n): g.tr.push(k,n)
 func quote(k,buying):
 	var edge=min(.11,(.04 if g.factions[0].get("join",false) else 0.0)+g.cf("rusk",.01)+g.gr.v("trade")+g.fm0("trade")*.5); return g.price[k]*(1.12*(1.0-edge) if buying else .88*(1.0+edge))
-func haul(): return .5*depth()      # the neighbours' own traders, who call by. everything past that needs ships of yours
+func haul(): return .5*depth()*(1.0+.4*g.fr.lines(0))      # the neighbours' own traders, who call by. everything past that needs ships of yours
 # ---- the tick
 func tick(dt):
 	for k in Data.K: g.price[k]=(g.tr.price(0,k)+g.tr.price(1,k))*.5      # a price is what the neighbours' stock makes it

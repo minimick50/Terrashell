@@ -116,12 +116,27 @@ func colonise(k,s):
 		s.nb+=1
 		return true
 	return false
+func ways(k,s):
+	# better lines and a bigger counting house, when half the galaxy has nowhere to put things or the money's there to be saved
+	if g.T<float(s.get("wy",0.0)):
+		return false
+	s.wy=g.T+40.0
+	# better lines wherever they're wanted most, which is often nearer home than here
+	var b=g.fr.due
+	if b>=0 and g.can(g.fr.line_cost(b)) and g.res.cr>=g.fr.line_cost(b).cr*(1.6 if s.p<2 else 1.15):
+		return g.fr.build_line(b)
+	var c=g.fr.house_cost(k)
+	if g.fr.house_why(k)=="" and afford(c,s) and c.cr<g.fr.gross[k]*.13*(.45+.06*k)*7200.0:
+		return g.fr.build_house(k)
+	return g.ind.busy_up(k,3)
 func act(k):
 	var P=held(k)
 	if P.is_empty():
 		return false
 	var s=S[k]
 	if colonise(k,s):
+		return true
+	if ways(k,s):
 		return true
 	for n in mini(P.size(),12):
 		s.i=(s.i+1)%P.size()
@@ -204,7 +219,8 @@ func role(i,s):
 func afford(c,s):
 	var q=PURSE[s.p]
 	for x in c:
-		if g.res.get(x,0.0)<c[x]*(q[2] if x=="cr" else q[3]):
+		# what's being put by for better supply lines isn't theirs to spend
+		if g.res.get(x,0.0)-g.fr.saving.get(x,0.0)<c[x]*(q[2] if x=="cr" else q[3]):
 			return false
 	return g.can_here(c)
 func work(i,s):
@@ -256,6 +272,9 @@ func best(i,h,s):
 		var v=.5 if k in ["cr","rp"] else 1.0-g.res.get(k,0.0)/maxf(1.0,g.ind.room.get(k,400.0))
 		if k!="cr" and k!="rp" and g.rate.get(k,0.0)<0.0:
 			v+=.35
+		# no use in another one if this place already makes more than anybody can carry away
+		if k!="cr" and k!="rp" and i!=0 and g.ind.full(i,k):
+			v-=.9
 		if q in CH[s.ch].k:
 			v+=.4
 		if q in LEAN.get(g.fn.role(i),[]):

@@ -1,4 +1,4 @@
-TERRASHELL - version 9.2: real people (Claude build)
+TERRASHELL - version 9.3: the economy (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,29 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 9.3
+Goods get home. In a big empire most cities used to stand idle: their sheds were full and nothing could carry it all away,
+  so you drowned in credits and starved for metal. Now every galaxy has supply lines you can build up, eight steps from
+  cart tracks to the unbroken line. Everything from further out comes through the galaxies nearer home, so those matter
+  most. Ships load whatever home is shortest of first, and take nothing home has no room for.
+Nobody stands about. Cities with nowhere to put what they make can be given other work, all at once with one button, or by
+  the guilds and your stewards without being asked. Stewards no longer build what a place already has too much of.
+Running costs. Past 60 bubbles, part of what each galaxy earns goes on running it: more for a bigger empire, and more the
+  further away it is. A counting house in each galaxy brings that down, five steps.
+The Books. A new page under Market: every credit in and out, how many cities are waiting for room, and the supply lines and
+  counting house of each galaxy.
+Eleven late technologies, from the fourth galaxy to the end of the war. They need goods as well as research: engines,
+  instruments, machine parts.
+People in a big empire want more cloth, brandy and clocks. Better lines at home bring more traders for what you don't need.
+The way to the later galaxies takes more goods than it did, to match.
+The final score no longer rewards finishing quickly. The Next card no longer sits on "Choose what your people learned" when
+  there's something more useful to say.
+Stewards see to supply lines and counting houses too. Home keeps some of everything by, so convoys no longer empty it.
+Haulers carry straight from a place with plenty to one in need, without going home first.
+When raiders sack a home city you lose what was in that city, not a quarter of everything the empire owns, and they can't
+  do it again a minute later.
+If you load an older game, expect fewer credits a second than you had, and far more of everything else.
 
 WHAT'S NEW IN 9.2
 Real people. Everybody in the game has been replaced: thirty men and women with proper faces, hands, hair and clothes,
