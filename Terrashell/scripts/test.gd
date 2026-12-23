@@ -5620,6 +5620,7 @@ func _ready():
 			if not g.wd.has(i):
 				g.wd.open_area(i)
 		var W_=g.wr
+		W_.way_="hoard"
 		var m1=int(Data.GAL[1].areas[0])
 		var r=range(Data.REG.size()).filter(func(q): return Data.REG[q].m==m1)[0]
 		var R=Data.REG[r]
@@ -5651,6 +5652,16 @@ func _ready():
 			print("WAR the inner gate before: ready ",g.exit_ready(m1,kid[0])," '",W_.why_gate(m1,kid[0]),"'")
 			if g.exit_ready(m1,kid[0]):
 				no3.call("the guardian didn't wait")
+		# every lord's way of going about it
+		var pl_=R.areas.filter(func(i): return i!=K)[0]
+		var wm={}
+		for q in War.WAY:
+			W_.way_=q
+			wm[q]=[snappedf(W_.mult(pl_),.01),snappedf(W_.mult(K),.01),W_.sends(m1) if W_.reg(m1)>=0 else W_.sends(pl_),snappedf(W_.push(pl_),.01),W_.listens(pl_)]
+		print("WAR ways (a garrison, the keep, attacks, how hard, hears): ",wm)
+		if wm.wall[2] or wm.bold[3]<=wm.wall[3] or wm.proud[1]<=wm.hoard[1] or not wm.web[4] or wm.hoard[4]:
+			no3.call("the lords are all alike")
+		W_.way_="hoard"
 		# a works: everybody else is weaker, asleep or awake
 		var plain_=R.areas.filter(func(i): return W_.use(i)=="" or W_.use(i)=="watch")[0]
 		for i in g.wd.W.keys():
@@ -5762,6 +5773,24 @@ func _ready():
 		await shot("war_keep")
 		g.wd.look(0)
 		var rest_=R.areas.filter(func(i): return W_.stands(i) and i!=K)
+		# one who runs, tried on a region nobody has touched, and then put back
+		var r2=range(Data.REG.size()).filter(func(q): return q!=r and Data.REG[q].k==1)
+		if r2.size()>0:
+			var R2=Data.REG[r2[0]]
+			var J2=R2.areas.filter(func(i): return W_.use(i)!="" and i!=int(R2.keep))
+			var keep_=J2.map(func(i): return g.areas[i].duplicate())
+			W_.way_="craven"
+			W_.bolt()
+			var early=W_.broken(r2[0])
+			for i in J2:
+				g.areas[i].gar=0.0
+			W_.bolt()
+			print("WAR the one who runs: before ",early," after ",W_.broken(r2[0]))
+			if early or not W_.broken(r2[0]):
+				no3.call("the coward stayed")
+			for n in J2.size():
+				g.areas[J2[n]]=keep_[n]
+			W_.way_="hoard"
 		var c0=g.res.cr
 		clear_.call(K)
 		print("WAR the keep falls: broken ",W_.broken(r)," credits +",int(g.res.cr-c0)," still holding out ",rest_.map(func(i): return [Data.AREAS[i].name,int(g.fn.garrison(i))]))

@@ -241,7 +241,7 @@ func tick(dt):
 		if not exposed(i) and (Data.war or gal_quiet(k)): continue
 		if not g.wr.sends(i): continue
 		if near(i).any(func(q): return role(q)=="bastion") and randf()<.45: continue
-		for n in 3 if exposed(i) else 1: L.append(i)
+		for n in (3 if exposed(i) else 1)*(2 if g.wr.reg(i)>=0 and g.wr.way(g.wr.reg(i))=="bold" else 1): L.append(i)
 	if L.is_empty(): return
 	var i=L.pick_random()
 	var v=force(i)*randf_range(.55,.95)*(1.0+minf(.8,g.T/36000.0))

@@ -1163,7 +1163,7 @@ func p_one_fleet(n):
 		var R=Data.REG[r]
 		if not g.gal_known(R.k) or not R.areas.any(func(i): return g.wd.has(i)) or not R.areas.any(func(i): return g.fn.wild(i) and not g.areas[i].won):
 			continue
-		fl_order(n,"region",r,"Take %s's ground"%g.wr.lord(r),"%d of %d places there are yours. %s"%[R.areas.filter(func(i): return g.areas[i].won).size(),R.areas.size(),g.wr.advice(r)],"star")
+		fl_order(n,"region",r,"Take %s's ground"%g.wr.lord(r),"%s. %d of %d places there are yours. %s"%[War.WAY[g.wr.way(r)].n,R.areas.filter(func(i): return g.areas[i].won).size(),R.areas.size(),g.wr.advice(r)],"star")
 	for k in 5:
 		if not g.gal_known(k) or not Data.big:
 			continue
@@ -3316,9 +3316,9 @@ func place_front(i):
 		body.add_child(lab(U.d,INK,16))
 		body.add_child(lab(U.w,Color("ffb08a"),16))
 		body.add_child(lab("Once you've settled it: "+U.b.left(1).to_lower()+U.b.substr(1),Color("8fc8e8"),16))
-	var ws=g.fn.near(i).filter(func(q): return g.wr.use(q)=="watch" and g.wr.stands(q) and g.wr.reg(q)==g.wr.reg(i))
+	var ws=g.fn.near(i).filter(func(q): return g.wr.listens(q) and g.wr.stands(q) and g.wr.reg(q)==g.wr.reg(i))
 	if ws.size()>0 and not g.wr.broken(g.wr.reg(i)):
-		body.add_child(lab("The watch post at %s will send help here once you attack."%Data.AREAS[ws[0]].name,Color("ff9a7a"),16))
+		body.add_child(lab("%s will send help here once you attack."%(("The watch post at " if g.wr.use(ws[0])=="watch" else "The garrison at ")+Data.AREAS[ws[0]].name),Color("ff9a7a"),16))
 	head("Held by %s"%g.fn.who(i),"sword")
 	var al=g.all_ships().filter(func(s): return not s.cls in Data.CIV and s.drone==null and s.cls!="scout")
 	versus(int(v),str_of(al),"Garrison","Your warships")
@@ -3362,7 +3362,7 @@ func the_war(k):
 		var R=Data.REG[r]
 		var kp=int(R.keep)
 		var won_=R.areas.filter(func(i): return g.areas[i].won).size()
-		var c=card(g.wr.lord(r),"%s\n%d of its %d places are yours."%[g.wr.advice(r),won_,R.areas.size()],"","" if not g.wd.has(kp) else "Show the keep",func(): sel_area=kp; refresh(),false,"",["star" if not g.wr.broken(r) else "check",Color("ff9a7a") if not g.wr.broken(r) else Color("8fd07a")])
+		var c=card(g.wr.lord(r),"%s%s\n%d of its %d places are yours."%["" if g.wr.broken(r) else War.WAY[g.wr.way(r)].n+". "+War.WAY[g.wr.way(r)].d+"\n",g.wr.advice(r),won_,R.areas.size()],"","" if not g.wd.has(kp) else "Show the keep",func(): sel_area=kp; refresh(),false,"",["star" if not g.wr.broken(r) else "check",Color("ff9a7a") if not g.wr.broken(r) else Color("8fd07a")])
 		if g.wr.broken(r):
 			continue
 		var bits=[]

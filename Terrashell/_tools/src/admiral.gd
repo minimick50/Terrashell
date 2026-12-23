@@ -84,7 +84,7 @@ func odds(i):
 	# what it would take, counting whoever would come to help
 	var v=g.fn.garrison(i)
 	var r=g.wr.reg(i)
-	if r>=0 and not g.wr.broken(r) and g.fn.near(i).any(func(q): return g.wr.use(q)=="watch" and g.wr.stands(q)): v*=1.2
+	if r>=0 and not g.wr.broken(r) and g.fn.near(i).any(func(q): return g.wr.listens(q) and g.wr.stands(q)): v*=1.2
 	return v
 func pick(n,me):
 	var f=F[n]

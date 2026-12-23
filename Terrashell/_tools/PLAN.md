@@ -25,6 +25,8 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
 - [x] (8.7) One small region with a keep in the first galaxy, to learn on
 - [x] (8.7) Stewards who build up whole galaxies (`steward.gd`)
 - [x] (8.7) Fleets with standing orders (`admiral.gd`)
+- [x] (8.9) Lords who each fight in their own way (`War.WAY`)
+- [ ] On cards so old that they need OpenGL (before about 2013) only 4,096 things can have colours of their own, so a very large place can still show red patches there
 - [x] (8.8) A large empire stays asleep: raids, building sites, stewards and convoys no longer wake places
 - [x] (8.8) An empire that looks its size: traffic on the roads and lanes, and the whole of it drawn inside the galaxies
 - [x] (8.8) A story in three parts from each of the other peoples (`Peoples.TALE`)

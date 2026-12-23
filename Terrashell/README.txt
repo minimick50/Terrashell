@@ -1,4 +1,4 @@
-TERRASHELL - version 8.8: room to breathe (Claude build)
+TERRASHELL - version 8.9: seven kinds of trouble (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,11 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 8.9
+Every lord goes about it differently. One comes looking for you. One builds in stone and never attacks. One hears
+  everything, so every place next door sends help. One keeps it all in the strongroom, one shares nothing with anybody,
+  one drives them hard, and one runs when it goes badly. Empire and your fleets' orders tell you who you're dealing with.
 
 WHAT'S NEW IN 8.8
 A second sandbox on the main menu: the Long War. It starts you in the third galaxy with about 400 cities, two fleets

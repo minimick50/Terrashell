@@ -15,6 +15,15 @@ const LORD={
 	undead=["Abbess",["Orrel","Maudlin","Vesper","Tamsin Grey"]],machines=["Foreman",["Nine","Ratchet","Tally","Old Governor"]],
 	swarm=["Broodmother",["Ixil","Sethra","Umm","Chirr"]],shard=["Lenswarden",["Pell","Isolde Quartz","Adamant","Sabine"]],
 	abyss=["Captain",["Drownwell","Merrow","Fathom Jack","Lady Brack"]],dominion=["Marshal",["Kessler","Ottoline Rusk","Varga","Hesper Crane"]]}
+# no two lords go about it the same way
+const WAY={
+	bold={n="Comes looking for you",d="Attacks are half as strong again and come more often, but the garrisons are a tenth weaker.",s="I shan't wait for you. I never do."},
+	wall={n="Builds in stone",d="Never attacks. Every garrison is 15% stronger.",s="Knock as long as you like."},
+	hoard={n="Keeps everything",d="Garrisons mend twice as fast. There's three times as much in the strongroom.",s="It's all counted. All of it. You'll not have a spoon."},
+	web={n="Hears everything",d="Every place next door sends help, not only the watch posts.",s="You left port at six. You had eggs."},
+	proud={n="Shares nothing",d="The keep is 40% stronger, and everybody else's garrison an eighth weaker.",s="They're decoration. I'm the war."},
+	craven={n="Runs when it goes badly",d="Take half of the yards, works, stores and watch posts and the keep will be standing open.",s="I'd be very brave, if I were you. I'm not."},
+	cruel={n="Drives them hard",d="Garrisons grow twice as fast while there's a yard. Take the last yard and they're a fifth weaker.",s="They'll hold. They know what I'm like."}}
 const SAID=["You've come a long way to be buried.","Count your ships. I have.","The last one who came here is holding my door open.","Bring whoever you like. There's room."]
 var g
 var t=0.0
@@ -69,6 +78,10 @@ func lord(r):
 	var R=Data.REG[r]
 	var L=LORD.get(Data.GAL[R.k].theme,LORD.dominion)
 	return "%s %s"%[L[0],L[1][(r+absi(Data.gseed))%L[1].size()]]
+func way(r):
+	var K=WAY.keys()
+	return K[(r*5+absi(Data.gseed)*3)%K.size()] if way_=="" else way_
+var way_=""
 func rname(r):
 	return "%s's ground"%lord(r)
 func broken(r):
@@ -84,18 +97,28 @@ func mult(i):
 		m*=.8
 	if use(i)=="keep":
 		m*=1.5+.18*(left(r,"yard")+left(r,"works")+left(r,"store")+left(r,"watch"))
+	match way(r):
+		"bold":
+			m*=.9
+		"wall":
+			m*=1.15
+		"proud":
+			m*=1.4 if use(i)=="keep" else .88
+		"cruel":
+			if left(r,"yard")==0:
+				m*=.8
 	if broken(r):
 		m*=.66
 	return m
 func sends(i):
 	# whether anybody can still attack this place: somebody in its region has to have a yard, and a lord to give the order
 	var r=reg(i)
-	return r<0 or (not broken(r) and left(r,"yard")>0)
+	return r<0 or (not broken(r) and left(r,"yard")>0 and way(r)!="wall")
 func push(i):
 	var r=reg(i)
 	if r<0:
 		return 1.0
-	return (.75+.2*left(r,"yard"))*pow(.85,mine(r,"watch"))
+	return (.75+.2*left(r,"yard"))*pow(.85,mine(r,"watch"))*(1.5 if way(r)=="bold" else 1.0)
 func from_yard(i):
 	var r=reg(i)
 	if r<0:
@@ -175,7 +198,25 @@ func tick(dt):
 	if t60<=0.0:
 		t60=60.0
 		steady(true)
+		bolt()
 		yield_()
+func bolt():
+	# a lord who runs
+	for r in Data.REG.size():
+		if broken(r) or way(r)!="craven":
+			continue
+		var J=Data.REG[r].areas.filter(func(i): return use(i)!="" and use(i)!="keep")
+		var kp=int(Data.REG[r].keep)
+		if J.is_empty() or J.filter(func(i): return stands(i)).size()*2>J.size() or not stands(kp):
+			continue
+		if g.wd.has(kp):
+			if g.wd.W.has(kp) and there(kp):
+				continue
+			quit_(kp)
+		g.areas[kp].gar=0.0
+		g.notify("%s has gone. The keep at %s is standing open, and there's still soup on the table."%[lord(r),Data.AREAS[kp].name],"f2c46d")
+		if not took.has(kp):
+			taken(kp)
 func there(i):
 	return (g.ships if i==g.cur else g.wd.W[i].ships).any(func(s): return is_instance_valid(s) and s.hp>0 and g.warship(s))
 func gars(i):
@@ -197,8 +238,9 @@ func fell(r):
 	downs[r]=1
 	var R=Data.REG[r]
 	var P=Data.PAY[Data.GAL[R.k].t]*Data.COST[Data.GAL[R.k].t]**.5
-	var pay=int(snappedf(4200.0*P,100))
-	var rp=int(snappedf(1500.0*P,100))
+	var rich=3.0 if way(r)=="hoard" else 1.0
+	var pay=int(snappedf(4200.0*P*rich,100))
+	var rp=int(snappedf(1500.0*P*rich,100))
 	g.res.cr+=pay
 	g.res.rp+=rp
 	var nv=Data.NATIVE.get(Data.GAL[R.k].theme,"")
@@ -234,7 +276,7 @@ func steady(minute=false):
 			var full=g.fn.force(i)
 			var now_=float(a.gf)*by
 			if Y>0 and full>now_*1.01:
-				by*=lerpf(now_,full,minf(.25,.03*Y))/now_
+				by*=lerpf(now_,full,minf(.4,.03*Y*(2.0 if way(reg(i))=="cruel" else 1.0)))/now_
 		if absf(by-1.0)>.004:
 			stiffen(i,by)
 func stiffen(i,k):
@@ -297,7 +339,7 @@ func mend(i):
 	a.mt=g.T
 	if broken(r) or el<=0.0:
 		return
-	var S=left(r,"store")
+	var S=left(r,"store")*(2 if way(r)=="hoard" else 1)
 	if S>0:
 		for s in gars(i):
 			s.hp=minf(s.maxhp,s.hp+s.maxhp*.03*S*el/60.0)
@@ -314,16 +356,18 @@ func mend(i):
 func wake(i):
 	if Data.war and g.fn.camped(i):
 		mend(i)
+func listens(i):
+	return use(i)=="watch" or (reg(i)>=0 and way(reg(i))=="web")
 func help(i):
 	g.areas[i].mt=g.T
 	if use(i)=="keep" and not told.has(i):
 		told[i]=1
-		g.notify("%s: \"%s\""%[lord(reg(i)),SAID[(i+absi(Data.gseed))%SAID.size()]],"ff9a7a")
+		g.notify("%s: \"%s\""%[lord(reg(i)),(WAY[way(reg(i))].s if randf()<.75 else SAID[(i+absi(Data.gseed))%SAID.size()])],"ff9a7a")
 	var a=g.areas[i]
 	if g.fn.garrison(i)>float(a.get("gf",1e12))*.96:
 		return
 	for q in g.fn.near(i):
-		if use(q)!="watch" or not stands(q) or reg(q)!=reg(i) or broken(reg(q)) or g.T-float(called.get(q,-9e9))<600.0:
+		if not listens(q) or not stands(q) or reg(q)!=reg(i) or broken(reg(q)) or g.T-float(called.get(q,-9e9))<600.0:
 			continue
 		called[q]=g.T
 		var p=null
@@ -332,7 +376,7 @@ func help(i):
 				p=x.pos-x.pos.normalized()*20.0
 		var v=float(a.get("gf",g.fn.force(i)))*.2
 		more(i,v,p)
-		g.notify("The watch post at %s has seen you. Help is coming through to %s, strength %d."%[Data.AREAS[q].name,Data.AREAS[i].name,int(snappedf(v,50))],"ff9a7a")
+		g.notify((("The watch post at %s has seen you." if use(q)=="watch" else "Somebody in %s heard you coming.")+" Help is coming through to %s, strength %d.")%[Data.AREAS[q].name,Data.AREAS[i].name,int(snappedf(v,50))],"ff9a7a")
 		g.play("alert")
 		return
 func yield_():

@@ -285,7 +285,7 @@ func tick(dt):
 			continue
 		if near(i).any(func(q): return role(q)=="bastion") and randf()<.45:
 			continue
-		for n in 3 if exposed(i) else 1:
+		for n in (3 if exposed(i) else 1)*(2 if g.wr.reg(i)>=0 and g.wr.way(g.wr.reg(i))=="bold" else 1):
 			L.append(i)
 	if L.is_empty():
 		return
