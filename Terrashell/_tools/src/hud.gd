@@ -1389,7 +1389,7 @@ func p_works():
 	var E=g.eco; ptitle.text="Great works"; body.add_child(lab("Built beside Emberhold in four stages. Each one is for the whole network, and for good.",DIM,16)); var n=E.won_n()
 	for w in Econ.WORKS:
 		var st=E.works.get(w.id,{st=0,left=0.0}); var lock=n<w.need; var fin=st.st>=4; var c=E.stage_cost(w)
-		card(w.name,w.desc,"" if fin or lock else "Stage %d of 4: %s"%[st.st+1,costs(c)],"" if fin or lock else "Building" if st.left>0 else "Build",func(): E.start(w); refresh(),st.left>0 or not g.can(c),"Complete. "+w.gain if fin else "Win %d area%s to begin. %s."%[w.need,"" if w.need==1 else "s",w.gain] if lock else w.gain+("  %d s left"%st.left if st.left>0 else ""))
+		card(w.name,w.desc,"" if fin or lock else "Stage %d of 4: %s"%[st.st+1,costs(c)],"" if fin or lock else "Building" if st.left>0 else "Build",func(): E.start(w); refresh(),st.left>0 or not g.can(c),"Complete. "+w.gain if fin else "Win %d area%s to begin. %s."%[w.need,"" if w.need==1 else "s",w.gain] if lock else w.gain+("  %d s left"%st.left if st.left>0 else ""),"w_"+w.id)
 func p_diplomacy():
 	ptitle.text="Diplomacy"
 	for f in g.factions:
@@ -2601,7 +2601,7 @@ func draw_far_(cam,vs):
 	for s in N:
 		if not P.has(s.i): continue
 		var p=P[s.i]; if not Rect2(Vector2.ZERO,vs).has_point(p): continue
-		var own=s.o==0; var c=Color(ACC) if own else Color(.74,.71,.66); var r=maxf(14.0,cam.unproject_position(co.world(1,s.p)+cam.global_basis.x*s.r*40.0*co.P/g.cd).distance_to(p)+6)
+		var own=s.o==0; var c=Color(ACC) if own else Color(.74,.71,.66); var r=maxf(14.0,cam.unproject_position(co.world(1,s.p)+cam.global_basis.x*s.r*co.big_*40.0*co.P/g.cd).distance_to(p)+6)
 		var d=p.distance_to(mp)-(r-9.0); if d<hd: hd=d; hv=s
 		draw_arc(p,r,0,TAU,44,Color(c,f*(.95 if own else .40)),2.0 if own else 1.1,true); if s==g.sel_site: draw_arc(p,r+6,0,TAU,44,Color(1,1,1,.9),1.6,true)
 		if s.left>0: draw_arc(p,r+4,-PI/2,-PI/2+TAU*(1.0-s.left/maxf(1.0,R.time(s))),40,Color("7fd0ff"),3,true)

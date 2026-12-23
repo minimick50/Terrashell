@@ -23,6 +23,10 @@ func _ready():
 	system(); galaxies()
 	h0=home.duplicate()
 # ---- star system. units of 40
+var big_=1.0        # planets are drawn larger than life from far away, or they would be dots
+var moons=[]
+var halo_ring
+var disc_m
 func system():
 	var r=RandomNumberGenerator.new(); r.seed=5; var sp=SphereMesh.new(); sp.radius=1; sp.height=2; sp.radial_segments=96; sp.rings=48
 	sun_m=sm("sun"); put(1,sp,sun_m,Vector3.ZERO,78); var co=put(1,quad(2),sm("sprite"),Vector3.ZERO,520); co.material_override.set_shader_parameter("col",Vector3(1.0,.5,.2)); co.material_override.set_shader_parameter("core",.05); co.material_override.set_shader_parameter("rays",1.0); mats[1].append(co.material_override); cor_m=co.material_override
@@ -34,11 +38,45 @@ func system():
 			for q in [["sea",4],["land",5],["land2",6],["air",9]]: var v=d[q[1]]; m.set_shader_parameter(q[0],Vector3(v[0],v[1],v[2]))
 			m.set_shader_parameter("band",d[7]); m.set_shader_parameter("clouds",d[8]); m.set_shader_parameter("seed",d[3]*7.0)
 		m.set_shader_parameter("sun",-p.normalized()); var n=put(1,sp,m,p,d[2]); planets.append({n=n,m=m,s=d[3]*7.0,name="Azure" if d[0]=="Home" else d[0],p=p,r=d[2],home=d[0]=="Home"}); orbit(o,p.y)
-		if d[0]=="Halo": var rg=put(1,quad(2),sm("ring"),p,118); rg.rotation=Vector3(-1.25,.3,0); mats[1].append(rg.material_override)
+		if d[0]=="Halo": var rg=put(1,quad(2),sm("ring"),p,118); halo_ring=rg; rg.rotation=Vector3(-1.25,.3,0); mats[1].append(rg.material_override)
 	var j_=0
 	for q in planets:
 		q.i=-1; q.ty=-1
 		if not q.home: q.i=j_; q.ty=j_; j_+=1
+	for q in planets:
+		if q.home: continue
+		# a moon or two each, and a crowd round the giant
+		var pv=Node3D.new()
+		L[1].add_child(pv)
+		pv.position=q.p
+		moons.append(pv)
+		for i in [1,2,1,4,2,1][q.i]:
+			var ax=Node3D.new()
+			pv.add_child(ax)
+			ax.rotation=Vector3(r.randf_range(-.3,.3),r.randf()*TAU,r.randf_range(-.3,.3))
+			var mm_=sm("planet")
+			var c_=Color.from_hsv(r.randf_range(.04,.12) if i%2==0 else r.randf_range(.52,.62),.22,r.randf_range(.22,.4))
+			mm_.set_shader_parameter("sea",Vector3(c_.r,c_.g,c_.b)*.6)
+			mm_.set_shader_parameter("land",Vector3(c_.r,c_.g,c_.b)*.8)
+			mm_.set_shader_parameter("land2",Vector3(c_.r,c_.g,c_.b))
+			mm_.set_shader_parameter("air",Vector3(.1,.1,.12))
+			mm_.set_shader_parameter("band",0.0)
+			mm_.set_shader_parameter("clouds",0.0)
+			mm_.set_shader_parameter("seed",r.randf()*50.0)
+			mm_.set_shader_parameter("sun",-q.p.normalized())
+			var mo=MeshInstance3D.new()
+			mo.mesh=sp
+			mo.material_override=mm_
+			mo.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mo.position=Vector3(q.r*(1.75+.42*i)*(1.25 if q.name=="Halo" else 1.0),0,0)
+			mo.scale=Vector3.ONE*q.r*r.randf_range(.07,.15)*(.6 if q.r>40 else 1.3)
+			ax.add_child(mo)
+			mo.set_meta("spin",r.randf_range(.05,.16)/(i+1.0))
+	var ds=sm("disc")
+	var dq=PlaneMesh.new()
+	dq.size=Vector2(2,2)
+	put(1,dq,ds,Vector3(0,-3,0),1260.0)
+	disc_m=ds
 	var am=City.mesh("asteroid_2"); var rm=City.city_mat(); rm.set_shader_parameter("gain",.7); var mm=MultiMesh.new(); mm.transform_format=MultiMesh.TRANSFORM_3D; mm.mesh=am; mm.instance_count=900
 	for i in 900: var a=r.randf()*TAU; var d=690+r.randfn()*13; mm.set_instance_transform(i,Transform3D(Basis.from_euler(Vector3(r.randf()*6,r.randf()*6,0)).scaled(Vector3.ONE*(.5+pow(r.randf(),4)*4)),Vector3(cos(a)*d,r.randfn()*5,sin(a)*d)))
 	var mi=MultiMeshInstance3D.new(); mi.multimesh=mm; mi.material_override=rm; L[1].add_child(mi); var PP=PackedVector3Array(); var CC=PackedColorArray()
@@ -152,6 +190,8 @@ func ss(a,b,x): var t=clampf((x-a)/(b-a),0.0,1.0); return t*t*(3-2*t)
 func lf(a,b,c): return ss(log(a),log(b),log(c))
 func set_area(i):
 	var a=Data.AREAS[i]; var k=Data.gal_of(i); home=h0.duplicate(); home[1]=h0[1]+Data.off_of(i)/40.0; home[2]=gspot[k]
+	var gw_=Data.THEMES[Data.GAL[k].theme].glow
+	disc_m.set_shader_parameter("hue",Vector3(.30,.48,.95).lerp(Vector3(gw_[0],gw_[1],gw_[2]),0.0 if k==0 else .6))
 	sunk=clampf(pow(home[1].length()/520.0,2.0),.06,1.0); glow.position=home[1]; var s=Data.AREAS[Data.GAL[k].areas[0]].sun; sun_m.set_shader_parameter("a0",Vector3(s[0],s[1],s[2])); sun_m.set_shader_parameter("a1",Vector3(s[3],s[4],s[5])); cor_m.set_shader_parameter("col",Vector3(s[0],s[1],s[2])*.6+Vector3(s[3],s[4],s[5])*.35)
 	if k!=gal_k: theme_planets(k)
 	var hn=L[2].get_node_or_null("here"); if hn: hn.position=gspot[k]
@@ -185,7 +225,7 @@ func deco(r):
 		var s=r.site(k,p.i); var q=r.st(s); var F_=r.built(s)
 		p.m.set_shader_parameter("lights",(.15+.17*F_.size())*(1.0 if s.o==0 else 0.0)*(.35 if p.name in ["Colossus"] or p.ty==3 else 1.0))
 		for i in F_.size():
-			var f=Realm.FAC[F_[i].id]; var pv=Node3D.new(); L[1].add_child(pv); pv.position=p.p; pv.rotation=Vector3(.25+i*.37,i*2.1,.1*i); dn.append(pv); spinners.append([pv,.05+.02*(i%3)])
+			var f=Realm.FAC[F_[i].id]; var pv=Node3D.new(); L[1].add_child(pv); pv.position=p.p; pv.set_meta("pl",1); pv.scale=Vector3.ONE*big_; pv.rotation=Vector3(.25+i*.37,i*2.1,.1*i); dn.append(pv); spinners.append([pv,.05+.02*(i%3)])
 			for j in int(F_[i].lv):
 				var n=MeshInstance3D.new(); n.mesh=City.mesh(f.mesh); City.skin(n,cm); n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var a_=j*2.09; n.position=Vector3(cos(a_),0,sin(a_))*p.r*(1.35+.18*i); n.rotation.y=-a_; n.scale=Vector3.ONE*(.16+p.r*.0042)*(1.0+.15*j); pv.add_child(n)
 				var gm=sm("sprite"); gm.set_shader_parameter("col",Vector3(f.c[0],f.c[1],f.c[2])); gm.set_shader_parameter("core",.12); var gq=MeshInstance3D.new(); gq.mesh=quad(2.0); gq.material_override=gm; gq.position=n.position; gq.scale=Vector3.ONE*2.4; pv.add_child(gq); dm[1].append(gm)
@@ -200,6 +240,7 @@ func deco(r):
 		for i in r.belt: var a=2.2+i*.22; var n=dput(1,City.mesh("o_yard_0"),cm,Vector3(cos(a)*690,6,sin(a)*690),.7); n.rotation=Vector3(0,-a,0); glow_(1,n.position,5.0,Color(1,.75,.4),.1)
 func slide_tick(dt):
 	for q in spinners: if is_instance_valid(q[0]): q[0].rotate_object_local(Vector3.UP,dt*q[1])
+	for q in moons: if q.visible: for a in q.get_children(): a.rotate_object_local(Vector3.UP,dt*float(a.get_child(0).get_meta("spin")))
 	# glide from one home to another instead of jumping
 	if slide.is_empty(): return
 	slide.t=min(1.0,slide.t+dt/1.7)
@@ -268,6 +309,7 @@ func update(cd,reach):
 	var v1=1.0-lf(9e5,4e6,cd); L[1].visible=v1>.01; var v2=lf(1.6e5,1.2e6,cd); L[2].visible=v2>.005
 	for m in mats[1]: m.set_shader_parameter("fade",v1)
 	for q in [[1,v1],[2,v2]]: for m in dm[q[0]]: m.set_shader_parameter("fade",q[1])
+	disc_m.set_shader_parameter("fade",v1*.72*lf(9000,40000,cd))      # only from out here. close in, the sky is as it always was
 	cor_m.set_shader_parameter("fade",v1*lerpf(sunk*.26,.8,lf(12000,60000,cd))*dimk)
 	var gk=Data.gal_of(g.view) if g!=null else 0
 	var far_=lf(2.2e6,7e6,cd)
@@ -285,6 +327,15 @@ func update(cd,reach):
 	var og=lf(2500,16000,cd)*v1; for n in get_tree().get_nodes_in_group("orbits"): n.visible=og>.01; n.material_override.albedo_color.a=.24*og
 	for n in L[1].get_children(): if n is MeshInstance3D and n.material_override is ShaderMaterial and n.mesh is SphereMesh: n.visible=v1>.25 and (n.visible or true)
 	for q in planets: if q.home: q.n.visible=v1>.25 and gal_k==0
+	var bg_=lerpf(1.0,1.85,lf(14000,42000,cd))
+	if absf(bg_-big_)>.002 or bg_!=big_ and (bg_==1.0 or bg_==1.85):
+		big_=bg_
+		for q in planets: if not q.home: q.n.scale=Vector3.ONE*q.r*big_
+		if halo_ring!=null: halo_ring.scale=Vector3.ONE*118.0*big_
+		for q in dn: if is_instance_valid(q) and q.has_meta("pl"): q.scale=Vector3.ONE*big_
+	for q in moons:
+		q.visible=v1>.25
+		q.scale=Vector3.ONE*big_
 	glow.visible=cd>7000; glow.material_override.set_shader_parameter("fade",lf(7000,26000,cd)*v1*1.1); glow.scale=Vector3.ONE*lerpf(15,26,lf(3e4,2e5,cd))
 func tier(cd):
 	for i in range(3,0,-1): if cd>=[0,62,9500,8e5][i]: return i

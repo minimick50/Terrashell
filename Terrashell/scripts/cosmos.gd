@@ -71,6 +71,10 @@ func _ready():
 	galaxies()
 	h0=home.duplicate()
 # ---- star system. units of 40
+var big_=1.0
+var moons=[]
+var halo_ring
+var disc_m
 func system():
 	var r=RandomNumberGenerator.new()
 	r.seed=5
@@ -108,6 +112,7 @@ func system():
 		orbit(o,p.y)
 		if d[0]=="Halo":
 			var rg=put(1,quad(2),sm("ring"),p,118)
+			halo_ring=rg
 			rg.rotation=Vector3(-1.25,.3,0)
 			mats[1].append(rg.material_override)
 	var j_=0
@@ -118,6 +123,41 @@ func system():
 			q.i=j_
 			q.ty=j_
 			j_+=1
+	for q in planets:
+		if q.home:
+			continue
+		# a moon or two each, and a crowd round the giant
+		var pv=Node3D.new()
+		L[1].add_child(pv)
+		pv.position=q.p
+		moons.append(pv)
+		for i in [1,2,1,4,2,1][q.i]:
+			var ax=Node3D.new()
+			pv.add_child(ax)
+			ax.rotation=Vector3(r.randf_range(-.3,.3),r.randf()*TAU,r.randf_range(-.3,.3))
+			var mm_=sm("planet")
+			var c_=Color.from_hsv(r.randf_range(.04,.12) if i%2==0 else r.randf_range(.52,.62),.22,r.randf_range(.22,.4))
+			mm_.set_shader_parameter("sea",Vector3(c_.r,c_.g,c_.b)*.6)
+			mm_.set_shader_parameter("land",Vector3(c_.r,c_.g,c_.b)*.8)
+			mm_.set_shader_parameter("land2",Vector3(c_.r,c_.g,c_.b))
+			mm_.set_shader_parameter("air",Vector3(.1,.1,.12))
+			mm_.set_shader_parameter("band",0.0)
+			mm_.set_shader_parameter("clouds",0.0)
+			mm_.set_shader_parameter("seed",r.randf()*50.0)
+			mm_.set_shader_parameter("sun",-q.p.normalized())
+			var mo=MeshInstance3D.new()
+			mo.mesh=sp
+			mo.material_override=mm_
+			mo.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mo.position=Vector3(q.r*(1.75+.42*i)*(1.25 if q.name=="Halo" else 1.0),0,0)
+			mo.scale=Vector3.ONE*q.r*r.randf_range(.07,.15)*(.6 if q.r>40 else 1.3)
+			ax.add_child(mo)
+			mo.set_meta("spin",r.randf_range(.05,.16)/(i+1.0))
+	var ds=sm("disc")
+	var dq=PlaneMesh.new()
+	dq.size=Vector2(2,2)
+	put(1,dq,ds,Vector3(0,-3,0),1260.0)
+	disc_m=ds
 	var am=City.mesh("asteroid_2")
 	var rm=City.city_mat()
 	rm.set_shader_parameter("gain",.7)
@@ -352,6 +392,8 @@ func set_area(i):
 	home=h0.duplicate()
 	home[1]=h0[1]+Data.off_of(i)/40.0
 	home[2]=gspot[k]
+	var gw_=Data.THEMES[Data.GAL[k].theme].glow
+	disc_m.set_shader_parameter("hue",Vector3(.30,.48,.95).lerp(Vector3(gw_[0],gw_[1],gw_[2]),0.0 if k==0 else .6))
 	sunk=clampf(pow(home[1].length()/520.0,2.0),.06,1.0)
 	glow.position=home[1]
 	var s=Data.AREAS[Data.GAL[k].areas[0]].sun
@@ -428,6 +470,8 @@ func deco(r):
 			var pv=Node3D.new()
 			L[1].add_child(pv)
 			pv.position=p.p
+			pv.set_meta("pl",1)
+			pv.scale=Vector3.ONE*big_
 			pv.rotation=Vector3(.25+i*.37,i*2.1,.1*i)
 			dn.append(pv)
 			spinners.append([pv,.05+.02*(i%3)])
@@ -489,6 +533,10 @@ func slide_tick(dt):
 	for q in spinners:
 		if is_instance_valid(q[0]):
 			q[0].rotate_object_local(Vector3.UP,dt*q[1])
+	for q in moons:
+		if q.visible:
+			for a in q.get_children():
+				a.rotate_object_local(Vector3.UP,dt*float(a.get_child(0).get_meta("spin")))
 	# glide from one home to another instead of jumping
 	if slide.is_empty():
 		return
@@ -571,6 +619,7 @@ func update(cd,reach):
 	for q in [[1,v1],[2,v2]]:
 		for m in dm[q[0]]:
 			m.set_shader_parameter("fade",q[1])
+	disc_m.set_shader_parameter("fade",v1*.72*lf(9000,40000,cd))
 	cor_m.set_shader_parameter("fade",v1*lerpf(sunk*.26,.8,lf(12000,60000,cd))*dimk)
 	var gk=Data.gal_of(g.view) if g!=null else 0
 	var far_=lf(2.2e6,7e6,cd)
@@ -602,6 +651,20 @@ func update(cd,reach):
 	for q in planets:
 		if q.home:
 			q.n.visible=v1>.25 and gal_k==0
+	var bg_=lerpf(1.0,1.85,lf(14000,42000,cd))
+	if absf(bg_-big_)>.002 or bg_!=big_ and (bg_==1.0 or bg_==1.85):
+		big_=bg_
+		for q in planets:
+			if not q.home:
+				q.n.scale=Vector3.ONE*q.r*big_
+		if halo_ring!=null:
+			halo_ring.scale=Vector3.ONE*118.0*big_
+		for q in dn:
+			if is_instance_valid(q) and q.has_meta("pl"):
+				q.scale=Vector3.ONE*big_
+	for q in moons:
+		q.visible=v1>.25
+		q.scale=Vector3.ONE*big_
 	glow.visible=cd>7000
 	glow.material_override.set_shader_parameter("fade",lf(7000,26000,cd)*v1*1.1)
 	glow.scale=Vector3.ONE*lerpf(15,26,lf(3e4,2e5,cd))

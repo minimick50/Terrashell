@@ -2250,7 +2250,7 @@ func p_works():
 		var lock=n<w.need
 		var fin=st.st>=4
 		var c=E.stage_cost(w)
-		card(w.name,w.desc,"" if fin or lock else "Stage %d of 4: %s"%[st.st+1,costs(c)],"" if fin or lock else "Building" if st.left>0 else "Build",func(): E.start(w); refresh(),st.left>0 or not g.can(c),"Complete. "+w.gain if fin else "Win %d area%s to begin. %s."%[w.need,"" if w.need==1 else "s",w.gain] if lock else w.gain+("  %d s left"%st.left if st.left>0 else ""))
+		card(w.name,w.desc,"" if fin or lock else "Stage %d of 4: %s"%[st.st+1,costs(c)],"" if fin or lock else "Building" if st.left>0 else "Build",func(): E.start(w); refresh(),st.left>0 or not g.can(c),"Complete. "+w.gain if fin else "Win %d area%s to begin. %s."%[w.need,"" if w.need==1 else "s",w.gain] if lock else w.gain+("  %d s left"%st.left if st.left>0 else ""),"w_"+w.id)
 func p_diplomacy():
 	ptitle.text="Diplomacy"
 	for f in g.factions:
@@ -4491,7 +4491,7 @@ func draw_far_(cam,vs):
 			continue
 		var own=s.o==0
 		var c=Color(ACC) if own else Color(.74,.71,.66)
-		var r=maxf(14.0,cam.unproject_position(co.world(1,s.p)+cam.global_basis.x*s.r*40.0*co.P/g.cd).distance_to(p)+6)
+		var r=maxf(14.0,cam.unproject_position(co.world(1,s.p)+cam.global_basis.x*s.r*co.big_*40.0*co.P/g.cd).distance_to(p)+6)
 		var d=p.distance_to(mp)-(r-9.0)
 		if d<hd:
 			hd=d

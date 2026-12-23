@@ -25,6 +25,7 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
 - [x] (8.7) One small region with a keep in the first galaxy, to learn on
 - [x] (8.7) Stewards who build up whole galaxies (`steward.gd`)
 - [x] (8.7) Fleets with standing orders (`admiral.gd`)
+- [x] (9.0) The star system view: moons, lit dust (`disc.gdshader`), planets drawn larger from far away (`Cosmos.big_`)
 - [x] (9.0) The Lamp Road: a road between the galaxies, built out of what is to spare, that comes out where you choose (`causeway.gd`)
 - [x] (9.0) The Recall: hosts that march through what you hold once you reach the last galaxy (`recall.gd`)
 - [x] (8.9) Lords who each fight in their own way (`War.WAY`)

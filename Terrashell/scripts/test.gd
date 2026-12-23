@@ -3872,6 +3872,30 @@ func _ready():
 			await snap.call("g_"+k)
 		g.gt.wipe()
 		g.gt.clear()
+		for w in Econ.WORKS:
+			# the great works, finished, out on their own
+			if only.size()>0 and not "w_"+w.id in only and not "w_" in only:
+				continue
+			var n_=MeshInstance3D.new()
+			n_.mesh=City.mesh(w.mesh)
+			var wm=City.city_mat()
+			wm.set_shader_parameter("gain",1.15)
+			wm.set_shader_parameter("glow",1.5)
+			City.skin(n_,wm)
+			g.net.add_child(n_)
+			var bb=n_.mesh.get_aabb()
+			n_.position=far-bb.get_center()
+			g.follow=null
+			g.ct_g=far
+			g.cd_g=bb.size.length()*1.28
+			g.cp_g=.34
+			g.cy_g=.7+PI
+			for q in g.ships:
+				q.visible=false
+			settle()
+			run(.2)
+			await snap.call("w_"+w.id)
+			n_.queue_free()
 		for id in Realm.FAC:
 			# planet jobs: each one a small scene on the ground, or in the sky over it
 			if only.size()>0 and not "f_"+id in only and not "f_" in only:
