@@ -6343,6 +6343,101 @@ func _ready():
 		g.tech.erase("theatres")
 		print("BOOKS next card ",g.gd.next()," lines word ",F.word())
 		print("DONE")
+	if "zoom" in want:
+		# one pull back, from a face in a crowd to every galaxy there is, with nothing on the screen. FROM is a late save
+		if OS.has_environment("FROM"):
+			DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
+			g.hud.menu(false)
+			g.load_game()
+		else:
+			g.hud.menu(false)
+			g.late_game()
+		g.ev=null
+		g.hud.show_event()
+		run(3.0)
+		g.hud.visible=false
+		var hz=g.mine().filter(func(x): return x.kind=="home")
+		hz.sort_custom(func(a_,b_): return a_.position.length()<b_.position.length())
+		var h_=hz[0]
+		var only=OS.get_environment("ZOOM") if OS.has_environment("ZOOM") else ""
+		if only=="" or "r" in only:
+			for id in ["theatre","market"]:
+				g.room.open(h_,id)
+				g.room.free=true
+				for q in [[1.6,.10],[3.0,.12],[6.0,.18],[11.0,.28],[18.0,.40]]:
+					g.room.dist=q[0]
+					g.room.pitch=q[1]
+					for i in 12:
+						g._process(.05)
+					await shot("zr_%s_%d"%[id,int(q[0]*10)])
+				g.room.close()
+			run(1.0)
+		if "f" in only:
+			# faces: whoever sits nearest the middle of the market hall, from in front
+			g.room.open(h_,"market")
+			g.room.free=true
+			for i in 12:
+				g._process(.05)
+			var W_=[]
+			for m_ in g.room.crowd:
+				for i in m_.mm.instance_count:
+					W_.append(m_.mm.get_instance_transform(i))
+			W_.sort_custom(func(a_,b_): return Vector2(a_.origin.x,a_.origin.z).length()<Vector2(b_.origin.x,b_.origin.z).length())
+			print("ZOOM people ",W_.size()," nearest ",W_.slice(0,4).map(func(x_): return x_.origin))
+			for j in mini(8,W_.size()):
+				var fw=W_[j].basis.z.normalized()
+				g.room.foc=W_[j].origin+Vector3(0,1.18,0)
+				g.room.yaw=atan2(fw.x,fw.z)+.35
+				g.room.dist=1.7
+				g.room.pitch=.03
+				for i in 3:
+					g._process(.02)
+				await shot("zf_%d"%j)
+				if j in [1,3,7]:
+					for q in [[.62,1.36,.02,.30],[3.4,1.0,.08,.40],[8.5,.9,.20,.45],[15.0,1.0,.30,.5]]:
+						g.room.dist=q[0]
+						g.room.foc=W_[j].origin.lerp(Vector3(0,W_[j].origin.y,0),clampf((q[0]-2.0)/8.0,0.0,1.0))+Vector3(0,q[1],0)
+						g.room.pitch=q[2]
+						g.room.yaw=atan2(fw.x,fw.z)+q[3]
+						for i in 2:
+							g._process(.01)
+						await shot("zf_%d_%03d"%[j,int(q[0]*10)])
+			g.room.close()
+		if only=="" or "s" in only:
+			g.follow=null
+			g.focus(h_,h_.radius()*1.6)
+			run(1.0)
+			settle()
+			var P_=h_.movers.filter(func(q): return q.who).map(func(q): return q.node)+h_.statues.filter(func(q): return q.has_meta("who"))
+			P_.sort_custom(func(a_,b_): return a_.global_position.distance_to(g.cam.global_position)<b_.global_position.distance_to(g.cam.global_position))
+			g.set_process(false)
+			for j in mini(3,P_.size()):
+				for q in [1.6,3.2]:
+					var at_=P_[j].global_position+Vector3.UP*h_.scale.x*.3
+					g.cam.global_position=at_+(g.cam.global_position-at_).normalized()*h_.scale.x*q
+					g.cam.look_at(at_)
+					await shot("zs_%d_%d"%[j,int(q*10)])
+			g.set_process(true)
+		var from_=float(OS.get_environment("NEAR")) if OS.has_environment("NEAR") else 0.0
+		var upto_=float(OS.get_environment("FAR")) if OS.has_environment("FAR") else 1e9
+		if only=="" or "w" in only:
+			g.follow=null
+			g.ct_g=h_.position
+			for cd_ in [7,10,14,20,30,42,60,90,140,220,390,700,1200,2200,4500,9000,16000,3.0e4,6.0e4,1.0e5,1.8e5,3.5e5,6.0e5,8.5e5,1.3e6,2.2e6,3.6e6,6.0e6,9.5e6,1.4e7,2.2e7]:
+				if cd_<from_ or cd_>upto_:
+					continue
+				g.follow=null
+				if cd_<40:
+					g.ct_g=h_.position+Vector3(0,-1.6 if cd_<25 else -.6,0)
+				g.cd_g=float(cd_)
+				g.cd=float(cd_)
+				g.cp_g=.36 if cd_<100 else .46 if cd_<9000 else .62
+				g.cy_g=.7
+				run(1.5)
+				g.cd_g=float(cd_)
+				settle()
+				await shot("zw_%09d"%int(cd_))
+		print("DONE")
 	if "ways" in want:
 		# do the stewards see to the supply lines by themselves? FROM is a late save
 		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
