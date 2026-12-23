@@ -3883,7 +3883,7 @@ func _draw():
 		var q=g.jb.job()
 		var yb=vs.y-74.0
 		var xb=12.0 if rail_off else 94.0
-		if q and g.pilot==null and not side.visible and (g.gd.off or g.gd.step>=Guide.STEPS.size()):
+		if g.areas[g.view].won and q and g.pilot==null and not side.visible and (g.gd.off or g.gd.step>=Guide.STEPS.size()):
 			var p=g.jb.progress()
 			var f=clampf(float(p[0])/max(1,p[1]),0,1)
 			plq(Rect2(xb,yb-26,372,62))

@@ -5083,6 +5083,29 @@ func _ready():
 		if str(was)!=str(now_):
 			no5.call("the save lost something")
 		print("DONE")
+	if "camps" in want:
+		# what stands in each kind of place the enemy holds, for raiders' galaxies and the Dominion's
+		g.hud.menu(false)
+		g.new_game({name="Elias Vale",look="elias",mods={}},77)
+		run(1.0)
+		g.gd.step=99
+		for k in [1,4]:
+			for u in ["keep","yard","works","store","watch"]:
+				var L=Data.GAL[k].areas.filter(func(i): return g.wr.use(i)==u)
+				if L.is_empty():
+					continue
+				g.wd.open_area(L[0])
+				g.wd.look(L[0])
+				g.follow=null
+				g.ct_g=Vector3(0,2,0)
+				g.cd_g=150.0 if u=="keep" else 118.0
+				g.cp_g=.36
+				run(2.5)
+				settle()
+				g.hud.toasts=[]
+				g.hud.bigt.l=0.0
+				await shot("camp_%d_%s"%[k,u])
+		print("DONE")
 	if "warlook" in want:
 		# what a late galaxy looks like on the screens: FROM a saved campaign
 		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))

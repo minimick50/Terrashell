@@ -2221,7 +2221,7 @@ func _draw():
 	if g.fa.near(): txt(Vector2(vs.x/2,vs.y-128),"R  Drift with the herd",Color("8fe0d4"),22)
 	if not far and menu_n==null and g.started:
 		var q=g.jb.job(); var yb=vs.y-74.0; var xb=12.0 if rail_off else 94.0
-		if q and g.pilot==null and not side.visible and (g.gd.off or g.gd.step>=Guide.STEPS.size()):
+		if g.areas[g.view].won and q and g.pilot==null and not side.visible and (g.gd.off or g.gd.step>=Guide.STEPS.size()):
 			var p=g.jb.progress(); var f=clampf(float(p[0])/max(1,p[1]),0,1); plq(Rect2(xb,yb-26,372,62)); draw_texture_rect(Icons.tex("missions"),Rect2(xb+12,yb-15,26,26),false,ACC); txt(Vector2(xb+48,yb-4),q[0],ACC,19,false,FB); txt(Vector2(xb+48,yb+15),q[1] if q[1].length()<52 else q[1].left(49)+"...",INK,15,false); draw_rect(Rect2(xb+48,yb+22,312,5),Color(.03,.027,.027)); draw_rect(Rect2(xb+49,yb+23,310*f,3),ACC)
 		var R=g.rad.now; if not R.is_empty(): var t=(R.w+":  " if R.w!="" else "")+R.t; var a=clampf(min(R.l,3.2-R.l)*5.0,0,1); var w=F.get_string_size(t,0,-1,18).x; var ry=134.0 if g.gt.f!=null else 0.0; plq(Rect2(vs.x/2-w/2-14,62+ry,w+28,29),null,a); txt(Vector2(vs.x/2,82+ry),t,Color(.78,.9,1,a),18)
 	if menu_n==null and g.started and g.pilot==null and not far and not g.orbit and g.drag0==null and not over_ui():

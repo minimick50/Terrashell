@@ -141,28 +141,44 @@ func camp(i,net):
 		"keep":
 			L=[["nemesis" if side(i)==1 else "b_fort",Vector3.ZERO,2.6]]
 			for n in 4: L.append(["b_fort",Vector3(cos(n*TAU/4),.12*(n%2),sin(n*TAU/4))*34.0,1.0])
-		"yard": for n in 3: L.append(["scaffold",Vector3(-26+26*n,-9,30),2.6])
+		"yard":
+			# slips round the fort, with ships on them
+			for n in 3:
+				var b=n*TAU/3+.5
+				var p=Vector3(cos(b)*50,-4+n*4,sin(b)*50)
+				L.append(["scaffold",p,1.25])
+				L.append(["hulk",p+Vector3(0,1,0),.62])
 		"works": for n in 3: L.append(["b_pylon",Vector3(cos(n*TAU/3+.4)*22,3,sin(n*TAU/3+.4)*22),2.2])
 		"store": for n in 5: L.append(["b_post",Vector3(cos(n*TAU/5)*20,-6,sin(n*TAU/5)*20),.9])
-		"watch": L.append(["b_reed",Vector3(16,8,-14),1.6])
+		"watch":
+			# tall masts and dishes, all turned outward
+			L.append(["b_pylon",Vector3(0,15,0),3.0])
+			for n in 4:
+				var b=n*TAU/4+.4
+				L.append(["b_pylon",Vector3(cos(b)*27,8,sin(b)*27),2.0])
+				L.append(["p_dish",Vector3(cos(b)*27,16,sin(b)*27),7.0])
 	for n in 2+int(Data.AREAS[i].t):
 		var b=n*TAU/(2+int(Data.AREAS[i].t))+r.randf()*.5
 		var p=Vector3(cos(b),r.randf_range(-.18,.18),sin(b))*r.randf_range(44,74)
 		L.append([["b_post","scaffold","b_post"][n%3] if side(i)==1 else ["b_post","hulk","scaffold"][n%3],p,r.randf_range(.8,1.15)])
+	var T=Data.THEMES[Data.GAL[Data.gal_of(i)].theme]
 	for q in L:
 		var m=MeshInstance3D.new()
-		m.mesh=City.mesh(q[0]+"_1")
+		m.mesh=City.mesh(q[0]+("_0" if q[0].begins_with("p_") else "_1"))
+		if m.mesh==null: continue
 		var mt=City.city_mat()
 		mt.set_shader_parameter("gain",.8)
 		mt.set_shader_parameter("glow",1.6)
 		mt.set_shader_parameter("tscale",.12)
 		City.skin(m,mt)
+		# each galaxy's enemy builds in its own colours
+		if T.paint!="" and City.std(m.mesh): m.set_instance_shader_parameter("paint",Color(Color(T.paint),.86))
 		m.position=q[1]
 		m.scale=Vector3.ONE*q[2]*(.35 if q[0]=="scaffold" else .45 if q[0]=="hulk" else 1.0)
 		m.rotation.y=r.randf()*TAU
 		c.add_child(m)
 	var l=OmniLight3D.new()
-	l.light_color=Color(1.0,.32,.18)
+	l.light_color=Color(T.glow[0],T.glow[1],T.glow[2]).lerp(Color(1.0,.32,.18),.25)
 	l.light_energy=3.0
 	l.omni_range=90.0
 	l.position=Vector3(0,26,0)
