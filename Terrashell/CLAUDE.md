@@ -75,6 +75,8 @@ Stewards are `steward.gd` (`g.sd`, test `stewards`). While one works `g.hushed` 
 
 Fleets are `admiral.gd` (`g.ad`, test `fleets`): a ship's `group` from 1 to 8 is its fleet, `F[n]` holds the standing order, and `act(n)` runs every two seconds.
 
+**Nothing may wake a sleeping place without a good reason,** or in a large empire they all end up awake (test `bigplay` with `FROM=` a late save shows how many are, and why). Use `wd.books(i, f)` to do something to a place on paper, `Industry.settle_up` for a finished site, and `wd.nap(i, seconds)` after a visit that couldn't be avoided. `beat()` gives the twice-a-second work 2.6 ms of each picture.
+
 To try out a later galaxy without playing up to it, `road` leaves a save at each new galaxy (`$TS_OUT/at_3.json`), and `FROM=that file` starts from there. `FULL=8 HUGE=1` with the `perf` test settles every place there is.
 
 **The `road` test plays a whole campaign as sums.** Before 8.6 it let every outpost run out of supplies after seven minutes, so all the lengths measured up to 8.5 are for a crippled player. When its results look odd, print why (it logs GOODS, BASICS, OUTPOST and CROSSING every 20 minutes) before changing the game to suit.

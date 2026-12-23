@@ -42,7 +42,7 @@ func wild(i):
 func side(i):
 	return 1 if Data.GAL[Data.gal_of(i)].theme=="dominion" else 2
 const DEEP=[1.0,1.25,1.7,2.3,3.0]
-const DEEPW=[1.0,1.55,2.3,2.4,2.4]
+const DEEPW=[1.0,1.55,2.3,2.3,2.0]
 func deep(k):
 	return (DEEPW if Data.war else DEEP)[k]
 func press():

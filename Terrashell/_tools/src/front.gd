@@ -38,7 +38,7 @@ func undump(d):
 func wild(i): return bool(Data.AREAS[i].get("fr",false))
 func side(i): return 1 if Data.GAL[Data.gal_of(i)].theme=="dominion" else 2
 const DEEP=[1.0,1.25,1.7,2.3,3.0]      # and the further in you go, the more there is behind them
-const DEEPW=[1.0,1.55,2.3,2.4,2.4]      # on the larger maps how much you hold does more of it
+const DEEPW=[1.0,1.55,2.3,2.3,2.0]      # on the larger maps how much you hold does more of it
 func deep(k): return (DEEPW if Data.war else DEEP)[k]
 func press(): return (1.0+.04*ground())*lerpf(1.0,deep(clampi(g.gals_reached()-1,0,4)),.7) if Data.big else 1.0      # guardians have been watching you take ground all this while
 func force(i):

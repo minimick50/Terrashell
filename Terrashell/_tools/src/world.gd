@@ -16,6 +16,7 @@ var nuid=1
 var trip={}
 var turn=0
 func reset():
+	raid_at=0.0
 	for i in W:
 		if is_instance_valid(W[i].net): W[i].net.queue_free()
 	W={}
@@ -64,6 +65,12 @@ func all(): return W.keys()+Z.keys()
 func keep_n(): return int(g.op.v.keep_n)
 func keep_t(): return float(g.op.v.keep_t)*60.0
 func always(): return float(g.op.v.keep_t)>=30.0
+var raid_at=0.0      # in a large empire raids on the places you aren't looking at come one at a time
+func many(): return W.size()+Z.size()>8
+func raid_gap(): return [170.0,130.0,105.0,85.0][g.diff] if many() else 0.0
+func nap(i,t):
+	# somebody only had to look in: it can go back to sleep in a moment
+	if W.has(i) and i!=g.view and i!=0: seen[i]=g.T-keep_t()+t
 var dq=[]             # sleeping places whose turn it is
 func dreams(n):
 	while n>0 and dq.size()>0:
@@ -88,7 +95,11 @@ func rest(dt,later=false):
 		z.ec=float(z.get("ec",0.0))+dt
 		z.party-=dt
 		z.nest-=dt
-		if z.party<=0.0 and int(a.n)>=3:
+		if z.party<=0.0 and int(a.n)>=3 and (g.T<raid_at or (many() and not g.fn.exposed(i) and randf()<.8)):
+			# well inside your lines, or there's trouble enough elsewhere: their own guns see to it
+			z.party=randf_range(280,460)
+		elif z.party<=0.0 and int(a.n)>=3:
+			raid_at=g.T+raid_gap()
 			# raiders are at the door: that has to be seen to properly
 			wake(i)
 			W[i].party=0.0
@@ -212,19 +223,24 @@ func real(x)->Variant:
 		if x.city_ and q.id==x.id: return q
 		if not x.city_ and int(q.get_meta("uid",0))==x.uid and x.uid>0: return q
 	return null
-func dream(i,dt):
-	# a sleeping place goes on working: the same sums as ever, done on its record
+func books(i,f):
+	# do something to a sleeping place on paper: everything that asks about "here" is answered from its record, and nobody wakes
 	var z=Z[i]
 	var o=g.cur
 	store()
 	var none={cities=z.c,ships=[],signals=[],links=[],portals=[],deps=[],junk=[],hulks=[],rings=[],tram_data=[],bolts=[],net=null,scen=[],sig_t=0.0,party=0.0,nest_t=0.0,local_rate={},said=[]}
-	for k in ["sv","gt","fa","rd2","rx"]: none[k]=W[o][k]
+	for k in KEYS: if not none.has(k): none[k]=W[o][k]
 	for k in KEYS: g.set(k,none[k])
 	g.cur=i
-	var r=g.area_econ(dt,true)
+	var r=f.call()
+	load_(o)
+	return r
+func dream(i,dt):
+	# a sleeping place goes on working: the same sums as ever, done on its record
+	var z=Z[i]
+	var r=books(i,func(): return g.area_econ(dt,true))
 	for k in z.dug: r[k]+=z.dug[k]
 	g.areas[i].rate=r
-	load_(o)
 func dug(i,k,n):
 	# what the miners here have landed, so it can carry on while the place sleeps
 	if not W.has(i): return
@@ -475,8 +491,11 @@ func cross(s,to):
 	var a=g.cur
 	if not has(to): return
 	if Z.has(to) and s.cls in Data.FREIGHT and s.duty.is_empty(): return g.tr.afar(s,to)
+	var dark_=Z.has(to)
 	wake(to)
-	seen[to]=g.T
+	var trade_=s.side==0 and (s.duty.get("k","")=="convoy" or s.cls in Data.FREIGHT)
+	if (s.way.is_empty() or s.side!=0) and not trade_: seen[to]=g.T
+	elif dark_: nap(to,30.0)      # only passing through. supply ships come and go all day, and must not keep anywhere awake
 	var w=W[to]
 	var q=portal(to,a)
 	var p=q.pos if q!=null else Vector3(-120,4,90)

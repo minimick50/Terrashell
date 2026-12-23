@@ -1,4 +1,4 @@
-TERRASHELL - version 8.7: the long war (Claude build)
+TERRASHELL - version 8.8: room to breathe (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,18 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 8.8
+The galaxies look the way they should: five great spirals of stars and dust, with your whole empire drawn inside them.
+  Every place is a light in the colour of whoever holds it, the roads between yours are drawn in, keeps are ringed,
+  and your fleets fly their flags.
+A very large empire runs smoothly at last. Places you weren't looking at were being woken all day by raids, building
+  sites, stewards and passing convoys until nearly all of them were running at once. Now that work is done on paper,
+  and in an empire of 68 places about 11 are awake instead of 62.
+Raids on a large empire come one at a time, and places well inside your lines see off most of them by themselves.
+Fleets with the same orders join forces when none of them is strong enough alone.
+The last galaxy is held a little less heavily: it was a slow grind instead of a hard fight.
+In the great fights, the warnings of what's about to land look like energy instead of coloured glass.
 
 WHAT'S NEW IN 8.7
 Start a new game to see all of this. Saves from before 8.7 still load and keep the map and the enemy they had.

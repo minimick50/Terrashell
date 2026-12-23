@@ -1979,13 +1979,15 @@ func econ_some(n):
 var todo=[]
 var beating=false
 func beat(dt):
-	# what happens twice a second. on a computer keeping up, one piece of it goes in each picture; otherwise all at once
+	# what happens twice a second, a piece at a time: as many pieces in each picture as fit in a few thousandths of a second. if that isn't enough to
+	# finish in time the next round simply covers a little longer. only when it's hopelessly behind does the rest go all at once
 	if sim_acc>.5 and todo.is_empty() and er==null:
 		var d=sim_acc
 		sim_acc=0.0
 		econ_begin(d)
 		todo=[func(): wd.rest(d,true),func(): wd.slow_awake(d),func(): wd.works_tick(d); outer(d); st.tick(d); gd.tick(d),func(): slow_beat(d),func(): ind.tick(d)]
-	var all_=dt>.045
+	var all_=dt>=.099 or sim_acc>2.5
+	var u0=Time.get_ticks_usec()
 	beating=true
 	while er!=null or todo.size()>0 or wd.dq.size()>0:
 		if er!=null:
@@ -1994,7 +1996,7 @@ func beat(dt):
 			wd.dreams(3)
 		else:
 			todo.pop_front().call()
-		if not all_:
+		if not all_ and Time.get_ticks_usec()-u0>2600:
 			break
 	beating=false
 func slow_beat(d):
@@ -2828,6 +2830,11 @@ func raiders_ai(dt):
 	party-=dt
 	if party>0 or mine().size()<3:
 		return
+	if cur!=view and wd.many():
+		if T<wd.raid_at:
+			party=randf_range(140,300)
+			return
+		wd.raid_at=T+wd.raid_gap()
 	party=randf_range(270,440)*fm("raid")*(1.0+gr.v("calm")+.1*gt.watches()+.25*mine().filter(func(c): return "depth" in c.blds).size())*lerpf(1.0,pace,.5)*[1.25,1.0,.9,.8][diff]*(2.0 if eco.ending=="rule" else 1.0)*spread()
 	if gt.f!=null or rv.at==cur:
 		return

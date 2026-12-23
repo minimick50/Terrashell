@@ -1459,7 +1459,12 @@ func _ready():
 	if "perf" in want:
 		# where the time goes: each system on its own, then whole frames, then what's drawn from each distance
 		g.hud.menu(false)
-		g.late_game()
+		if OS.has_environment("FROM"):
+			DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
+			g.load_game()
+			run(1.0)
+			for i in g.wd.W.keys(): if i!=0 and i!=g.view: g.wd.doze(i)
+		else: g.late_game()
 		run(4.0)
 		g.ev_t=9e9
 		g.op.v.keep_n=float(OS.get_environment("KEEPN") if OS.has_environment("KEEPN") else "5")
@@ -2184,6 +2189,11 @@ func _ready():
 		g.op.v.keep_t=5.0
 		g.load_game()
 		run(2.0)
+		# as a player would have it: the last galaxy reached has its first place settled, and most of the empire is asleep
+		for k in 5:
+			var m=int(Data.GAL[k].areas[0])
+			if g.wd.has(m) and g.wd.hub(m)==null: g.wd.settle(m,3)
+		for i in g.wd.W.keys(): if i!=0 and i!=g.view and not g.wd.W[i].ships.any(func(s): return is_instance_valid(s) and g.warship(s)): g.wd.doze(i)
 		for k in 5: if g.sd.can(k): g.sd.hire(k,2 if k>0 else 1); g.sd.charter(k,Steward.CH.keys()[(k+1)%6])
 		var lo=g.ad.loose()
 		lo.sort_custom(func(a,b): return a.maxhp>b.maxhp)
@@ -2191,17 +2201,21 @@ func _ready():
 		var n2=g.ad.form(lo.filter(func(s): return lo.find(s)%3==2))
 		var kk=range(5).filter(func(k): return g.gal_known(k) and Data.GAL[k].areas.any(func(i): return g.wd.has(i) and g.fn.camped(i)))
 		if n1>0 and kk.size()>0: g.ad.order(n1,"war",kk[-1]); g.ad.F[n1].want=g.ad.ships(n1).size()
-		if n2>0: g.ad.order(n2,"guard",kk[-1] if kk.size()>0 else 0)
+		if n2>0: g.ad.order(n2,"war" if OS.has_environment("BOTH") else "guard",kk[-1] if kk.size()>0 else 0)
 		print("BIG places ",g.wd.all().size()," bubbles ",g.total_bubbles()," warships ",lo.size()," fleets ",g.ad.F.keys())
 		var t0=g.T
 		var nl=g.T
 		var ms0=Time.get_ticks_msec()
 		var worst=[0.0,0.0]
+		var hist=[]
+		var aw=[]
 		while g.T-t0<float(OS.get_environment("MIN") if OS.has_environment("MIN") else "40")*60.0:
 			var u0=Time.get_ticks_usec()
-			g._process(.05)
-			g.hud._process(.05)
+			g._process(.033)
+			g.hud._process(.033)
 			var u=(Time.get_ticks_usec()-u0)/1000.0
+			hist.append(u)
+			if u>90.0 and aw.size()<12: aw.append("%d ms at %d s"%[int(u),int(g.T-t0)])
 			worst[0]=maxf(worst[0],u)
 			if g.ev and g.ev.done=="":
 				for i in g.ev.e.o.size(): if g.ev.done=="" and not g.ev.e.o[i].has("crew") and not (g.ev.e.o[i].has("c") and not g.can(g.ev.e.o[i].c)): g.choose(i)
@@ -2211,8 +2225,20 @@ func _ready():
 				nl=g.T+240.0
 				await get_tree().process_frame
 				var f=g.ad.F.get(n1,{st="gone",won=0})
-				print("BIG %3d min  awake %d of %d  bubbles %d  won %d  worst picture %.0f ms  speed x%.1f  | %s (%d ships, taken %d) | %s | %s"%[int((g.T-t0)/60),g.wd.W.size(),g.wd.all().size(),g.total_bubbles(),g.areas.filter(func(a): return a.won).size(),worst[0],(g.T-t0)*1000.0/maxf(1.0,Time.get_ticks_msec()-ms0),f.st,g.ad.ships(n1).size(),f.won,g.ad.F.get(n2,{st="gone"}).st,str(range(5).map(func(k): return [g.sd.S[k].nb,g.sd.S[k].ng] if g.sd.S.has(k) else 0))])
+				hist.sort()
+				print("BIG %3d min  awake %d of %d  bubbles %d  won %d  picture %.1f ms, 1 in 20 %.0f, worst %.0f  speed x%.1f  | %s (%d ships, taken %d) | %s | %s"%[int((g.T-t0)/60),g.wd.W.size(),g.wd.all().size(),g.total_bubbles(),g.areas.filter(func(a): return a.won).size(),hist[hist.size()/2],hist[hist.size()*19/20],worst[0],(g.T-t0)*1000.0/maxf(1.0,Time.get_ticks_msec()-ms0),f.st,g.ad.ships(n1).size(),f.won,g.ad.F.get(n2,{st="gone"}).st,str(range(5).map(func(k): return [g.sd.S[k].nb,g.sd.S[k].ng] if g.sd.S.has(k) else 0))])
 				worst[0]=0.0
+				hist=[0.0]
+		var re={}
+		for i in g.wd.W:
+			var W_=g.wd.W[i]
+			var k_="seen %d min ago"%int((g.T-float(g.wd.seen[i]))/60.0)
+			if i==g.view: k_="view"
+			elif W_.ships.any(func(s): return is_instance_valid(s) and s.duty.get("k","")!=""): k_="duty "+str(W_.ships.filter(func(s): return is_instance_valid(s) and s.duty.get("k","")!="")[0].duty.k)
+			elif g.wd.busy(i): k_="busy"
+			if W_.ships.any(func(s): return is_instance_valid(s) and g.warship(s)): k_+=" +warships"
+			re[k_]=int(re.get(k_,0))+1
+		print("BIG awake because ",re,"\nBIG long pictures ",aw)
 		print("DONE")
 	if "warlook" in want:
 		# what a late galaxy looks like on the screens: FROM a saved campaign

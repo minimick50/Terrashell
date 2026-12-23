@@ -330,6 +330,24 @@ func finish(c):
 		g.play("build")
 		g.notify("Everything has arrived. %s is open."%c.title,"f2c46d")
 		g.gr.changed()
+func settle_up(c,i):
+	var up=c.up
+	c.need={}
+	c.all={}
+	c.up=false
+	for k in ["nd","na"]: c.q[k]={}
+	c.q.nu=false
+	if up:
+		c.level+=1
+		c.q.l=c.level
+		c.maxhp*=1.12
+		c.hp*=1.12
+		c.q.hp=c.hp
+		g.gr.gain("mara",5+2*c.level)
+	stale[i]=1
+	g.gr.stale=true
+	if g.sd.has(Data.gal_of(i)): return
+	g.say("%s: %s"%[Data.AREAS[i].name,"%s has reached level %d."%[c.title,c.level] if up else "everything has arrived, and %s is open."%c.title],"f2c46d")
 func sites():
 	# every place's building sites take what has come in
 	for i in g.wd.all():
@@ -338,7 +356,11 @@ func sites():
 		var need={}
 		for c in L:
 			if c.owner_id!=0 or c.need.is_empty(): continue
-			if deliver(c,i):
+			if deliver(c,i) and c is Mem:
+				# asleep: it's written down, and the lamps are lit when somebody next looks
+				settle_up(c,i)
+				continue
+			if c.need.is_empty():
 				# the lamps are lit by hand, so somebody has to be awake for it
 				var o=g.cur
 				var id=c.id

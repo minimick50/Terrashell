@@ -86,33 +86,77 @@ func act(k):
 	var s=S[k]
 	for n in mini(P.size(),12):
 		s.i=(s.i+1)%P.size()
-		if not wants(P[s.i]): continue
-		var o=g.cur
+		var i=P[s.i]
+		if not wants(i): continue
+		var did=false
 		g.hushed=true
-		var was_=g.wd.W.has(P[s.i])
-		var u0=Time.get_ticks_usec()
-		g.wd.enter(P[s.i])
-		var u1=Time.get_ticks_usec()
-		var did=work(P[s.i],s)
-		var u2=Time.get_ticks_usec()
-		if did: g.gr.here(P[s.i])
-		var u3=Time.get_ticks_usec()
-		g.wd.sums(P[s.i])
-		g.wd.enter(o)
-		if g.has_meta("prof"): print("VISIT ",P[s.i]," enter ",(u1-u0)/1000," work ",(u2-u1)/1000," here ",(u3-u2)/1000," leave ",(Time.get_ticks_usec()-u3)/1000," awake ",was_)
+		if g.wd.Z.has(i):
+			# growing a city and choosing its districts is paperwork. laying out a new one needs somebody there
+			did=g.wd.books(i,func(): return paper(i,s))
+			if room_(i) and not cities(i).any(func(c): return not c.need.is_empty()) and g.T>=float(s.get("look",0.0)) and g.res.cr>5000.0*PURSE[s.p][2]:
+				s.look=g.T+40.0
+				did=visit(i,s) or did
+				g.wd.nap(i,4.0)
+		else: did=visit(i,s)
 		g.hushed=false
-		return did
+		if did: return true
 	return false
+func room_(i):
+	var h=0
+	var n=0
+	for c in cities(i):
+		if c.kind=="home": h+=2+c.level+maxi(0,g.fn.rank(i)-1)
+		elif not c.extra: n+=1
+	return n<h
+func visit(i,s):
+	var o=g.cur
+	g.wd.enter(i)
+	var did=work(i,s)
+	if did: g.gr.here(i)
+	g.wd.sums(i)
+	g.wd.enter(o)
+	return did
+func paper(i,s):
+	var did=role(i,s)
+	var L=g.mine()
+	for c in L:
+		while g.gr.dist_open(c):
+			c.dist.append((c.id+c.dist.size())%2)
+			c.q.ds=c.dist
+			did=true
+	var left=PURSE[s.p][4]-L.filter(func(c): return not c.need.is_empty()).size()
+	for c in line_up(L):
+		if left<=0: break
+		var k=g.up_cost(c)
+		if not afford(k,s): continue
+		g.pay({cr=k.get("cr",0)})
+		g.ind.order(c,k,true)
+		c.q.nd=c.need
+		c.q.na=c.all
+		c.q.nu=true
+		s.ng+=1
+		left-=1
+		did=true
+		if c.need.is_empty(): g.ind.settle_up(c,i)
+	if did: g.gr.stale=true
+	return did
+func line_up(M):
+	# the home city first, since everything else hangs on it, and then whichever is furthest behind
+	var L=M.filter(func(c): return not c.dead and c.level<g.level_max() and c.need.is_empty() and not g.gr.dist_open(c) and g.ind.grow_why(c)=="")
+	L.sort_custom(func(a,b): return a.level-(2 if a.kind=="home" else 0)<b.level-(2 if b.kind=="home" else 0))
+	return L
+func role(i,s):
+	if not g.fn.open_role(i): return false
+	var any_=["works","granary","academy","market","bastion"]
+	g.fn.set_role(i,{forge="works",harvest="granary",arsenal="bastion",learn="academy",trade="market"}.get(s.ch,any_[(i*7+g.fn.waiting())%5]) if (i*13)%10<6 else any_[i%5])
+	return true
 func afford(c,s):
 	var q=PURSE[s.p]
 	for x in c:
 		if g.res.get(x,0.0)<c[x]*(q[2] if x=="cr" else q[3]): return false
 	return g.can_here(c)
 func work(i,s):
-	var did=false
-	if g.fn.open_role(i):
-		g.fn.set_role(i,{forge="works",harvest="granary",arsenal="bastion",learn="academy",trade="market"}.get(s.ch,["works","granary","academy","market","bastion"][(i*7+g.fn.waiting())%5]) if (i*13)%10<6 else ["works","granary","academy","market","bastion"][i%5])
-		did=true
+	var did=role(i,s)
 	var M=g.mine()
 	for c in M:
 		if c.dead:
@@ -130,10 +174,7 @@ func work(i,s):
 			did=true
 	if i==0 and s.p>=2 and left>0 and M.filter(func(c): return c.kind=="home").all(func(h): return g.slots(h)>=g.slot_max(h)) and afford(g.build_cost("home"),s):
 		if g.build("home",M.filter(func(c): return c.kind=="home")[-1])!=null: s.nb+=1; left-=1; did=true
-	var L=g.mine().filter(func(c): return not c.dead and c.level<g.level_max() and c.need.is_empty() and not g.gr.dist_open(c) and g.ind.grow_why(c)=="")
-	# the home city first, since everything else hangs on it, and then whichever is furthest behind
-	L.sort_custom(func(a,b): return a.level-(2 if a.kind=="home" else 0)<b.level-(2 if b.kind=="home" else 0))
-	for c in L:
+	for c in line_up(g.mine()):
 		if left<=0: break
 		if not afford(g.up_cost(c),s): continue
 		g.upgrade(c)

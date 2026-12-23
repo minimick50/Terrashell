@@ -156,11 +156,26 @@ func act(n):
 			f.mend=true
 			return mend(n,L,me,all)
 		var p=pick(n,me)
+		if p[0]<0 and p[1]>=0:
+			# not alone, then. anybody else with the same orders and nothing to do?
+			var team=F.keys().filter(func(m): return F[m].o==f.o and F[m].k==f.k and F[m].r==f.r and F[m].at<0 and not F[m].mend and ships(m).size()>0)
+			if team.size()>1:
+				p=pick(n,team.reduce(func(x,m): return x+might(ships(m)),0.0))
+				if p[0]>=0:
+					f.at=p[0]
+					var post_=gather(n)
+					for m in team:
+						F[m].at=p[0]
+						F[m].tk=true
+						F[m].til=g.T+900.0
+						F[m].post=post_
+					g.notify("%s are going for %s together."%[" and ".join(team.map(func(m): return F[m].nm)),Data.AREAS[p[0]].name],"f2c46d")
+					return
 		if p[0]<0:
 			if p[1]<0:
 				if aims(f).is_empty() and not left(f): return done(n)
 				f.st="Waiting for a way through to the next one."
-			else: f.st="Not strong enough yet. The weakest is %s, held with %s. This fleet has %s."%[Data.AREAS[p[1]].name,g.hud.nice(int(odds(p[1]))),g.hud.nice(int(me))]
+			else: f.st="Not strong enough yet. The weakest is %s, held with %s. This fleet has %s. Add ships, give another fleet the same orders, or make it bolder."%[Data.AREAS[p[1]].name,g.hud.nice(int(odds(p[1]))),g.hud.nice(int(me))]
 			rally(n,L)
 			return
 		f.at=p[0]
