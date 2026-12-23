@@ -20,6 +20,8 @@ The Lamp Road. Once you hold a place in the next galaxy you can build a road to 
   across, and you choose where it comes out, so the front can be four steps from home and not twenty. You can see it
   growing from the galaxies view and in the sky at either end. Lose the place at one end and the road is broken.
 Fleets sent to fight for a galaxy also win back places that have fallen, and a fleet on guard goes to meet a host.
+The rooms are full. There's an audience in the theatre and a play on the stage, people in the pews, and somebody in the
+  pool in his cap.
 A quieter screen. Once you know your way about, the bar along the top shows your credits and whatever is running out, and
   the rest wait as small pictures until you point at them or open something that costs. The Next card and the job card
   are one line each. Settings has a switch if you'd rather see every number all the time.

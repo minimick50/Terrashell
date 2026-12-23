@@ -2866,6 +2866,41 @@ func _ready():
 				run(1)
 				print("old save ",f," areas ",g.wd.W.keys()," gal ",Data.GAL.map(func(G): return G.areas)," planets ",g.rl.owned())
 		print("DONE")
+	if "sitting" in want:
+		# the people who sit down, on their own, from the front and the side
+		g.hud.menu(false)
+		g.new_game({name="Elias Vale",look="elias",mods={}},777)
+		run(1)
+		var t9=Time.get_ticks_msec()
+		g.room.open(g.cities[0],"theatre")
+		print("SITTING opened in ",Time.get_ticks_msec()-t9," ms")
+		for i in 25:
+			g._process(.1)
+		print("SITTING kinds ",g.room.crowd.size()," people ",g.room.crowd.reduce(func(a_,q): return a_+q.at.size(),0))
+		for q in g.room.crowd:
+			print("SITTING box ",q.mm.mesh.get_aabb()," parts ",q.mm.mesh.get_surface_count()," first ",q.mm.get_instance_transform(0).origin," seen ",q.n.is_visible_in_tree()," mat ",q.mm.mesh.surface_get_material(0)!=null)
+		for q in g.room.crowd:
+			var bb_=q.mm.mesh.get_aabb()
+			var up_=City.mesh("person1_0").get_aabb().size.y
+			if q.mm.mesh.get_surface_count()<5 or bb_.size.y>up_*.9 or bb_.size.z<.24:
+				printerr("SCRIPT ERROR: SITTING somebody isn't sitting down ",bb_)
+		if g.room.crowd.size()<8:
+			printerr("SCRIPT ERROR: SITTING the seats are empty")
+		g.room.free=true
+		g.room.foc=Vector3(-4.5,1.2,1.0)
+		g.room.dist=7.5
+		g.room.yaw=PI+.35
+		g.room.pitch=.24
+		g._process(.1)
+		await shot("sit_front")
+		g.room.foc=Vector3(-5.0,1.2,4.0)
+		g.room.dist=9.0
+		g.room.yaw=.4
+		g.room.pitch=.45
+		g._process(.1)
+		await shot("sit_back")
+		g.room.close()
+		print("DONE")
 	if "rooms" in want:
 		g.hud.menu(false)
 		g.new_game({name="Elias Vale",look="elias",mods={}},777)
