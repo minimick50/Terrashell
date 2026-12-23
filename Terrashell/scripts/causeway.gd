@@ -148,8 +148,7 @@ func load_up(k,dt):
 	if not q.on or not held(k):
 		return
 	for x in q.need.keys():
-		# a little at a time, never more than half of what's there to take, and never the last of anything
-		var n=minf(float(q.need[x]),minf(q.all[x]/480.0*dt,maxf(0.0,g.res.get(x,0.0)-least(x))*.5))
+		var n=take(x,q.all[x],float(q.need[x]),dt)
 		if n<=0.0:
 			continue
 		g.res[x]-=n
@@ -158,6 +157,18 @@ func load_up(k,dt):
 			q.need.erase(x)
 	if q.need.is_empty():
 		raise(k)
+func crews():
+	# how many things are being built this way at once
+	var n=0
+	for k in P:
+		if busy(int(k)) and P[k].on and held(int(k)):
+			n+=1
+	return n
+func take(x,of,left,dt):
+	# up to a third of what's coming in, shared between everything being built, and a little of whatever has piled up. never the last of anything
+	var have=float(g.res.get(x,0.0))-least(x)
+	var r=maxf(0.0,g.rate.get(x,0.0))*.34/maxi(1,crews())+maxf(0.0,have)*.003
+	return clampf(minf(r,of/480.0)*dt,0.0,minf(left,maxf(0.0,have)))
 func least(x):
 	return minf(g.ind.room.get(x,400.0)*.02,800.0)
 func raise(k):
