@@ -535,6 +535,21 @@ func _ready():
 	tun.hide()
 	menu(true)
 	refresh()
+func knows():
+	return g.gd.off or g.gd.step>=Guide.STEPS.size()
+var slim_=false
+func rail_fit():
+	# folded to its icons until you point at it, once you know what they are
+	var want_=knows() and droppan.visible and not droppan.get_global_rect().grow(4.0).has_point(get_local_mouse_position())
+	if want_==slim_:
+		return
+	slim_=want_
+	for k in tabs:
+		badge[k].position=Vector2(20,-3) if slim_ else Vector2(46,2)
+		badge[k].scale=Vector2.ONE*(.82 if slim_ else 1.0)
+	droppan.z_index=0 if slim_ else 2
+	droppan.modulate.a=.88 if slim_ else 1.0
+	droppan.reset_size()
 var fitw=0.0
 var fitx=100.0
 func short(n):
@@ -736,7 +751,7 @@ func refresh():
 	room_b.visible=g.room.on
 	droppan.visible=on and not rail_off and not g.bay.on
 	droppan.reset_size()
-	side.position.x=12.0 if rail_off or g.bay.on else 94.0
+	side.position.x=12.0 if rail_off or g.bay.on else 56.0 if knows() else 94.0
 	side.visible=on and panel!=""
 	ladder.visible=on and not g.bay.on
 	card_ev.visible=on and g.ev!=null
@@ -2645,6 +2660,8 @@ func set_quality(q):
 	vp.scaling_3d_scale=[.8,1.0,1.0][q]
 var opt_done=false
 func _process(dt):
+	if g.started and droppan!=null:
+		rail_fit()
 	if not opt_done and g and g.op:
 		opt_done=true
 		if g.op.v.quality>=0:
@@ -2718,13 +2735,15 @@ func _process(dt):
 			top[k].custom_minimum_size.x=clampf(each_-34.0,30.0,46.0)
 			top[k].add_theme_font_size_override("font_size",19 if each_>=74.0 else 16)
 			res_b[k].rate.add_theme_font_size_override("font_size",14 if each_>=74.0 else 12)
-	var th_=clampf((vr.y-190.0)/tabs.size()-3.0,30.0,52.0)
+	var th_=33.0 if slim_ else clampf((vr.y-190.0)/tabs.size()-3.0,30.0,52.0)
 	for k in tabs:
 		if tabs[k].custom_minimum_size.y!=th_:
 			tabs[k].custom_minimum_size.y=th_
 			tabs[k].add_theme_constant_override("icon_max_width",24 if th_>=52.0 else 20)
 			tabs[k].text=tabs[k].get_meta("w") if th_>=52.0 else ""
-			tabs[k].size.y=th_
+			tabs[k].custom_minimum_size.x=36.0 if slim_ else 68.0
+			tabs[k].size=Vector2(tabs[k].custom_minimum_size.x,th_)
+			droppan.reset_size()
 	tun.visible=not g.warp.is_empty()
 	if tun.visible:
 		tun.position=Vector2.ZERO
@@ -3909,7 +3928,7 @@ func _draw():
 	if not far and menu_n==null and g.started:
 		var q=g.jb.job()
 		var yb=vs.y-74.0
-		var xb=12.0 if rail_off else 94.0
+		var xb=12.0 if rail_off else 56.0 if knows() else 94.0
 		if g.areas[g.view].won and q and g.pilot==null and not side.visible and (g.gd.off or g.gd.step>=Guide.STEPS.size()):
 			var p=g.jb.progress()
 			var f=clampf(float(p[0])/max(1,p[1]),0,1)

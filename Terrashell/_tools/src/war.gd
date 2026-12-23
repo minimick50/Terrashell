@@ -19,6 +19,7 @@ const SAID=["You've come a long way to be buried.","Count your ships. I have.","
 var g
 var t=0.0
 var t60=0.0
+var fresh=true         # nothing has been looked at yet: what was so from the start is no news
 var told={}           # lords who have had their say
 var called={}         # watch post -> when it last sent help
 var took={}           # places whose fall has been told
@@ -29,6 +30,7 @@ func reset():
 	t=0.0
 	t60=0.0
 	called={}
+	fresh=true
 	told={}
 	took={}
 	downs={}
@@ -38,6 +40,7 @@ func dump(): return {ca=called,tk=took.keys(),dn=downs.keys(),gv=gave}
 func undump(d):
 	reset()
 	if not d is Dictionary or d.is_empty(): return
+	fresh=false
 	for k in d.ca: called[int(k)]=float(d.ca[k])
 	for k in d.tk: took[int(k)]=1
 	for k in d.dn: downs[int(k)]=1
@@ -122,6 +125,13 @@ func tick(dt):
 		var here=there(i)
 		if here: help(i)
 		else: mend(i)
+	if fresh:
+		fresh=false
+		for i in g.wd.all():
+			if use(i)=="" or stands(i): continue
+			took[i]=1
+			if use(i)=="keep": downs[reg(i)]=1
+		tally()
 	for i in g.wd.all(): if use(i)!="" and not took.has(i) and not stands(i): taken(i)
 	t60-=2.0
 	if t60<=0.0:

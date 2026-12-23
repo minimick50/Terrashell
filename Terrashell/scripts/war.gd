@@ -19,6 +19,7 @@ const SAID=["You've come a long way to be buried.","Count your ships. I have.","
 var g
 var t=0.0
 var t60=0.0
+var fresh=true
 var told={}
 var called={}
 var took={}
@@ -29,6 +30,7 @@ func reset():
 	t=0.0
 	t60=0.0
 	called={}
+	fresh=true
 	told={}
 	took={}
 	downs={}
@@ -40,6 +42,7 @@ func undump(d):
 	reset()
 	if not d is Dictionary or d.is_empty():
 		return
+	fresh=false
 	for k in d.ca:
 		called[int(k)]=float(d.ca[k])
 	for k in d.tk:
@@ -156,6 +159,15 @@ func tick(dt):
 			help(i)
 		else:
 			mend(i)
+	if fresh:
+		fresh=false
+		for i in g.wd.all():
+			if use(i)=="" or stands(i):
+				continue
+			took[i]=1
+			if use(i)=="keep":
+				downs[reg(i)]=1
+		tally()
 	for i in g.wd.all():
 		if use(i)!="" and not took.has(i) and not stands(i):
 			taken(i)

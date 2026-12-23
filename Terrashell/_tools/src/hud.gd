@@ -324,6 +324,19 @@ func _ready():
 	hint=Label.new(); add_child(hint); hint.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT); hint.grow_vertical=GROW_DIRECTION_BEGIN; hint.position+=Vector2(16,-14); hint.add_theme_color_override("font_color",DIM); hint.add_theme_font_size_override("font_size",16)
 	card_ev=PanelContainer.new(); add_child(card_ev); card_ev.hide(); tun=ColorRect.new(); tun.material=ShaderMaterial.new(); tun.material.shader=load("res://shaders/tunnel.gdshader"); tun.mouse_filter=MOUSE_FILTER_IGNORE; add_child(tun); tun.hide()
 	menu(true); refresh()
+func knows(): return g.gd.off or g.gd.step>=Guide.STEPS.size()      # the tutorial is done, or wasn't wanted
+var slim_=false
+func rail_fit():
+	# folded to its icons until you point at it, once you know what they are
+	var want_=knows() and droppan.visible and not droppan.get_global_rect().grow(4.0).has_point(get_local_mouse_position())
+	if want_==slim_: return
+	slim_=want_
+	for k in tabs:
+		badge[k].position=Vector2(20,-3) if slim_ else Vector2(46,2)
+		badge[k].scale=Vector2.ONE*(.82 if slim_ else 1.0)
+	droppan.z_index=0 if slim_ else 2
+	droppan.modulate.a=.88 if slim_ else 1.0
+	droppan.reset_size()
 var fitw=0.0
 var fitx=100.0
 func short(n): return "%.2fm"%(n/1e6) if n>=1e6 else "%.1fk"%(n/1e3) if n>=1e4 else "%d"%n
@@ -424,7 +437,7 @@ func refresh():
 	if g.started: badges()
 	var on=g.started and g.pilot==null and menu_n==null and not g.room.on; topbar.visible=g.started and not g.room.on; if room_b==null: room_b=btn("Leave",func(): g.room.close()); add_child(room_b); room_b.position=Vector2(24,20)
 	room_b.visible=g.room.on; droppan.visible=on and not rail_off and not g.bay.on; droppan.reset_size()
-	side.position.x=12.0 if rail_off or g.bay.on else 94.0
+	side.position.x=12.0 if rail_off or g.bay.on else 56.0 if knows() else 94.0
 	; side.visible=on and panel!=""; ladder.visible=on and not g.bay.on; card_ev.visible=on and g.ev!=null; topbar.visible=g.started and not g.room.on
 	for c in body.get_children(): body.remove_child(c); c.queue_free()
 	if not g.started: return
@@ -1613,6 +1626,7 @@ func settings():
 func set_quality(q): g.quality=q; City.bias=[.55,1.0,1.35][q]; var vp=get_viewport(); vp.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_4X,Viewport.MSAA_8X][q]; vp.scaling_3d_scale=[.8,1.0,1.0][q]
 var opt_done=false
 func _process(dt):
+	if g.started and droppan!=null: rail_fit()
 	if not opt_done and g and g.op: opt_done=true; if g.op.v.quality>=0: set_quality(int(g.op.v.quality))
 	for t in toasts: t.l-=dt
 	for q in floats: q.l-=dt
@@ -1656,13 +1670,15 @@ func _process(dt):
 			top[k].custom_minimum_size.x=clampf(each_-34.0,30.0,46.0)
 			top[k].add_theme_font_size_override("font_size",19 if each_>=74.0 else 16)
 			res_b[k].rate.add_theme_font_size_override("font_size",14 if each_>=74.0 else 12)
-	var th_=clampf((vr.y-190.0)/tabs.size()-3.0,30.0,52.0)
+	var th_=33.0 if slim_ else clampf((vr.y-190.0)/tabs.size()-3.0,30.0,52.0)
 	for k in tabs:
 		if tabs[k].custom_minimum_size.y!=th_:
 			tabs[k].custom_minimum_size.y=th_
 			tabs[k].add_theme_constant_override("icon_max_width",24 if th_>=52.0 else 20)
 			tabs[k].text=tabs[k].get_meta("w") if th_>=52.0 else ""
-			tabs[k].size.y=th_
+			tabs[k].custom_minimum_size.x=36.0 if slim_ else 68.0
+			tabs[k].size=Vector2(tabs[k].custom_minimum_size.x,th_)
+			droppan.reset_size()
 	tun.visible=not g.warp.is_empty(); if tun.visible: tun.position=Vector2.ZERO; tun.size=vr; tun.material.set_shader_parameter("t",g.warp.t); var tc=Color(Data.DCOL[Data.AREAS[g.warp.to].t]); tun.material.set_shader_parameter("col",Vector3(tc.r*tc.r,tc.g*tc.g,tc.b*tc.b)*1.1+Vector3(.03,.05,.10)); move_child(tun,-1)
 	# only as tall as what's in it
 	var sy=roundf(minf(body.get_combined_minimum_size().y+4.0,clampf(vr.y-186.0,340.0,1100.0)))
@@ -2244,7 +2260,7 @@ func _draw():
 			if r<260: txt(p+Vector2(0,r+16),a.name,c,17,true,FB); txt(p+Vector2(0,r+34),(("Home of "+Peoples.WHO[g.pe.holds(q.to)].n if g.wd.has(q.to) and g.pe.holds(q.to)>0 else ("Their "+g.wr.word(q.to) if g.wr.word(q.to)!="" else "Held by "+g.fn.who(q.to)) if g.wd.has(q.to) and g.fn.garrison(q.to)>0.0 else "Nobody has been there" if not g.wd.has(q.to) else "Open") if q.k>.5 else "The expedition is loading" if g.ind.barred(g.cur,q.to) else Gates.INFO[g.gt.holder(g.cur,q.to)][0]+" is here"),Color(c,.85),15)
 	if g.fa.near(): txt(Vector2(vs.x/2,vs.y-128),"R  Drift with the herd",Color("8fe0d4"),22)
 	if not far and menu_n==null and g.started:
-		var q=g.jb.job(); var yb=vs.y-74.0; var xb=12.0 if rail_off else 94.0
+		var q=g.jb.job(); var yb=vs.y-74.0; var xb=12.0 if rail_off else 56.0 if knows() else 94.0
 		if g.areas[g.view].won and q and g.pilot==null and not side.visible and (g.gd.off or g.gd.step>=Guide.STEPS.size()):
 			var p=g.jb.progress(); var f=clampf(float(p[0])/max(1,p[1]),0,1); plq(Rect2(xb,yb-26,372,62)); draw_texture_rect(Icons.tex("missions"),Rect2(xb+12,yb-15,26,26),false,ACC); txt(Vector2(xb+48,yb-4),q[0],ACC,19,false,FB); txt(Vector2(xb+48,yb+15),q[1] if q[1].length()<52 else q[1].left(49)+"...",INK,15,false); draw_rect(Rect2(xb+48,yb+22,312,5),Color(.03,.027,.027)); draw_rect(Rect2(xb+49,yb+23,310*f,3),ACC)
 		var R=g.rad.now; if not R.is_empty(): var t=(R.w+":  " if R.w!="" else "")+R.t; var a=clampf(min(R.l,3.2-R.l)*5.0,0,1); var w=F.get_string_size(t,0,-1,18).x; var ry=134.0 if g.gt.f!=null else 0.0; plq(Rect2(vs.x/2-w/2-14,62+ry,w+28,29),null,a); txt(Vector2(vs.x/2,82+ry),t,Color(.78,.9,1,a),18)

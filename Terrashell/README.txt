@@ -39,7 +39,7 @@ Stewards. Once you hold four places in a galaxy you can give it one, under Empir
 Empire shows it all: what each place is for, who runs each region, and what's still propping up the keep.
 Studies, under Research. Small improvements with no last step, from the second galaxy on. Spare credits can pay for them.
 Settling deep in enemy ground takes more, and it takes goods from the galaxies you already hold.
-A calmer screen. The Next card is one line until you point at it, health bars only show up close or under fire, and
+A calmer screen. The bar down the side folds to small icons until you point at it. The Next card is one line until you point at it, health bars only show up close or under fire, and
   the list of keys goes away once you've finished the tutorial. Settings still has it.
 The roads look busy from further out, and lanes that feed more of your empire carry more.
 Fixed: growing a home city in a large place could stop the game for several seconds, and waking a large place for half

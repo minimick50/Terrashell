@@ -2169,6 +2169,13 @@ func _ready():
 		print("STEWARDS after a save: ",g.sd.S)
 		if g.sd.S[0].p!=2 or g.sd.S[0].ch!="forge": no6.call("the save lost it")
 		print("DONE")
+	if "calm" in want:
+		# the screen as it is for somebody who knows their way about
+		g.hud.menu(false); g.late_game(); run(2.0); g.gd.step=99
+		g.hud.help_t=0.0
+		g.focus(g.cities[0],150); g.cp_g=.4; run(1.0); settle(); g.hud.rail_fit(); g.hud.guide_upd(); g.hud.toasts=[]; run(.6); await shot("calm")
+		g.hud.show_panel("market"); run(.4); g.hud.rail_fit(); await shot("calm_panel"); g.hud.show_panel("")
+		print("DONE")
 	if "warlook" in want:
 		# what a late galaxy looks like on the screens: FROM a saved campaign
 		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
