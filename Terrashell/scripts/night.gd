@@ -232,11 +232,11 @@ func bill(k,n):
 	var C=Industry.CROSSW[3]
 	for q in C:
 		if q!="nat":
-			o[q]=maxi(20,int(C[q]*SHARE[n]*g.pace))
+			o[q]=g.cw.fair(q,C[q]*SHARE[n]*g.pace,620.0,.5)
 	for j in gals():
 		var nv=Data.NATIVE.get(Data.GAL[j].theme,"")
 		if nv!="":
-			o[nv]=maxi(20,int(C.nat*SHARE[n]*g.pace*(.6 if j==k else .1)))
+			o[nv]=g.cw.fair(nv,C.nat*SHARE[n]*g.pace*(.6 if j==k else .1),620.0,.5)
 	return o
 func why(k):
 	if not on:
@@ -274,7 +274,7 @@ func load_up(k):
 	if not q.on or not g.areas[int(q.at)].won:
 		return
 	for x in q.need.keys():
-		var n=g.cw.take(x,q.all[x],float(q.need[x]),1.0)
+		var n=g.cw.take(x,q.all[x],float(q.need[x]),1.0,.5)
 		if n<=0.0:
 			continue
 		g.res[x]-=n

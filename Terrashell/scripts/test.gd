@@ -86,6 +86,26 @@ func throne_(kind_,no2):
 		print("THRONE fallen: won ",g.won," over ",g.rv.over)
 		if not g.won:
 			no2.call("beating it doesn't win the game")
+func win_all():
+	# straight to the end of the war: everything there is, settled
+	for i in g.areas.size():
+		if g.areas[i].won or i==13:
+			continue
+		if not g.wd.has(i):
+			g.wd.open_area(i)
+		var o_=g.cur
+		g.wd.enter(i)
+		for x in g.ships.duplicate():
+			if x.has_meta("gar"):
+				g.gone(x)
+				g.ships.erase(x)
+				x.queue_free()
+		g.wd.store()
+		g.wd.enter(o_)
+		g.wd.settle(i,3)
+	g.rv.fallen()
+	g.ev=null
+	print("%5.1f min  everything won: %d places, %d bubbles, strength %d"%[g.T/60,g.areas.filter(func(a): return a.won).size(),g.total_bubbles(),int(g.hud.strength(g.wd.fleet()))])
 func fac_scene(id,at):
 	var F=Realm.FAC[id]
 	var n=Node3D.new()
@@ -1170,25 +1190,7 @@ func _ready():
 			g.hud.set_process(false)
 			g.pace=float(OS.get_environment("PACE")) if OS.has_environment("PACE") else 1.0
 		if OS.has_environment("WON"):
-			# straight to the end of the war: everything there is, settled
-			for i in g.areas.size():
-				if g.areas[i].won or i==13:
-					continue
-				if not g.wd.has(i):
-					g.wd.open_area(i)
-				var o_=g.cur
-				g.wd.enter(i)
-				for x in g.ships.duplicate():
-					if x.has_meta("gar"):
-						g.gone(x)
-						g.ships.erase(x)
-						x.queue_free()
-				g.wd.store()
-				g.wd.enter(o_)
-				g.wd.settle(i,3)
-			g.rv.fallen()
-			g.ev=null
-			print("%5.1f min  everything won: %d places, %d bubbles, strength %d"%[g.T/60,g.areas.filter(func(a): return a.won).size(),g.total_bubbles(),int(g.hud.strength(g.wd.fleet()))])
+			win_all()
 		var ord=["mining","foundry","energy","ice","farm","research","shipyard","garden","military"]
 		var mk={}
 		var gd_={}
@@ -1578,7 +1580,7 @@ func _ready():
 							g.sv.clear()
 							break
 				g.wd.enter(o_)
-				if g.wd.has(13) and g.wd.hub(13)!=null and st>=Gates.REC[6]*g.fn.press()*1.05:
+				if g.wd.has(13) and g.wd.hub(13)!=null and not g.won and st>=Gates.REC[6]*g.fn.press()*1.05:
 					print("%5.1f min  THRONE strength %d"%[g.T/60,st])
 					g.rv.fallen()
 			lap.call("gates")
@@ -5694,6 +5696,25 @@ func _ready():
 			g.ad.F[n1].want=g.ad.ships(n1).size()
 		if n2>0:
 			g.ad.order(n2,"war" if OS.has_environment("BOTH") else "guard",kk[-1] if kk.size()>0 else 0)
+		if OS.has_environment("NIGHT"):
+			# the last act, with the fleet in three parts and a lantern going up in every galaxy
+			win_all()
+			g.eco.ending="free"
+			for n in g.ad.F.keys():
+				for s_ in g.ad.ships(n):
+					s_.group=0
+				g.ad.F.erase(n)
+			var W3=g.ad.loose()
+			W3.sort_custom(func(a,b): return a.maxhp>b.maxhp)
+			for q in 3:
+				var n_=g.ad.form(W3.filter(func(s_): return W3.find(s_)%3==q))
+				g.ad.order(n_,"guard",4-q)
+			g.nt.start()
+			for k_ in 5:
+				g.nt.begin(k_)
+			for i in g.wd.W.keys():
+				if i!=0 and i!=g.view and not g.wd.W[i].ships.any(func(s_): return is_instance_valid(s_)):
+					g.wd.doze(i)
 		print("BIG places ",g.wd.all().size()," bubbles ",g.total_bubbles()," warships ",lo.size()," fleets ",g.ad.F.keys())
 		var t0=g.T
 		var nl=g.T
@@ -5724,6 +5745,8 @@ func _ready():
 				var f=g.ad.F.get(n1,{st="gone",won=0})
 				hist.sort()
 				print("BIG %3d min  awake %d of %d  bubbles %d  won %d  picture %.1f ms, 1 in 20 %.0f, worst %.0f  speed x%.1f  | %s (%d ships, taken %d) | %s | %s"%[int((g.T-t0)/60),g.wd.W.size(),g.wd.all().size(),g.total_bubbles(),g.areas.filter(func(a): return a.won).size(),hist[hist.size()/2],hist[hist.size()*19/20],worst[0],(g.T-t0)*1000.0/maxf(1.0,Time.get_ticks_msec()-ms0),f.st,g.ad.ships(n1).size(),f.won,g.ad.F.get(n2,{st="gone"}).st,str(range(5).map(func(k): return [g.sd.S[k].nb,g.sd.S[k].ng] if g.sd.S.has(k) else 0))])
+				if g.nt.on or g.nt.done:
+					print("BIG           NIGHT ",g.nt.line()," on the road ",g.hs.H.map(func(h): return [h.nm,int(h.v),Data.AREAS[int(h.to)].name,h.here])," lanterns ",g.nt.L.keys().map(func(k_): return snappedf(g.nt.L[k_].n+(g.nt.ready(int(k_)) if int(g.nt.L[k_].n)<4 else 0.0),.01)))
 				worst[0]=0.0
 				hist=[0.0]
 		var re={}

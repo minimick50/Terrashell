@@ -118,12 +118,16 @@ func bill(k,n):
 	for q in C:
 		if q=="nat":
 			continue
-		o[q]=maxi(20,int(C[q]*m))
+		o[q]=fair(q,C[q]*m,840.0*SHARE[n]/.2,.34)
 	for j in [k,k+1]:
 		var nv=Data.NATIVE.get(Data.GAL[j].theme,"")
 		if nv!="":
-			o[nv]=maxi(20,int([300,4000,12000,26000][k]*m*2.0))
+			o[nv]=fair(nv,[300,4000,12000,26000][k]*m*2.0,840.0*SHARE[n]/.2,.34)
 	return o
+func fair(x,n,secs,part):
+	# what's asked for is what the job needs, or what can be spared in about that many seconds if that's less: nobody waits all day for one thing they're short of
+	var had=maxf(0.0,g.rate.get(x,0.0))*part*secs+maxf(0.0,g.res.get(x,0.0)-least(x))*.25
+	return maxi(20,int(clampf(had,n*.08,n)))
 func begin(k):
 	if P.has(str(k)) or why(k)!="":
 		return
@@ -172,11 +176,11 @@ func crews():
 		if int(g.nt.L[k].n)<Night.STAGES and g.nt.L[k].on:
 			n+=1
 	return n
-func take(x,of,left,dt):
+func take(x,of,left,dt,part=.34):
 	# up to a third of what's coming in, shared between everything being built, and a little of whatever has piled up. never the last of anything
 	var have=float(g.res.get(x,0.0))-least(x)
-	var r=maxf(0.0,g.rate.get(x,0.0))*.34/maxi(1,crews())+maxf(0.0,have)*.003
-	return clampf(minf(r,of/480.0)*dt,0.0,minf(left,maxf(0.0,have)))
+	var r=maxf(0.0,g.rate.get(x,0.0))*part/maxi(1,crews())+maxf(0.0,have)*.003
+	return clampf(minf(r,of/300.0)*dt,0.0,minf(left,maxf(0.0,have)))
 func least(x):
 	return minf(g.ind.room.get(x,400.0)*.02,800.0)
 func raise(k):
