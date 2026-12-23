@@ -155,6 +155,9 @@ func come():
 	for k in G:
 		if n>=(1 if tides<5 else 2 if tides<13 else 3): break
 		var T=g.hs.targets(k)
+		# it keeps clear of a lantern, even one that isn't lit yet, while there's anywhere else to go
+		var site=int(L[str(k)].at) if L.has(str(k)) else -1
+		if T.size()>1: T=T.filter(func(i): return i!=site)
 		if T.is_empty(): continue
 		var S=dark(k)
 		var from=-1
@@ -169,7 +172,7 @@ func come():
 				T.sort_custom(func(a,b): return Data.off_of(a).distance_to(Data.off_of(from))<Data.off_of(b).distance_to(Data.off_of(from)))
 				to=T[0]
 		elif randf()<.55: to=rim(k)
-		if to<0: continue
+		if to<0 or to==site and T.size()>0 and not site in T: continue
 		# a people who like you keep their own windows lit, and it comes in thinner past them
 		var pals=Data.lanes(to).map(func(o): return g.pe.holds(o)).filter(func(p): return p>0 and g.pe.met(p) and g.pe.friend(p))
 		if pals.size()>0: g.quiet("%s have lit every window they have. It's thinner on that side."%Peoples.WHO[pals[0]].n,"8fd07a")
@@ -262,11 +265,10 @@ func thin(i,f):
 	g.wd.enter(o)
 	g.fn.garrison(i)
 func broke(i):
-	# somewhere has fallen. a lantern that isn't lit yet loses what was last done to it
+	# somewhere has fallen. a lantern that isn't lit yet loses the stage they were on, and keeps the rest
 	for k in L:
 		var q=L[k]
 		if int(q.at)!=i or int(q.n)>=STAGES: continue
-		q.n=maxi(0,int(q.n)-1)
 		q.all=bill(int(k),q.n)
 		q.need=q.all.duplicate()
 		was_=""

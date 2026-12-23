@@ -6358,6 +6358,9 @@ func _ready():
 			if g.hs.H.any(func(h): return h.k==k9):
 				no9.call("a tide came into a galaxy with a lantern")
 				break
+			if g.hs.H.any(func(h): return N.L.values().any(func(q): return int(q.at)==int(h.to))):
+				no9.call("a tide went straight for a lantern")
+				break
 			g.hs.H=[]
 		N.tide=9e9
 		g.hud.show_panel("")

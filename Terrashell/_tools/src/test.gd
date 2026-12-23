@@ -2875,6 +2875,7 @@ func _ready():
 		for j in 12:
 			N.come()
 			if g.hs.H.any(func(h): return h.k==k9): no9.call("a tide came into a galaxy with a lantern"); break
+			if g.hs.H.any(func(h): return N.L.values().any(func(q): return int(q.at)==int(h.to))): no9.call("a tide went straight for a lantern"); break
 			g.hs.H=[]
 		N.tide=9e9
 		g.hud.show_panel(""); g.wd.look(0); g.cd_g=Cosmos.VIEW[3]; g.cp_g=.8; g.follow=null; g.unlocked=4; run(4.0); g.cd=g.cd_g; run(.5); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("night_galaxies")
