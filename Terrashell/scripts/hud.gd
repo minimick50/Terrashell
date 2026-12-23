@@ -2531,17 +2531,19 @@ func epilogue():
 	var E=g.eco
 	var S=g.stats_
 	var nm=g.founder.get("name","The founder")
-	v.add_child(lab(Econ.ENDS.get(E.ending,["The throne is yours",""])[0],ACC,52,true))
+	v.add_child(lab("Morning" if g.nt.done else Econ.ENDS.get(E.ending,["The throne is yours",""])[0],ACC,52,true))
 	if Econ.ENDS.has(E.ending):
 		v.add_child(lab(Econ.ENDS[E.ending][1]+".",Color("8fc8e8"),19))
 	v.add_child(lab("%s began with one bubble and a lamp. %d hours and %d minutes later there are %d bubbles across %d areas."%[nm,int(g.T)/3600,(int(g.T)/60)%60,g.total_bubbles(),E.won_n()],INK,20))
+	if g.nt.done:
+		v.add_child(lab("Then the long night came, and you kept the lamps lit until morning.",Color("b79dff"),19))
 	for q in [["Ships destroyed",S.kills],["Ships lost",S.lost],["Signals searched",S.found],["Crews rescued",S.get("saved",0)],["Contracts filled",E.done_n],["Great works standing",Econ.WORKS.filter(func(w): return E.has(w.id)).size()],["Areas with every job done",range(14).filter(func(i): return g.jb.done(i)).size()],["Gatekeepers beaten",g.gt.beaten()],["Dominion fleets broken",g.rv.beaten]]:
 		var h=HBoxContainer.new()
 		v.add_child(h)
 		var a=lab(q[0],DIM,18)
 		a.custom_minimum_size.x=300
 		h.add_child(a)
-		h.add_child(lab(str(q[1]),INK,20,true))
+		h.add_child(lab(nice(int(q[1])) if q[1] is float or q[1] is int else str(q[1]),INK,20,true))
 	# the score: each line, what it's worth, then the danger setting and New game+ round as a multiplier
 	var pn=PanelContainer.new()
 	pn.add_theme_stylebox_override("panel",sb(Color(.035,.03,.03,.88),Color(ACC,.45),6,18))
@@ -2559,7 +2561,7 @@ func epilogue():
 		var a2=lab(r[0],DIM,17)
 		a2.custom_minimum_size.x=300
 		h2.add_child(a2)
-		var b2=lab(str(r[1]),INK,17)
+		var b2=lab(nice(int(r[1])) if r[1] is float or r[1] is int else str(r[1]),INK,17)
 		b2.custom_minimum_size.x=80
 		h2.add_child(b2)
 		h2.add_child(lab("+%d"%int(r[2]),Color("8fd07a"),17))
@@ -3109,6 +3111,7 @@ func p_paths():
 		for kx in g.ind.cx:
 			crossing(int(kx))
 	if Data.war:
+		the_night(gsel)
 		the_recall()
 		the_war(gsel)
 	lamp_road(gsel)
@@ -3268,6 +3271,7 @@ func draw_ground(c,k):
 			names.append([p+Vector2(0,r+15),Data.AREAS[i].name.trim_prefix("The "),col])
 	fleet_marks(c,func(i): return spot_(i,k) if i in G.areas else null)
 	lamp_marks(c,func(i): return spot_(i,k) if i in G.areas else null)
+	night_marks(c,func(i): return spot_(i,k) if i in G.areas else null)
 	host_marks(c,func(i): return spot_(i,k) if i in G.areas else null)
 	for q in names:
 		var w=F.get_string_size(q[1],0,-1,14).x
@@ -3410,6 +3414,57 @@ func steward_card(k):
 		b.add_theme_font_size_override("font_size",15)
 		gr.add_child(b)
 	body.add_child(lab(Steward.CH[s.ch].d,Color("8fc8e8"),16))
+func the_night(k):
+	var N=g.nt
+	if not N.on:
+		return
+	head("The Long Night","warn")
+	body.add_child(lab(N.line(),Color("b79dff"),17))
+	if N.heart>=0:
+		card("The middle of the night","%s, in %s."%[Data.AREAS[N.heart].name,Data.GAL[Data.gal_of(N.heart)].name],"","Show it",func(): gsel=Data.gal_of(N.heart); sel_area=N.heart; refresh(),false,"",["sword",Color("b79dff")])
+		fleet_btns(-1,"take",N.heart)
+		return
+	if not g.gal_known(k):
+		return
+	var nm=Data.GAL[k].name
+	if N.lit(k):
+		body.add_child(lab("The lantern in %s is lit. Nothing more will go dark here."%nm,Color("8fd07a"),16))
+		return
+	if not N.L.has(str(k)):
+		card("A lantern for %s"%nm,"Four stages, made at home out of what every galaxy has, a little at a time. While it's lit the night can't come any further into this galaxy, and half of what's already here can't stay.","","Start it",func(): N.begin(k); refresh(),N.why(k)!="",N.why(k),["home",Color("f2c46d")])
+		return
+	var q=N.L[str(k)]
+	var at_=Data.AREAS[int(q.at)].name
+	if not g.areas[int(q.at)].won:
+		body.add_child(lab("The lantern stands over %s, and it's dark there. Win it back and they can carry on."%at_,Color("ff9a7a"),16))
+		return
+	body.add_child(lab("The lantern over %s: %d of 4 stages, and the next is %d%% paid for."%[at_,int(q.n),int(100*N.ready(k))],INK,16))
+	body.add_child(slim((int(q.n)+N.ready(k))/4.0,Color("f2c46d"),8))
+	var L_=[]
+	for x in q.all:
+		if q.need.has(x):
+			L_.append(chip(x,short(int(ceil(float(q.need[x])))),Color("ff9a7a") if g.res.get(x,0.0)<=g.cw.least(x)+1.0 else INK,"%s: %s still to come"%[Data.RNAME[x],nice(int(ceil(float(q.need[x])))) ]))
+	body.add_child(chips(L_))
+	body.add_child(btn("Stop building for now" if q.on else "Carry on building",func(): q.on=not q.on; refresh()))
+func night_marks(c,at,sc=1.0):
+	if not g.nt.on:
+		return
+	for s_ in g.nt.D:
+		var i=int(s_)
+		var q=at.call(i)
+		if q==null:
+			continue
+		c.draw_circle(q,10.0*sc,Color(.06,.04,.12,.94))
+		c.draw_arc(q,10.0*sc,0,TAU,26,Color(.55,.42,1,.95),2.0*sc,true)
+		if i==g.nt.heart:
+			c.draw_arc(q,(16.0+3.0*absf(sin(g.T*2.0)))*sc,0,TAU,30,Color(.72,.58,1),2.6*sc,true)
+	for k in g.nt.L:
+		var q=at.call(int(g.nt.L[k].at))
+		if q==null:
+			continue
+		var on_=int(g.nt.L[k].n)>=4
+		for a in 8:
+			c.draw_line(q+Vector2.from_angle(a*TAU/8)*11.0*sc,q+Vector2.from_angle(a*TAU/8)*(18.0 if on_ else 14.0)*sc,Color(1,.84,.5,.95 if on_ else .5),2.0*sc,true)
 func lamp_road(k):
 	# where the road comes out in this galaxy, and the way on to the next
 	var W=g.cw
@@ -3453,6 +3508,8 @@ func lamp_road(k):
 		body.add_child(lab("Whole. Ships go straight from %s to %s, everybody works 3.6%% harder for it, and there are four more berths."%[Data.AREAS[W.head(k)].name,Data.AREAS[W.head(k+1)].name],Color("8fd07a"),16))
 		return
 	var q=W.P[str(k)]
+	if W.waiting():
+		body.add_child(lab("The crews have gone over to the lanterns. They'll be back when those are lit.",Color("b79dff"),16))
 	body.add_child(lab("%d of 6 rings lit. The next is %d%% paid for. It loads from home a little at a time, and never takes the last of anything."%[n,int(100*W.ready(k))],INK,16))
 	var L=[]
 	for x in q.all:
@@ -3475,7 +3532,7 @@ func the_recall():
 	# the hosts, where they're bound, and who's going to meet them
 	if not g.hs.on():
 		return
-	head("The Recall","warn")
+	head("On the road" if g.hs.H.any(func(h): return h.get("ng",false)) else "The Recall","warn")
 	for h in g.hs.H:
 		card(h.nm,g.hs.line(h),"","Show it",func(): gsel=int(h.k); sel_area=int(h.to); refresh(),false,"",["sword",Color("ff7a5c")])
 		fleet_btns(-1,"hunt",h.id)
@@ -4442,6 +4499,7 @@ func draw_far(cam,vs):
 				txt(q+off+Vector2(0,2),nm,Color("ff7a5c"),16,true,FB)
 				txt(q+off+Vector2(0,19),"the Dominion",Color("ff9a7a"),14)
 	fleet_marks(self,func(i): return P.get(i),1.15)
+	night_marks(self,func(i): return P.get(i),1.15)
 	host_marks(self,func(i): return P.get(i),1.15)
 func draw_far_(cam,vs):
 	var co=g.cosmos
@@ -4580,6 +4638,7 @@ func gal_places(cam,k,r):
 		if (g.fn.on!=null and int(g.fn.on.i)==i) or int(g.areas[i].get("foe",0))>0:
 			draw_arc(P[i],6.0+2.0*absf(sin(g.T*4.0)),0,TAU,20,Color(1,.36,.26),1.8,true)
 	fleet_marks(self,func(i): return P.get(i),.8)
+	night_marks(self,func(i): return P.get(i),.8)
 	host_marks(self,func(i): return P.get(i),.8)
 func draw_gals(cam,vs,mp):
 	# the five galaxies, what lives in each, and how far you've got

@@ -157,11 +157,19 @@ func load_up(k,dt):
 			q.need.erase(x)
 	if q.need.is_empty():
 		raise(k)
+func waiting():
+	return g.nt.on and g.nt.L.values().any(func(q): return int(q.n)<Night.STAGES and q.on)
 func crews():
 	# how many things are being built this way at once
 	var n=0
-	for k in P:
-		if busy(int(k)) and P[k].on and held(int(k)):
+	if waiting():
+		n=0
+	else:
+		for k in P:
+			if busy(int(k)) and P[k].on and held(int(k)):
+				n+=1
+	for k in g.nt.L:
+		if int(g.nt.L[k].n)<Night.STAGES and g.nt.L[k].on:
 			n+=1
 	return n
 func take(x,of,left,dt):
@@ -287,7 +295,7 @@ func is_end(i):
 		if piers(k)>0 and (i==head(k) or i==head(k+1)):
 			return true
 	return false
-func piece(m,size_,gl=2.4):
+func piece(m,size_,gl=1.0):
 	var k=MeshInstance3D.new()
 	k.mesh=City.mesh(m)
 	var mt=City.city_mat()
@@ -295,15 +303,18 @@ func piece(m,size_,gl=2.4):
 	mt.set_shader_parameter("glow",gl)
 	mt.set_shader_parameter("gain",1.15)
 	City.skin(k,mt)
+	if City.std(k.mesh):
+		k.set_instance_shader_parameter("glow",gl)
 	k.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	k.scale=Vector3.ONE*size_/maxf(.5,k.mesh.get_aabb().size.y)
 	return k
 func tick(dt):
 	if not Data.big:
 		return
-	for k in P:
-		if busy(int(k)):
-			load_up(int(k),dt)
+	if not waiting():
+		for k in P:
+			if busy(int(k)):
+				load_up(int(k),dt)
 	t-=dt
 	if t>0.0:
 		return

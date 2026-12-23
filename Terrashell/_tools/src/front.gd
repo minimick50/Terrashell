@@ -260,7 +260,7 @@ func tick(dt):
 	g.notify("%s are gathering to take %s back. Strength about %d. They'll be there in two and a half minutes."%[w,Data.AREAS[i].name,int(snappedf(v,50))],"ff9a7a")
 	g.play("alert")
 func gal_quiet(k): return g.gal_state(k)==2 and Data.GAL[k].areas.all(func(i): return g.areas[i].won)
-func who(i): return "The Dominion" if side(i)==1 else Data.AREAS[i].foe
+func who(i): return "The night" if g.nt.holds(i) else "The Dominion" if side(i)==1 else Data.AREAS[i].foe
 func fight(dt):
 	var i=int(on.i)
 	if not on.here:
@@ -341,13 +341,14 @@ func fall(i):
 	g.areas[i].won=false
 	g.areas[i].fallen=true
 	g.cw.broke(i)
+	g.nt.broke(i)
 	g.areas[i].rk=maxi(1,int(g.areas[i].get("rk",1))-1)
 	g.areas[i].rx=RX[g.areas[i].rk]
 	g.wd.sums(i)
 	g.wd.store()
 	g.wd.enter(o)
 	g.hud.big("%s has fallen"%Data.AREAS[i].name)
-	g.notify("%s hold %s now. Beat them there and its lamps can be lit again."%[who(i),Data.AREAS[i].name],"ff7a5c")
+	g.notify("%s %s %s now. Beat them there and its lamps can be lit again."%[who(i),"has" if g.nt.holds(i) else "hold",Data.AREAS[i].name],"b79dff" if g.nt.holds(i) else "ff7a5c")
 	g.play("alert")
 	g.gr.changed()
 func retaken():

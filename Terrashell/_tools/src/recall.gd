@@ -39,10 +39,18 @@ func host(id):
 	return null
 func gifts(): return {} if turned==0 else {out=.04*mini(3,turned),cap=8*mini(3,turned)}
 func tick(dt):
-	if not Data.war or g.rv.over!="" or g.won: return
+	if not Data.war: return
 	t-=dt
 	if t>0.0: return
 	t=1.0
+	if g.rv.over!="" or g.won:
+		# nobody left to answer to. whatever is on the road now is the night's
+		for h in H.duplicate():
+			if h.get("ng",false): march(h)
+			else:
+				if h.here: for s in crew(h,int(h.to)): s.remove_meta("host"); s.order="flee"; s.local=false; s.fl=g.T+30.0
+				H.erase(h)
+		return
 	if H.is_empty():
 		if g.gals_reached()<5 or wave>=3: return
 		if next<0.0: next=[900.0,5400.0,6000.0][wave]*lerpf(1.0,g.pace,.5)
@@ -68,7 +76,7 @@ func ring():
 	g.notify("Three hosts are on the road. They'll reach %s first, in ten minutes. Open Empire to see where each is bound, and send your fleets to meet them."%Data.AREAS[H[0].to].name,"ffb08a")
 	g.play("alert")
 	wave+=1
-func targets(k): return Data.GAL[k].areas.filter(func(i): return i<g.areas.size() and g.fn.wild(i) and g.areas[i].won and not H.any(func(h): return h.to==i))
+func targets(k): return Data.GAL[k].areas.filter(func(i): return i<g.areas.size() and g.fn.wild(i) and g.areas[i].won and g.pe.theirs(i)<=0 and not H.any(func(h): return h.to==i))
 func bound(h):
 	# where it goes next: somewhere beside the last place if there is one, and otherwise the nearest that's left
 	var L=targets(h.k)
@@ -122,6 +130,7 @@ func land(h,i):
 		s.fl=g.T+700.0
 		s.set_meta("host",h.id)
 		s.title="Dominion "+Data.SHIP[cl].name.to_lower()
+		if h.get("ng",false): g.nt.unlit(s)
 		L.append(s)
 	g.fn.harden(L,h.v)
 	g.alert_p=hub.position if hub!=null else from
@@ -160,6 +169,9 @@ func lose(h,i):
 	# the place goes dark. some of them stay to hold it, and the rest go on
 	h.here=false
 	h.took+=1
+	if h.get("ng",false):
+		H.erase(h)
+		return g.nt.took(h,i)
 	g.fn.fall(i)
 	var o=g.cur
 	g.wd.enter(i)
@@ -178,6 +190,7 @@ func lose(h,i):
 	g.notify("%s has taken %s and is marching on %s. It'll be there in %s."%[h.nm,Data.AREAS[i].name,Data.AREAS[h.to].name,g.hud.mmss(h.t)],"ff7a5c")
 func broken(h,i):
 	H.erase(h)
+	if h.get("ng",false): return g.nt.turned(h,i)
 	beat+=1
 	wb+=1
 	var P=Data.PAY[Data.GAL[h.k].t]*Data.COST[Data.GAL[h.k].t]**.5
@@ -191,6 +204,7 @@ func broken(h,i):
 	over()
 func gone(h):
 	H.erase(h)
+	if h.get("ng",false): return
 	g.notify("%s has gone home. There was nothing left in its way."%h.nm,"ffb08a")
 	over()
 func over():

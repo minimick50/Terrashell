@@ -1,4 +1,4 @@
-TERRASHELL - version 9.0: the Recall (Claude build)
+TERRASHELL - version 9.1: the Long Night (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,15 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 9.1
+The Long Night. The game no longer stops at the Throne. Its red lamps were keeping something out, and with nobody minding
+  them, places at the edge of your galaxies start to go dark. It spreads along the lanes, a tide at a time, up to three at
+  once, and you can't be everywhere. What stops it is light: raise a great lantern in each of the five galaxies, in four
+  stages, out of what every galaxy makes. A lit one keeps the night out of its galaxy for good, and drives off half of
+  what's already there. Light all five and the night has a middle, and you can go and find it.
+Peoples who are your friends keep their windows lit, and it comes in thinner past them.
+The last screen is waiting for you in the morning.
 
 WHAT'S NEW IN 9.0
 The Recall. When you reach the last galaxy a bell rings, and everything that still answers to the Throne goes home by

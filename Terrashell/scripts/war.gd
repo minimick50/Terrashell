@@ -67,7 +67,7 @@ func use(i):
 func reg(i):
 	return int(Data.AREAS[i].get("rg",-1))
 func stands(i):
-	return g.pe.holds(i)<0 and not g.areas[i].won and float(g.areas[i].get("gar",1.0))>0.0
+	return g.pe.holds(i)<0 and not g.areas[i].won and not g.nt.holds(i) and float(g.areas[i].get("gar",1.0))>0.0
 func left(r,u):
 	var n=0
 	for i in Data.REG[r].areas:
@@ -203,7 +203,7 @@ func tick(dt):
 func bolt():
 	# a lord who runs
 	for r in Data.REG.size():
-		if broken(r) or way(r)!="craven":
+		if broken(r) or way(r)!="craven" or g.areas[int(Data.REG[r].keep)].get("fallen",false):
 			continue
 		var J=Data.REG[r].areas.filter(func(i): return use(i)!="" and use(i)!="keep")
 		var kp=int(Data.REG[r].keep)

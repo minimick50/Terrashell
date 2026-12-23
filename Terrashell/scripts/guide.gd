@@ -95,6 +95,9 @@ func next():
 	var hw=host_word()
 	if hw.size()>0:
 		return hw
+	var nw=g.nt.word()
+	if nw.size()>0:
+		return nw
 	var need=[]
 	for k in ["food","water","energy","ore","metal"]:
 		if g.rate.get(k,0.0)<-.02 and g.res.get(k,0.0)<g.rate.get(k,0.0)*-180.0:
@@ -190,6 +193,10 @@ func front_word():
 		return ["Take %s"%Data.AREAS[best].name,"%s hold it with %d. You have %d.%s"%[g.fn.who(best),int(bv),int(mine_)," "+War.USE[g.wr.use(best)].w if g.wr.use(best)!="" else ""],"place_"+str(best),""]
 	return ["Build more warships","The weakest place on the front is %s, held with %d. You have %d. About %d would do it."%[Data.AREAS[best].name,int(bv),int(mine_),int(snappedf(bv*1.25,50))],"fleet",""]
 func go(what):
+	if what.begins_with("night_"):
+		g.hud.gsel=int(what.get_slice("_",1))
+		g.hud.show_panel("paths")
+		return
 	if what=="road":
 		for k in 4:
 			if g.cw.can(k) and not g.cw.P.has(str(k)):

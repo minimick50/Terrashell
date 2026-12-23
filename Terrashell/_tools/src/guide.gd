@@ -58,6 +58,8 @@ func next():
 		return ["Defend %s"%Data.AREAS[i].name,"%s want it back. %s. Send your warships from Empire."%[g.fn.who(i),g.fn.line(i)],"place_"+str(i),""]
 	var hw=host_word()
 	if hw.size()>0: return hw
+	var nw=g.nt.word()
+	if nw.size()>0: return nw
 	var need=[]; for k in ["food","water","energy","ore","metal"]: if g.rate.get(k,0.0)<-.02 and g.res.get(k,0.0)<g.rate.get(k,0.0)*-180.0: need.append(k)
 	if need.size()>0: var fix={food="an Agri World",water="an Ice World",energy="a Reactor World",ore="a Mining World",metal="a Foundry"}; return ["Running short of %s"%Data.RNAME[need[0]].to_lower(),"Build %s, or buy some at the Market."%fix[need[0]],"build",""]
 	if g.gr.waiting()>0: return ["Choose what your people learned","Somebody has earned a new skill. Open People or a city to choose.","crew",""]
@@ -117,6 +119,10 @@ func front_word():
 	if mine_>=bv*1.25: return ["Take %s"%Data.AREAS[best].name,"%s hold it with %d. You have %d.%s"%[g.fn.who(best),int(bv),int(mine_)," "+War.USE[g.wr.use(best)].w if g.wr.use(best)!="" else ""],"place_"+str(best),""]
 	return ["Build more warships","The weakest place on the front is %s, held with %d. You have %d. About %d would do it."%[Data.AREAS[best].name,int(bv),int(mine_),int(snappedf(bv*1.25,50))],"fleet",""]
 func go(what):
+	if what.begins_with("night_"):
+		g.hud.gsel=int(what.get_slice("_",1))
+		g.hud.show_panel("paths")
+		return
 	if what=="road":
 		for k in 4:
 			if g.cw.can(k) and not g.cw.P.has(str(k)):

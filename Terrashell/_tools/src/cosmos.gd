@@ -253,6 +253,14 @@ func lamps():
 	for n in lamp_n: if is_instance_valid(n): n.queue_free()
 	lamp_n=[]
 	if g==null or gspot.size()<5: return
+	for k in 5:
+		if not g.nt.lit(k): continue
+		# a lantern big enough to see from here
+		var bm=sm("sprite")
+		bm.set_shader_parameter("col",Vector3(1.0,.74,.38))
+		bm.set_shader_parameter("core",.07)
+		bm.set_shader_parameter("rays",1.0)
+		lamp_n.append(put(2,quad(2),bm,gspot[k]+Vector3(0,14,0),105.0))
 	for k in 4:
 		var n_=g.cw.piers(k)
 		if n_==0: continue
@@ -317,7 +325,10 @@ func update(cd,reach):
 		var q=gal_n[k]; var known=g==null or g.gal_known(k); var me=k==gk
 		q.pm.set_shader_parameter("fade",v2*(.45+.55*lf(1e6,6e6,cd))*(1.0 if me else .8 if known else .4))
 		q.cm.set_shader_parameter("fade",v2*(1.0-.75*far_)*(.6 if me else .45 if known else .22))
-	for k in gal_n.size(): gal_n[k].dm.set_shader_parameter("fade",v2*(.25+.5*far_)*(1.0 if g==null or g.gal_known(k) else .55))
+	for k in gal_n.size():
+		var sh_=g.nt.shade(k) if g!=null else 1.0
+		gal_n[k].dm.set_shader_parameter("fade",v2*(.25+.5*far_)*(1.0 if g==null or g.gal_known(k) else .55)*sh_)
+		if sh_<1.0: gal_n[k].pm.set_shader_parameter("fade",v2*(.45+.55*lf(1e6,6e6,cd))*sh_)
 	for n in field: if is_instance_valid(n): n.material_override.set_shader_parameter("fade",far_*v2)
 	if here_n: here_n.set_shader_parameter("fade",v2*(.6+.4*sin(Time.get_ticks_msec()*.004)))
 	for n in lane_n:

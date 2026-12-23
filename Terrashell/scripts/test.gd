@@ -1169,6 +1169,26 @@ func _ready():
 			g.set_process(false)
 			g.hud.set_process(false)
 			g.pace=float(OS.get_environment("PACE")) if OS.has_environment("PACE") else 1.0
+		if OS.has_environment("WON"):
+			# straight to the end of the war: everything there is, settled
+			for i in g.areas.size():
+				if g.areas[i].won or i==13:
+					continue
+				if not g.wd.has(i):
+					g.wd.open_area(i)
+				var o_=g.cur
+				g.wd.enter(i)
+				for x in g.ships.duplicate():
+					if x.has_meta("gar"):
+						g.gone(x)
+						g.ships.erase(x)
+						x.queue_free()
+				g.wd.store()
+				g.wd.enter(o_)
+				g.wd.settle(i,3)
+			g.rv.fallen()
+			g.ev=null
+			print("%5.1f min  everything won: %d places, %d bubbles, strength %d"%[g.T/60,g.areas.filter(func(a): return a.won).size(),g.total_bubbles(),int(g.hud.strength(g.wd.fleet()))])
 		var ord=["mining","foundry","energy","ice","farm","research","shipyard","garden","military"]
 		var mk={}
 		var gd_={}
@@ -1178,7 +1198,7 @@ func _ready():
 		var colon={}
 		var gates_t=[]
 		print("map ",Data.GAL.map(func(G): return "%s:%s"%[G.theme,G.areas]))
-		while g.T<float(OS.get_environment("MINS") if OS.has_environment("MINS") else "420")*60.0*maxf(1.0,g.pace) and not g.won:
+		while g.T<float(OS.get_environment("MINS") if OS.has_environment("MINS") else "420")*60.0*maxf(1.0,g.pace) and (not g.won or OS.has_environment("NIGHT") and not g.nt.done):
 			var u0=Time.get_ticks_usec()
 			var lap=func(k):
 				var u1=Time.get_ticks_usec()
@@ -1199,6 +1219,22 @@ func _ready():
 			lap.call("lines")
 			g.wr.tick(1.0)
 			g.pe.tick(1.0)
+			if g.won:
+				# after the Throne. NIGHT carries on through the last act
+				if g.eco.ending=="":
+					g.eco.ending="free"
+					print("%5.1f min  WON"%(g.T/60))
+					for h_ in g.hs.H.duplicate():
+						g.hs.H.erase(h_)
+				if g.nt.on:
+					for k_ in g.nt.gals():
+						g.nt.begin(k_)
+				var nl_=g.nt.gals().map(func(k_): return int(g.nt.L[str(k_)].n) if g.nt.L.has(str(k_)) else 0)
+				var nd_=g.nt.D.size()
+				g.nt.tick(1.0)
+				var nm_=g.nt.gals().map(func(k_): return int(g.nt.L[str(k_)].n) if g.nt.L.has(str(k_)) else 0)
+				if nl_!=nm_ or nd_!=g.nt.D.size():
+					print("%5.1f min  NIGHT lanterns %s dark %d strength %d%s"%[g.T/60,str(nm_),g.nt.D.size(),int(g.hud.strength(g.wd.fleet())),"" if g.nt.heart<0 else " middle %d"%int(g.fn.garrison(g.nt.heart))])
 			for h in g.hs.H.duplicate():
 				# a host is met if the fleet is free and strong enough, and otherwise it walks in
 				if h.t>40.0 or g.T<float(g.get_meta("busy",0.0)):
@@ -1461,7 +1497,7 @@ func _ready():
 				var sf=g.hud.strength(g.wd.fleet())
 				if g.T>float(g.get_meta("busy",0.0)):
 					# the ones that others lean on first, if it's strong enough for them, and otherwise whichever is weakest
-					var tg_=g.wd.all().filter(func(i): return g.fn.camped(i))
+					var tg_=g.wd.all().filter(func(i): return g.fn.camped(i) or g.areas[i].get("fallen",false) and g.fn.garrison(i)>0.0)
 					var val={keep=.45,yard=.6,works=.6,store=.75,watch=.8}
 					tg_.sort_custom(func(x,y): return g.fn.garrison(x)*val.get(g.wr.use(x),1.0)<g.fn.garrison(y)*val.get(g.wr.use(y),1.0))
 					for a in tg_:
@@ -1511,6 +1547,7 @@ func _ready():
 					g.wd.store()
 					g.wd.enter(oz)
 				g.fn.grow(60.0)
+				g.fn.retaken()
 				for a in g.areas.size():
 					if g.fn.open_role(a):
 						g.fn.set_role(a,Front.ROLE.keys()[a%5])
@@ -5906,6 +5943,7 @@ func _ready():
 		while R_.host(h0.id)!=null and g.T-t0<1100.0:
 			calm_.call()
 			run(5.0,.25)
+			await get_tree().process_frame
 			var w=A.F[1].st.split(".")[0].split(",")[0]
 			if w!=said_:
 				print("RECALL %4d s  %s"%[int(g.T-t0),A.F[1].st])
@@ -5944,6 +5982,7 @@ func _ready():
 			calm_.call()
 			h1.t=9e9
 			run(5.0,.25)
+			await get_tree().process_frame
 		print("RECALL taken back: ",g.areas[i1].won," after ",int(g.T-t0)," s, ",A.F[1].st)
 		if not g.areas[i1].won:
 			no7.call("nobody took it back")
@@ -5955,6 +5994,7 @@ func _ready():
 		while not h1.here and g.T-t0<700.0:
 			calm_.call()
 			run(5.0,.25)
+			await get_tree().process_frame
 		print("RECALL second fight on: ",h1.here)
 		g.save()
 		g.load_game()
@@ -5968,6 +6008,7 @@ func _ready():
 		print("RECALL turned back ",g.hs.turned," gifts ",g.hs.gifts())
 		if g.hs.turned!=1 or g.gr.v("cap")<=0.0:
 			no7.call("no thanks for it")
+		print("MEMORY %d MB, objects %d"%[Performance.get_monitor(Performance.MEMORY_STATIC)/1048576,Performance.get_monitor(Performance.OBJECT_COUNT)])
 		print("DONE")
 	if "shelves" in want:
 		# how full the shelves at home are in a saved campaign, and what the Lamp Road makes of them. FROM is the save
@@ -6038,6 +6079,7 @@ func _ready():
 				g.res[k]=maxf(g.res[k],g.ind.room.get(k,400.0)*.9)
 			calm8.call()
 			run(5.0,.25)
+			await get_tree().process_frame
 		print("LAMPS first ring took ",int(g.T-t8)," s with full shelves")
 		if W_.piers(0)!=1:
 			no8.call("the first ring never went up")
@@ -6093,6 +6135,7 @@ func _ready():
 		while a8.ar==0 and g.T-t8<300.0:
 			calm8.call()
 			run(2.0,.1)
+			await get_tree().process_frame
 		run(1.0)
 		print("LAMPS across in ",int(g.T-t8)," s, now in ",Data.AREAS[a8.ar].name," order ",a8.order)
 		if a8.ar!=W_.head(1):
@@ -6144,6 +6187,228 @@ func _ready():
 		print("LAMPS after a save ",W_.piers(0)," ",W_.piers(1)," need ",g.cw.P["1"].need.size()," goods")
 		if g.cw.piers(0)!=5 or g.cw.piers(1)!=2:
 			no8.call("the save lost it")
+		print("MEMORY %d MB, objects %d"%[Performance.get_monitor(Performance.MEMORY_STATIC)/1048576,Performance.get_monitor(Performance.OBJECT_COUNT)])
+		print("DONE")
+	if "night" in want:
+		# the Long Night from end to end: it starts, a tide is met, a tide isn't, lanterns go up, and the middle of it is beaten
+		var no9=func(w):
+			printerr("SCRIPT ERROR: NIGHT ",w)
+		g.start_war()
+		g.hud.menu(false)
+		run(2.0)
+		g.won=true
+		g.eco.ending="free"
+		g.rv.over="fallen"
+		var N=g.nt
+		var A9=g.ad
+		var calm9=func():
+			g.ev=null
+			g.ev_t=9e9
+			g.fn.next=9e9
+			g.bj.next=9e9
+			g.party=9e9
+			for k in g.pe.P:
+				g.pe.P[k].st=9e9
+		run(3.0)
+		if N.on:
+			no9.call("it began with three galaxies known")
+		N.start()
+		run(1.5)
+		print("NIGHT dark ",N.D.keys().map(func(i): return [Data.AREAS[int(i)].name,int(g.fn.garrison(int(i)))]),"  ",N.line())
+		if N.D.size()!=3:
+			no9.call("three places should have gone dark")
+		var d9=int(N.D.keys()[0])
+		var k9=Data.gal_of(d9)
+		var pn_=(g.ships if d9==g.cur else g.wd.W[d9].ships).filter(func(s): return is_instance_valid(s) and s.has_meta("gar") and s.get_meta("paint","")==Night.PAINT).size()
+		print("NIGHT in their colours: ",pn_)
+		if pn_==0:
+			no9.call("they look like everybody else")
+		# a tide
+		calm9.call()
+		N.come()
+		print("NIGHT tide ",g.hs.H.map(func(h): return [h.nm,int(h.v),Data.AREAS[int(h.to)].name,int(h.t)]))
+		if g.hs.H.is_empty():
+			no9.call("no tide came")
+		g.hud.gsel=k9
+		g.hud.sel_area=d9
+		g.hud.show_panel("paths")
+		run(.4)
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("night_map")
+		g.hud.show_panel("")
+		var h9=g.hs.H[0]
+		for h in g.hs.H.slice(1):
+			g.hs.H.erase(h)
+		h9.v=24000.0
+		A9.order(1,"hunt",h9.id)
+		var t9=g.T
+		N.tide=9e9
+		var sh9=false
+		while g.hs.H.size()>0 and g.T-t9<900.0:
+			calm9.call()
+			run(4.0,.25)
+			await get_tree().process_frame
+			if h9.here and not sh9:
+				sh9=true
+				run(10.0,.25)
+				g.wd.look(int(h9.to))
+				g.follow=null
+				g.ct_g=Vector3(-20,6,20)
+				g.cd_g=150.0
+				g.cp_g=.42
+				run(1.0)
+				settle()
+				g.hud.toasts=[]
+				g.hud.bigt.l=0.0
+				await shot("night_fight")
+				g.wd.look(0)
+		print("NIGHT tide met: ours still ",g.areas[int(h9.to)].won," after ",int(g.T-t9)," s")
+		if not g.areas[int(h9.to)].won:
+			no9.call("the fleet didn't hold it")
+		A9.order(1,"home",0)
+		N.come()
+		var h8=g.hs.H[0]
+		for h in g.hs.H.slice(1):
+			g.hs.H.erase(h)
+		h8.t=1.0
+		var n9=N.D.size()
+		run(5.0,.25)
+		print("NIGHT nobody met it: ",Data.AREAS[int(h8.to)].name," dark ",N.holds(int(h8.to))," places dark ",n9,"->",N.D.size()," cities out of ",Data.AREAS[int(h8.to)].name)
+		if N.D.size()!=n9+1:
+			no9.call("a tide nobody met changed nothing")
+		# lanterns
+		N.tide=9e9
+		print("NIGHT next card ",N.word())
+		for k in N.gals():
+			N.begin(k)
+		print("NIGHT first stage: ",N.L["0"].all)
+		var m9=float(N.L["0"].need.metal)
+		g.res.metal=50000.0
+		run(5.0,.5)
+		if float(N.L["0"].need.metal)>=m9:
+			no9.call("the lantern isn't being built")
+		var g9=N.dark(k9).reduce(func(a_,i): return a_+g.fn.garrison(i),0.0)
+		for j in 2:
+			N.L[str(k9)].need={}
+			N.load_up(k9)
+		run(4.0)
+		g.wd.look(int(N.L[str(k9)].at))
+		g.follow=null
+		g.ct_g=Vector3(0,90,0)
+		g.cd_g=250.0
+		g.cp_g=.2
+		run(1.0)
+		settle()
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("night_building")
+		for j in 2:
+			N.L[str(k9)].need={}
+			N.load_up(k9)
+		run(4.0)
+		settle()
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("night_lantern")
+		var g8=N.dark(k9).reduce(func(a_,i): return a_+g.fn.garrison(i),0.0)
+		print("NIGHT lantern lit in ",Data.GAL[k9].name,": ",N.lit(k9)," what holds its dark places ",int(g9),"->",int(g8))
+		if not N.lit(k9) or g8>g9*.75:
+			no9.call("the light does nothing")
+		for j in 12:
+			N.come()
+			if g.hs.H.any(func(h): return h.k==k9):
+				no9.call("a tide came into a galaxy with a lantern")
+				break
+			g.hs.H=[]
+		N.tide=9e9
+		g.hud.show_panel("")
+		g.wd.look(0)
+		g.cd_g=Cosmos.VIEW[3]
+		g.cp_g=.8
+		g.follow=null
+		g.unlocked=4
+		run(4.0)
+		g.cd=g.cd_g
+		run(.5)
+		settle()
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("night_galaxies")
+		g.cd_g=170.0
+		run(2.0)
+		g.cd=g.cd_g
+		g.save()
+		g.load_game()
+		run(1.5)
+		print("NIGHT after a save: on ",N.on," dark ",N.D.size()," lanterns ",N.L.keys().map(func(k): return int(N.L[k].n))," tides ",N.tides)
+		if not N.on or not N.lit(k9) or N.D.is_empty():
+			no9.call("the save lost it")
+		# the middle
+		for k in N.gals():
+			while not N.lit(k):
+				N.L[str(k)].need={}
+				N.load_up(k)
+		N.hw=1.0
+		run(3.0)
+		print("NIGHT the middle: ",N.heart," ",Data.AREAS[maxi(0,N.heart)].name," strength ",int(g.fn.garrison(maxi(0,N.heart)))," next ",g.gd.next()[0])
+		if N.heart<0:
+			no9.call("it has no middle")
+		var H9=N.heart
+		g.wd.enter(H9)
+		for s in g.ships:
+			if is_instance_valid(s) and s.has_meta("gar"):
+				s.hp=minf(s.hp,60.0)
+				s.sh=0.0
+		g.wd.store()
+		g.wd.enter(g.view)
+		A9.order(1,"take",H9)
+		t9=g.T
+		while not N.done and g.T-t9<1200.0:
+			calm9.call()
+			run(4.0,.25)
+			await get_tree().process_frame
+		print("NIGHT morning ",N.done," after ",int(g.T-t9)," s, dark left ",N.D.size()," gifts ",N.gifts()," places still out ",range(g.areas.size()).filter(func(i): return g.areas[i].get("fallen",false)).size())
+		if not N.done or g.gr.v("cap")<20.0:
+			no9.call("morning never came")
+		await shot("night_morning")
+		print("MEMORY %d MB, objects %d"%[Performance.get_monitor(Performance.MEMORY_STATIC)/1048576,Performance.get_monitor(Performance.OBJECT_COUNT)])
+		print("DONE")
+	if "leaks" in want:
+		# twenty minutes of one battle after another, with pictures let through, counting what's left behind
+		g.start_war()
+		g.hud.menu(false)
+		run(2.0)
+		g.ad.order(1,"guard",0)
+		var pf=func(m):
+			return Performance.get_monitor(m)
+		for k in 12:
+			g.ev=null
+			g.ev_t=9e9
+			g.fn.next=9e9
+			g.rv.next=9e9
+			g.bj.next=9e9
+			g.party=9e9
+			g.wd.enter(0)
+			var L_=[]
+			for cl in g.fn.muster(26000.0):
+				var s_=g.add_ship(cl,1,Vector3(randf_range(-60,60),randf_range(-10,30),randf_range(60,120)))
+				s_.order="raid"
+				s_.guard=g.wd.hub(0)
+				s_.goal=Vector3.ZERO
+				s_.fl=g.T+80.0
+				L_.append(s_)
+			for j in 25:
+				run(4.0,.2)
+				await get_tree().process_frame
+			for s_ in L_:
+				if is_instance_valid(s_):
+					g.gone(s_)
+					s_.queue_free()
+			run(1.0)
+			for j in 3:
+				await get_tree().process_frame
+			print("LEAKS battle %2d  memory %d MB  objects %d  nodes %d  orphans %d  resources %d  ships %d  wrecks %d"%[k+1,pf.call(Performance.MEMORY_STATIC)/1048576,pf.call(Performance.OBJECT_COUNT),pf.call(Performance.OBJECT_NODE_COUNT),pf.call(Performance.OBJECT_ORPHAN_NODE_COUNT),pf.call(Performance.OBJECT_RESOURCE_COUNT),g.ships.size(),g.wrecks.size() if "wrecks" in g else -1])
 		print("DONE")
 	if "warlook" in want:
 		# what a late galaxy looks like on the screens: FROM a saved campaign

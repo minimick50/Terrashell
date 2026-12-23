@@ -73,6 +73,8 @@ The other peoples are `peoples.gd` (`g.pe`, test `peoples`): `AREAS[i].pw` is wh
 
 Stewards are `steward.gd` (`g.sd`, test `stewards`). While one works `g.hushed` is on: no sounds, notices or journal, and `gr.changed()` waits. Roads are shaped on other cores: `lay(l)` queues one, `lay_tick` puts it down, and `g.laid()` waits for them all (pictures and tests).
 
+The Long Night, after the Throne, is `night.gd` (`g.nt`, test `night`): `D` holds the places that are dark, `L` the lanterns, and its tides are hosts in `recall.gd` marked `ng`. `NIGHT=1 WON=1 FROM=save tests.sh road` plays the act as sums from the end of the war.
+
 The Lamp Road is `causeway.gd` (`g.cw`, test `lamproad`): spans `P[k]` between galaxy k and k+1, and `K` says which place it comes out at in each galaxy. `World.tree` treats a whole span as one more way between two places, so anything that uses `route` or `send` uses it.
 
 The Recall is `recall.gd` (`g.hs`, test `recall`): three hosts, each `H[i]` with where it's bound (`to`) and when (`t`). Its ships carry the meta `host` and are never saved; a host caught in a battle when the game is saved lands again a minute later.
