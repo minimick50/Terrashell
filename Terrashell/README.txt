@@ -17,6 +17,7 @@ The Long Night. The game no longer stops at the Throne. Its red lamps were keepi
   what's already there. Light all five and the night has a middle, and you can go and find it.
 Peoples who are your friends keep their windows lit, and it comes in thinner past them.
 The last screen is waiting for you in the morning.
+The market hall is busy: shoppers at the stalls, and people sitting round the fountain.
 
 WHAT'S NEW IN 9.0
 The Recall. When you reach the last galaxy a bell rings, and everything that still answers to the Throne goes home by

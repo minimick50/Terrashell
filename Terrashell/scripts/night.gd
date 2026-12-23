@@ -133,7 +133,7 @@ func rim(k):
 	return L_[randi()%mini(4,L_.size())]
 func weight(i):
 	# how hard it comes, for a place like this one
-	return g.fn.force(i)/maxf(.2,g.wr.mult(i))*minf(.85,.38+.025*tides)*(1.0+.01*D.size())
+	return g.fn.force(i)/maxf(.2,g.wr.mult(i))*minf(.52,.22+.014*tides)*(1.0+.006*D.size())
 func start():
 	on=true
 	g.hud.big("The Long Night")
@@ -172,9 +172,9 @@ func unlit(s):
 	if not s.title.begins_with("The "):
 		s.title="Unlit "+Data.SHIP[s.cls].name.to_lower()
 func come():
-	# a tide: one in each galaxy that has no lantern yet, three at the most
+	# a tide: one galaxy at first, two after a while, and three by the end. never one with a lantern
 	tides+=1
-	tide=maxf(270.0,500.0-16.0*tides)*lerpf(1.0,g.pace,.5)
+	tide=maxf(330.0,540.0-12.0*tides)*lerpf(1.0,g.pace,.5)
 	var G=gals().filter(func(k): return not lit(k))
 	G.shuffle()
 	var all_=0
@@ -187,7 +187,7 @@ func come():
 		tide*=1.8
 	var n=0
 	for k in G:
-		if n>=3:
+		if n>=(1 if tides<5 else 2 if tides<13 else 3):
 			break
 		var T=g.hs.targets(k)
 		if T.is_empty():

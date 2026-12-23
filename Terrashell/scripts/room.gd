@@ -179,7 +179,7 @@ func gather(L,kinds,sit=true):
 	# L is where each of them is: [place, which way they face]
 	var by={}
 	for i in L.size():
-		var k=kinds[(i*7+i/kinds.size())%kinds.size()]
+		var k=kinds[(i+(i/kinds.size())*2)%kinds.size()]
 		if not by.has(k):
 			by[k]=[]
 		by[k].append(L[i])
@@ -227,6 +227,20 @@ func sit_down(mn):
 					W_.append(Vector3(r.randf_range(-6.4,6.4),1.36,r.randf_range(-11.2,-8.9)))
 				n.position=W_[0]
 				folk.append({n=n,i=0,d=1,b=W_[1],w=randf()*3.0,wk=W_})
+		"room_market_0":
+			# round the rim of the fountain, and three deep at the better stalls
+			for i in 11:
+				var a_=i*TAU/11.0+.2
+				if r.randf()<.8:
+					L.append([Vector3(sin(a_)*2.82,.6,cos(a_)*2.82),a_])
+			gather(L,[7,1,11,3,9,5])
+			L=[]
+			for i in 5:
+				for s in [-1,1]:
+					for j in 3:
+						if r.randf()<.62:
+							L.append([Vector3(s*(4.75-.55*(j%2)),.02,-11.9+i*5.0+j*.85),s*PI*.5+r.randf_range(-.4,.4)])
+			gather(L,[8,2,6,4,10,5,3],false)
 		"room_chapel_0":
 			for i in 7:
 				for s in [-1,1]:
