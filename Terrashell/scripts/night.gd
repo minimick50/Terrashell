@@ -355,7 +355,9 @@ func middle():
 		return morning()
 	T.sort_custom(func(a,b): return int(Data.AREAS[a].get("dep",1))>int(Data.AREAS[b].get("dep",1)))
 	heart=int(T[0])
-	var v=g.fn.force(heart)/maxf(.2,g.wr.mult(heart))*1.35
+	# a little more than what you have left, within reason: worth getting everybody together for, and not an hour's wait
+	var F=g.fn.force(heart)/maxf(.2,g.wr.mult(heart))
+	var v=clampf(g.hud.strength(g.wd.fleet())*1.15,F*.3,F*.75)
 	if g.areas[heart].won:
 		put_out(heart,v)
 	else:

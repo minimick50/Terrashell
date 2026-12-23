@@ -1236,6 +1236,9 @@ func _ready():
 				if g.nt.on:
 					for k_ in g.nt.gals():
 						g.nt.begin(k_)
+				if g.nt.on and OS.has_environment("FINALE") and g.nt.lit_n()<5:
+					for k_ in g.nt.gals():
+						g.nt.L[str(k_)].n=4
 				var nl_=g.nt.gals().map(func(k_): return int(g.nt.L[str(k_)].n) if g.nt.L.has(str(k_)) else 0)
 				var nd_=g.nt.D.size()
 				g.nt.tick(1.0)
