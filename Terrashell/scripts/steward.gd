@@ -131,12 +131,13 @@ func act(k):
 		var did=false
 		g.hushed=true
 		if g.wd.Z.has(i):
-			# growing a city and choosing its districts is paperwork. laying out a new one needs somebody there
-			did=g.wd.books(i,func(): return paper(i,s))
-			if room_(i) and not cities(i).any(func(c): return not c.need.is_empty()) and g.T>=float(s.get("look",0.0)) and g.res.cr>5000.0*PURSE[s.p][2]:
-				s.look=g.T+40.0
-				did=visit(i,s) or did
+			# laying out a new city needs somebody there, so that's one place every half a minute. the rest is paperwork
+			if room_(i) and g.T>=float(s.get("look",0.0)) and not cities(i).any(func(c): return not c.need.is_empty() and not c.up) and g.res.cr>3000.0*PURSE[s.p][2]:
+				s.look=g.T+26.0
+				did=visit(i,s)
 				g.wd.nap(i,4.0)
+			if not did:
+				did=g.wd.books(i,func(): return paper(i,s)) if g.wd.Z.has(i) else did
 		else:
 			did=visit(i,s)
 		g.hushed=false
