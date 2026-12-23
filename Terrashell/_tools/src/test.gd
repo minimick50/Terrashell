@@ -58,6 +58,11 @@ func throne_(kind_,no2):
 		run(2.0)
 		print("THRONE fallen: won ",g.won," over ",g.rv.over)
 		if not g.won: no2.call("beating it doesn't win the game")
+func breathe():
+	# lets a frame go by without drawing it: what has been let go of is given back, and it costs nothing
+	RenderingServer.render_loop_enabled=false
+	await get_tree().process_frame
+	RenderingServer.render_loop_enabled=true
 func win_all():
 	# straight to the end of the war: everything there is, settled
 	for i in g.areas.size():
@@ -477,6 +482,7 @@ func _ready():
 				var nl_=g.nt.gals().map(func(k_): return int(g.nt.L[str(k_)].n) if g.nt.L.has(str(k_)) else 0)
 				var nd_=g.nt.D.size()
 				g.nt.tick(1.0)
+				if g.nt.on and int(g.T)%900==0: print("%5.1f min  NIGHT waiting for %s"%[g.T/60,str(g.nt.gals().map(func(k_): return [int(100*g.nt.ready(k_)),g.nt.L[str(k_)].need.keys()] if g.nt.L.has(str(k_)) and not g.nt.lit(k_) else "lit"))])
 				var nm_=g.nt.gals().map(func(k_): return int(g.nt.L[str(k_)].n) if g.nt.L.has(str(k_)) else 0)
 				if nl_!=nm_ or nd_!=g.nt.D.size(): print("%5.1f min  NIGHT lanterns %s dark %d strength %d%s"%[g.T/60,str(nm_),g.nt.D.size(),int(g.hud.strength(g.wd.fleet())),"" if g.nt.heart<0 else " middle %d"%int(g.fn.garrison(g.nt.heart))])
 			for h in g.hs.H.duplicate():
@@ -2646,8 +2652,8 @@ func _ready():
 		var said_=""
 		while R_.host(h0.id)!=null and g.T-t0<1100.0:
 			calm_.call()
-			run(5.0,.25)
-			await get_tree().process_frame
+			run(6.0,.5)
+			await breathe()
 			var w=A.F[1].st.split(".")[0].split(",")[0]
 			if w!=said_: print("RECALL %4d s  %s"%[int(g.T-t0),A.F[1].st]); said_=w
 			if h0.here and not shot_:
@@ -2669,7 +2675,7 @@ func _ready():
 		A.order(1,"war",Data.gal_of(i1))
 		A.F[1].how="bold"
 		t0=g.T
-		while not g.areas[i1].won and g.T-t0<900.0: calm_.call(); h1.t=9e9; run(5.0,.25); await get_tree().process_frame
+		while not g.areas[i1].won and g.T-t0<900.0: calm_.call(); h1.t=9e9; run(6.0,.5); await breathe()
 		print("RECALL taken back: ",g.areas[i1].won," after ",int(g.T-t0)," s, ",A.F[1].st)
 		if not g.areas[i1].won: no7.call("nobody took it back")
 		# saved while one is being fought
@@ -2677,7 +2683,7 @@ func _ready():
 		h1.v=30000.0
 		h1.t=400.0
 		t0=g.T
-		while not h1.here and g.T-t0<700.0: calm_.call(); run(5.0,.25); await get_tree().process_frame
+		while not h1.here and g.T-t0<700.0: calm_.call(); run(6.0,.5); await breathe()
 		print("RECALL second fight on: ",h1.here)
 		g.save(); g.load_game(); run(1.0)
 		print("RECALL after a save: ",g.hs.H.map(func(h): return [h.nm,int(h.v),h.here,int(h.t)])," left over ",g.wd.W.keys().map(func(i): return (g.ships if i==g.cur else g.wd.W[i].ships).filter(func(s): return is_instance_valid(s) and s.side==1 and not s.has_meta("gar") and s.order=="raid").size()).reduce(func(a,b): return a+b,0)," order ",g.ad.F[2].o," ",g.ad.F[2].h)
@@ -2739,14 +2745,14 @@ func _ready():
 		var t8=g.T
 		while W_.piers(0)<1 and g.T-t8<1500.0:
 			for k in g.res: g.res[k]=maxf(g.res[k],g.ind.room.get(k,400.0)*.9)
-			calm8.call(); run(5.0,.25); await get_tree().process_frame
+			calm8.call(); run(6.0,.5); await breathe()
 		print("LAMPS first ring took ",int(g.T-t8)," s with full shelves")
 		if W_.piers(0)!=1: no8.call("the first ring never went up")
 		var x8=W_.P["0"].need.keys()[0]
 		g.res[x8]=W_.least(x8)*.9
 		var b8=float(W_.P["0"].need[x8])
 		W_.load_up(0,60.0)
-		if float(W_.P["0"].need[x8])<b8-.01: no8.call("it stripped the shelf bare")
+		if g.res[x8]<W_.least(x8)*.4: no8.call("it stripped the shelf bare")
 		g.hud.gsel=0; g.hud.sel_area=0; g.hud.show_panel("paths"); run(.4); run(.2); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("lamps_panel"); g.hud.show_panel("")
 		while W_.piers(0)<6: W_.P["0"].need={}; W_.load_up(0,1.0)
 		W_.begin(1)
@@ -2761,7 +2767,7 @@ func _ready():
 		var a8=g.add_ship("frigate",0,Vector3(60,20,0))
 		g.wd.send([a8],W_.head(1),Vector3(30,10,30))
 		t8=g.T
-		while a8.ar==0 and g.T-t8<300.0: calm8.call(); run(2.0,.1); await get_tree().process_frame
+		while a8.ar==0 and g.T-t8<300.0: calm8.call(); run(2.0,.1); await breathe()
 		run(1.0)
 		print("LAMPS across in ",int(g.T-t8)," s, now in ",Data.AREAS[a8.ar].name," order ",a8.order)
 		if a8.ar!=W_.head(1): no8.call("the ship never got across")
@@ -2820,12 +2826,13 @@ func _ready():
 		var h9=g.hs.H[0]
 		for h in g.hs.H.slice(1): g.hs.H.erase(h)
 		h9.v=24000.0
+		h9.t=700.0
 		A9.order(1,"hunt",h9.id)
 		var t9=g.T
 		N.tide=9e9
 		var sh9=false
 		while g.hs.H.size()>0 and g.T-t9<900.0:
-			calm9.call(); run(4.0,.25); await get_tree().process_frame
+			calm9.call(); run(6.0,.5); await breathe()
 			if h9.here and not sh9:
 				sh9=true
 				run(10.0,.25)
@@ -2837,8 +2844,15 @@ func _ready():
 		var h8=g.hs.H[0]
 		for h in g.hs.H.slice(1): g.hs.H.erase(h)
 		h8.t=1.0
+		h8.v*=4.0
+		for k_ in N.gals():
+			# somewhere with none of ours in it
+			var free8=g.hs.targets(k_).filter(func(i): return i!=0 and not (g.wd.W.has(i) and g.wr.there(i)))
+			if free8.size()>0:
+				h8.to=int(free8[0])
+				h8.k=k_
 		var n9=N.D.size()
-		run(5.0,.25)
+		run(6.0,.5)
 		print("NIGHT nobody met it: ",Data.AREAS[int(h8.to)].name," dark ",N.holds(int(h8.to))," places dark ",n9,"->",N.D.size()," cities out of ",Data.AREAS[int(h8.to)].name)
 		if N.D.size()!=n9+1: no9.call("a tide nobody met changed nothing")
 		# lanterns
@@ -2881,7 +2895,7 @@ func _ready():
 		g.wd.store(); g.wd.enter(g.view)
 		A9.order(1,"take",H9)
 		t9=g.T
-		while not N.done and g.T-t9<1200.0: calm9.call(); run(4.0,.25); await get_tree().process_frame
+		while not N.done and g.T-t9<1200.0: calm9.call(); run(6.0,.5); await breathe()
 		print("NIGHT morning ",N.done," after ",int(g.T-t9)," s, dark left ",N.D.size()," gifts ",N.gifts()," places still out ",range(g.areas.size()).filter(func(i): return g.areas[i].get("fallen",false)).size())
 		if not N.done or g.gr.v("cap")<20.0: no9.call("morning never came")
 		await shot("night_morning")
@@ -2904,10 +2918,10 @@ func _ready():
 				L_.append(s_)
 			for j in 25:
 				run(4.0,.2)
-				await get_tree().process_frame
+				await breathe()
 			for s_ in L_: if is_instance_valid(s_): g.gone(s_); s_.queue_free()
 			run(1.0)
-			for j in 3: await get_tree().process_frame
+			for j in 3: await breathe()
 			print("LEAKS battle %2d  memory %d MB  objects %d  nodes %d  orphans %d  resources %d  ships %d  wrecks %d"%[k+1,pf.call(Performance.MEMORY_STATIC)/1048576,pf.call(Performance.OBJECT_COUNT),pf.call(Performance.OBJECT_NODE_COUNT),pf.call(Performance.OBJECT_ORPHAN_NODE_COUNT),pf.call(Performance.OBJECT_RESOURCE_COUNT),g.ships.size(),g.wrecks.size() if "wrecks" in g else -1])
 		print("DONE")
 	if "warlook" in want:

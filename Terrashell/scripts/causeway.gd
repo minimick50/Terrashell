@@ -176,11 +176,12 @@ func crews():
 		if int(g.nt.L[k].n)<Night.STAGES and g.nt.L[k].on:
 			n+=1
 	return n
-func take(x,of,left,dt,part=.34):
+func take(x,of,left,dt,part=.34,slow=3000.0):
 	# up to a third of what's coming in, shared between everything being built, and a little of whatever has piled up. never the last of anything
 	var have=float(g.res.get(x,0.0))-least(x)
 	var r=maxf(0.0,g.rate.get(x,0.0))*part/maxi(1,crews())+maxf(0.0,have)*.003
-	return clampf(minf(r,of/300.0)*dt,0.0,minf(left,maxf(0.0,have)))
+	# what is used up as fast as it is made shows as nothing coming in. they still get a trickle, so nothing takes for ever
+	return clampf(clampf(r,of/slow,of/300.0)*dt,0.0,minf(left,maxf(0.0,float(g.res.get(x,0.0)))*.5))
 func least(x):
 	return minf(g.ind.room.get(x,400.0)*.02,800.0)
 func raise(k):

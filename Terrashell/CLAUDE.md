@@ -73,7 +73,7 @@ The other peoples are `peoples.gd` (`g.pe`, test `peoples`): `AREAS[i].pw` is wh
 
 Stewards are `steward.gd` (`g.sd`, test `stewards`). While one works `g.hushed` is on: no sounds, notices or journal, and `gr.changed()` waits. Roads are shaped on other cores: `lay(l)` queues one, `lay_tick` puts it down, and `g.laid()` waits for them all (pictures and tests).
 
-A test that runs a long time must let a picture through now and then (`await get_tree().process_frame`): what has been let go of is only given back between pictures, and without one a big battle eats 11 GB. Test `leaks` shows the game itself gives everything back.
+A test that runs a long time must let a picture through now and then (`await breathe()`): what has been let go of is only given back between pictures, and without one a big battle eats 11 GB. Test `leaks` shows the game itself gives everything back.
 
 The Long Night, after the Throne, is `night.gd` (`g.nt`, test `night`): `D` holds the places that are dark, `L` the lanterns, and its tides are hosts in `recall.gd` marked `ng`. `NIGHT=1 WON=1 FROM=save tests.sh road` plays the act as sums from the end of the war.
 

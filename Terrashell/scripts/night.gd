@@ -133,7 +133,7 @@ func rim(k):
 	return L_[randi()%mini(4,L_.size())]
 func weight(i):
 	# how hard it comes, for a place like this one
-	return g.fn.force(i)/maxf(.2,g.wr.mult(i))*minf(.52,.22+.014*tides)*(1.0+.006*D.size())
+	return g.fn.force(i)/maxf(.2,g.wr.mult(i))*minf(.62,.26+.018*tides)*(1.0+.006*D.size())
 func start():
 	on=true
 	g.hud.big("The Long Night")
@@ -212,11 +212,11 @@ func come():
 		var pals=Data.lanes(to).map(func(o): return g.pe.holds(o)).filter(func(p): return p>0 and g.pe.met(p) and g.pe.friend(p))
 		if pals.size()>0:
 			g.quiet("%s have lit every window they have. It's thinner on that side."%Peoples.WHO[pals[0]].n,"8fd07a")
-		g.hs.H.append({id=1000+tides*10+n,nm=NAMES[(tides*3+n)%NAMES.size()],v=weight(to)*(1.0 if pals.is_empty() else .65),k=k,at=from,to=to,t=270.0,here=false,took=0,ng=true})
+		g.hs.H.append({id=1000+tides*10+n,nm=NAMES[(tides*3+n)%NAMES.size()],v=weight(to)*(1.0 if pals.is_empty() else .65),k=k,at=from,to=to,t=360.0,here=false,took=0,ng=true})
 		n+=1
 	if n>0:
 		var h=g.hs.H[-1]
-		g.notify("The night is moving: %s for %s%s. They'll be there in four and a half minutes."%[h.nm,Data.AREAS[int(h.to)].name,"" if n==1 else ", and %s more"%["one","two"][n-2]],"b79dff")
+		g.notify("The night is moving: %s for %s%s. They'll be there in six minutes."%[h.nm,Data.AREAS[int(h.to)].name,"" if n==1 else ", and %s more"%["one","two"][n-2]],"b79dff")
 		g.play("alert")
 func took(h,i):
 	put_out(i,float(h.v)*.85)
@@ -232,11 +232,11 @@ func bill(k,n):
 	var C=Industry.CROSSW[3]
 	for q in C:
 		if q!="nat":
-			o[q]=g.cw.fair(q,C[q]*SHARE[n]*g.pace,620.0,.5)
+			o[q]=g.cw.fair(q,C[q]*SHARE[n]*g.pace,1250.0,.5)
 	for j in gals():
 		var nv=Data.NATIVE.get(Data.GAL[j].theme,"")
 		if nv!="":
-			o[nv]=g.cw.fair(nv,C.nat*SHARE[n]*g.pace*(.6 if j==k else .1),620.0,.5)
+			o[nv]=g.cw.fair(nv,C.nat*SHARE[n]*g.pace*(.6 if j==k else .1),1250.0,.5)
 	return o
 func why(k):
 	if not on:
@@ -274,7 +274,7 @@ func load_up(k):
 	if not q.on or not g.areas[int(q.at)].won:
 		return
 	for x in q.need.keys():
-		var n=g.cw.take(x,q.all[x],float(q.need[x]),1.0,.5)
+		var n=g.cw.take(x,q.all[x],float(q.need[x]),1.0,.5,2400.0)
 		if n<=0.0:
 			continue
 		g.res[x]-=n
