@@ -1,0 +1,336 @@
+class_name Admiral
+extends RefCounted
+# fleets. every warship can carry a number from 1 to 8 (ctrl and a number key), and a number with a name and an order is a fleet.
+# you say what you want done: they choose what to go for next, wait for each other, mend, call the settlers in, and have their losses replaced
+const NAMES=["","The Lamplighters","The Night Mail","Kettle Squadron","The Tidewalkers","The Long Watch","The Brass Company","The Quiet Guard","Last Orders"]
+const COL=["","f2c46d","7fd0ff","ff9a7a","8fd07a","c79bff","ffd9a0","7fe0d0","ff8fb0"]
+const HOW={careful={n="Careful",k=1.75,d="Only goes for what it's sure of."},steady={n="Steady",k=1.35,d="Goes when the odds are good."},bold={n="Bold",k=1.05,d="Goes as soon as it might win. Expect to lose ships."}}
+const WORTH={keep=.5,yard=.6,works=.6,store=.75,watch=.8}
+var g
+var F={}              # number -> what it is and what it's doing
+var t=0.0
+var bt=5.0
+func reset():
+	F={}
+	t=0.0
+	bt=5.0
+func dump(): return F
+func undump(d):
+	reset()
+	if not d is Dictionary: return
+	for k in d:
+		var f=blank(int(k))
+		for q in d[k]: f[q]=d[k][q]
+		for q in ["at","r","k","want","post"]: f[q]=int(f[q])
+		F[int(k)]=f
+func blank(n): return {nm=NAMES[n],o="none",at=-1,r=-1,k=-1,how="steady",want=0,set=true,st="",til=0.0,post=0,mend=false,won=0,tk=false}
+# ---- who's in it
+func ships(n): return g.wd.fleet().filter(func(s): return s.group==n and g.warship(s))
+func loose(): return g.wd.fleet().filter(func(s): return g.warship(s) and not F.has(s.group) and s!=g.pilot and s.title!="Wayfarer")
+func free_():
+	for n in range(1,9): if not F.has(n): return n
+	return 0
+func form(list):
+	var n=free_()
+	if n==0 or list.is_empty(): return 0
+	F[n]=blank(n)
+	for s in list: put(s,n)
+	F[n].post=where(n)
+	g.play("good")
+	return n
+func put(s,n):
+	s.group=n
+	if s is Mem and s.q!=null: s.q.g=n
+func part(n):
+	# the fleet is stood down. the ships stay where they are
+	for s in ships(n): put(s,0)
+	F.erase(n)
+func where(n):
+	# where most of it is
+	var c={}
+	for s in ships(n): c[s.ar]=int(c.get(s.ar,0))+1
+	var b=0
+	var m=0
+	for a in c: if c[a]>m: m=c[a]; b=a
+	return b
+func might(L): return L.reduce(func(x,s): return x+s.hp+s.sh,0.0)
+func full(L): return L.reduce(func(x,s): return x+s.maxhp+s.maxsh,0.0)
+# ---- orders
+func order(n,o,x=-1):
+	if not F.has(n): return
+	var f=F[n]
+	f.o=o
+	f.at=-1
+	f.r=-1
+	f.k=-1
+	f.til=0.0
+	f.mend=false
+	f.st=""
+	match o:
+		"take": f.at=x
+		"region": f.r=x
+		"war","guard": f.k=x
+	t=0.0
+	g.play("click")
+func aims(f):
+	# everywhere this order takes in that's still theirs and can be reached
+	var L=[]
+	match f.o:
+		"take": L=[f.at]
+		"region": L=Data.REG[f.r].areas if f.r>=0 and f.r<Data.REG.size() else []
+		"war": L=Data.GAL[f.k].areas if f.k>=0 else []
+	return L.filter(func(i): return i>=0 and g.wd.has(i) and g.fn.camped(i) and g.wd.route(0,i)!=null)
+func odds(i):
+	# what it would take, counting whoever would come to help
+	var v=g.fn.garrison(i)
+	var r=g.wr.reg(i)
+	if r>=0 and not g.wr.broken(r) and g.fn.near(i).any(func(q): return g.wr.use(q)=="watch" and g.wr.stands(q)): v*=1.2
+	return v
+func pick(n,me):
+	var f=F[n]
+	var L=aims(f)
+	# two fleets don't go for the same place unless they're told to
+	var taken_=[]
+	for m in F: if m!=n and F[m].at>=0 and F[m].o in ["war","region"]: taken_.append(F[m].at)
+	L=L.filter(func(i): return not i in taken_)
+	if L.is_empty(): return [-1,-1]
+	L.sort_custom(func(a,b): return odds(a)*WORTH.get(g.wr.use(a),1.0)<odds(b)*WORTH.get(g.wr.use(b),1.0))
+	var least=L[0]
+	for i in L:
+		if odds(i)<odds(least): least=i
+		if me>=odds(i)*HOW[f.how].k: return [i,least]
+	return [-1,least]
+# ---- what they do about it
+func tick(dt):
+	if F.is_empty(): return
+	bt-=dt
+	if bt<=0.0:
+		bt=6.0
+		build()
+	t-=dt
+	if t>0.0: return
+	t=2.0
+	for n in F.keys(): act(n)
+func hurt_yard(n):
+	# the nearest place that can mend them
+	var a=where(n)
+	if yard_at(a): return a
+	var best=-1
+	var bd=999
+	for i in g.wd.all():
+		if not g.areas[i].won or not yard_at(i): continue
+		var r=g.wd.route(a,i)
+		if r!=null and r.size()<bd:
+			bd=r.size()
+			best=i
+	return best
+func yard_at(i):
+	if not g.areas[i].won: return false
+	var L=(g.cities if i==g.cur else g.wd.W[i].cities) if g.wd.W.has(i) else g.wd.Z[i].c if g.wd.Z.has(i) else []
+	return L.any(func(c): return c.owner_id==0 and not c.dead and c.kind in ["shipyard","home"])
+func go(L,i):
+	var away=L.filter(func(s): return s.ar!=i and (s.way.is_empty() or s.way[-1]!=i) and s!=g.pilot and s.order!="repair")
+	if away.size()>0:
+		var b=randf()*TAU
+		g.wd.send(away,i,Vector3(cos(b)*34.0,7.0,sin(b)*34.0))
+	return L.filter(func(s): return s.ar!=i and s!=g.pilot).size()
+func act(n):
+	var f=F[n]
+	var L=ships(n)
+	if L.is_empty():
+		f.st="No ships. "+("The yards are building." if f.want>0 else "Give it some, or tell the yards how many to keep it at.")
+		return
+	var me=might(L)
+	var all=maxf(1.0,full(L))
+	if f.o=="none":
+		f.st="Standing by in %s."%Data.AREAS[where(n)].name
+		return
+	if f.o=="home" or f.mend: return mend(n,L,me,all)
+	if f.o=="guard": return guard(n,L,me,all)
+	if f.o=="take" and not g.fn.camped(f.at):
+		return settle(n,f.at,L)
+	if f.tk and f.at>=0 and not g.fn.camped(f.at): return settle(n,f.at,L)
+	if f.at<0 or not g.fn.camped(f.at):
+		f.at=-1
+		if me<all*.72:
+			f.mend=true
+			return mend(n,L,me,all)
+		var p=pick(n,me)
+		if p[0]<0:
+			if p[1]<0:
+				if aims(f).is_empty() and not left(f): return done(n)
+				f.st="Waiting for a way through to the next one."
+			else: f.st="Not strong enough yet. The weakest is %s, held with %s. This fleet has %s."%[Data.AREAS[p[1]].name,g.hud.nice(int(odds(p[1]))),g.hud.nice(int(me))]
+			rally(n,L)
+			return
+		f.at=p[0]
+		f.tk=true
+		f.til=g.T+900.0
+		# mustered first, so they don't arrive one at a time
+		f.post=gather(n)
+	assault(n,f.at,L,me,all)
+func left(f):
+	var A=Data.REG[f.r].areas if f.o=="region" else Data.GAL[f.k].areas if f.k>=0 else []
+	return A.any(func(i): return g.fn.wild(i) and not g.areas[i].won)
+func done(n):
+	var f=F[n]
+	g.notify("%s have finished: %s. They're standing by."%[f.nm,"%s's ground is yours"%g.wr.lord(f.r) if f.o=="region" else "nobody is left to fight in %s"%Data.GAL[f.k].name],"f2c46d")
+	g.play("victory")
+	f.o="none"
+	f.at=-1
+	f.tk=false
+func gather(n):
+	# the last place of yours on the way
+	var r=g.wd.route(where(n),F[n].at)
+	if r==null: return where(n)
+	var a=where(n)
+	for i in r:
+		if g.areas[i].won: a=i
+	return a
+func rally(n,L):
+	var f=F[n]
+	if not g.areas[f.post].won: f.post=0
+	go(L,f.post)
+func assault(n,i,L,me,all):
+	var f=F[n]
+	var nm=Data.AREAS[i].name
+	var there=L.filter(func(s): return s.ar==i)
+	# everybody together at the last friendly place, then in
+	if there.is_empty() and f.post!=i and f.post>=0 and g.areas[f.post].won:
+		var near_=L.filter(func(s): return s.ar==f.post or s==g.pilot)
+		if near_.size()<L.size()*.8 and g.T<f.til:
+			go(L,f.post)
+			f.st="Gathering in %s to go for %s: %d of %d there."%[Data.AREAS[f.post].name,nm,near_.size(),L.size()]
+			return
+	if there.size()>0 and me<all*.38 and me<g.fn.garrison(i)*.9:
+		# it's going badly
+		f.mend=true
+		f.at=-1
+		f.tk=false
+		g.notify("%s have had to pull back from %s."%[f.nm,nm],"ff9a7a")
+		for s in there: if s.order=="attack": s.order="idle"; s.tgt=null
+		return mend(n,L,me,all)
+	var out=go(L,i)
+	f.st="On the way to %s."%nm if there.is_empty() else "Fighting in %s. %s of them left, %s of us."%[nm,g.hud.nice(int(g.fn.garrison(i))),g.hud.nice(int(me))]
+	if there.is_empty() or not g.wd.W.has(i): return
+	var foe=g.wr.gars(i)
+	if foe.is_empty(): return
+	for s in there:
+		if s is Mem or s==g.pilot or s.order in ["repair","move"] and s.goal!=null and s.position.distance_to(s.goal)>30.0: continue
+		if s.tgt!=null and g.valid(s.tgt): continue
+		var b=null
+		var bd=1e12
+		for q in foe:
+			var d=s.position.distance_squared_to(q.position)
+			if d<bd:
+				bd=d
+				b=q
+		s.tgt=b
+		s.order="attack"
+		s.goal=null
+func settle(n,i,L):
+	# it's empty. hold it until somebody lives there
+	var f=F[n]
+	go(L,i)
+	var nm=Data.AREAS[i].name
+	if not f.tk or g.areas[i].won or g.wd.hub(i)!=null or (f.til>0.0 and g.T>f.til):
+		if f.tk: f.won+=1
+		f.tk=false
+		f.til=0.0
+		if f.o=="take":
+			f.o="none"
+			f.post=i if g.areas[i].won else 0
+			g.notify("%s have taken %s."%[f.nm,nm],"8fd07a")
+		else:
+			f.at=-1
+			if g.areas[i].won: f.post=i
+		return
+	if f.get("em",-1)!=i:
+		f.em=i
+		f.til=g.T+420.0
+	if f.set and g.wd.found_why(i)=="" and g.can(g.wd.found_cost(i)): g.wd.found(i)
+	f.st="Holding %s until %s."%[nm,"the settlers arrive" if g.wd.fleet().any(func(s): return s.duty.get("k","")=="colony" and int(s.duty.to)==i) else "you can afford to settle it" if f.set else "you settle it"]
+func mend(n,L,me,all):
+	var f=F[n]
+	var y=hurt_yard(n)
+	if y<0:
+		f.mend=false
+		f.st="Nowhere to mend."
+		return
+	var out=go(L,y)
+	var there=L.filter(func(s): return s.ar==y and s!=g.pilot)
+	if g.wd.W.has(y):
+		var o=g.cur
+		g.wd.enter(y)
+		for s in there: if not s is Mem and s.hp<s.maxhp*.97 and s.order!="repair" and s.way.is_empty(): g.send_repair(s,true)
+		g.wd.enter(o)
+	var hp=L.reduce(func(x,s): return x+s.hp,0.0)/maxf(1.0,L.reduce(func(x,s): return x+s.maxhp,0.0))
+	f.st="Mending in %s: %d%%."%[Data.AREAS[y].name,int(hp*100)] if out<L.size() else "Going back to %s to mend."%Data.AREAS[y].name
+	if hp>.93 and out==0:
+		f.mend=false
+		if f.o=="home": f.o="none"; f.post=y
+func guard(n,L,me,all):
+	# they keep to your side of the line, and go wherever there's trouble in the galaxy they've been given
+	var f=F[n]
+	var to=-1
+	if g.fn.on!=null and Data.gal_of(int(g.fn.on.i))==f.k: to=int(g.fn.on.i)
+	if to<0:
+		for i in Data.GAL[f.k].areas: if i<g.areas.size() and g.areas[i].won and int(g.areas[i].get("foe",0))>0 and (to<0 or i==f.at): to=i
+	if to>=0 and me>all*.35:
+		f.at=to
+		var out=go(L,to)
+		f.st="%s %s."%["Defending" if out<L.size() else "On the way to defend",Data.AREAS[to].name]
+		return
+	f.at=-1
+	if me<all*.8:
+		f.mend=true
+		return mend(n,L,me,all)
+	if not g.areas[f.post].won or Data.gal_of(f.post)!=f.k:
+		var A=Data.GAL[f.k].areas.filter(func(i): return i<g.areas.size() and g.areas[i].won)
+		if A.is_empty():
+			f.st="None of %s is yours to guard."%Data.GAL[f.k].name
+			return
+		f.post=A[0]
+	go(L,f.post)
+	f.st="On guard over %s, waiting in %s."%[Data.GAL[f.k].name,Data.AREAS[f.post].name]
+# ---- losses made good
+func coming(n):
+	var c=0
+	for b in g.wd.bubbles(): for q in b.queue: if int(q.get("fl",0))==n: c+=1
+	return c
+func stuck(n):
+	# why the yards aren't making good what a fleet has lost, if they aren't
+	var f=F[n]
+	if f.want<=0 or ships(n).size()+coming(n)>=f.want: return ""
+	if g.hulls()>=g.hull_max(): return "You have as many warships as you can crew. More ground, more crews or a Bastion make room for more."
+	if not g.wd.bubbles().any(func(c): return c.kind=="shipyard" and c.hp>0 and not c.dead): return "There's no Shipyard to build them."
+	if g.cap_used()+Data.SHIP.corvette.cap>g.cap_max(): return "There are no berths left. Citadels, ground and studies give more."
+	if not ["flagship","cruiser","frigate","corvette"].any(func(k): return g.why_ship(k)=="" and g.can(Data.SHIP[k].cost)): return "The yards are waiting for materials."
+	return ""
+func build():
+	# one ship at a time, the biggest there's room and metal for
+	for n in F:
+		var f=F[n]
+		if f.want<=0: continue
+		if ships(n).size()+coming(n)>=f.want: continue
+		if g.hulls()>=g.hull_max(): return
+		for k in ["flagship","cruiser","frigate","corvette"]:
+			var d=Data.SHIP[k]
+			if (d.has("tech") and not g.tech.has(d.tech)) or g.why_ship(k)!="" or g.cap_used()+d.cap>g.cap_max() or not g.can(d.cost) or g.res.cr<d.cost.cr*1.5: continue
+			var Y=g.wd.bubbles().filter(func(c): return c.kind=="shipyard" and c.hp>0 and not c.dead and c.queue.size()<2)
+			if Y.is_empty(): return
+			var at=where(n)
+			Y.sort_custom(func(a,b): return a.queue.size()<b.queue.size() if a.queue.size()!=b.queue.size() else int(g.wd.area_of(a)==at)>int(g.wd.area_of(b)==at))
+			var y=g.wd.real(Y[0]) if Y[0] is Mem else Y[0]
+			if y==null: return
+			g.pay(d.cost)
+			y.queue.append({c=k,t=float(d.time),fl=n})
+			return
+# ---- for the maps: where each is, and where it's bound
+func marks():
+	var o=[]
+	for n in F:
+		var L=ships(n)
+		if L.is_empty(): continue
+		o.append({n=n,a=where(n),to=F[n].at if F[n].at>=0 else -1,col=Color(COL[n]),c=L.size()})
+	return o

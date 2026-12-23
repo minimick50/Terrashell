@@ -67,6 +67,12 @@ Last measured campaign (8.6), normal pace and danger: second galaxy at 275 minut
 
 **Maps are made again from their seed when a save is loaded,** so never change `Data.wilds` for maps that already exist. `Data.make(seed, 2)` is a map from 8.6 on (`Data.open_end`: nothing is hidden behind the Throne), `1` is one from 8.5, and seed -1 is the old 14 places. A rule that asks for "every place" has to leave out what can't be reached yet (`this_side`, test `throne`).
 
+**8.7** is the enemy as a working power, in `war.gd` (`g.wr`, test `war`), only on maps from `Data.make(seed, 3)` (`Data.war`: 138 places, `Data.WILDS_WAR`, regions in `Data.REG`). Each enemy place in galaxies 2 to 5 has a job in `AREAS[i].use` (yard, works, store, watch, keep). `mult(i)` is what its region adds to a garrison, `steady()` passes any change on to garrisons already dug in, asleep or awake (`stiffen`), and lets them grow towards `Front.force(i)` while a yard stands. `gate_ready` keeps the inner guardians asleep until the lord on that side falls. How hard later galaxies are is `Front.DEEPW` and the ground term in `force`: they were fitted to the fleets the `road` test has, so measure again after touching either. Studies are `Grow.STUDY`.
+
+Fleets are `admiral.gd` (`g.ad`, test `fleets`): a ship's `group` from 1 to 8 is its fleet, `F[n]` holds the standing order, and `act(n)` runs every two seconds.
+
+To try out a later galaxy without playing up to it, `road` leaves a save at each new galaxy (`$TS_OUT/at_3.json`), and `FROM=that file` starts from there. `FULL=8 HUGE=1` with the `perf` test settles every place there is.
+
 **The `road` test plays a whole campaign as sums.** Before 8.6 it let every outpost run out of supplies after seven minutes, so all the lengths measured up to 8.5 are for a crippled player. When its results look odd, print why (it logs GOODS, BASICS, OUTPOST and CROSSING every 20 minutes) before changing the game to suit.
 
 **Never tested:** Windows, a real graphics card (so no real frame rates), the sound by ear, and whether it's fun. All of it was built on a machine with no screen, card or speakers.

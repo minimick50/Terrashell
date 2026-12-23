@@ -323,7 +323,7 @@ func _ready():
 			g.set_process(false)
 			g.hud.set_process(false)
 			g.pace=float(OS.get_environment("PACE")) if OS.has_environment("PACE") else 1.0
-		var ord=["mining","foundry","energy","ice","farm","research","shipyard","garden","military"]; var mk={}; var us={at=0}; var nlog=0.0; var tick=0; var colon={}; var gates_t=[]
+		var ord=["mining","foundry","energy","ice","farm","research","shipyard","garden","military"]; var mk={}; var gd_={}; var us={at=0}; var nlog=0.0; var tick=0; var colon={}; var gates_t=[]
 		print("map ",Data.GAL.map(func(G): return "%s:%s"%[G.theme,G.areas]))
 		while g.T<float(OS.get_environment("MINS") if OS.has_environment("MINS") else "420")*60.0*maxf(1.0,g.pace) and not g.won:
 			var u0=Time.get_ticks_usec()
@@ -489,7 +489,7 @@ func _ready():
 								x.queue_free()
 								g.wd.store()
 								g.wd.enter(oq)
-						print("%5.1f min  cleared %s (galaxy %d) %s garrison %d with %d  berths %d/%d studies %s"%[g.T/60,Data.AREAS[a].name,Data.gal_of(a),g.wr.use(a),gv,sf,g.cap_used(),g.cap_max(),str(g.gr.study.values())])
+						print("%5.1f min  cleared %s (galaxy %d) %s garrison %d with %d  berths %d/%d studies %s"%[g.T/60,Data.AREAS[a].name,Data.gal_of(a),g.wr.use(a),gv,sf,g.cap_used(),g.cap_max(),str(g.gr.study.values().reduce(func(x,y): return x+y,0))]," region ",g.wr.reg(a)," ",g.wr.line(g.wr.reg(a)) if g.wr.reg(a)>=0 else ""," broken ",g.wr.broken(g.wr.reg(a))," x%.2f of %d"%[g.wr.mult(a),int(g.fn.force(a))])
 						break
 				for a in g.wd.W.keys():
 					var ob=g.cur
@@ -524,6 +524,14 @@ func _ready():
 				g.wd.enter(o_)
 				if g.wd.has(13) and g.wd.hub(13)!=null and st>=Gates.REC[6]*g.fn.press()*1.05: print("%5.1f min  THRONE strength %d"%[g.T/60,st]); g.rv.fallen()
 			lap.call("gates")
+			# a garrison that shrinks without being beaten is a fault somewhere
+			for i in g.wd.W.keys():
+				if not g.fn.camped(i): continue
+				var L_=g.wr.gars(i)
+				var now_=[int(g.fn.garrison(i)),L_.size(),snappedf(float(g.areas[i].get("wm",0.0)),.01),int(g.areas[i].get("gf",0)),snappedf(L_[0].get_meta("hk",0.0),.01) if L_.size()>0 else 0,g.tier_()]
+				var was_=gd_.get(i)
+				gd_[i]=now_
+				if was_!=null and now_[0]<was_[0]*.8: print("%5.1f min  DROP %s %s -> %s (hp, ships, region, full, tough, tier)"%[g.T/60,Data.AREAS[i].name,was_,now_])
 			for q in [["2nd galaxy",g.gals_reached()>=2],["3rd galaxy",g.gals_reached()>=3],["4th galaxy",g.gals_reached()>=4],["5th galaxy",g.gals_reached()>=5]]+[0,1,2,3].map(func(k): return ["galaxy %d held"%k,g.gal_done(k)]):
 				if q[1] and not mk.has(q[0]) and q[0].ends_with("galaxy") and OS.has_environment("TS_OUT"):
 					# a save to start again from
@@ -1876,6 +1884,105 @@ func _ready():
 		g.wd.look(0); g.hud.ktab="prices"; g.hud.show_panel("market"); run(.3); await get_tree().process_frame; await get_tree().process_frame; g.hud.side.get_child(0).get_node("S").scroll_vertical=99999; run(.1); g.hud.toasts=[]; await shot("port_market"); g.hud.show_panel("")
 		print("NATIVE five minutes on: home ",g.res[k]," there ",G1.slice(0,3).map(func(i): return g.tr.store(i).get(k,0.0))," rate ",G1.slice(0,3).map(func(i): return g.areas[i].rate.get(k,0.0))," need ",I.cx["1"].need.get(k,0.0) if I.cx.has("1") else "done")
 		print("DONE")
+	if "warstate" in want:
+		# what every region of a saved campaign looks like: FROM
+		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
+		g.hud.menu(false)
+		g.load_game()
+		run(1.0)
+		for r in Data.REG.size():
+			var R=Data.REG[r]
+			print("STATE %d galaxy %d stronghold %s broken %s: "%[r,R.k,Data.AREAS[R.m].name,g.wr.broken(r)],R.areas.map(func(i): return "%s%s %d of %d d%d%s"%[Data.AREAS[i].name.left(9),"/"+g.wr.use(i) if g.wr.use(i)!="" else "",int(g.fn.garrison(i)) if g.wd.has(i) else -1,int(g.fn.force(i)),int(Data.AREAS[i].dep)," yours" if g.areas[i].won else ""]))
+		print("DONE")
+	if "fleets" in want:
+		# a fleet given one order fights a region's war for itself: real ships, real battles
+		var no4=func(w): printerr("SCRIPT ERROR: FLEETS ",w)
+		g.hud.menu(false); g.late_game(); run(2.0)
+		for i in Data.GAL[0].areas: g.areas[i].won=true
+		for i in Data.GAL[0].areas: if not g.wd.has(i): g.wd.open_area(i)
+		for i in Data.GAL[0].areas:
+			if g.wd.hub(i)==null:
+				g.wd.enter(i)
+				for s in g.ships.duplicate(): if s.side!=0: g.gone(s); s.queue_free()
+				g.wd.store()
+				g.wd.settle(i)
+			g.areas[i].gar=0.0
+		g.wd.enter(0)
+		g.free=false
+		for k in Data.K: g.res[k]=3000.0
+		g.res.cr=3e6
+		for e in Gates.edges(): if Data.gal_of(e[0])==0 or Data.gal_of(e[1])==0: g.gt.st[Gates.key(e[0],e[1])]={dead=true,by=0,n=1}
+		var m1=int(Data.GAL[1].areas[0])
+		if not g.wd.has(m1): g.wd.open_area(m1)
+		if g.wd.hub(m1)==null: g.wd.settle(m1,4)
+		g.wd.enter(m1)
+		var yd=g.raw("shipyard",g.mine()[0],34.0)
+		if yd!=null: yd.level=5; g.apply_city(yd); yd.hp=yd.maxhp
+		for n in 12:
+			var s=g.add_ship(["flagship","cruiser"][n%2],0,Vector3(-30+n*6,9,46))
+			s.crew=g.hg.need(s)
+			g.apply_ship(s)
+			s.hp=s.maxhp
+		g.wd.store()
+		g.wd.enter(0)
+		var quiet_=func():
+			g.ev_t=9e9; g.fn.next=9e9; g.rv.next=9e9; g.bj.next=9e9
+			for i in g.areas.size(): if g.wd.W.has(i): g.wd.W[i].party=9e9
+			g.party=9e9
+		var A=g.ad
+		var n1=A.form(g.wd.fleet().filter(func(s): return g.warship(s) and s.ar==m1))
+		var r=g.wr.reg(Data.lanes(m1)[0])
+		print("FLEETS ",A.F[n1].nm," formed with ",A.ships(n1).size()," strength ",int(A.might(A.ships(n1)))," in ",Data.AREAS[A.where(n1)].name,"; region of ",g.wr.lord(r),": ",Data.REG[r].areas.map(func(i): return "%s %s %d"%[Data.AREAS[i].name,g.wr.use(i),int(g.fn.garrison(i)) if g.wd.has(i) else -1]))
+		A.order(n1,"region",r)
+		A.F[n1].want=14
+		var was=""
+		var t0=g.T
+		var shot_=false
+		var won0=Data.REG[r].areas.filter(func(i): return g.areas[i].won).size()
+		while g.T-t0<float(OS.get_environment("SECS") if OS.has_environment("SECS") else "1500"):
+			quiet_.call()
+			run(5.0,.25)
+			g.res.metal=maxf(g.res.metal,3000.0)
+			for k in ["food","water","glass","parts","hull"]: g.res[k]=maxf(g.res[k],1500.0)
+			if not A.F.has(n1): break
+			var w=A.F[n1].st.split(".")[0]
+			if w!=was: print("FLEETS %5d s  %s  | ships %d strength %d taken %d"%[int(g.T-t0),A.F[n1].st,A.ships(n1).size(),int(A.might(A.ships(n1))),A.F[n1].won]); was=w
+			if not shot_ and w.begins_with("Fighting") and A.F[n1].at>=0:
+				shot_=true
+				g.wd.look(A.F[n1].at); g.follow=null; g.ct_g=Vector3(0,6,30); g.cd_g=120.0; g.cp_g=.42; run(1.5); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("fleet_fight")
+				g.wd.look(0)
+			if Data.REG[r].areas.filter(func(i): return g.areas[i].won).size()>=won0+3: break
+		var now_=Data.REG[r].areas.filter(func(i): return g.areas[i].won).size()
+		print("FLEETS why no more ships: '",A.stuck(n1),"'")
+		g.hired+=30
+		for i in g.wd.W: for c in g.wd.W[i].cities: if c.kind=="shipyard": c.queue=[]
+		var had=A.coming(n1)
+		for n in 4: A.bt=0.0; A.tick(.5)
+		print("FLEETS with room for them, on order: ",A.coming(n1))
+		if A.coming(n1)<=had: no4.call("the yards built nothing")
+		print("FLEETS places settled ",won0," -> ",now_," ships ",A.ships(n1).size()," of ",A.F[n1].want)
+		if now_<won0+2: no4.call("it took fewer than two places")
+		g.hud.ftab="fleets"; g.hud.fsel=0; g.hud.show_panel("fleet"); run(.3); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("fleet_list")
+		g.hud.fsel=n1; g.hud.refresh(); run(.3); g.hud.toasts=[]; await shot("fleet_one")
+		g.hud.gsel=1; g.hud.sel_area=m1; g.hud.show_panel("paths"); run(.3); g.hud.toasts=[]; await shot("fleet_map"); g.hud.show_panel("")
+		# guard, and going home to mend
+		A.order(n1,"guard",1)
+		run(6.0,.25)
+		print("FLEETS guard: ",A.F[n1].st)
+		for s in A.ships(n1): if not s is Mem: s.hp*=.5
+		A.order(n1,"home")
+		var hp0=A.ships(n1).reduce(func(x,s): return x+s.hp,0.0)
+		var t1=g.T
+		while g.T-t1<240.0 and A.F[n1].o=="home": quiet_.call(); run(5.0,.25)
+		var hp1=A.ships(n1).reduce(func(x,s): return x+s.hp,0.0)
+		print("FLEETS mending: ",int(hp0)," -> ",int(hp1)," ",A.F[n1].st)
+		if hp1<=hp0*1.1: no4.call("nobody was mended")
+		var a0=str(A.F[n1].nm)+str(A.ships(n1).size())+str(A.F[n1].want)
+		A.order(n1,"region",r)
+		g.save(); g.load_game(); run(1.0)
+		print("FLEETS after a save: ",g.ad.F.keys()," ",g.ad.F[n1].nm," order ",g.ad.F[n1].o," ",g.ad.F[n1].r," ships ",g.ad.ships(n1).size())
+		if str(g.ad.F[n1].nm)+str(g.ad.ships(n1).size())+str(g.ad.F[n1].want)!=a0 or g.ad.F[n1].o!="region": no4.call("the save lost it")
+		print("DONE")
 	if "warlook" in want:
 		# what a late galaxy looks like on the screens: FROM a saved campaign
 		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
@@ -1968,6 +2075,17 @@ func _ready():
 		var aw=g.fn.garrison(plain_)
 		g.wd.enter(0)
 		print("WAR the same place once awake: ",int(aw))
+		# strengthened and weakened again from somewhere else entirely, it ends where it began
+		g.wd.enter(plain_)
+		var q0=g.wr.gars(plain_).reduce(func(x,s): return x+s.hp+s.sh,0.0)
+		g.wd.enter(0)
+		for n in 3:
+			W_.stiffen(plain_,1.25)
+			W_.stiffen(plain_,.8)
+		g.wd.enter(plain_)
+		var q1=g.wr.gars(plain_).reduce(func(x,s): return x+s.hp+s.sh,0.0)
+		g.wd.enter(0)
+		if absf(q1/q0-1.0)>.02: no3.call("a garrison went from %d to %d by itself"%[q0,q1])
 		if aw>b0*.98: no3.call("a sleeping garrison forgot it")
 		# hurt, it mends, and lost ships are replaced
 		g.wd.enter(plain_)

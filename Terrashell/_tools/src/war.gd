@@ -197,6 +197,9 @@ func stiffen(i,k):
 			x.maxsh*=k
 		if a.has("gar"): a.gar=float(a.gar)*k
 		return
+	# what a ship is worth depends on the place it's in, so go there to work it out
+	var o=g.cur
+	g.wd.enter(i)
 	for s in gars(i):
 		var f=s.hp/maxf(1.0,s.maxhp)
 		var e=s.sh/maxf(1.0,s.maxsh)
@@ -204,6 +207,7 @@ func stiffen(i,k):
 		g.apply_ship(s)
 		s.hp=s.maxhp*f
 		s.sh=s.maxsh*e
+	g.wd.enter(o)
 func more(i,v,pos=null):
 	# a few more of them arrive. how many, and then as tough as it takes
 	var o=g.cur

@@ -63,6 +63,7 @@ var tr=Trade.new()
 var fn=Front.new()
 var ind=Industry.new()
 var wr=War.new()
+var ad=Admiral.new()
 var ax_t=0.0
 var ng=0
 var routes={}
@@ -192,6 +193,7 @@ func _ready():
 	fn.g=self
 	ind.g=self
 	wr.g=self
+	ad.g=self
 	op.g=self
 	op.load_()
 	eco.g=self
@@ -430,6 +432,7 @@ func clear():
 	fn.reset()
 	ind.reset()
 	wr.reset()
+	ad.reset()
 	st.found={}
 	st.clear()
 	fl.best={}
@@ -1959,6 +1962,7 @@ func slow_beat(d):
 	nb.tick(d)
 	vy.tick(d)
 	fn.tick(d)
+	ad.tick(d)
 	if won and eco.ending=="" and ev==null:
 		ev={e=throne_choice(),c=seat(),done=""}
 		hud.show_event()
@@ -2069,6 +2073,7 @@ func area_work(dt):
 					var s=add_ship(q.c,0,c.position+Vector3(0,0,0)+Vector3(randf_range(-1,1),.6,1.0).normalized()*(c.radius()+4+i*2))
 					s.goal=c.position+Vector3(randf_range(-12,12),randf_range(2,8),c.radius()+14+randf()*8)
 					s.order="move"
+					s.group=int(q.get("fl",0))
 					var cn=mini(hg.need(s),int(hg.hands))
 					s.crew=cn
 					hg.hands-=cn
@@ -4398,7 +4403,7 @@ func _unhandled_input(e):
 			if e.ctrl_pressed:
 				for s in sel:
 					s.group=n
-				hud.toast("Group %d set."%n)
+				hud.toast("Group %d set."%n if not ad.F.has(n) else "They're with %s now."%ad.F[n].nm)
 			else:
 				select(null)
 				for s_ in wd.fleet():
@@ -4777,7 +4782,7 @@ func save(quietly=false):
 		areas[i].s=wd.Z[i].s
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}
-	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),adm=ad.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	if quietly:
 		var cp=d.duplicate(true)
@@ -4954,6 +4959,7 @@ func load_game(path=SAVE):
 	fn.undump(d.get("fnt",{}))
 	ind.undump(d.get("ind",{}))
 	wr.undump(d.get("war",{}))
+	ad.undump(d.get("adm",{}))
 	sg.undump(d.get("sg",{}))
 	gr.recount()
 	wd.apply_all()
@@ -5153,18 +5159,23 @@ func gal_goals(k):
 	var G=Data.GAL[k]
 	var S=SIG.get(G.theme)
 	var P=Data.PAY[G.t]
-	var gun=false
-	for c in wd.bubbles():
-		if wd.area_of(c) in G.areas and bl.guns(c).size()>0:
-			gun=true
+	var gun=goal_done(k,"gun")
+	if not gun:
+		wd.store()
+		for i in G.areas:
+			if not gun and i<areas.size() and areas[i].won:
+				gun=(wd.W[i].cities if wd.W.has(i) else wd.Z[i].c if wd.Z.has(i) else []).any(func(c): return c.owner_id==0 and bl.guns(c).size()>0)
 	return [
 		{id="hold",t="Settle every place in %s"%G.name,n=gal_held(k),of=G.areas.size(),r="wakes the guardian at the way out"},
 		{id="planets",t="Claim two of its planets",n=rl.owned_in(k),of=2,r="+%d credits"%int(1500*P),fx={cr=int(1500*P)}},
 		{id="nests",t="Clear two raider nests here",n=int(stats_.get("nests_g%d"%k,0)),of=2,r="+%d research"%int(260*P),fx={rp=int(260*P)}},
 		{id="sig",t="Destroy three %ss"%(S.n.to_lower() if S else "raider captain"),n=int(stats_.get("sig_g%d"%k,0)),of=3,r="their research costs a quarter less"},
 		{id="gun",t="Put a turret in one of its cities",n=int(gun),of=1,r="a crew signs on for nothing: one more berth"}]
+var goal_k=0
 func goals_tick():
-	for k in 5:
+	# one galaxy at a time, in turn
+	goal_k=(goal_k+1)%5
+	for k in [goal_k]:
 		if not gal_known(k):
 			continue
 		for q in gal_goals(k):

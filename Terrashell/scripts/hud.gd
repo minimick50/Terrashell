@@ -1080,14 +1080,148 @@ func p_fleet():
 			bs_.sort_custom(func(a,b): return int(a.title=="Wayfarer")>int(b.title=="Wayfarer"))
 			body.add_child(btn("Visit the hangar",func(): g.bay.open(bs_[0])))
 	body.add_child(chips([chip("sword","%d of %d"%[g.hulls(),g.hull_max()],INK,"Warships, and how many you can build"),chip("berth","%d of %d"%[g.cap_used(),g.cap_max()],INK if g.cap_used()<=g.cap_max() else Color("ff8a6a"),"Berths taken"),chip("crew","%d"%H.hands,INK,"People who would sign on"),chip("cr","-%.1f"%(g.eco.upkeep()*max(.4,1.0+g.gr.v("upkeep"))),Color("e0a888"),"Wages and fuel, a second")]))
-	tabs_row([["ships","Ships",H.lost.filter(func(q): return q.has("need")).size()],["shop","Workshop"],["yard","Build"]],ftab,func(k): ftab=k)
+	tabs_row([["fleets","Fleets"],["ships","Ships",H.lost.filter(func(q): return q.has("need")).size()],["shop","Workshop"],["yard","Build"]],ftab,func(k): ftab=k)
 	match ftab:
+		"fleets":
+			p_fleets()
 		"ships":
 			p_ships()
 		"shop":
 			p_shop()
 		"yard":
 			p_yard()
+# ---- fleets: who they are, what they're doing, and what you'd like done
+var fsel=0
+func fl_chips(n,L):
+	var c=[chip("fleet",str(L.size()),INK,"Warships in it"),chip("sword",nice(int(g.ad.might(L))),INK,"Strength as it is now")]
+	var by={}
+	for s in L:
+		by[s.cls]=int(by.get(s.cls,0))+1
+	var w=[]
+	for k in ["flagship","carrier","cruiser","monitor","frigate","destroyer","corvette"]:
+		if by.has(k):
+			w.append("%d %s"%[by[k],Data.SHIP[k].name.to_lower()+("" if by[k]==1 else "s")])
+	return [chips(c),", ".join(w.slice(0,3))]
+func p_fleets():
+	var A=g.ad
+	if fsel>0 and A.F.has(fsel):
+		return p_one_fleet(fsel)
+	fsel=0
+	var lo=A.loose()
+	if A.F.is_empty():
+		body.add_child(lab("Put warships in a fleet, tell it what you want done, and it sees to the rest: what to go for next, when to mend, and calling the settlers in behind it.",DIM,16))
+	for n in A.F:
+		var f=A.F[n]
+		var L=A.ships(n)
+		var c=card(f.nm,f.st if f.st!="" else "Standing by.","","Orders",func(): fsel=n; refresh(),false,"",["star",Color(Admiral.COL[n])],true)
+		var v=c.get_meta("v")
+		if L.size()>0:
+			v.add_child(slim(L.reduce(func(x,s): return x+s.hp,0.0)/maxf(1.0,L.reduce(func(x,s): return x+s.maxhp,0.0)),Color(Admiral.COL[n]),6))
+			v.add_child(fl_chips(n,L)[0])
+	if A.free_()>0:
+		var se=g.sel.filter(func(s): return is_instance_valid(s) and g.warship(s))
+		if se.size()>0:
+			body.add_child(btn("A new fleet from the %d selected"%se.size(),func(): fsel=A.form(se); refresh()))
+		if lo.size()>0:
+			body.add_child(btn("A new fleet from the %d warships without one"%lo.size(),func(): fsel=A.form(lo); refresh()))
+		if lo.size()>=8:
+			body.add_child(btn("Two fleets, half each",func(): lo.sort_custom(func(a,b): return a.maxhp>b.maxhp); A.form(lo.filter(func(s): return lo.find(s)%2==0)); A.form(lo.filter(func(s): return lo.find(s)%2==1)); refresh()))
+	if lo.is_empty() and A.F.is_empty():
+		body.add_child(lab("You have no warships yet. Build some at a Shipyard.",Color("ffb08a"),16))
+func p_one_fleet(n):
+	var A=g.ad
+	var f=A.F[n]
+	var L=A.ships(n)
+	var k_=Data.gal_of(A.where(n)) if L.size()>0 else 0
+	row([btn("All fleets",func(): fsel=0; refresh()),btn("Select them  %d"%n,func(): g.select(null); pick_fleet(n)),btn("Go to them",func(): g.wd.go_look(A.where(n)),L.is_empty())])
+	body.add_child(lab(f.nm,Color(Admiral.COL[n]),24,true))
+	body.add_child(lab(f.st if f.st!="" else "Standing by.",INK,17))
+	if L.size()>0:
+		var q=fl_chips(n,L)
+		body.add_child(q[0])
+		if q[1]!="":
+			body.add_child(lab(q[1].left(1).to_upper()+q[1].substr(1)+".",DIM,16))
+		body.add_child(slim(L.reduce(func(x,s): return x+s.hp,0.0)/maxf(1.0,L.reduce(func(x,s): return x+s.maxhp,0.0)),Color(Admiral.COL[n]),8))
+	head("Orders","fleet")
+	for r in Data.REG.size():
+		var R=Data.REG[r]
+		if not g.gal_known(R.k) or not R.areas.any(func(i): return g.wd.has(i)) or not R.areas.any(func(i): return g.fn.wild(i) and not g.areas[i].won):
+			continue
+		fl_order(n,"region",r,"Take %s's ground"%g.wr.lord(r),"%d of %d places there are yours. %s"%[R.areas.filter(func(i): return g.areas[i].won).size(),R.areas.size(),g.wr.advice(r)],"star")
+	for k in 5:
+		if not g.gal_known(k) or not Data.big:
+			continue
+		if Data.GAL[k].areas.any(func(i): return g.wd.has(i) and g.fn.camped(i)):
+			fl_order(n,"war",k,"Fight for %s"%Data.GAL[k].name,"Everywhere they hold there, whichever is best to go for next.","sword")
+	for k in 5:
+		if g.gal_known(k) and Data.big and Data.GAL[k].areas.any(func(i): return i<g.areas.size() and g.areas[i].won):
+			fl_order(n,"guard",k,"Guard %s"%Data.GAL[k].name,"Keep to your side of the line, and go wherever there's trouble.","shield")
+	fl_order(n,"home",-1,"Go back and mend","To the nearest yard, until every ship is whole.","mech")
+	if f.o!="none":
+		body.add_child(btn("Stand by where they are",func(): A.order(n,"none"); refresh()))
+	head("How they go about it","tools")
+	var hr=[]
+	for h in Admiral.HOW:
+		hr.append(btn(Admiral.HOW[h].n,func(): f.how=h; refresh(),f.how==h))
+	row(hr)
+	body.add_child(lab(Admiral.HOW[f.how].d,DIM,16))
+	body.add_child(btn("Settle what they take: %s"%("yes" if f.set else "no"),func(): f.set=not f.set; refresh()))
+	head("Losses","build")
+	body.add_child(lab("The yards keep it at %d warships, and build whatever is the biggest you can afford."%f.want if f.want>0 else "Nobody replaces what it loses. Say how many warships it should have and the yards see to it.",DIM,16))
+	if A.stuck(n)!="":
+		body.add_child(lab(A.stuck(n),Color("ffb08a"),16))
+	elif A.coming(n)>0:
+		body.add_child(lab("%d on the way from the yards."%A.coming(n),Color("8fd07a"),16))
+	row([btn("-1",func(): f.want=maxi(0,f.want-1); refresh(),f.want<=0),btn("+1",func(): f.want+=1; refresh()),btn("+5",func(): f.want+=5; refresh()),btn("As it is now",func(): f.want=L.size(); refresh(),f.want==L.size()),btn("None",func(): f.want=0; refresh(),f.want==0)])
+	var lo=A.loose()
+	if lo.size()>0:
+		body.add_child(btn("Add the %d warships without a fleet"%lo.size(),func(): (func(): for s in lo: A.put(s,n)).call(); refresh()))
+	for m in A.F:
+		if m!=n:
+			body.add_child(btn("Join up with %s"%A.F[m].nm,func(): (func(): for s in L: A.put(s,m)).call(); A.F.erase(n); fsel=m; refresh()))
+	body.add_child(btn("Stand the fleet down",func(): A.part(n); fsel=0; refresh()))
+func fl_order(n,o,x,t_,d,ic):
+	var f=g.ad.F[n]
+	var on_=f.o==o and (x<0 or x==(f.r if o=="region" else f.k))
+	card(t_,d,"","Under way" if on_ else "Do it",func(): g.ad.order(n,o,x); refresh(),on_,"",[ic,Color(Admiral.COL[n]) if on_ else INK],on_)
+func pick_fleet(n):
+	for s_ in g.ad.ships(n):
+		var s=g.wd.real(s_)
+		if s!=null and s.ar==g.view:
+			g.sel.append(s)
+			s.sel=true
+	refresh()
+func fleet_btns(i,o,x):
+	# send a fleet, from wherever a place or a region is being talked about
+	for n in g.ad.F:
+		var f=g.ad.F[n]
+		if g.ad.ships(n).is_empty():
+			continue
+		var on_=f.o==o and (f.at if o=="take" else f.r)==x
+		body.add_child(btn("%s are on it"%f.nm if on_ else "Send %s (%s)"%[f.nm,nice(int(g.ad.might(g.ad.ships(n))))],func(): g.ad.order(n,o,x); refresh(),on_))
+func fleet_marks(c,at,sc=1.0):
+	# a flag for each fleet, and a line to wherever it's bound. at: place -> point on this drawing, or null
+	var used={}
+	for m in g.ad.marks():
+		var p=at.call(m.a)
+		if p==null:
+			continue
+		var k=int(used.get(m.a,0))
+		used[m.a]=k+1
+		p+=Vector2(-13-13*k,-13)*sc
+		if m.to>=0 and m.to!=m.a:
+			var q=at.call(m.to)
+			if q!=null:
+				var d=(q-p).normalized()
+				var l=p.distance_to(q)
+				var x=fmod(g.T*9.0,12.0)
+				while x<l-10.0:
+					c.draw_line(p+d*x,p+d*minf(l-8.0,x+6.0),Color(m.col,.85),1.8*sc,true)
+					x+=12.0
+				c.draw_arc(q,13.0*sc,0,TAU,26,Color(m.col,.9),1.6*sc,true)
+		c.draw_line(p+Vector2(0,9)*sc,p+Vector2(0,-7)*sc,Color(.03,.03,.04,.9),3.6*sc,true)
+		c.draw_line(p+Vector2(0,9)*sc,p+Vector2(0,-7)*sc,Color(m.col),1.7*sc,true)
+		c.draw_colored_polygon(PackedVector2Array([p+Vector2(0,-8)*sc,p+Vector2(12,-4)*sc,p+Vector2(0,1)*sc]),Color(m.col))
 func p_ships():
 	var H=g.hg
 	var L=g.all_ships().filter(func(s): return s.drone==null and not s.cls in Data.CIV)
@@ -3041,6 +3175,7 @@ func draw_ground(c,k):
 			c.draw_arc(p,r+4,0,TAU,26,Color("8fc8e8"),1.8,true)
 		if kn_ and (not fr or i==sel_area or (g.wr.use(i)=="keep" and not st.won)):
 			names.append([p+Vector2(0,r+15),Data.AREAS[i].name.trim_prefix("The "),col])
+	fleet_marks(c,func(i): return spot_(i,k) if i in G.areas else null)
 	for q in names:
 		var w=F.get_string_size(q[1],0,-1,14).x
 		var x=clampf(q[0].x-w/2,4,400-w)
@@ -3105,6 +3240,7 @@ func place_front(i):
 	head("Held by %s"%g.fn.who(i),"sword")
 	var al=g.all_ships().filter(func(s): return not s.cls in Data.CIV and s.drone==null and s.cls!="scout")
 	versus(int(v),str_of(al),"Garrison","Your warships")
+	fleet_btns(i,"take",i)
 	body.add_child(dress_btn(btn("Send every warship to clear it",func(): g.wd.send(al,i,Vector3(0,6,40)); refresh(),al.is_empty()),"go"))
 func the_war(k):
 	# who holds this galaxy, region by region, and what's holding them up
@@ -3127,6 +3263,8 @@ func the_war(k):
 				bits.append(chip(War.USE[u].ic,str(g.wr.left(r,u)),INK,War.USE[u].n+": "+War.USE[u].d,Color("ff9a7a")))
 		if bits.size()>0:
 			c.get_meta("v").add_child(chips(bits))
+		if R.areas.any(func(i): return g.fn.camped(i)):
+			fleet_btns(-1,"region",r)
 func crossing(k):
 	var q=g.ind.cx.get(str(k))
 	if q==null:
@@ -3935,6 +4073,8 @@ func draw_empire(cam):
 	for i in P:
 		if i!=g.view or g.cd>1500:
 			place_mark(P[i],i,f,Vector2(0,28),not plain(i,P[i]) or g.cd<2600)
+	if g.cd>1500:
+		fleet_marks(self,func(i): return P.get(i),1.15)
 func draw_far(cam,vs):
 	draw_far_(cam,vs)
 	var t=g.cosmos.tier(g.cd)
@@ -3991,6 +4131,7 @@ func draw_far(cam,vs):
 			if ok:
 				txt(q+off+Vector2(0,2),nm,Color("ff7a5c"),16,true,FB)
 				txt(q+off+Vector2(0,19),"the Dominion",Color("ff9a7a"),14)
+	fleet_marks(self,func(i): return P.get(i),1.15)
 func draw_far_(cam,vs):
 	var co=g.cosmos
 	var t=co.tier(g.cd)

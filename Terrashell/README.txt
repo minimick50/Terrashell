@@ -1,4 +1,4 @@
-TERRASHELL - version 8.6: an economy worth running (Claude build)
+TERRASHELL - version 8.7: the long war (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,29 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 8.7
+Start a new game to see all of this. Saves from before 8.7 still load and keep the map and the enemy they had.
+Twice the map. There are 138 places now instead of 68, nearly all the new ones in galaxies two to five.
+An enemy that works. Past the first galaxy every place they hold has a job, and the others lean on it:
+  Shipyards send out the attacks, replace lost ships, and let every garrison near them grow as your empire does.
+  Plate works make every garrison in the region 12% stronger.
+  Stores feed the region, so garrisons you've hurt mend. Take the last one and they're all a fifth weaker.
+  Watch posts call for help when you attack next door.
+Every region has a lord, sitting in a keep. The more yards, works, stores and watch posts still stand, the stronger the
+  keep. Go straight for it, or take it apart from the outside in: it's up to you. When it falls everybody nearby is a
+  third weaker, the attacks stop, and the last of them start to give up.
+The guardians between the great places of a galaxy wake once the lord on your side of them has fallen.
+What you take is worth having. Yards give room for more warships, works make more metal and plate, stores mean more
+  room at home, watch posts see attacks coming sooner, and a keep makes its whole region work faster.
+Fleets, under Fleet. Put warships together, give them one order and they see to the rest. Take a lord's ground, fight
+  for a whole galaxy, guard one, or go home and mend. They gather before they attack, choose what to go for next, pull
+  back when it goes badly, call the settlers in behind them, and your yards replace what they lose. You say how bold
+  they should be. Flags on the maps show where each fleet is and where it's bound.
+Empire shows it all: what each place is for, who runs each region, and what's still propping up the keep.
+Studies, under Research. Small improvements with no last step, from the second galaxy on. Spare credits can pay for them.
+Settling deep in enemy ground takes more, and it takes goods from the galaxies you already hold.
+A very large empire runs much more smoothly.
 
 WHAT'S NEW IN 8.6
 Six finer goods: glass, machine parts, cloth, brandy, instruments and engines. Each is made out of other things.

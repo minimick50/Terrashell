@@ -19,8 +19,11 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
   - Patrician: a town that's short pays more and does worse
   - Satisfactory: each new stage opens with one big delivery, and each needs a longer chain than the last
 - [x] (8.6) Somebody to trade with in the later galaxies: free ports (`Trade.open_ports`)
-- [ ] Research piles up unspent by the middle of a campaign: it needs more to buy
-- [ ] Fleets of dozens, then hundreds, commanded in groups
+- [x] (8.7) Research piled up unspent: studies with no last step (`Grow.STUDY`)
+- [x] (8.7) **Galaxies two to five were a sweep:** a place every four minutes with a fleet three times too strong, and none mattered more than another. Now 138 places, and an enemy whose places have jobs that the others lean on, with regions, lords and keeps (`war.gd`)
+- [ ] Neighbours of your own size in the later galaxies, who trade, take ground and take sides
+- [ ] The first galaxy has none of the enemy's jobs: one small keep there would teach them before they matter
+- [x] (8.7) Fleets with standing orders (`admiral.gd`)
 - [ ] An empire that looks its size: busy traffic, whole regions to run
 - [ ] A calmer interface: fewer cards and badges, more of the screen for the world. The owner says it feels like a mobile game
 - [ ] 60+ hours, timed galaxy by galaxy after every change (`tests.sh road`)

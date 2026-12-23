@@ -29,6 +29,12 @@ const CROSS=[
 	{metal=16000,food=9000,glass=6000,parts=3000,cloth=3000,nat=1200},
 	{metal=60000,water=26000,parts=16000,brandy=9000,instr=3500,nat=5000},
 	{metal=150000,energy=80000,parts=45000,brandy=24000,instr=12000,engine=3500,nat=16000}]
+# on the larger maps there's an empire three times the size to provision it from
+const CROSSW=[
+	{metal=1200,food=900,glass=450,cloth=220},
+	{metal=40000,food=22000,glass=16000,parts=12000,cloth=20000,nat=12000},
+	{metal=160000,water=70000,parts=120000,brandy=30000,instr=45000,nat=50000},
+	{metal=320000,energy=250000,parts=200000,brandy=60000,instr=90000,engine=9000,nat=60000}]
 var g
 var room={}
 var cx={}
@@ -140,11 +146,11 @@ func maker(c,k,i):
 		elif L[j].out.has(k):
 			return j
 	return -1
-func each(f):
+func each(f,dark=false):
 	# every city of yours, awake or not: f(city, place)
 	for i in g.wd.all():
 		for c in ((g.cities if i==g.cur else g.wd.W[i].cities) if g.wd.W.has(i) else g.wd.Z[i].c):
-			if c.owner_id==0 and not c.dead:
+			if c.owner_id==0 and (dark or not c.dead):
 				f.call(c,i)
 func made_by(k):
 	return int(made().get(k,0))
@@ -331,10 +337,10 @@ func size_of(k):
 	return 1.3 if p<=4.0 else 1.0 if p<=9.0 else .7 if p<=14.0 else .35 if p<=40.0 else .15
 func measure():
 	var n=0.0
+	var sum_=[0.0]
 	# the warehouses are under the Home Cities at home. everywhere else adds a shed or two
-	for c in g.wd.bubbles():
-		if c.owner_id==0:
-			n+=700.0*(1.0+.5*(c.level-1)) if c.kind=="home" and g.wd.area_of(c)==0 else 60.0+15.0*c.level
+	each(func(c,i): sum_[0]+=700.0*(1.0+.5*(c.level-1)) if c.kind=="home" and i==0 else 60.0+15.0*c.level,true)
+	n=sum_[0]
 	n*=1.0+.05*g.wr.got("store")+g.gr.v("room")
 	for k in Data.K:
 		room[k]=(700.0+n)*size_of(k)
@@ -427,8 +433,9 @@ func begin(k,from,to):
 	if cx.has(str(k)):
 		return
 	var all={}
-	for q in CROSS[k]:
-		var n=maxi(20,int(CROSS[k][q]*g.pace*(1.0 if Data.big or k==0 else .12)))
+	var C=(CROSSW if Data.war else CROSS)[k]
+	for q in C:
+		var n=maxi(20,int(C[q]*g.pace*(1.0 if Data.big or k==0 else .12)))
 		if q=="nat":
 			var nv=Data.NATIVE.get(Data.GAL[k].theme,"")
 			if nv!="":
