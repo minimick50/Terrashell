@@ -520,7 +520,7 @@ var rt_={}
 var rt_t=-1.0
 func tree(a):
 	# every place that can be reached from a, and the step before it. good for this moment, or for a second while nothing has changed
-	var now_=[W.size()+Z.size(),g.gt.beaten(),g.ind.cx.size(),g.rv.over,g.free]
+	var now_=[W.size()+Z.size(),g.gt.beaten(),g.ind.cx.size(),g.rv.over,g.free,g.cw.stamp()]
 	if absf(g.T-rt_t)>1.0 or rt_n!=now_:
 		rt_={}
 		rt_t=g.T
@@ -535,6 +535,11 @@ func tree(a):
 		n+=1
 		for o in Gates.beside(c):
 			if from.has(o) or not has(o) or not g.gt.open(c,o):
+				continue
+			from[o]=c
+			q.append(o)
+		for o in g.cw.beside(c):
+			if from.has(o) or not has(o):
 				continue
 			from[o]=c
 			q.append(o)
@@ -582,6 +587,8 @@ func send(list,to,goal=null):
 		var q=portal(s.ar,r[0]) if r.size() else null
 		if q!=null:
 			s.goal=q.pos
+		elif r.size()>0 and g.cw.link(s.ar,r[0]):
+			s.goal=g.cw.spot(s.ar)
 		elif goal!=null:
 			s.goal=goal
 			s.home=goal
@@ -590,6 +597,13 @@ func send(list,to,goal=null):
 		g.hud.toast("There's no open way there yet.","ff9a7a")
 	return n
 func travel(s):
+	if g.cw.link(g.cur,s.way[0]):
+		# the Lamp Road
+		s.goal=g.cw.spot(g.cur)
+		s.order="move"
+		if s.position.distance_to(s.goal)<16.0+s.size()*.5:
+			cross(s,s.way.pop_front())
+		return
 	var q=portal(g.cur,s.way[0])
 	if q==null or not g.gt.open(g.cur,s.way[0]):
 		s.way=[]
@@ -616,7 +630,7 @@ func cross(s,to):
 		nap(to,30.0)
 	var w=W[to]
 	var q=portal(to,a)
-	var p=q.pos if q!=null else Vector3(-120,4,90)
+	var p=q.pos if q!=null else g.cw.spot(to) if g.cw.link(a,to) else Vector3(-120,4,90)
 	if a==g.view:
 		g.ring(s.position,s.size()*1.4+3.0)
 	g.gone(s)
@@ -641,6 +655,8 @@ func cross(s,to):
 		var q2=portal(to,s.way[0])
 		if q2!=null:
 			s.goal=q2.pos
+		elif g.cw.link(to,s.way[0]):
+			s.goal=g.cw.spot(to)
 	if to==g.view:
 		g.ring(s.position,s.size()*1.4+3.0)
 # ---- the part of every area's clock that always runs

@@ -3111,6 +3111,7 @@ func p_paths():
 	if Data.war:
 		the_recall()
 		the_war(gsel)
+	lamp_road(gsel)
 	steward_card(gsel)
 	if g.fn.on!=null:
 		body.add_child(lab("%s: %s."%[Data.AREAS[int(g.fn.on.i)].name,g.fn.line(int(g.fn.on.i)).to_lower()],Color("ff9a7a"),17))
@@ -3266,6 +3267,7 @@ func draw_ground(c,k):
 		if kn_ and (not fr or i==sel_area or (g.wr.use(i)=="keep" and not st.won)):
 			names.append([p+Vector2(0,r+15),Data.AREAS[i].name.trim_prefix("The "),col])
 	fleet_marks(c,func(i): return spot_(i,k) if i in G.areas else null)
+	lamp_marks(c,func(i): return spot_(i,k) if i in G.areas else null)
 	host_marks(c,func(i): return spot_(i,k) if i in G.areas else null)
 	for q in names:
 		var w=F.get_string_size(q[1],0,-1,14).x
@@ -3408,6 +3410,67 @@ func steward_card(k):
 		b.add_theme_font_size_override("font_size",15)
 		gr.add_child(b)
 	body.add_child(lab(Steward.CH[s.ch].d,Color("8fc8e8"),16))
+func lamp_road(k):
+	# where the road comes out in this galaxy, and the way on to the next
+	var W=g.cw
+	if W.K.has(str(k)):
+		head("The Lamp Road","road")
+		body.add_child(lab("It comes out at %s."%Data.AREAS[W.head(k)].name,INK,17))
+		if W.why_move(sel_area)=="" and Data.gal_of(sel_area)==k:
+			body.add_child(btn("Bring it out at %s instead"%Data.AREAS[sel_area].name,func(): W.move(sel_area); refresh()))
+			body.add_child(lab("The nearest ring on each side would have to be built again.",DIM,15))
+		elif W.head(k)!=sel_area:
+			body.add_child(lab("Choose any place of yours on the map to bring it out there instead.",DIM,15))
+	if k>3 or not W.can(k):
+		return
+	var nx=Data.GAL[k+1].name
+	if not W.K.has(str(k)):
+		head("The Lamp Road","road")
+	var n=W.piers(k)
+	if not W.P.has(str(k)):
+		card("A road to %s"%nx,"Six lit rings, starting at %s. Each one is made of whatever you can spare from home, a little at a time, and lifts everybody's work by 0.6%%. When it's whole, ships step straight across, and it comes out wherever you choose."%Data.AREAS[W.head(k)].name,"","Start it",func(): W.begin(k); refresh(),W.why(k)!="",W.why(k),["road",Color("f2c46d")])
+		return
+	var c=Control.new()
+	c.custom_minimum_size=Vector2(300,34)
+	c.draw.connect(func():
+		var w=c.size.x-28.0
+		c.draw_line(Vector2(14,17),Vector2(14+w,17),Color(1,.7,.35,.25),2.0,true)
+		if n>0:
+			c.draw_line(Vector2(14,17),Vector2(14+w*(1.0 if n>=6 else (n-.5)/6.0),17),Color(1,.72,.36),3.0,true)
+		for i in 6:
+			var p=Vector2(14+w*(i+.5)/6.0,17)
+			c.draw_circle(p,9.0,Color(.07,.06,.06))
+			c.draw_arc(p,8.0,0,TAU,28,Color(1,.76,.42) if i<n else Color(.42,.36,.3),2.4,true)
+			if i<n:
+				c.draw_circle(p,3.6,Color(1,.86,.6))
+			elif i==n:
+				c.draw_arc(p,8.0,-PI/2,-PI/2+TAU*W.ready(k),24,Color(1,.76,.42),2.4,true))
+	body.add_child(c)
+	if not W.held(k):
+		body.add_child(lab("Broken. Nothing crosses until both ends are yours again: %s and %s."%[Data.AREAS[W.head(k)].name,Data.AREAS[W.head(k+1)].name],Color("ff9a7a"),16))
+		return
+	if n>=6:
+		body.add_child(lab("Whole. Ships go straight from %s to %s, everybody works 3.6%% harder for it, and there are four more berths."%[Data.AREAS[W.head(k)].name,Data.AREAS[W.head(k+1)].name],Color("8fd07a"),16))
+		return
+	var q=W.P[str(k)]
+	body.add_child(lab("%d of 6 rings lit. The next is %d%% paid for. It takes only what you can spare: a quarter of every shelf stays put."%[n,int(100*W.ready(k))],INK,16))
+	var L=[]
+	for x in q.all:
+		var short_=q.need.has(x) and g.res.get(x,0.0)<=g.ind.room.get(x,400.0)*.25
+		L.append(chip(x,short(int(ceil(float(q.need.get(x,0.0))))) if q.need.has(x) else "all there",Color("8fd07a") if not q.need.has(x) else Color("ff9a7a") if short_ else INK,"%s: %s"%[Data.RNAME[x],"all there" if not q.need.has(x) else "%s still to come%s"%[nice(int(ceil(float(q.need[x])))),". There's none to spare at home" if short_ else ""]]))
+	body.add_child(chips(L))
+	body.add_child(btn("Stop building for now" if q.on else "Carry on building",func(): q.on=not q.on; refresh()))
+func lamp_marks(c,at,sc=1.0):
+	# where the road comes out: a lit ring round the place, with a lamp over it
+	for k in 5:
+		if k>0 and not g.cw.K.has(str(k)) or k==0 and g.cw.piers(0)==0:
+			continue
+		var q=at.call(g.cw.head(k))
+		if q==null:
+			continue
+		for i in 12:
+			c.draw_arc(q,11.5*sc,i*TAU/12,i*TAU/12+.32,4,Color(1,.78,.42),2.6*sc,true)
+		c.draw_circle(q+Vector2(0,-11.5)*sc,3.0*sc,Color(1,.88,.62))
 func the_recall():
 	# the hosts, where they're bound, and who's going to meet them
 	if not g.hs.on():

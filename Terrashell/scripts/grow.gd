@@ -143,6 +143,7 @@ func recount():
 		add(g.fn.gifts())
 		add(g.pe.gifts())
 		add(g.hs.gifts())
+		add(g.cw.gifts())
 		if g.eco.ending=="vey":
 			add({dmg=.06})
 func add(fx):

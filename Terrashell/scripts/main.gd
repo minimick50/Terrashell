@@ -67,6 +67,7 @@ var ad=Admiral.new()
 var pe=Peoples.new()
 var sd=Steward.new()
 var hs=Recall.new()
+var cw=Causeway.new()
 var hushed=false
 var ax_t=0.0
 var ng=0
@@ -201,6 +202,7 @@ func _ready():
 	pe.g=self
 	sd.g=self
 	hs.g=self
+	cw.g=self
 	op.g=self
 	op.load_()
 	eco.g=self
@@ -449,6 +451,7 @@ func clear():
 	pe.reset()
 	sd.reset()
 	hs.reset()
+	cw.reset()
 	hushed=false
 	st.found={}
 	st.clear()
@@ -2017,6 +2020,7 @@ func slow_beat(d):
 	pe.tick(d)
 	sd.tick(d)
 	hs.tick(d)
+	cw.tick(d)
 	if won and eco.ending=="" and ev==null:
 		ev={e=throne_choice(),c=seat(),done=""}
 		hud.show_event()
@@ -4844,7 +4848,7 @@ func save(quietly=false):
 		areas[i].s=wd.Z[i].s
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}
-	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),adm=ad.dump(),peo=pe.dump(),std=sd.dump(),rcl=hs.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),adm=ad.dump(),peo=pe.dump(),std=sd.dump(),rcl=hs.dump(),cwy=cw.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	if quietly:
 		var cp=d.duplicate(true)
@@ -5048,6 +5052,7 @@ func load_game(path=SAVE):
 	pe.undump(d.get("peo",{}))
 	sd.undump(d.get("std",{}))
 	hs.undump(d.get("rcl",{}))
+	cw.undump(d.get("cwy",{}))
 	sg.undump(d.get("sg",{}))
 	gr.recount()
 	wd.apply_all()

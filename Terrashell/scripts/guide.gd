@@ -132,6 +132,9 @@ func next():
 	for kk in g.routes:
 		if float(g.routes[kk].cut)>0:
 			return ["Clear the raid in %s"%Data.GAL[kk].name,"Raiders have cut the trade route. Send the fleet, or wait %d seconds."%int(g.routes[kk].cut),"galaxy_"+str(kk),""]
+	var rw=g.cw.word()
+	if rw.size()>0:
+		return rw
 	return ["Grow","Upgrade your cities, claim a planet, or hire another crew under Fleet.","build",""]
 func host_word():
 	# the Recall comes before anything else
@@ -187,6 +190,13 @@ func front_word():
 		return ["Take %s"%Data.AREAS[best].name,"%s hold it with %d. You have %d.%s"%[g.fn.who(best),int(bv),int(mine_)," "+War.USE[g.wr.use(best)].w if g.wr.use(best)!="" else ""],"place_"+str(best),""]
 	return ["Build more warships","The weakest place on the front is %s, held with %d. You have %d. About %d would do it."%[Data.AREAS[best].name,int(bv),int(mine_),int(snappedf(bv*1.25,50))],"fleet",""]
 func go(what):
+	if what=="road":
+		for k in 4:
+			if g.cw.can(k) and not g.cw.P.has(str(k)):
+				g.hud.gsel=k
+				break
+		g.hud.show_panel("paths")
+		return
 	if what=="hosts":
 		g.hud.gsel=int(g.hs.H[0].k) if g.hs.on() else 1
 		g.hud.sel_area=int(g.hs.H[0].to) if g.hs.on() else g.view

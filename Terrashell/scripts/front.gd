@@ -402,6 +402,7 @@ func fall(i):
 			s.home=s.position
 	g.areas[i].won=false
 	g.areas[i].fallen=true
+	g.cw.broke(i)
 	g.areas[i].rk=maxi(1,int(g.areas[i].get("rk",1))-1)
 	g.areas[i].rx=RX[g.areas[i].rk]
 	g.wd.sums(i)

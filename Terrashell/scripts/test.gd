@@ -1219,6 +1219,14 @@ func _ready():
 						g.wd.enter(oq_)
 				print("%5.1f min  HOST broken %s %d with %d"%[g.T/60,h.nm,int(h.v),int(sf_)])
 				g.hs.broken(h,int(h.to))
+			for k_ in 4:
+				if g.cw.can(k_) and not g.cw.P.has(str(k_)):
+					g.cw.begin(k_)
+			var ln_=range(4).map(func(k_): return g.cw.piers(k_))
+			g.cw.tick(1.0)
+			for k_ in 4:
+				if g.cw.piers(k_)!=ln_[k_]:
+					print("%5.1f min  LAMPS road %d has %d rings"%[g.T/60,k_+1,g.cw.piers(k_)])
 			var hw_=g.hs.H.reduce(func(x,h): return x+int(h.took),0)
 			g.hs.tick(1.0)
 			if g.hs.H.reduce(func(x,h): return x+int(h.took),0)>hw_:
@@ -5901,6 +5909,166 @@ func _ready():
 		print("RECALL turned back ",g.hs.turned," gifts ",g.hs.gifts())
 		if g.hs.turned!=1 or g.gr.v("cap")<=0.0:
 			no7.call("no thanks for it")
+		print("DONE")
+	if "depths" in want:
+		# how many stops it is from where you arrive in each galaxy to everywhere else in it
+		for sd in [3,31,77,1234,9001]:
+			Data.make(sd,3)
+			for k in 5:
+				var h=int(Data.GAL[k].areas[0])
+				var D={h:0}
+				var q=[h]
+				while q.size()>0:
+					var c=q.pop_front()
+					for o in Gates.beside(c):
+						if D.has(o) or Data.gal_of(o)!=k:
+							continue
+						D[o]=D[c]+1
+						q.append(o)
+				var ks=D.keys()
+				ks.sort_custom(func(x,y): return D[x]>D[y])
+				var ex=Data.GAL[k].exit
+				print("DEPTHS seed ",sd," galaxy ",k+1," places ",D.size()," of ",Data.GAL[k].areas.size()," deepest ",D[ks[0]]," ",Data.AREAS[ks[0]].name," mean ",snappedf(D.values().reduce(func(a_,b_): return a_+b_,0)/float(D.size()),.1)," way out at ",D.get(int(ex[0]),-1) if ex!=null else "none")
+		print("DONE")
+	if "lamproad" in want:
+		# the road between the galaxies: paid for out of what's to spare, crossed, broken, mended and saved
+		var no8=func(w):
+			printerr("SCRIPT ERROR: LAMPS ",w)
+		g.start_war()
+		g.hud.menu(false)
+		run(2.0)
+		var W_=g.cw
+		var calm8=func():
+			g.ev_t=9e9
+			g.fn.next=9e9
+			g.rv.next=9e9
+			g.bj.next=9e9
+			g.party=9e9
+			g.hs.next=9e9
+			for k in g.pe.P:
+				g.pe.P[k].st=9e9
+		calm8.call()
+		print("LAMPS places crossed between ends ",range(2).map(func(k): var r_=g.wd.route(W_.head(k),W_.head(k+1)); return r_.size() if r_!=null else -1))
+		print("LAMPS can start ",range(4).map(func(k): return W_.why(k))," next card ",W_.word())
+		print("LAMPS route home to ",Data.AREAS[W_.head(1)].name," before: ",g.wd.route(0,W_.head(1)).size()," places")
+		W_.begin(0)
+		print("LAMPS comes out at ",Data.AREAS[W_.head(1)].name,", ",g.wd.route(0,W_.head(1)).size()," stops from home by the gates")
+		if g.wd.route(0,W_.head(1)).size()<4:
+			no8.call("it comes out next door")
+		print("LAMPS first ring: ",W_.P["0"].all)
+		var had=g.res.duplicate()
+		var t8=g.T
+		while W_.piers(0)<1 and g.T-t8<1500.0:
+			for k in g.res:
+				g.res[k]=maxf(g.res[k],g.ind.room.get(k,400.0)*.9)
+			calm8.call()
+			run(5.0,.25)
+		print("LAMPS first ring took ",int(g.T-t8)," s with full shelves")
+		if W_.piers(0)!=1:
+			no8.call("the first ring never went up")
+		var x8=W_.P["0"].need.keys()[0]
+		g.res[x8]=g.ind.room.get(x8,400.0)*.2
+		var b8=float(W_.P["0"].need[x8])
+		W_.load_up(0,60.0)
+		if float(W_.P["0"].need[x8])<b8-.01:
+			no8.call("it stripped the shelf bare")
+		g.hud.gsel=0
+		g.hud.sel_area=0
+		g.hud.show_panel("paths")
+		run(.4)
+		run(.2)
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("lamps_panel")
+		g.hud.show_panel("")
+		while W_.piers(0)<6:
+			W_.P["0"].need={}
+			W_.load_up(0,1.0)
+		W_.begin(1)
+		while W_.piers(1)<3:
+			W_.P["1"].need={}
+			W_.load_up(1,1.0)
+		run(1.5)
+		var o8=g.gr.v("out")
+		print("LAMPS gifts ",W_.gifts()," route now ",g.wd.route(0,W_.head(1)))
+		if g.wd.route(0,W_.head(1))!=[W_.head(1)]:
+			no8.call("the road isn't used")
+		g.wd.look(0)
+		g.follow=null
+		var s8=W_.spot(0)
+		g.ct_g=s8*.72
+		g.cd_g=290.0
+		g.cy_g=atan2(-s8.x,-s8.z)+.55
+		g.cp_g=.16
+		run(1.0)
+		settle()
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("lamps_home")
+		g.ct_g=s8+Vector3(s8.x,0,s8.z).normalized()*70.0
+		g.cd_g=150.0
+		g.cp_g=.08
+		settle()
+		g.hud.toasts=[]
+		await shot("lamps_close")
+		# a warship across it
+		var a8=g.add_ship("frigate",0,Vector3(60,20,0))
+		g.wd.send([a8],W_.head(1),Vector3(30,10,30))
+		t8=g.T
+		while a8.ar==0 and g.T-t8<300.0:
+			calm8.call()
+			run(2.0,.1)
+		run(1.0)
+		print("LAMPS across in ",int(g.T-t8)," s, now in ",Data.AREAS[a8.ar].name," order ",a8.order)
+		if a8.ar!=W_.head(1):
+			no8.call("the ship never got across")
+		g.hud.show_panel("")
+		g.cd_g=Cosmos.VIEW[3]
+		g.follow=null
+		g.unlocked=4
+		run(4.0)
+		g.cd=g.cd_g
+		run(.5)
+		settle()
+		g.hud.toasts=[]
+		await shot("lamps_galaxies")
+		# brought out somewhere else
+		var m8=int(Data.GAL[1].areas[4])
+		if m8==W_.head(1):
+			m8=int(Data.GAL[1].areas[5])
+		var o1=W_.head(1)
+		W_.move(m8)
+		print("LAMPS moved to ",Data.AREAS[W_.head(1)].name,": piers ",W_.piers(0)," ",W_.piers(1))
+		if W_.head(1)!=m8 or W_.piers(0)!=5 or W_.piers(1)!=2:
+			no8.call("moving it")
+		W_.move(o1)
+		while W_.piers(0)<6:
+			W_.P["0"].need={}
+			W_.load_up(0,1.0)
+		while W_.piers(1)<3:
+			W_.P["1"].need={}
+			W_.load_up(1,1.0)
+		g.hud.gsel=1
+		g.hud.sel_area=m8
+		g.hud.show_panel("paths")
+		run(.4)
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("lamps_map")
+		g.hud.show_panel("")
+		# one end lost
+		var e8=W_.head(1)
+		g.fn.fall(e8)
+		run(1.5)
+		print("LAMPS after losing an end: piers ",W_.piers(0)," ",W_.piers(1)," open ",W_.open_(0)," route ",g.wd.route(0,e8).size())
+		if W_.piers(0)!=5 or W_.piers(1)!=2 or W_.open_(0):
+			no8.call("losing an end changed nothing")
+		g.save()
+		g.load_game()
+		run(1.5)
+		print("LAMPS after a save ",W_.piers(0)," ",W_.piers(1)," need ",g.cw.P["1"].need.size()," goods")
+		if g.cw.piers(0)!=5 or g.cw.piers(1)!=2:
+			no8.call("the save lost it")
 		print("DONE")
 	if "warlook" in want:
 		# what a late galaxy looks like on the screens: FROM a saved campaign

@@ -281,6 +281,7 @@ func galaxies():
 	if h0.size()>2:
 		h0[2]=gspot[0]
 	home[2]=gspot[0]
+	lamps()
 var field=[]
 func deep_field():
 	# what's behind them: a great many faint galaxies nobody will ever reach, and the stars between
@@ -497,6 +498,64 @@ func slide_tick(dt):
 		home[j]=slide.a[j].lerp(slide.b[j],k)
 	if slide.t>=1.0:
 		slide={}
+var lamp_n=[]
+func lamps():
+	# the Lamp Road, as far as it's built
+	for n in lamp_n:
+		if is_instance_valid(n):
+			n.queue_free()
+	lamp_n=[]
+	if g==null or gspot.size()<5:
+		return
+	for k in 4:
+		var n_=g.cw.piers(k)
+		if n_==0:
+			continue
+		var a=gspot[k]
+		var b=gspot[k+1]
+		var up=Vector3(0,a.distance_to(b)*.12,0)
+		var end_=1.0 if n_>=Causeway.PIERS else (n_-.5)/Causeway.PIERS
+		var V=PackedVector3Array()
+		var UV=PackedVector2Array()
+		var I=PackedInt32Array()
+		var sd_=(b-a).normalized().cross(Vector3.UP).normalized()*7.0
+		for i in 41:
+			var t_=end_*i/40.0
+			var p=a.lerp(b,t_)+up*sin(t_*PI)+Vector3(0,.4,0)
+			V.append_array([p-sd_,p+sd_])
+			UV.append_array([Vector2(t_,0),Vector2(t_,1)])
+			if i>0:
+				var j=V.size()-4
+				I.append_array([j,j+1,j+3,j,j+3,j+2])
+		var arr=[]
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX]=V
+		arr[Mesh.ARRAY_TEX_UV]=UV
+		arr[Mesh.ARRAY_INDEX]=I
+		var m=ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+		var rm=StandardMaterial3D.new()
+		rm.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		rm.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		rm.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
+		rm.cull_mode=BaseMaterial3D.CULL_DISABLED
+		var gr=Gradient.new()
+		gr.set_color(0,Color(1,.6,.2,0))
+		gr.set_color(1,Color(1,.6,.2,0))
+		gr.add_point(.5,Color(1,.72,.34,.95 if g.cw.held(k) else .2))
+		var tx=GradientTexture2D.new()
+		tx.gradient=gr
+		tx.fill_from=Vector2(0,0)
+		tx.fill_to=Vector2(0,1)
+		rm.albedo_texture=tx
+		lamp_n.append(put(2,m,rm))
+		for i in n_:
+			var t_=(i+.5)/Causeway.PIERS
+			var lm_=sm("sprite")
+			lm_.set_shader_parameter("col",Vector3(1.0,.70,.32) if g.cw.held(k) else Vector3(.5,.16,.10))
+			lm_.set_shader_parameter("core",.13)
+			lm_.set_shader_parameter("rays",.7)
+			lamp_n.append(put(2,quad(2),lm_,a.lerp(b,t_)+up*sin(t_*PI)+Vector3(0,.6,0),30.0))
 # where an area sits on the system map, or null if it's in another galaxy
 func spot_of(i,t)->Variant:
 	if t!=2 or g==null or not Data.same(i,g.view):
