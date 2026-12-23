@@ -25,12 +25,26 @@ var f=null
 var sleepers=[]
 static func key(a,b):
 	return "%d-%d"%[mini(a,b),maxi(a,b)]
+static var ed_=[]
+static var ed_of=null
 static func edges():
-	var o=[]
-	for i in Data.AREAS.size():
-		for k in Data.AREAS[i].to:
-			o.append([i,k])
-	return o
+	# the same list until there's another map
+	if not is_same(ed_of,Data.AREAS):
+		ed_of=Data.AREAS
+		ed_=[]
+		next_={}
+		for i in Data.AREAS.size():
+			next_[i]=[]
+		for i in Data.AREAS.size():
+			for k in Data.AREAS[i].to:
+				ed_.append([i,k])
+				next_[i].append(k)
+				next_[k].append(i)
+	return ed_
+static var next_={}
+static func beside(i):
+	edges()
+	return next_[i]
 const AT={"0-1":"lock","0-2":"mirror","0-3":"choir","1-4":"unheard","1-5":"cantor","2-5":"cathedral","2-6":"lock","3-6":"mirror","3-7":"rib","4-8":"cathedral","5-8":"mirror","5-9":"rib","6-9":"unheard","6-10":"cathedral","7-10":"lock","8-11":"choir","9-11":"lock","9-12":"unheard","10-12":"choir","11-13":"rib","12-13":"mirror"}
 static func kind(a,b):
 	return "lane" if Data.lane(a,b) else Data.GATE.get(key(a,b),"lock")

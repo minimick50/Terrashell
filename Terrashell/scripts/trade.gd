@@ -84,15 +84,23 @@ func survey():
 	while n<q.size():
 		var c=q[n]
 		n+=1
-		for e in Gates.edges():
-			if not c in e:
-				continue
-			var o=e[1] if e[0]==c else e[0]
+		for o in Gates.beside(c):
 			if o==0 or up_.has(o) or not g.wd.has(o) or g.wd.hub(o)==null or not g.gt.open(c,o):
 				continue
 			up_[o]=c
 			behind[o]=1
 			q.append(o)
+	# what each place wants for itself is asked for several times over, so it's worked out once
+	var own={}
+	for i in q:
+		if i==0:
+			continue
+		var w={}
+		for k in Data.K:
+			var x=own_want(i,k)
+			if x>0.0:
+				w[k]=x
+		own[i]=w
 	q.reverse()
 	for i in q:
 		if i==0:
@@ -101,8 +109,10 @@ func survey():
 		behind[b]+=behind[i]
 		if not past.has(b):
 			past[b]={}
+		var S=store(i)
+		var P=past.get(i,{})
 		for k in Data.K:
-			var s=maxf(0.0,own_want(i,k)-store(i).get(k,0.0))+past.get(i,{}).get(k,0.0)
+			var s=maxf(0.0,own[i].get(k,0.0)-S.get(k,0.0))+P.get(k,0.0)
 			if s>0.0:
 				past[b][k]=past[b].get(k,0.0)+s
 	# and what's wanted and what's over, everywhere, for the haulers to choose from: worked out once for all of them
@@ -114,13 +124,14 @@ func survey():
 		if i==0:
 			continue
 		hops[i]=int(hops.get(up_[i],0))+1
+		var S=store(i)
+		var P=past.get(i,{})
 		for k in Data.K:
-			var s=short(i,k)
-			if s>=8.0:
-				needs.append([i,k,s])
-			var o=spare(i,k)
-			if o>=8.0:
-				overs.append([i,k,o])
+			var left=S.get(k,0.0)-own[i].get(k,0.0)-P.get(k,0.0)
+			if left<=-8.0:
+				needs.append([i,k,-left])
+			elif left>=28.0:
+				overs.append([i,k,left-20.0])
 var needs=[]
 var overs=[]
 var hops={}
@@ -151,7 +162,8 @@ func push(k,n):
 	st[f][k]=maxf(0.0,st[f][k]-n)
 func on_offer(k):
 	return maxf(0.0,maxf(st[0][k],st[1][k])-level(k)*.12)
-func tick(dt):
+func tick(dt,later=null):
+	# later: a list to leave the long parts in, so they can be done in another picture
 	for f in 2:
 		for k in Data.K:
 			var L=level(k)
@@ -164,16 +176,25 @@ func tick(dt):
 	pt-=dt
 	if pt<=0.0:
 		pt=3.0
-		survey()
-	for i in g.wd.all():
+		if later!=null:
+			later.append(survey)
+		else:
+			survey()
+	if later!=null:
+		for n in range(0,g.wd.all().size(),36):
+			later.append(func(): flows(dt,n,n+36))
+	else:
+		flows(dt)
+	for q in far.duplicate():
+		if g.T>=float(q.eta):
+			arrive(q)
+func flows(dt,from=0,to=9999):
+	for i in g.wd.all().slice(from,to):
 		if i==0 or g.wd.hub(i)==null:
 			continue
 		var b=g.wd.up(i)
 		if b>=0 and (g.wd.Z.has(i) or g.wd.Z.has(b)):
 			flow(i,b,dt)
-	for q in far.duplicate():
-		if g.T>=float(q.eta):
-			arrive(q)
 func flow(i,b,dt):
 	# the supply run between two places when nobody is there to watch it
 	if not g.wd.has(b):

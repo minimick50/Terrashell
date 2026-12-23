@@ -316,40 +316,74 @@ func _ready():
 		# PACE and DIFF set the game up, SEED its luck, GSEED its map, MINS how long to play
 		g.hud.menu(false); seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 3); g.diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1; g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"},int(OS.get_environment("GSEED")) if OS.has_environment("GSEED") else 31); g.pace=float(OS.get_environment("PACE")) if OS.has_environment("PACE") else 1.0
 		g.set_process(false); g.hud.set_process(false); for s in g.ships.duplicate(): if s.side!=0 and s.boss==null: g.ships.erase(s); s.queue_free()
-		var ord=["mining","foundry","energy","ice","farm","research","shipyard","garden","military"]; var mk={}; var nlog=0.0; var tick=0; var colon={}; var gates_t=[]
+		if OS.has_environment("FROM"):
+			# start from where another run reached a new galaxy, to try out what comes after it
+			DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
+			g.load_game()
+			g.set_process(false)
+			g.hud.set_process(false)
+			g.pace=float(OS.get_environment("PACE")) if OS.has_environment("PACE") else 1.0
+		var ord=["mining","foundry","energy","ice","farm","research","shipyard","garden","military"]; var mk={}; var us={at=0}; var nlog=0.0; var tick=0; var colon={}; var gates_t=[]
 		print("map ",Data.GAL.map(func(G): return "%s:%s"%[G.theme,G.areas]))
 		while g.T<float(OS.get_environment("MINS") if OS.has_environment("MINS") else "420")*60.0*maxf(1.0,g.pace) and not g.won:
-			g.T+=1.0; g.economy(1.0); g.ind.tick(1.0); if tick%45==0: auto_lines()
-			;g.outer(1.0); g.event_tick(1.0); g.hg.tick(1.0); tick+=1
+			var u0=Time.get_ticks_usec()
+			var lap=func(k): var u1=Time.get_ticks_usec(); us[k]=us.get(k,0)+u1-us.at; us.at=u1
+			us.at=u0
+			# once the empire is large the sums are done in bigger steps, or this would take days
+			var sp=1 if g.gals_reached()<2 else 5
+			var due=tick%sp==0
+			g.T+=1.0
+			if due: g.economy(float(sp))
+			lap.call("economy"); g.ind.tick(1.0); lap.call("industry"); if tick%45==0: auto_lines()
+			lap.call("lines")
+			;g.wr.tick(1.0); lap.call("war"); if due: g.outer(float(sp))
+			;lap.call("outer"); g.event_tick(1.0); g.hg.tick(1.0); tick+=1
 			# nothing flies in this test, so the supply runs and any haulers it owns are done as sums
+			lap.call("events")
 			var outs=g.wd.W.keys().filter(func(i): return i!=0 and g.wd.hub(i)!=null)
-			if outs.size()>0:
+			if outs.size()>0 and due:
 				var fr=0.0; for q in g.wd.fleet(): if q.cls in Data.FREIGHT and q.duty.is_empty(): fr+=Data.FREIGHT[q.cls]
 				for i in outs: g.areas[i].sup=g.T+330.0; g.areas[i].fed=true
-				if tick%4==0: g.tr.survey()
-				for i in outs: var b=g.wd.up(i); if b>=0: g.tr.flow(i,b,1.0+.9*fr/outs.size())
+				if (tick/sp)%4==0: g.tr.survey()
+				for i in outs: var b=g.wd.up(i); if b>=0: g.tr.flow(i,b,sp*(1.0+.9*fr/outs.size()))
 				if tick%40==0 and fr<outs.size()+1:
 					var o_=g.cur; g.wd.enter(0); if g.mine().any(func(c): return c.kind=="shipyard" and c.queue.is_empty()) and g.can(Data.SHIP.freighter.cost): g.order_ship("freighter")
 					g.wd.enter(o_)
-			if tick%600==0: await get_tree().process_frame
+			lap.call("supply")
+			if tick%600==0:
+				await get_tree().process_frame
+				us.at=Time.get_ticks_usec()
+				if tick%3000==0: print("%5.1f min  SPEED %.1f game seconds a second, places %d awake %d"%[g.T/60,3000.0*1000.0/maxf(1.0,Time.get_ticks_msec()-float(g.get_meta("ms",0))),g.wd.all().size(),g.wd.W.size()]," ms each second: ",us.keys().filter(func(q): return q!="at").map(func(q): return "%s %.1f"%[q,us[q]/3000.0/1000.0])); g.set_meta("ms",Time.get_ticks_msec()); us={at=Time.get_ticks_usec()}
 			if g.ev and g.ev.done=="":
 				for i in g.ev.e.o.size(): var o=g.ev.e.o[i]; if g.ev.done=="" and not (o.has("crew") and not g.crew.has(o.crew)) and not (o.has("c") and not g.can(o.c)): g.choose(i)
 				g.close_event()
 			if tick%5: continue
+			us.at=Time.get_ticks_usec()
 			if tick%60==0: for B in ["ind","civic","fleet","science","trade"]: study(B)
-			auto_research(); var did=false; if g.res.cr>2500 and g.res.metal>400: did=auto_planets(false); if g.res.metal>1200.0*g.cost_k() or randf()<.25: did=auto_blds(did)
+			auto_research()
+			if tick%10==0 and g.gr.studies_open():
+				# whatever study is cheapest, once the projects on offer are paid for
+				var sb=null
+				for q in Grow.STUDY: if sb==null or g.gr.scost(q)<g.gr.scost(sb): sb=q
+				if g.res.cr>400000.0: g.gr.endow()
+				if g.res.rp>g.gr.scost(sb)*1.2+(g.tech_cost(g.rp_target) if g.rp_target!="" else 0): g.gr.work_on(sb[0])
+			var did=false; if g.res.cr>2500 and g.res.metal>400: did=auto_planets(false); if g.res.metal>1200.0*g.cost_k() or randf()<.25: did=auto_blds(did)
 			if g.res.cr>4000:
 				for q in [["metal",900.0],["circuits",160.0],["hull",300.0],["ammo",300.0]]: if g.res[q[0]]<q[1]*g.cost_k(): g.eco.auto[q[0]]=["buy",minf(g.ind.room.get(q[0],1e6)*.5,q[1]*g.cost_k())]
 			else: for q in ["metal","circuits","hull","ammo"]: if g.eco.auto.get(q,["",0])[0]=="buy": g.eco.auto.erase(q)
 			var o_=g.cur
 			# it can only do one thing at a time, so it takes the places in turn, and looks first at any galaxy whose own good is wanted
 			var turn_=g.wd.W.keys()
-			var at_=(tick/5)%maxi(1,turn_.size())
+			var at_=int(g.get_meta("turn_",0))%maxi(1,turn_.size())
 			turn_=turn_.slice(at_)+turn_.slice(0,at_)
 			if tick%15==0 and g.ind.cx.size()>0:
 				var gx=int(g.ind.cx.keys()[0])
 				turn_.sort_custom(func(x,y): return int(Data.gal_of(x)==gx)>int(Data.gal_of(y)==gx))
+			lap.call("study and planets")
+			var seen_n=0
 			for a in turn_:
+				if sp>1 and did: break
+				seen_n+=1
 				g.wd.enter(a); for c in g.mine(): while g.gr.dist_open(c): g.gr.grow(c,(c.id+c.dist.size())%2)
 				;var m=g.mine(); var homes=m.filter(func(c): return c.kind=="home")
 				for h in homes:
@@ -409,6 +443,8 @@ func _ready():
 						g.order_ship(k); break
 			g.wd.enter(o_)
 			if g.res.cr>g.hire_cost().cr*3 and g.can(g.hire_cost()): g.hire()
+			if not (tick%15==0 and g.ind.cx.size()>0): g.set_meta("turn_",at_+seen_n)
+			lap.call("building")
 			# the late sinks: great works and each galaxy's great project, once there's plenty to spare
 			if tick%60==0:
 				for w in Econ.WORKS: var c_=g.eco.stage_cost(w); if g.res.cr>c_.get("cr",0)*2.0 and g.can(c_): g.eco.start(w)
@@ -427,8 +463,13 @@ func _ready():
 			if Data.big and tick%60==0:
 				var sf=g.hud.strength(g.wd.fleet())
 				if g.T>float(g.get_meta("busy",0.0)):
-					for a in g.wd.W.keys():
+					# the ones that others lean on first, if it's strong enough for them, and otherwise whichever is weakest
+					var tg_=g.wd.all().filter(func(i): return g.fn.camped(i))
+					var val={keep=.45,yard=.6,works=.6,store=.75,watch=.8}
+					tg_.sort_custom(func(x,y): return g.fn.garrison(x)*val.get(g.wr.use(x),1.0)<g.fn.garrison(y)*val.get(g.wr.use(y),1.0))
+					for a in tg_:
 						var gv=g.fn.garrison(a)
+						if g.wr.reg(a)>=0 and not g.wr.broken(g.wr.reg(a)) and g.fn.near(a).any(func(q): return g.wr.use(q)=="watch" and g.wr.stands(q)): gv*=1.2
 						var ask=maxf(.8,1.6-.02*maxf(0.0,(g.T-float(g.get_meta("busy",0.0)))/60.0-5.0))
 						if gv<=0.0 or sf<gv*ask: continue
 						var oo=g.cur
@@ -448,15 +489,25 @@ func _ready():
 								x.queue_free()
 								g.wd.store()
 								g.wd.enter(oq)
-						print("%5.1f min  cleared %s (galaxy %d) garrison %d with %d"%[g.T/60,Data.AREAS[a].name,Data.gal_of(a),gv,sf])
+						print("%5.1f min  cleared %s (galaxy %d) %s garrison %d with %d  berths %d/%d studies %s"%[g.T/60,Data.AREAS[a].name,Data.gal_of(a),g.wr.use(a),gv,sf,g.cap_used(),g.cap_max(),str(g.gr.study.values())])
 						break
 				for a in g.wd.W.keys():
 					var ob=g.cur
 					g.wd.enter(a)
 					g.wd.sums(a)
 					g.wd.enter(ob)
+				for a in g.wd.W.keys():
+					# whoever gave up has gone home
+					var run_=g.wd.W[a].ships.filter(func(x): return is_instance_valid(x) and x.side in [1,2] and x.order=="flee")
+					if run_.is_empty(): continue
+					var oz=g.cur
+					g.wd.enter(a)
+					for x in run_: g.gone(x); x.queue_free()
+					g.wd.store()
+					g.wd.enter(oz)
 				g.fn.grow(60.0)
 				for a in g.areas.size(): if g.fn.open_role(a): g.fn.set_role(a,Front.ROLE.keys()[a%5])
+			lap.call("fleet")
 			# settle what's open: the colony ship is assumed to arrive a minute later
 			for a in g.wd.W.keys():
 				if g.wd.hub(a)==null and not colon.has(a) and g.wd.found_why(a)=="" and g.can(g.wd.found_cost(a)): g.pay(g.wd.found_cost(a)); colon[a]=g.T+60.0
@@ -472,7 +523,12 @@ func _ready():
 						if st>=rec*1.1 and b!=null: print("%5.1f min  GATE %s -> %s (%s) strength %d rec %d  bubbles %d cr +%.1f rp +%.1f"%[g.T/60,Data.AREAS[a].name,Data.AREAS[q.to].name,b.kind,st,rec,g.total_bubbles(),g.rate.cr,g.rate.rp]); g.gt.won(b,b.c); g.sv.clear(); break
 				g.wd.enter(o_)
 				if g.wd.has(13) and g.wd.hub(13)!=null and st>=Gates.REC[6]*g.fn.press()*1.05: print("%5.1f min  THRONE strength %d"%[g.T/60,st]); g.rv.fallen()
+			lap.call("gates")
 			for q in [["2nd galaxy",g.gals_reached()>=2],["3rd galaxy",g.gals_reached()>=3],["4th galaxy",g.gals_reached()>=4],["5th galaxy",g.gals_reached()>=5]]+[0,1,2,3].map(func(k): return ["galaxy %d held"%k,g.gal_done(k)]):
+				if q[1] and not mk.has(q[0]) and q[0].ends_with("galaxy") and OS.has_environment("TS_OUT"):
+					# a save to start again from
+					g.save()
+					DirAccess.copy_absolute(ProjectSettings.globalize_path(g.SAVE),OS.get_environment("TS_OUT")+"/at_%s.json"%q[0].left(1))
 				if q[1] and not mk.has(q[0]): mk[q[0]]=g.T; print("%5.1f min  ** %s  bubbles %d planets %d jobs %d research %d" %[g.T/60,q[0],g.total_bubbles(),g.rl.owned(),g.rl.sites.reduce(func(x,y): return x+g.rl.built(y).size(),0),g.tech.size()])
 			if g.T>nlog:
 				var fg=[]
@@ -1167,14 +1223,14 @@ func _ready():
 	if "front" in want:
 		# the bigger map: is it sound, can ground be taken, held, lost and won back, and do ranks and roles do what they say
 		var bad=[]
-		var behind=[0,0]
-		for sd in 80:
-			Data.make((sd/2)*137+5,1+sd%2)
+		var behind=[0,0,0]
+		for sd in 120:
+			Data.make((sd/3)*137+5,1+sd%3)
 			var T_=g.this_side()
 			var beyond=Data.GAL[4].areas.filter(func(x): return x!=13 and not x in T_)
-			behind[sd%2]+=beyond.size()
+			behind[sd%3]+=beyond.size()
 			if not Gates.edges().any(func(e): return 13 in e and (e[0] in T_ or e[1] in T_)): bad.append("%d no way to the Throne"%sd)
-			if sd%2==1 and beyond.size()>0: bad.append("%d still hides %d places behind the Throne"%[sd,beyond.size()])
+			if sd%3>0 and beyond.size()>0: bad.append("%d still hides %d places behind the Throne"%[sd,beyond.size()])
 			; var N=Data.AREAS.size(); var nm={}; for a in Data.AREAS: nm[a.name]=nm.get(a.name,0)+1
 			if nm.size()!=N: bad.append("%d names repeat"%sd)
 			for k in 5:
@@ -1198,7 +1254,7 @@ func _ready():
 							st.append(o)
 				for i in see2: if i<14 and i!=G[0]: bad.append("%d galaxy %d guardian bypassed"%[sd,k])
 			if Data.lanes(0).size()<2: bad.append("%d home has %d lanes"%[sd,Data.lanes(0).size()])
-		print("FRONT maps checked 80, places ",Data.AREAS.size()," faults ",bad.slice(0,6)," hidden behind the Throne: 8.5 maps ",behind[0],", new maps ",behind[1])
+		print("FRONT maps checked 120, places ",Data.AREAS.size()," faults ",bad.slice(0,6)," hidden behind the Throne: 8.5 maps ",behind[0],", 8.6 maps ",behind[1],", new maps ",behind[2])
 		if bad.size()>0: printerr("SCRIPT ERROR: FRONT ",bad.slice(0,6))
 		var SD=4242
 		while true:
@@ -1397,6 +1453,30 @@ func _ready():
 		run(2.0)
 		if OS.has_environment("HUGE"):
 			# an empire the size of a long campaign's: HUGE is how many bubbles to add to every place. KEEPN is how many places run at once
+			if OS.has_environment("FULL"):
+				# every place there is, settled, and most of them asleep
+				for k in 5: for i in Data.GAL[k].areas: if i!=13: g.areas[i].won=true
+				for i in Data.AREAS.size():
+					if i==13 or g.wd.hub(i)!=null: continue
+					g.wd.open_area(i)
+					g.wd.enter(i)
+					for s in g.ships.duplicate(): if s.side!=0: g.gone(s); s.queue_free()
+					g.areas[i].gar=0.0
+					g.wd.store()
+					g.wd.settle(i,3)
+					g.wd.enter(i)
+					var h_=g.mine().filter(func(c): return c.kind=="home")[0]
+					h_.level=6
+					g.apply_city(h_)
+					for q in int(OS.get_environment("FULL")):
+						var c=g.raw(Data.place(i).kinds[q%Data.place(i).kinds.size()],h_,40.0+5.0*(q/7))
+						if c!=null: c.level=5
+					g.wd.sums(i)
+					g.wd.store()
+					g.wd.enter(0)
+					if i>4: g.wd.doze(i)
+				g.hud.toasts=[]
+				run(12.0,.25)
 			for i in g.wd.W.keys():
 				g.wd.enter(i)
 				var hs=g.mine().filter(func(c): return c.kind=="home")
@@ -1412,7 +1492,7 @@ func _ready():
 			for i in g.wd.W.keys(): if i>4: g.wd.doze(i)
 			run(4.0)
 		print("PERF places ",g.wd.all().size()," awake ",g.wd.W.size()," bubbles ",g.wd.bubbles().size()," ships ",g.wd.fleet().size()," nodes ",Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
-		var C=[["economy",func(): g.economy(.5)],["world slow",func(): g.wd.slow(.5)],["world works",func(): g.wd.works_tick(.5)],["outer",func(): g.outer(.5)],["sights",func(): g.st.tick(.5)],["rival",func(): g.rv.tick(.5)],["hangar",func(): g.hg.tick(.5)],["jobs",func(): g.jb.tick(.5)],["saga",func(): g.sg.tick(.5)],["feats",func(): g.bj.tick(.5)],["neigh",func(): g.nb.tick(.5)],["vey",func(): g.vy.tick(.5)],["front",func(): g.fn.tick(.5)],["guide",func(): g.gd.tick(.5)],["ind measure",func(): g.ind.measure()],["ind sites",func(): g.ind.sites()],["ind guilds",func(): g.ind.arrange()],["ind tick",func(): g.ind.ct=0.0; g.ind.tick(.5)],["survey",func(): g.tr.survey()],["trade tick",func(): g.tr.pt=9.0; g.tr.tick(.5)],["home alone",func(): g.area_econ(.5,true)],["hauler plan",func(): for x in g.tr.mine_(): if not x is Mem: g.tr.plan(x)],["h mine",func(): g.tr.mine_()],["h spots",func(): g.tr.spot(["n",0]); g.tr.spot(["n",1]); g.wd.hub(0)],["h ports",func(): g.tr.open_ports()],["h lists",func(): print("lists ",g.tr.needs.size()," ",g.tr.overs.size()," haulers ",g.tr.mine_().size())],["h waits",func(): for q in g.tr.overs: g.ind.waiting(q[1])],["h deals",func(): for k in Data.K: for f in 2: for q in 10: g.tr.deal(f,k,50.0)],["events",func(): g.event_tick(.5)],
+		var C=[["economy",func(): g.economy(.5)],["world slow",func(): g.wd.slow(.5)],["world works",func(): g.wd.works_tick(.5)],["outer",func(): g.outer(.5)],["sights",func(): g.st.tick(.5)],["rival",func(): g.rv.tick(.5)],["hangar",func(): g.hg.tick(.5)],["jobs",func(): g.jb.tick(.5)],["saga",func(): g.sg.tick(.5)],["feats",func(): g.bj.tick(.5)],["neigh",func(): g.nb.tick(.5)],["vey",func(): g.vy.tick(.5)],["front",func(): g.fn.tick(.5)],["guide",func(): g.gd.tick(.5)],["ind measure",func(): g.ind.measure()],["ind sites",func(): g.ind.sites()],["ind guilds",func(): g.ind.arrange()],["ind tick",func(): g.ind.ct=0.0; g.ind.tick(.5)],["survey",func(): g.tr.survey()],["war tick",func(): g.wr.t=0.0; g.wr.t60=0.0; g.wr.tick(2.0)],["front tick",func(): g.fn.tick(.5)],["dreams",func(): for i in g.wd.Z.keys().slice(0,14): g.wd.dream(i,10.0)],["rest",func(): g.wd.rest(.5)],["trade tick",func(): g.tr.pt=9.0; g.tr.tick(.5)],["home alone",func(): g.area_econ(.5,true)],["hauler plan",func(): for x in g.tr.mine_(): if not x is Mem: g.tr.plan(x)],["h mine",func(): g.tr.mine_()],["h spots",func(): g.tr.spot(["n",0]); g.tr.spot(["n",1]); g.wd.hub(0)],["h ports",func(): g.tr.open_ports()],["h lists",func(): print("lists ",g.tr.needs.size()," ",g.tr.overs.size()," haulers ",g.tr.mine_().size())],["h waits",func(): for q in g.tr.overs: g.ind.waiting(q[1])],["h deals",func(): for k in Data.K: for f in 2: for q in 10: g.tr.deal(f,k,50.0)],["events",func(): g.event_tick(.5)],
 			["* area_step",func(): g.area_step(.016)],["* others",func(): g.wd.others(.016)],["* fx",func(): g.fx_tick(.016)],["* fauna",func(): g.fa.tick(.016)],["* city view",func(): for c in g.cities: c.update_view(g.cam.global_position,.016,0)],["* ship view",func(): for s in g.ships: s.view(g.cam.global_position)],["* chatter",func(): g.chatter(.016)],["* cosmos",func(): g.cosmos.update(g.cd,0)],["* annexes",func(): g.ax_t=0.0; g._process(.0001)],["* hud",func(): g.hud._process(.016)],["hud refresh",func(): g.hud.refresh()],["next card",func(): g.gd.next()],["badges",func(): g.hud.badges()],["trams",func(): var k=g.tram_data; g.tram_data=[]; var a=Time.get_ticks_usec(); g._process(.0001); a=Time.get_ticks_usec()-a; g.tram_data=k; g._process(.0001); g.set_meta("tr",a)],["save",func(): g.save()]]
 		for q in C:
 			var w=0.0
@@ -1796,19 +1876,202 @@ func _ready():
 		g.wd.look(0); g.hud.ktab="prices"; g.hud.show_panel("market"); run(.3); await get_tree().process_frame; await get_tree().process_frame; g.hud.side.get_child(0).get_node("S").scroll_vertical=99999; run(.1); g.hud.toasts=[]; await shot("port_market"); g.hud.show_panel("")
 		print("NATIVE five minutes on: home ",g.res[k]," there ",G1.slice(0,3).map(func(i): return g.tr.store(i).get(k,0.0))," rate ",G1.slice(0,3).map(func(i): return g.areas[i].rate.get(k,0.0))," need ",I.cx["1"].need.get(k,0.0) if I.cx.has("1") else "done")
 		print("DONE")
+	if "warlook" in want:
+		# what a late galaxy looks like on the screens: FROM a saved campaign
+		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
+		g.hud.menu(false)
+		g.load_game()
+		run(3.0)
+		for k in [2,1]:
+			g.hud.gsel=k
+			g.hud.sel_area=Data.GAL[k].areas[0]
+			g.hud.show_panel("paths")
+			run(.3); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("wl_panel_%d"%k)
+		g.hud.show_panel("")
+		g.wd.look(int(Data.GAL[2].areas[0]))
+		for q in [["net",1500.0],["wide",5200.0],["sys",9400.0]]:
+			g.follow=null; g.cd_g=q[1]; run(3.0); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("wl_"+q[0])
+		print("DONE")
+	if "war" in want:
+		# the enemy as a working power: maps first, then what taking each kind of place does
+		var bad_=[]
+		var no3=func(w): printerr("SCRIPT ERROR: WAR ",w)
+		var sz=[]
+		for sd in 60:
+			Data.make(sd*131+7,3)
+			var seen_={}
+			for r in Data.REG.size():
+				var R=Data.REG[r]
+				sz.append(R.areas.size())
+				if Data.AREAS[R.keep].use!="keep" or R.areas.filter(func(i): return Data.AREAS[i].use=="keep" if Data.AREAS[i].has("use") else false).size()!=1: bad_.append("%d region %d has no one keep"%[sd,r])
+				if not R.areas.any(func(i): return Data.AREAS[i].get("use","")=="yard") and R.areas.size()>3: bad_.append("%d region %d has no yard"%[sd,r])
+				# every place in it can be reached from its stronghold without passing a guardian
+				var q=[R.m]
+				var n=0
+				while n<q.size():
+					for o in Data.lanes(q[n]): if not o in q: q.append(o)
+					n+=1
+				for i in R.areas:
+					if not i in q: bad_.append("%d %d can't be reached"%[sd,i])
+					if seen_.has(i): bad_.append("%d %d is in two regions"%[sd,i])
+					seen_[i]=1
+			for k in range(1,5): for i in Data.GAL[k].areas: if i>=14 and not seen_.has(i): bad_.append("%d %d has no region"%[sd,i])
+			var nm={}
+			for i in Data.AREAS.size(): nm[Data.AREAS[i].name]=int(nm.get(Data.AREAS[i].name,0))+1
+			for q in nm: if nm[q]>1: bad_.append("%d two places called %s"%[sd,q])
+			var cl=0
+			for k in 5: for i in Data.GAL[k].areas: for j in Data.GAL[k].areas: if i<j and Vector2(Data.off_of(i).x-Data.off_of(j).x,Data.off_of(i).z-Data.off_of(j).z).length()<900.0: cl+=1
+			if cl>2: bad_.append("%d %d pairs too close"%[sd,cl])
+		print("WAR 60 maps, places ",Data.AREAS.size()," regions ",Data.REG.size()," sizes from ",sz.min()," to ",sz.max()," usual ",(func(): sz.sort(); return sz[sz.size()/2]).call()," faults ",bad_.size()," ",bad_.slice(0,8))
+		if bad_.size()>0: no3.call("maps")
+		g.hud.menu(false)
+		g.new_game({name="Elias Vale",look="elias",mods={}},77)
+		run(1.0)
+		for i in Data.GAL[0].areas: g.areas[i].won=true
+		for i in Data.GAL[0].areas: if not g.wd.has(i): g.wd.open_area(i)
+		var W_=g.wr
+		var m1=int(Data.GAL[1].areas[0])
+		var r=range(Data.REG.size()).filter(func(q): return Data.REG[q].m==m1)[0]
+		var R=Data.REG[r]
+		g.wd.open_area(m1)
+		g.wd.settle(m1)
+		for i in R.areas: if not g.wd.has(i): g.wd.open_area(i)
+		run(3.0,.25)
+		var K=int(R.keep)
+		print("WAR region of ",W_.lord(r)," at ",Data.AREAS[m1].name,": ",R.areas.map(func(i): return "%s %s %d"%[Data.AREAS[i].name,W_.use(i),g.fn.garrison(i)]))
+		var gt_=func(u): return R.areas.filter(func(i): return W_.use(i)==u and W_.stands(i))
+		var clear_=func(i):
+			var o=g.cur
+			g.wd.enter(i)
+			for s in g.ships.duplicate(): if s.has_meta("gar"): g.gone(s); s.queue_free()
+			g.wd.sums(i)
+			g.wd.store()
+			g.wd.enter(o)
+			g.areas[i].won=true
+			g.wd.settle(i)
+			run(6.0,.25)
+		var kid=Data.AREAS[m1].to.filter(func(q): return not g.fn.wild(q) and Data.gal_of(q)==1)
+		if kid.size()>0:
+			print("WAR the inner gate before: ready ",g.exit_ready(m1,kid[0])," '",W_.why_gate(m1,kid[0]),"'")
+			if g.exit_ready(m1,kid[0]): no3.call("the guardian didn't wait")
+		# a works: everybody else is weaker, asleep or awake
+		var plain_=R.areas.filter(func(i): return W_.use(i)=="" or W_.use(i)=="watch")[0]
+		for i in g.wd.W.keys(): if i!=g.cur and i!=0: g.wd.doze(i)
+		var b0=g.fn.garrison(plain_)
+		var k0=g.fn.garrison(K)
+		var asleep=g.wd.Z.has(plain_)
+		clear_.call(gt_.call("works")[0])
+		print("WAR a works taken: ",Data.AREAS[plain_].name," asleep ",asleep," ",int(b0)," -> ",int(g.fn.garrison(plain_)),", the keep ",int(k0)," -> ",int(g.fn.garrison(K)))
+		if g.fn.garrison(plain_)>=b0*.98 or g.fn.garrison(K)>=k0*.95: no3.call("taking the works changed nothing")
+		g.wd.enter(plain_)
+		g.wd.sums(plain_)
+		var aw=g.fn.garrison(plain_)
+		g.wd.enter(0)
+		print("WAR the same place once awake: ",int(aw))
+		if aw>b0*.98: no3.call("a sleeping garrison forgot it")
+		# hurt, it mends, and lost ships are replaced
+		g.wd.enter(plain_)
+		var L=g.wr.gars(plain_)
+		for n in L.size(): if n%2==0: g.gone(L[n]); L[n].queue_free()
+		g.wd.store()
+		g.wd.enter(0)
+		run(1.0,.25)
+		var h0=g.fn.garrison(plain_)
+		var tw=g.T+420.0
+		while g.T<tw: run(20.0,.25)
+		g.wd.enter(plain_)
+		g.wd.enter(0)
+		run(5.0,.25)
+		var h1=g.fn.garrison(plain_)
+		print("WAR hurt to ",int(h0),", four minutes on ",int(h1)," of ",int(g.areas[plain_].gf))
+		if h1<=h0*1.02: no3.call("nobody mended")
+		# yards: attacks only while there's one
+		for i in gt_.call("yard"): clear_.call(i)
+		var won_=R.areas.filter(func(i): return g.areas[i].won)[0]
+		print("WAR yards gone: can anybody still attack ",Data.AREAS[won_].name,"? ",W_.sends(won_)," berths from yards ",W_.got("yard")*2)
+		if W_.sends(won_): no3.call("attacks without a yard")
+		var s0=g.fn.garrison(K)
+		for i in gt_.call("store"): clear_.call(i)
+		print("WAR stores gone: the keep ",int(s0)," -> ",int(g.fn.garrison(K))," room at home x",1.0+.05*W_.got("store"))
+		# the watch post calls for help
+		var wp=gt_.call("watch")
+		if wp.size()>0:
+			var tg=g.fn.near(wp[0]).filter(func(i): return W_.stands(i) and g.fn.camped(i) and i!=K)
+			if tg.size()>0:
+				g.wd.enter(tg[0])
+				var me=g.add_ship("frigate",0,Vector3(0,4,190))
+				var v0=g.fn.garrison(tg[0])
+				for s in g.wr.gars(tg[0]): s.hp*=.9
+				g.wd.store()
+				g.wd.enter(0)
+				W_.t=0.0
+				W_.tick(2.0)
+				print("WAR the watch at ",Data.AREAS[wp[0]].name," sees an attack on ",Data.AREAS[tg[0]].name,": ",int(v0*.9)," -> ",int(g.fn.garrison(tg[0])))
+				if not W_.called.has(wp[0]): no3.call("no help came")
+				g.wd.enter(tg[0]); g.gone(me); me.queue_free(); g.wd.store(); g.wd.enter(0)
+		# pictures before the keep goes
+		g.hud.gsel=1; g.hud.sel_area=K; g.hud.show_panel("paths"); run(.3); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("war_map")
+		g.hud.side.get_child(0).get_node("S").scroll_vertical=520; run(.1); g.hud.toasts=[]; await shot("war_who"); g.hud.show_panel("")
+		g.wd.look(K); g.follow=null; g.ct_g=Vector3(0,4,0); g.cd_g=130.0; g.cp_g=.35; run(2.0); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("war_keep")
+		g.wd.look(0)
+		var rest_=R.areas.filter(func(i): return W_.stands(i) and i!=K)
+		var c0=g.res.cr
+		clear_.call(K)
+		print("WAR the keep falls: broken ",W_.broken(r)," credits +",int(g.res.cr-c0)," still holding out ",rest_.map(func(i): return [Data.AREAS[i].name,int(g.fn.garrison(i))]))
+		if not W_.broken(r): no3.call("the lord didn't fall")
+		if kid.size()>0:
+			g.wd.enter(m1)
+			var others=W_.keeps(m1,kid[0])
+			for q in others: W_.fell(q)
+			g.wd.enter(m1)
+			print("WAR the inner gate after: ready ",g.exit_ready(m1,kid[0])," guardian ",g.gt.for_gate(kid[0])!=null)
+			if not g.exit_ready(m1,kid[0]) or g.gt.for_gate(kid[0])==null: no3.call("the guardian never woke")
+			g.wd.enter(0)
+		# the last ones give up to a big enough fleet
+		for n in 14: g.add_ship("flagship",0,Vector3(20+n*6,8,40))
+		var g0=rest_.filter(func(i): return W_.stands(i)).size()
+		for n in 6: g.T+=250.0; W_.t60=0.0; W_.t=0.0; W_.tick(2.0); run(.5,.25)
+		var g1=rest_.filter(func(i): return W_.stands(i)).size()
+		print("WAR holding out ",g0," -> ",g1)
+		if g0>0 and g1>=g0: no3.call("nobody gave up")
+		# studies
+		g.res.rp=1e6
+		var hp0=g.ships.filter(func(s): return s.cls=="flagship" and s.side==0)[0].maxhp
+		for n in 4: g.gr.work_on("plate")
+		var hp1=g.ships.filter(func(s): return s.cls=="flagship" and s.side==0)[0].maxhp
+		print("WAR plate studied 4 times: hull ",int(hp0)," -> ",int(hp1)," next costs ",g.gr.scost(Grow.STUDY[0]))
+		if hp1<=hp0: no3.call("study did nothing")
+		g.res.cr=400000.0
+		var rp0=g.res.rp
+		g.gr.endow()
+		print("WAR endowed: credits 400000 -> ",int(g.res.cr)," research +",int(g.res.rp-rp0))
+		if g.res.cr!=300000.0 or g.res.rp<=rp0: no3.call("the endowment went astray")
+		g.hud.rtab_="studies"; g.hud.show_panel("research"); run(.3); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("war_studies"); g.hud.show_panel("")
+		g.cd_g=g.view_d(1) if g.has_method("view_d") else 9000.0; g.wd.look(m1); run(3.0); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("war_far")
+		# and it all comes back from a save
+		var was=[W_.downs.keys(),W_.took.size(),W_.cnt.duplicate(),g.gr.study.duplicate(),Data.AREAS.size(),R.areas.map(func(i): return int(g.fn.garrison(i)))]
+		g.save(); g.load_game(); run(1.0)
+		var now_=[g.wr.downs.keys(),g.wr.took.size(),g.wr.cnt.duplicate(),g.gr.study.duplicate(),Data.AREAS.size(),R.areas.map(func(i): return int(g.fn.garrison(i)))]
+		print("WAR saved ",was,"\nWAR loaded ",now_)
+		if str(was.slice(0,5))!=str(now_.slice(0,5)): no3.call("the save lost something")
+		# games on older maps know nothing of any of it
+		Data.make(77,2)
+		print("WAR older maps: places ",Data.AREAS.size()," regions ",Data.REG.size()," war ",Data.war)
+		if Data.AREAS.size()!=68 or Data.war: no3.call("older maps changed")
+		print("DONE")
 	if "throne" in want:
 		# the Throne sleeps until the rest of the last galaxy is yours, then wakes, can be beaten, and the game can be won
 		var no2=func(w): printerr("SCRIPT ERROR: THRONE ",w)
 		g.hud.menu(false)
-		for kind_ in [2,1]:
+		for kind_ in [3,2,1]:
 			g.new_game({name="Elias Vale",look="elias",mods={}},4242)
-			if kind_==1:
+			if kind_<3:
 				# the same game on a map from 8.5, which has places behind the Throne
-				Data.make(4242,1)
+				Data.make(4242,kind_)
 				g.cosmos.galaxies()
 				g.save()
 				var js=JSON.parse_string(FileAccess.get_file_as_string(g.SAVE))
-				js.big=true
+				js.big=true if kind_==1 else 2
 				var fw=FileAccess.open(g.SAVE,FileAccess.WRITE)
 				fw.store_string(JSON.stringify(js))
 				fw.close()

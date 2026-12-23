@@ -42,13 +42,16 @@ func wild(i):
 func side(i):
 	return 1 if Data.GAL[Data.gal_of(i)].theme=="dominion" else 2
 const DEEP=[1.0,1.25,1.7,2.3,3.0]
+const DEEPW=[1.0,1.55,2.3,2.4,2.4]
+func deep(k):
+	return (DEEPW if Data.war else DEEP)[k]
 func press():
-	return (1.0+.04*ground())*lerpf(1.0,DEEP[clampi(g.gals_reached()-1,0,4)],.7) if Data.big else 1.0
+	return (1.0+.04*ground())*lerpf(1.0,deep(clampi(g.gals_reached()-1,0,4)),.7) if Data.big else 1.0
 func force(i):
 	# sized to the fleet you'd have by now: a little at first, then about a thousand more for every place you hold
 	var n=float(ground())
 	var a=Data.AREAS[i]
-	return (600.0*a.t+1150.0*n*n/(n+4.0))*DEEP[Data.gal_of(i)]*(1.0+.12*(int(a.get("dep",1))-1))*[.75,1.0,1.2,1.4][g.diff]*lerpf(1.0,g.pace,.3)
+	return (600.0*a.t+1150.0*n*n/(n+4.0)*(1.0+(n/80.0 if Data.war and n>10.0 else 0.0)))*deep(Data.gal_of(i))*g.wr.mult(i)*(1.0+.12*(int(a.get("dep",1))-1))*[.75,1.0,1.2,1.4][g.diff]*lerpf(1.0,g.pace,.3)
 func garrison(i):
 	# how much of it is left. a place nobody has seen yet still has all of it
 	if not wild(i) or g.areas[i].won:
@@ -77,6 +80,12 @@ func dig_in(i,v):
 		crew_.append(s)
 	harden(crew_,v)
 	g.areas[i].gar=v
+	if g.wr.reg(i)>=0:
+		g.areas[i].gf=v
+		g.areas[i].wm=g.wr.mult(i)
+		g.areas[i].mt=g.T
+		if g.wr.use(i)=="keep" and crew_.size()>0:
+			crew_[0].title=g.wr.lord(g.wr.reg(i))
 func camped(i):
 	return wild(i) and not g.areas[i].won and not g.areas[i].get("fallen",false) and garrison(i)>0.0
 var pt=0.0
@@ -126,7 +135,7 @@ func rout(i):
 	var v=0.0
 	for s in gar:
 		v+=s.hp+s.sh
-	if v>force(i)*.07:
+	if v>float(g.areas[i].get("gf",force(i)))*.07:
 		return
 	for s in gar:
 		s.remove_meta("gar")
@@ -143,6 +152,23 @@ func camp(i,net):
 	var L=[["nemesis",Vector3.ZERO,1.5]]
 	if side(i)!=1:
 		L=[["b_fort",Vector3.ZERO,1.5]]
+	# what it's for shows in what stands there
+	match g.wr.use(i):
+		"keep":
+			L=[["nemesis" if side(i)==1 else "b_fort",Vector3.ZERO,2.6]]
+			for n in 4:
+				L.append(["b_fort",Vector3(cos(n*TAU/4),.12*(n%2),sin(n*TAU/4))*34.0,1.0])
+		"yard":
+			for n in 3:
+				L.append(["scaffold",Vector3(-26+26*n,-9,30),2.6])
+		"works":
+			for n in 3:
+				L.append(["b_pylon",Vector3(cos(n*TAU/3+.4)*22,3,sin(n*TAU/3+.4)*22),2.2])
+		"store":
+			for n in 5:
+				L.append(["b_post",Vector3(cos(n*TAU/5)*20,-6,sin(n*TAU/5)*20),.9])
+		"watch":
+			L.append(["b_reed",Vector3(16,8,-14),1.6])
 	for n in 2+int(Data.AREAS[i].t):
 		var b=n*TAU/(2+int(Data.AREAS[i].t))+r.randf()*.5
 		var p=Vector3(cos(b),r.randf_range(-.18,.18),sin(b))*r.randf_range(44,74)
@@ -173,7 +199,7 @@ func harden(L,v):
 		have+=s.maxhp+s.maxsh
 	if have<=0.0:
 		return
-	var k=clampf(v/have,.7,14.0)
+	var k=clampf(v/have,.7,60.0)
 	for s in L:
 		s.set_meta("hk",k*float(s.get_meta("hk",1.0)))
 		g.apply_ship(s)
@@ -213,6 +239,7 @@ func tick(dt):
 		return
 	ct-=dt
 	pitch(dt)
+	g.wr.tick(dt)
 	if on!=null:
 		return fight(dt)
 	if ct<=0.0:
@@ -230,7 +257,9 @@ func tick(dt):
 		if i==0 or not wild(i) or not g.areas[i].won or g.areas[i].get("fallen",false):
 			continue
 		var k=Data.gal_of(i)
-		if not exposed(i) and gal_quiet(k):
+		if not exposed(i) and (Data.war or gal_quiet(k)):
+			continue
+		if not g.wr.sends(i):
 			continue
 		if near(i).any(func(q): return role(q)=="bastion") and randf()<.45:
 			continue
@@ -242,8 +271,17 @@ func tick(dt):
 	var v=force(i)*randf_range(.55,.95)*(1.0+minf(.8,g.T/36000.0))
 	if near(i).any(func(q): return role(q)=="bastion"):
 		v*=.75
+	v*=g.wr.push(i)
 	on={i=i,v=v,t=150.0,here=false}
 	var w=who(i)
+	if g.wr.reg(i)>=0:
+		if g.wr.mine(g.wr.reg(i),"watch")>0:
+			on.t+=90.0
+		var y_=g.wr.from_yard(i)
+		if y_>=0:
+			g.notify("%s has sent ships out of the yard at %s to take %s back. Strength about %d. You have %s. Take that yard and they'll stop."%[g.wr.lord(g.wr.reg(i)),Data.AREAS[y_].name,Data.AREAS[i].name,int(snappedf(v,50)),g.hud.mmss(on.t)],"ff9a7a")
+			g.play("alert")
+			return
 	g.notify("%s are gathering to take %s back. Strength about %d. They'll be there in two and a half minutes."%[w,Data.AREAS[i].name,int(snappedf(v,50))],"ff9a7a")
 	g.play("alert")
 func gal_quiet(k):
@@ -424,7 +462,7 @@ func out(i,k):
 	for q in near(i):
 		if role(q)=="works":
 			m+=.08*deg(q)
-	return m
+	return m+(g.wr.works(i,k) if Data.war else 0.0)
 func mood(i):
 	var m=0.0
 	for q in near(i):

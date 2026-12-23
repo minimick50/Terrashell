@@ -89,8 +89,16 @@ func front_word():
 			bv=v
 			best=i
 	if best<0: return []
+	# past the first galaxy, one that others lean on is worth more than one that's merely weak
+	if Data.war:
+		for i in g.wd.all():
+			if g.areas[i].won or not g.wr.use(i) in ["yard","works","keep"] or not g.fn.camped(i): continue
+			var v=g.fn.garrison(i)
+			if v<bv*1.35 and not g.wr.use(best) in ["yard","works","keep"]:
+				best=i
+				bv=v
 	var mine_=g.hud.strength(g.all_ships().filter(func(s): return not s.cls in Data.CIV and s.drone==null and s.cls!="scout"))
-	if mine_>=bv*1.25: return ["Take %s"%Data.AREAS[best].name,"%s hold it with %d. You have %d."%[g.fn.who(best),int(bv),int(mine_)],"place_"+str(best),""]
+	if mine_>=bv*1.25: return ["Take %s"%Data.AREAS[best].name,"%s hold it with %d. You have %d.%s"%[g.fn.who(best),int(bv),int(mine_)," "+War.USE[g.wr.use(best)].w if g.wr.use(best)!="" else ""],"place_"+str(best),""]
 	return ["Build more warships","The weakest place on the front is %s, held with %d. You have %d. About %d would do it."%[Data.AREAS[best].name,int(bv),int(mine_),int(snappedf(bv*1.25,50))],"fleet",""]
 func go(what):
 	if what.begins_with("place_"):

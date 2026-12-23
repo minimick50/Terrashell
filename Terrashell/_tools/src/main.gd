@@ -10,12 +10,12 @@ var res={}; var rate={}; var cities=[]; var ships=[]; var signals=[]; var links=
 var T=0.0; var speed=1.0; var started=false; var nid=1; var rp_target=""; var known_nem=false; var nem={power=0.0,next=240.0,raid=600.0,res=0.0}; var won=false; var stats_={kills=0,lost=0,built=0,found=0}
 var cam:Camera3D; var ct=Vector3.ZERO; var cd=34.0; var cyaw=0.0; var cpitch=.44; var ct_g=Vector3.ZERO; var cd_g=34.0; var cy_g=0.0; var cp_g=.5; var pilot=null; var pv=Vector2.ZERO; var throttle=0.0; var pcam=Basis.IDENTITY; var pfire=0.0; var shake=0.0; var follow=null
 var sel_city=null; var sel=[]; var drag0=null; var orbit=false; var rmb0=Vector2.ZERO; var rmbm=0.0; var hud; var env:Environment; var skym
-var sg=Saga.new(); var bj=Feats.new(); var nb=Neigh.new(); var ph=Photo.new(); var vy=Vey.new(); var tr=Trade.new(); var fn=Front.new(); var ind=Industry.new(); var ax_t=0.0; var ng=0; var routes={}; var gd=Guide.new(); var hired=0; var cine={}; var bl=Builds.new(); var sel_gal=-1; var room; var risen_q=[]; var gal_said={}; var goods_h=1.0; var ws=7; var sel_star=-1; var tram_mi; var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var goods={}; var tram_data=[]; var booms=[]; var snd={}; var link_mat; var dyn=0; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
+var sg=Saga.new(); var bj=Feats.new(); var nb=Neigh.new(); var ph=Photo.new(); var vy=Vey.new(); var tr=Trade.new(); var fn=Front.new(); var ind=Industry.new(); var wr=War.new(); var ax_t=0.0; var ng=0; var routes={}; var gd=Guide.new(); var hired=0; var cine={}; var bl=Builds.new(); var sel_gal=-1; var room; var risen_q=[]; var gal_said={}; var goods_h=1.0; var ws=7; var sel_star=-1; var tram_mi; var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var goods={}; var tram_data=[]; var booms=[]; var snd={}; var link_mat; var dyn=0; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
 func _ready():
 	get_tree().auto_accept_quit=false; cam=Camera3D.new(); cam.fov=38; cam.near=.15; cam.far=600000; add_child(cam)
 	env=Environment.new(); var sky=Sky.new(); skym=ShaderMaterial.new(); skym.shader=load("res://shaders/sky.gdshader"); sky.sky_material=skym; sky.radiance_size=Sky.RADIANCE_SIZE_32; sky.process_mode=Sky.PROCESS_MODE_QUALITY; env.background_mode=Environment.BG_SKY; env.sky=sky; env.ambient_light_source=Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED; env.tonemap_mode=Environment.TONE_MAPPER_ACES; env.tonemap_exposure=1.05; env.glow_enabled=true; env.glow_intensity=.5; env.glow_bloom=.03; env.glow_hdr_threshold=1.0; env.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
 	var we=WorldEnvironment.new(); we.environment=env; add_child(we)
-	sg.g=self; bj.g=self; nb.g=self; vy.g=self; tr.g=self; fn.g=self; ind.g=self; op.g=self; op.load_(); eco.g=self; rv.g=self; gt.g=self; hg.g=self; sv.g=self; rd2.g=self; yd.g=self; fa.g=self; jb.g=self; gr.g=self; bd.g=self; rad.g=self; au=Sound.new(); au.g=self; add_child(au)
+	sg.g=self; bj.g=self; nb.g=self; vy.g=self; tr.g=self; fn.g=self; ind.g=self; wr.g=self; op.g=self; op.load_(); eco.g=self; rv.g=self; gt.g=self; hg.g=self; sv.g=self; rd2.g=self; yd.g=self; fa.g=self; jb.g=self; gr.g=self; bd.g=self; rad.g=self; au=Sound.new(); au.g=self; add_child(au)
 	glob=Node3D.new(); add_child(glob); net=glob; wd.g=self; rl.g=self; fl.g=self; st.g=self; bl.g=self; gd.g=self; build_space(); link_mat_ready(); cosmos=Cosmos.new(); cosmos.g=self; add_child(cosmos); rl.make_sites()
 	bay.g=self; add_child(bay); bay.visible=false; room=Room.new(); room.g=self; add_child(room); room.visible=false; wd.reset(); hud=load("res://scripts/hud.gd").new(); hud.g=self; var cl=CanvasLayer.new(); add_child(cl); cl.add_child(hud); ph.g=self; add_child(ph)
 	City.statics(); var home=add_city("home",Vector3.ZERO,0); home.title="Emberhold"; ct_g=Vector3(0,-.4,0)
@@ -59,10 +59,10 @@ func clear():
 	res={cr=320.0,food=90.0,water=90.0,energy=70.0,ore=70.0,metal=190.0,crystal=20.0,circuits=24.0,hull=20.0,ammo=40.0,rp=0.0,glass=150.0,parts=6.0}
 	for k in Data.RES: if not res.has(k): res[k]=0.0
 	;for k in Data.PRICE: price[k]=Data.PRICE[k]
-	eco.reset(); rv.reset(); gt.reset(); hg.reset(); sv.reset(); yd.reset(); jb.reset(); gr.reset(); bd.reset(); rad.reset(); rl.reset(); sg.reset(); bj.reset(); nb.reset(); vy.reset(); tr.reset(); fn.reset(); ind.reset(); st.found={}; st.clear(); fl.best={}; fl.run=null; fl.rings_down(); sig_t=200.0
+	eco.reset(); rv.reset(); gt.reset(); hg.reset(); sv.reset(); yd.reset(); jb.reset(); gr.reset(); bd.reset(); rad.reset(); rl.reset(); sg.reset(); bj.reset(); nb.reset(); vy.reset(); tr.reset(); fn.reset(); ind.reset(); wr.reset(); st.found={}; st.clear(); fl.best={}; fl.run=null; fl.rings_down(); sig_t=200.0
 	factions=[{name="Meridian Combine",rel=20.0,pact=false,ally=false,pos=Vector3(250,8,170),seed="Merchant houses. They buy anything and remember every debt.",col="e0b560",kinds=["home","mining","energy"]},{name="Halcyon Accord",rel=30.0,pact=false,ally=false,pos=Vector3(-260,-6,120),seed="Garden worlds that outlawed warships, then regretted it.",col="8fd07a",kinds=["garden","farm","research"]}]
 func new_game(f={},seed_=-2):
-	Data.make(randi()%1000000 if seed_==-2 else seed_,2); cosmos.galaxies(); clear(); areas[0].sup=1e12; var h=add_city("home",Vector3.ZERO,0); h.title="Emberhold"; sel_city=h; founder=f; start_with(f)
+	Data.make(randi()%1000000 if seed_==-2 else seed_,3); cosmos.galaxies(); clear(); areas[0].sup=1e12; var h=add_city("home",Vector3.ZERO,0); h.title="Emberhold"; sel_city=h; founder=f; start_with(f)
 	var s=add_ship("scout",0,Vector3(15,5,15)); s.title="Wayfarer"; gen_world(); if f.get("ship","")!="": add_ship(f.ship,0,Vector3(-14,4,18))
 	rl.deco(); theme(); started=true; focus(h,34); cy_g=0; cp_g=.5
 	if Data.big: wd.store(); fn.seen_from(0)
@@ -224,6 +224,7 @@ func why_sealed(to):
 	if wd.has(to) and wd.route(cur,to)!=null: return ""
 	if not (to in A_().to or to in parents_of(cur)): return "There's no gate from here. Try from %s."%" or ".join((Data.AREAS[to].to+parents_of(to)).filter(func(q): return areas[q].won).map(func(q): return Data.AREAS[q].name)) if (Data.AREAS[to].to+parents_of(to)).any(func(q): return areas[q].won) else "You can't reach it yet."
 	if Data.big and to==13 and not throne_ready() and not gt.opened(cur,to): return "The Throne's gate stays shut until everything this side of it in %s is yours: %d of %d so far."%[Data.GAL[4].name,this_side().filter(func(i): return areas[i].won).size(),this_side().size()]
+	if not exit_ready(cur,to) and not gt.opened(cur,to) and not Data.is_exit(cur,to): return wr.why_gate(cur,to)
 	if not exit_ready(cur,to) and not gt.opened(cur,to): var k_=Data.gal_of(cur); return "The way out of %s opens when every place in it is yours: %d of %d so far."%[Data.GAL[k_].name,gal_held(k_),Data.GAL[k_].areas.size()]
 	if ind.barred(cur,to): return "The expedition isn't ready. It's %d%% provisioned."%int(100.0*ind.ready(mini(Data.gal_of(cur),Data.gal_of(to))))
 	if not gt.open(cur,to): return "%s holds this gate."%Gates.INFO[gt.holder(cur,to)][0]
@@ -627,23 +628,27 @@ func econ_some(n):
 		return false
 	var q=er
 	er=null
-	tr.tick(q.dt)
+	tr.tick(q.dt,todo if beating else null)
 	wd.enter(o_)
 	empire_econ(q.dt,q.tot)
 	return true
 var todo=[]
+var beating=false
 func beat(dt):
 	# what happens twice a second. on a computer keeping up, one piece of it goes in each picture; otherwise all at once
 	if sim_acc>.5 and todo.is_empty() and er==null:
 		var d=sim_acc
 		sim_acc=0.0
 		econ_begin(d)
-		todo=[func(): wd.slow(d),func(): wd.works_tick(d); outer(d); st.tick(d); gd.tick(d),func(): slow_beat(d)]
+		todo=[func(): wd.rest(d,true),func(): wd.slow_awake(d),func(): wd.works_tick(d); outer(d); st.tick(d); gd.tick(d),func(): slow_beat(d),func(): ind.tick(d)]
 	var all_=dt>.045
-	while er!=null or todo.size()>0:
-		if er!=null: econ_some(maxi(3,er.L.size()/6))
+	beating=true
+	while er!=null or todo.size()>0 or wd.dq.size()>0:
+		if er!=null: econ_some(maxi(3,er.L.size()/8))
+		elif wd.dq.size()>0: wd.dreams(3)
 		else: todo.pop_front().call()
-		if not all_: return
+		if not all_: break
+	beating=false
 func slow_beat(d):
 	if cur==view: wayfarer_tick(d)
 	rv.tick(d)
@@ -654,7 +659,6 @@ func slow_beat(d):
 	nb.tick(d)
 	vy.tick(d)
 	fn.tick(d)
-	ind.tick(d)
 	if won and eco.ending=="" and ev==null: ev={e=throne_choice(),c=seat(),done=""}; hud.show_event()
 	event_tick(d)
 func area_econ(dt,asleep=false):
@@ -722,14 +726,14 @@ func used_by(list): var n=0.0; for s in list: if s.side==0 and s.drone==null: n+
 	;return n
 # berths: a fleet you can name, not a swarm
 func cap_max(): var n=cap_here(); for i in areas.size(): if i!=cur: n+=float(areas[i].cap)
-	;return int(3+2.2*sqrt(n)+eco.cap()+(2 if tech.has("flagship") else 0)+int(cf("voss",.5))+int(gr.v("cap")))+hired+fn.ground()*2
+	;return int(3+2.2*sqrt(n)+eco.cap()+(2 if tech.has("flagship") else 0)+int(cf("voss",.5))+int(gr.v("cap")))+hired+fn.ground()*2+wr.got("yard")*2
 func look_inside():
 	# the closest zoom of all: into a building of the city you have chosen
 	var c=sel_city if sel_city!=null and is_instance_valid(sel_city) and sel_city.owner_id==0 else seat()
 	if c==null: return
 	if c.blds.is_empty(): hud.show_panel("city"); return hud.toast("%s has no buildings yet. Choose one under Buildings."%c.title,"ffb08a")
 	var i=int(c.get_meta("room_i",0))%c.blds.size(); c.set_meta("room_i",i+1); room.open(c,c.blds[i])
-func hull_max(): return HULLS+hired/2+fn.ground()+int(2*fn.count("bastion"))
+func hull_max(): return HULLS+hired/2+fn.ground()+int(2*fn.count("bastion"))+wr.got("yard")*2
 func throne_choice():
 	# the last choice: three anyone can make, and one more for each way this game was played
 	var e=People.THRONE.duplicate(true)
@@ -1794,7 +1798,7 @@ func save(quietly=false):
 		wd.enter(i); areas[i].s=snap(ships)
 	for i in wd.Z: areas[i].s=wd.Z[i].s
 	wd.enter(o_)
-	var d={known=known_nem,nem=nem,cur=view}; d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=2 if Data.open_end else int(Data.big),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	var d={known=known_nem,nem=nem,cur=view}; d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	if quietly:
 		var cp=d.duplicate(true)
@@ -1857,7 +1861,7 @@ func load_game(path=SAVE):
 	eco.undump(d.get("eco",{})); diff=int(d.get("diff",1)); gt.undump(d.get("gt",{})); rv.undump(d.get("rv",{})); hg.undump(d.get("hg",{})); sv.undump(d.get("sv",{})); yd.undump(d.get("yd",{})); jb.undump(d.get("jb",{})); gr.undump(d.get("gr",{})); rl.undump(d.get("rl",{})); fl.undump(d.get("fl",{})); st.found=d.get("sig_",{}); st.allies=d.get("sal_",{}); st.clear(); bd.undump(d.get("bd",{})); wake_all(d.get("zz",{}),v_); for k_ in d.get("went",{}): wd.went[int(k_)]=float(d.went[k_])
 	;gr.recount(); wd.apply_all(); nid=max(nid,int(d.nid))
 	for i in 2: factions[i].merge(d.f[i],true); factions[i].cities=factions[i].cities.map(func(x): return int(x))
-	bj.undump(d.get("bj",{})); nb.undump(d.get("nb",[])); vy.undump(d.get("vy",{})); tr.undump(d.get("trd",{})); fn.undump(d.get("fnt",{})); ind.undump(d.get("ind",{})); sg.undump(d.get("sg",{})); gr.recount(); wd.apply_all()
+	bj.undump(d.get("bj",{})); nb.undump(d.get("nb",[])); vy.undump(d.get("vy",{})); tr.undump(d.get("trd",{})); fn.undump(d.get("fnt",{})); ind.undump(d.get("ind",{})); wr.undump(d.get("war",{})); sg.undump(d.get("sg",{})); gr.recount(); wd.apply_all()
 	rebonus(); rl.deco(); started=true; wd.look(v_ if wd.has(v_) else 0); wd.slow(.01); sel_city=seat(); focus(sel_city,60)
 func wake_all(zz={},v_=0):
 	# the places that were awake come back at once. the ones asleep stay asleep, whatever size the empire is
@@ -1923,7 +1927,7 @@ func gal_state(k):
 	return 1 if gal_done(k) else 0
 func exit_ready(a,b):
 	if Data.big and (a==13 or b==13): return throne_ready()
-	return not Data.is_exit(a,b) or gal_done(mini(Data.gal_of(a),Data.gal_of(b)))
+	return gal_done(mini(Data.gal_of(a),Data.gal_of(b))) if Data.is_exit(a,b) else wr.gate_ready(a,b)
 func throne_ready():
 	# it won't trouble to look up until everything this side of it is yours. what can only be reached through it doesn't count, or it would never wake
 	return this_side().all(func(i): return areas[i].won)

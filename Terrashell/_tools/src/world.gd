@@ -64,17 +64,28 @@ func all(): return W.keys()+Z.keys()
 func keep_n(): return int(g.op.v.keep_n)
 func keep_t(): return float(g.op.v.keep_t)*60.0
 func always(): return float(g.op.v.keep_t)>=30.0
-func rest(dt):
+var dq=[]             # sleeping places whose turn it is
+func dreams(n):
+	while n>0 and dq.size()>0:
+		var i=dq.pop_front()
+		n-=1
+		if not Z.has(i): continue
+		dream(i,float(Z[i].get("ec",.5)))
+		Z[i].ec=0.0
+func rest(dt,later=false):
 	# who is awake, who should be, and what the sleepers are doing
+	# a share of them each time, longest waiting first, so they never all do their sums in the same picture
+	var due_=Z.keys().filter(func(i): return float(Z[i].get("ec",0.0))+dt>=10.0)
+	var most=maxi(2,ceili(Z.size()*dt/8.0))
+	if due_.size()>most:
+		due_.sort_custom(func(x,y): return Z[x].ec>Z[y].ec)
+		due_.resize(most)
 	for i in Z.keys():
 		var z=Z[i]
 		var a=g.areas[i]
 		if route(i,0)!=null: a.sup=maxf(float(a.get("sup",0.0)),g.T+330.0)
 		a.fed=supplied(i)
 		z.ec=float(z.get("ec",0.0))+dt
-		if z.ec>=10.0:
-			dream(i,z.ec)
-			z.ec=0.0
 		z.party-=dt
 		z.nest-=dt
 		if z.party<=0.0 and int(a.n)>=3:
@@ -82,6 +93,8 @@ func rest(dt):
 			wake(i)
 			W[i].party=0.0
 			seen[i]=g.T-keep_t()+45.0
+	for i in due_: if not i in dq: dq.append(i)
+	if not later: dreams(9999)
 	zt-=dt
 	if zt>0.0 or always(): return
 	zt=2.0
@@ -180,6 +193,7 @@ func wake(i):
 	g.areas[i].seen=true
 	g.areas[i].gr=g.gr.area_fx()
 	for c in g.cities: if c.owner_id==0: g.apply_city(c)
+	g.wr.wake(i)
 	if g.rv.posts.has(i): g.rv.show_post()
 	sums(i)
 	store()
@@ -383,24 +397,47 @@ func portal(i,to)->Variant:
 	for q in l:
 		if q.to==to: return q
 	return null
+var rt_={}
+var rt_t=-1.0
+func tree(a):
+	# every place that can be reached from a, and the step before it. good for this moment, or for a second while nothing has changed
+	var now_=[W.size()+Z.size(),g.gt.beaten(),g.ind.cx.size(),g.rv.over,g.free]
+	if absf(g.T-rt_t)>1.0 or rt_n!=now_:
+		rt_={}
+		rt_t=g.T
+		rt_n=now_
+	if rt_.has(a): return rt_[a]
+	var from={a:-1}
+	var q=[a]
+	var n=0
+	while n<q.size():
+		var c=q[n]
+		n+=1
+		for o in Gates.beside(c):
+			if from.has(o) or not has(o) or not g.gt.open(c,o): continue
+			from[o]=c
+			q.append(o)
+	rt_[a]=from
+	return from
+var rt_n=[]
 func route(a,b)->Variant:
 	# over open gates only
 	if a==b: return []
-	var from={a:-1}
-	var q=[a]
-	while q.size()>0:
-		var c=q.pop_front()
-		for e in Gates.edges():
-			if not c in e: continue
-			var o=e[1] if e[0]==c else e[0]
-			if from.has(o) or not has(o) or not g.gt.open(c,o): continue
-			from[o]=c
-			if o==b:
-				var r=[b]
-				while from[r[0]]!=a: r.push_front(from[r[0]])
-				return r
-			q.append(o)
-	return null
+	if b==0 and a!=0:
+		# nearly always it's the way home that's wanted, and one tree from home answers for everybody
+		var h=tree(0)
+		if not h.has(a): return null
+		var o=[]
+		var x=h[a]
+		while x!=-1:
+			o.append(x)
+			x=h[x]
+		return o
+	var from=tree(a)
+	if not from.has(b): return null
+	var r=[b]
+	while from[r[0]]!=a: r.push_front(from[r[0]])
+	return r
 func send(list,to,goal=null):
 	var n=0
 	for s_ in list:
@@ -490,6 +527,8 @@ func others(dt):
 	enter(o)
 func slow(dt):
 	rest(dt)
+	slow_awake(dt)
+func slow_awake(dt):
 	var o=g.cur
 	for i in W.keys():
 		if not W.has(i): continue
@@ -541,7 +580,19 @@ func up(i):
 func supplied(i): return i==0 or g.T<float(g.areas[i].get("sup",0.0))
 func found_cost(i):
 	var k=Data.COST[Data.AREAS[i].t]*g.pace
-	return {cr=int(420*k),metal=int(260*k),food=int(60*k),hull=int(40*k),glass=int(30*k)}
+	var c={cr=int(420*k),metal=int(260*k),food=int(60*k),hull=int(40*k),glass=int(30*k)}
+	var gk=Data.gal_of(i)
+	if not Data.war or gk==0: return c
+	# the further from home and the larger the empire, the more it takes to start again from nothing: and what the galaxies behind you are good at
+	k*=1.0+g.fn.ground()/12.0
+	c={cr=int(420*k),metal=int(260*k),food=int(60*k),hull=int(40*k),glass=int(30*k),parts=int(10*k)}
+	if gk>=2: c.cloth=int(8*k)
+	if gk>=3: c.instr=int(4*k)
+	for q in range(1,gk):
+		var nv=Data.NATIVE.get(Data.GAL[q].theme,"")
+		if nv!="": c[nv]=int(5*k)
+	for q in c: if q!="cr": c[q]=mini(c[q],int(g.ind.room.get(q,1e9)*.6))
+	return c
 func found_why(i):
 	if not has(i): return "Its gate is still held."
 	if hub(i)!=null: return "You're already there."

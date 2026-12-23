@@ -225,9 +225,56 @@ const NAME1=["Tallow","Cinder","Pewter","Lantern","Hollow","Saltwind","Marrow","
 const NAME2=["Reach","Shoal","Hollow","Cross","Stair","Narrows","Landing","Gap","Deep","Watch","Field","Rest","Shelf","Moor","Sound","Drift","Steps","Bank"]
 const NAME3=["ford","wick","stead","haven","gate","holm","bury","ham"]
 const WILDS=[10,11,11,11,11]      # how many frontier places each galaxy has
+const WILDS_WAR=[10,21,27,31,35]      # and on maps made from 8.7 on
+const NAME1B=["Aster","Bobbin","Cassock","Dovetail","Eddy","Foxglove","Gudgeon","Hawser","Isinglass","Juniper","Knapweed","Lodestar","Mullion","Nutmeg","Oxbow","Pumice","Quoin","Rowan","Shuttle","Teasel","Undercroft","Verdigris","Windlass","Yeoman","Almanac","Brindle","Cresset","Damson","Escapement","Furlong","Gossamer","Hobnail","Ironwort","Kiln","Lacquer","Mizzen","Nightjar","Orchard","Pilchard","Quarry","Ratline","Sorrel","Tamarisk","Vellum","Wherry","Bulwark","Capstan","Dimity","Elder","Fallstaff","Girder","Halyard","Jetsam","Lichen","Magpie","Pennant","Rampion","Sedge","Turnstile","Withy","Axle","Bracken","Corbel","Driftwood"]
 static var big=false
 static var open_end=false      # maps made from 8.6 on hide nothing behind the Throne. a map is made again from its seed, so older saves keep theirs
+static var war=false      # maps made from 8.7 on: more places, and every one the enemy holds has a job (war.gd)
+static var REG=[]         # their regions: {k galaxy, m stronghold, keep, areas}
 static var laneof={}
+static func regions(A,own,r):
+	# each stronghold's ground is a region, or two or three if there's a lot of it. the place furthest in is the keep, and the rest are given jobs
+	REG=[]
+	for k in range(1,5):
+		for m in GAL[k].areas:
+			var all=own.keys().filter(func(i): return own[i]==m)
+			if all.is_empty(): continue
+			var par={}
+			var q=[m]
+			while q.size()>0:
+				var c=q.pop_front()
+				for o in A[c].to: if o in all and not par.has(o):
+					par[o]=c
+					q.append(o)
+			# cut the tree from its far ends inward: eight or more hanging together is a region of its own
+			var deep_=all.duplicate()
+			deep_.sort_custom(func(a,b): return A[a].dep>A[b].dep if A[a].dep!=A[b].dep else a<b)
+			var hang={}
+			var groups=[]
+			for i in all: hang[i]=[i]
+			for i in deep_:
+				if hang[i].size()>=8:
+					groups.append(hang[i])
+					continue
+				if par[i]!=m: hang[par[i]].append_array(hang[i])
+			var over=all.filter(func(i): return not groups.any(func(L): return i in L))
+			if over.size()>=5 or groups.is_empty(): groups.append(over)
+			elif over.size()>0:
+				var best=groups[0]
+				for L in groups: if L.any(func(i): return par[i] in over) and (L.size()<best.size() or not best.any(func(i): return par[i] in over)): best=L
+				best.append_array(over)
+			for L in groups:
+				var kp=L[0]
+				for i in L: if A[i].dep>A[kp].dep or (A[i].dep==A[kp].dep and A[i].o.length()>A[kp].o.length()): kp=i
+				var rest=L.filter(func(i): return i!=kp)
+				for i in range(rest.size()-1,0,-1):
+					var j=r.randi_range(0,i)
+					var t_=rest[i]; rest[i]=rest[j]; rest[j]=t_
+				var jobs=["yard","works","store","watch","","works","yard","","watch","store","","works","yard","watch","","store"]
+				for x in rest.size(): A[rest[x]].use=jobs[x%jobs.size()]
+				A[kp].use="keep"
+				for i in L: A[i].rg=REG.size()
+				REG.append({k=k,m=m,keep=kp,areas=L})
 static func lane(a,b): return laneof.has(gkey(a,b))
 static func lanes(i):
 	var o=[]
@@ -240,6 +287,9 @@ static func wilds(A,r):
 	# scatter them through each galaxy, then hang each one on a stronghold, so the guardians still hold the way
 	laneof={}
 	var n1=NAME1.duplicate()
+	if war: n1.append_array(NAME1B)
+	var owned={}
+	REG=[]
 	for i in range(n1.size()-1,0,-1):
 		var j=r.randi_range(0,i)
 		var t_=n1[i]; n1[i]=n1[j]; n1[j]=t_
@@ -250,13 +300,13 @@ static func wilds(A,r):
 		var pts=[]
 		for m in majors: pts.append([m,A[m].o])
 		var fresh=[]
-		for q in WILDS[k]:
+		for q in (WILDS_WAR if war else WILDS)[k]:
 			var p=Vector3.ZERO
 			for tr in 200:
 				var a=r.randf()*TAU
-				var d=r.randf_range(1700,7600)
+				var d=r.randf_range(1700,8300 if war and k>0 else 7600)
 				p=Vector3(cos(a)*d,r.randf_range(-420,420),sin(a)*d)
-				if pts.all(func(x): return Vector2(x[1].x-p.x,x[1].z-p.z).length()>1750.0): break
+				if pts.all(func(x): return Vector2(x[1].x-p.x,x[1].z-p.z).length()>(1420.0 if war and k>0 else 1750.0)): break
 			var i=A.size()
 			var gd=gk[(q+k*3+r.randi()%2)%gk.size()]
 			var Q=GROUND[gd]
@@ -271,6 +321,12 @@ static func wilds(A,r):
 		for i in fresh:
 			var best=majors[0]
 			for m in majors: if (m!=13 or not open_end) and A[m].o.distance_to(A[i].o)<A[best].o.distance_to(A[i].o): best=m
+			if war and k>0:
+				# no stronghold has much more than its share
+				var most=ceili(1.25*fresh.size()/maxf(1.0,majors.filter(func(m): return m!=13).size()))
+				var L=majors.filter(func(m): return m!=13 and own.values().count(m)<most)
+				L.sort_custom(func(x,y): return A[x].o.distance_to(A[i].o)<A[y].o.distance_to(A[i].o))
+				if L.size()>0: best=L[0]
 			own[i]=best
 		var near0=fresh.duplicate()
 		near0.sort_custom(func(a,b): return A[a].o.length()<A[b].o.length())
@@ -304,6 +360,8 @@ static func wilds(A,r):
 					if i>=o or i==m or o==m or lane(i,o) or A[i].o.distance_to(A[o].o)>2900.0: continue
 					if A[i].ln.size()<3 and A[o].ln.size()<3: join(A,i,o)
 		G.areas=G.areas+fresh
+		owned.merge(own)
+	if war: regions(A,owned,r)
 static func join(A,a,b):
 	A[a].to.append(b)
 	if not A[a].has("ln"): A[a].ln=[]
@@ -313,6 +371,7 @@ static func join(A,a,b):
 static func make(seed_:int,big_=false)->Array:
 	big=int(big_)>=1 and seed_>=0
 	open_end=big and int(big_)>=2
+	war=big and int(big_)>=3
 	# seed -1 is the old fixed map, for games saved before galaxies
 	gseed=seed_
 	var r=RandomNumberGenerator.new()

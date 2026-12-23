@@ -124,10 +124,16 @@ func each(f):
 	# every city of yours, awake or not: f(city, place)
 	for i in g.wd.all():
 		for c in ((g.cities if i==g.cur else g.wd.W[i].cities) if g.wd.W.has(i) else g.wd.Z[i].c): if c.owner_id==0 and not c.dead: f.call(c,i)
-func made_by(k):
-	var n=[0]
-	each(func(c,i): if c.line>0 and maker(c,k,i)==c.line: n[0]+=1)
-	return n[0]
+func made_by(k): return int(made().get(k,0))
+func made():
+	# how many cities are on each finer good, counted in one go
+	var o={}
+	each(func(c,i):
+		if c.line<=0: return
+		var l=lines(c)[c.line]
+		if l.has("nat"): o[native(i)]=int(o.get(native(i),0))+1
+		else: for k in l.out: o[k]=int(o.get(k,0))+1)
+	return o
 func can_make(k):
 	for b in LINE: for l in LINE[b]: if l.has("out") and (l.out.has(k) or (l.has("nat") and k in natives())): return true
 	return false
@@ -193,20 +199,21 @@ func aim(k):
 func arrange():
 	# the guilds: see what's short, spare a city for it, and let it go when there's plenty. a couple of changes at a time
 	var P=plain()
+	var M=made()
 	for k in Data.K:
 		if not can_make(k): continue
 		var have=g.res.get(k,0.0)
-		if have>maxf(aim(k)*1.6,room.get(k,1e6)*.5) and g.rate.get(k,0.0)>0.0 and made_by(k)>0: one_fewer(k)
+		if have>maxf(aim(k)*1.6,room.get(k,1e6)*.5) and g.rate.get(k,0.0)>0.0 and int(M.get(k,0))>0: one_fewer(k)
 	# the basics come first
 	for q in [["metal","foundry"],["food","farm"],["water","ice"],["energy","energy"],["ore","mining"]]:
 		if g.res.get(q[0],0.0)<room.get(q[0],400.0)*.03 and g.rate.get(q[0],0.0)<.2:
 			for k in Data.K:
-				if can_make(k) and made_by(k)>0 and LINE[q[1]].any(func(l): return l.has("out") and l.out.has(k)) and g.res.get(k,0.0)>30.0:
+				if can_make(k) and int(M.get(k,0))>0 and LINE[q[1]].any(func(l): return l.has("out") and l.out.has(k)) and g.res.get(k,0.0)>30.0:
 					one_fewer(k)
 					break
 	# and nobody makes gears out of the last of the metal
 	var bare=g.res.get("metal",0.0)<room.get("metal",400.0)*.02 and g.res.get("parts",0.0)>40.0
-	if bare and made_by("parts")>0: one_fewer("parts")
+	if bare and int(M.get("parts",0))>0: one_fewer("parts")
 	var L=[]
 	for k in Data.K:
 		if k=="parts" and bare: continue
@@ -269,6 +276,7 @@ func measure():
 	var n=0.0
 	# the warehouses are under the Home Cities at home. everywhere else adds a shed or two
 	for c in g.wd.bubbles(): if c.owner_id==0: n+=700.0*(1.0+.5*(c.level-1)) if c.kind=="home" and g.wd.area_of(c)==0 else 60.0+15.0*c.level
+	n*=1.0+.05*g.wr.got("store")+g.gr.v("room")
 	for k in Data.K: room[k]=(700.0+n)*size_of(k)
 func space(k): return maxf(0.0,room.get(k,1e9)-g.res.get(k,0.0))
 func full(i,k):

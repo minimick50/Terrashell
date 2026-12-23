@@ -62,6 +62,7 @@ var vy=Vey.new()
 var tr=Trade.new()
 var fn=Front.new()
 var ind=Industry.new()
+var wr=War.new()
 var ax_t=0.0
 var ng=0
 var routes={}
@@ -190,6 +191,7 @@ func _ready():
 	tr.g=self
 	fn.g=self
 	ind.g=self
+	wr.g=self
 	op.g=self
 	op.load_()
 	eco.g=self
@@ -427,6 +429,7 @@ func clear():
 	tr.reset()
 	fn.reset()
 	ind.reset()
+	wr.reset()
 	st.found={}
 	st.clear()
 	fl.best={}
@@ -435,7 +438,7 @@ func clear():
 	sig_t=200.0
 	factions=[{name="Meridian Combine",rel=20.0,pact=false,ally=false,pos=Vector3(250,8,170),seed="Merchant houses. They buy anything and remember every debt.",col="e0b560",kinds=["home","mining","energy"]},{name="Halcyon Accord",rel=30.0,pact=false,ally=false,pos=Vector3(-260,-6,120),seed="Garden worlds that outlawed warships, then regretted it.",col="8fd07a",kinds=["garden","farm","research"]}]
 func new_game(f={},seed_=-2):
-	Data.make(randi()%1000000 if seed_==-2 else seed_,2)
+	Data.make(randi()%1000000 if seed_==-2 else seed_,3)
 	cosmos.galaxies()
 	clear()
 	areas[0].sup=1e12
@@ -945,6 +948,8 @@ func why_sealed(to):
 		return "There's no gate from here. Try from %s."%" or ".join((Data.AREAS[to].to+parents_of(to)).filter(func(q): return areas[q].won).map(func(q): return Data.AREAS[q].name)) if (Data.AREAS[to].to+parents_of(to)).any(func(q): return areas[q].won) else "You can't reach it yet."
 	if Data.big and to==13 and not throne_ready() and not gt.opened(cur,to):
 		return "The Throne's gate stays shut until everything this side of it in %s is yours: %d of %d so far."%[Data.GAL[4].name,this_side().filter(func(i): return areas[i].won).size(),this_side().size()]
+	if not exit_ready(cur,to) and not gt.opened(cur,to) and not Data.is_exit(cur,to):
+		return wr.why_gate(cur,to)
 	if not exit_ready(cur,to) and not gt.opened(cur,to):
 		var k_=Data.gal_of(cur)
 		return "The way out of %s opens when every place in it is yours: %d of %d so far."%[Data.GAL[k_].name,gal_held(k_),Data.GAL[k_].areas.size()]
@@ -1918,26 +1923,31 @@ func econ_some(n):
 		return false
 	var q=er
 	er=null
-	tr.tick(q.dt)
+	tr.tick(q.dt,todo if beating else null)
 	wd.enter(o_)
 	empire_econ(q.dt,q.tot)
 	return true
 var todo=[]
+var beating=false
 func beat(dt):
 	# what happens twice a second. on a computer keeping up, one piece of it goes in each picture; otherwise all at once
 	if sim_acc>.5 and todo.is_empty() and er==null:
 		var d=sim_acc
 		sim_acc=0.0
 		econ_begin(d)
-		todo=[func(): wd.slow(d),func(): wd.works_tick(d); outer(d); st.tick(d); gd.tick(d),func(): slow_beat(d)]
+		todo=[func(): wd.rest(d,true),func(): wd.slow_awake(d),func(): wd.works_tick(d); outer(d); st.tick(d); gd.tick(d),func(): slow_beat(d),func(): ind.tick(d)]
 	var all_=dt>.045
-	while er!=null or todo.size()>0:
+	beating=true
+	while er!=null or todo.size()>0 or wd.dq.size()>0:
 		if er!=null:
-			econ_some(maxi(3,er.L.size()/6))
+			econ_some(maxi(3,er.L.size()/8))
+		elif wd.dq.size()>0:
+			wd.dreams(3)
 		else:
 			todo.pop_front().call()
 		if not all_:
-			return
+			break
+	beating=false
 func slow_beat(d):
 	if cur==view:
 		wayfarer_tick(d)
@@ -1949,7 +1959,6 @@ func slow_beat(d):
 	nb.tick(d)
 	vy.tick(d)
 	fn.tick(d)
-	ind.tick(d)
 	if won and eco.ending=="" and ev==null:
 		ev={e=throne_choice(),c=seat(),done=""}
 		hud.show_event()
@@ -2094,7 +2103,7 @@ func cap_max():
 	for i in areas.size():
 		if i!=cur:
 			n+=float(areas[i].cap)
-	return int(3+2.2*sqrt(n)+eco.cap()+(2 if tech.has("flagship") else 0)+int(cf("voss",.5))+int(gr.v("cap")))+hired+fn.ground()*2
+	return int(3+2.2*sqrt(n)+eco.cap()+(2 if tech.has("flagship") else 0)+int(cf("voss",.5))+int(gr.v("cap")))+hired+fn.ground()*2+wr.got("yard")*2
 func look_inside():
 	# the closest zoom of all: into a building of the city you have chosen
 	var c=sel_city if sel_city!=null and is_instance_valid(sel_city) and sel_city.owner_id==0 else seat()
@@ -2107,7 +2116,7 @@ func look_inside():
 	c.set_meta("room_i",i+1)
 	room.open(c,c.blds[i])
 func hull_max():
-	return HULLS+hired/2+fn.ground()+int(2*fn.count("bastion"))
+	return HULLS+hired/2+fn.ground()+int(2*fn.count("bastion"))+wr.got("yard")*2
 func throne_choice():
 	# the last choice: three anyone can make, and one more for each way this game was played
 	var e=People.THRONE.duplicate(true)
@@ -4768,7 +4777,7 @@ func save(quietly=false):
 		areas[i].s=wd.Z[i].s
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}
-	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=2 if Data.open_end else int(Data.big),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	if quietly:
 		var cp=d.duplicate(true)
@@ -4944,6 +4953,7 @@ func load_game(path=SAVE):
 	tr.undump(d.get("trd",{}))
 	fn.undump(d.get("fnt",{}))
 	ind.undump(d.get("ind",{}))
+	wr.undump(d.get("war",{}))
 	sg.undump(d.get("sg",{}))
 	gr.recount()
 	wd.apply_all()
@@ -5091,7 +5101,7 @@ func gal_state(k):
 func exit_ready(a,b):
 	if Data.big and (a==13 or b==13):
 		return throne_ready()
-	return not Data.is_exit(a,b) or gal_done(mini(Data.gal_of(a),Data.gal_of(b)))
+	return gal_done(mini(Data.gal_of(a),Data.gal_of(b))) if Data.is_exit(a,b) else wr.gate_ready(a,b)
 func throne_ready():
 	# it won't trouble to look up until everything this side of it is yours. what can only be reached through it doesn't count, or it would never wake
 	return this_side().all(func(i): return areas[i].won)

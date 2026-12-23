@@ -3,7 +3,7 @@ extends RefCounted
 # everything that gets better over time. small steps, and nearly every step is a choice that closes another door.
 # keys: out, out_<kind>, r_<resource>, use, hull, shield, dmg, speed, sensor, yard, build, up, upkeep, repair, salvage,
 #       trade, mood, cap, mining, cityhp, cityguns, survey, trips, fly, xp
-const WORD={calm="fewer raids",out="output",use="running costs",hull="ship hull",shield="ship shields",dmg="ship damage",speed="ship speed",sensor="sensor range",yard="shipyard speed",build="building costs",up="upgrade costs",upkeep="fleet wages",repair="repair speed",salvage="salvage",trade="better market prices",mood="mood",cap="berths",mining="mining speed",craft="better parts",hands="recruits",cityhp="bubble strength",cityguns="bubble guns",survey="survey speed",trips="expedition crews",fly="flying speed",xp="experience gained"}
+const WORD={calm="fewer raids",out="output",use="running costs",hull="ship hull",shield="ship shields",dmg="ship damage",speed="ship speed",sensor="sensor range",yard="shipyard speed",build="building costs",up="upgrade costs",upkeep="fleet wages",repair="repair speed",salvage="salvage",trade="better market prices",mood="mood",room="room for goods",cap="berths",mining="mining speed",craft="better parts",hands="recruits",cityhp="bubble strength",cityguns="bubble guns",survey="survey speed",trips="expedition crews",fly="flying speed",xp="experience gained"}
 const BRANCH=[["ind","Industry"],["fleet","Fleet"],["science","Science"],["civic","Cities"],["trade","Trade"]]
 # id, tier, research cost, then two choices: name, what it means, effects
 const TREE=[
@@ -67,10 +67,11 @@ var xp={}              # crew key -> experience
 var perk={}            # crew key -> list of picks
 var sum={}
 var retreat=true
-func reset(): pick={}; xp={}; perk={}; retreat=true; recount()
-func dump(): return {pick=pick,xp=xp,perk=perk,ret=retreat}
+func reset(): study={}; pick={}; xp={}; perk={}; retreat=true; recount()
+func dump(): return {stu=study,pick=pick,xp=xp,perk=perk,ret=retreat}
 func undump(d):
-	pick={}; xp={}; perk={}
+	pick={}; xp={}; perk={}; study={}
+	for k in d.get("stu",{}): study[k]=int(d.stu[k])
 	if d.is_empty():
 		# games from before version 6: keep the spirit of what was studied
 		for q in [["logistics","ind1",0],["plating","fleet1",0],["engines","fleet2",0],["sensors","science1",0],["automation","ind2",1]]: if g.tech.has(q[0]): pick[q[1]]=q[2]
@@ -86,6 +87,7 @@ func recount():
 	sum={}
 	if g: for k in ["repair","xp"]: if Econ.PLAN[g.eco.plan].has(k): sum[k]=Econ.PLAN[g.eco.plan][k]
 	for t in TREE: if pick.has(t[0]): add(t[3+pick[t[0]]][2])
+	for q in STUDY: for n in int(study.get(q[0],0)): add(q[3])
 	for k in perk: for i in perk[k].size(): add(CREWX[k][1][i][perk[k][i]][2])
 	if g:
 		if g.areas.size()>g.cur: g.areas[g.cur].gr=area_fx()
@@ -150,6 +152,36 @@ func fx_text(fx):
 		else: n="%+d%% %s"%[roundi(x*100),{l_up="upgrade costs here",l_hp="strength here",l_yard="shipyard speed here",l_repair="repair speed here",d_small="fighter and corvette damage",d_big="cruiser and flagship damage",d_pilot="damage from the ship you fly"}.get(k,WORD.get(k,k))]
 		o.append(n)
 	return ", ".join(o)
+# ---- studies: small things that can always be got a little better. they never run out, and each step costs a third more than the last
+const STUDY=[
+	["plate","Tougher plate","Ship hulls",{hull=.03},9000],["fields","Steadier fields","Ship shields",{shield=.03},9000],
+	["guns","Truer guns","Ship damage",{dmg=.03},11000],["berths","More berths","Room to command a larger fleet",{cap=3},14000],
+	["slips","Faster slipways","Shipyards",{yard=.05},7000],["glass","Stronger glass","Your bubbles",{cityhp=.05},6000],
+	["deep","Deeper mines","Ore and metal",{r_ore=.03,r_metal=.03},10000],["fine","Finer work","Everything your cities make",{out=.015},16000],
+	["sheds","Bigger warehouses","Room at home for goods",{room=.05},6000],["roads","Better roads","What trade brings in",{trade=.03},8000]]
+var study={}
+func scost(k): return int(k[4]*pow(1.32,int(study.get(k[0],0)))*g.pace)
+func studies_open(): return g.gals_reached()>=2
+func grant(): return maxi(20000,int(snappedf(g.res.cr*.25,1000)))
+func grant_rp(): return int(grant()/12)
+func endow():
+	# money can't think, but it can pay people who do
+	var c=grant()
+	if not studies_open() or g.res.cr<c: return
+	var r=grant_rp()
+	g.res.cr-=c
+	g.res.rp+=r
+	g.play("trade")
+	return true
+func work_on(id):
+	for k in STUDY:
+		if k[0]!=id or not studies_open() or g.res.rp<scost(k): continue
+		g.res.rp-=scost(k)
+		study[id]=int(study.get(id,0))+1
+		g.play("research")
+		changed()
+		return true
+	return false
 # ---- technology
 func node(id)->Variant: for t in TREE: if t[0]==id: return t
 	;return null

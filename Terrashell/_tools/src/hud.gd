@@ -785,7 +785,18 @@ func p_yard():
 var rtab_="projects"
 func p_research():
 	ptitle.text="Research"; body.add_child(chips([chip("rp",nice(g.res.rp),INK,"Research saved up"),chip("clock","%+.1f a second"%g.rate.get("rp",0.0),INK,"What the laboratories bring in",ACC)]))
-	tabs_row([["projects","Projects"],["choices","Choices"]],rtab_,func(k): rtab_=k)
+	tabs_row([["projects","Projects"],["choices","Choices"],["studies","Studies"]],rtab_,func(k): rtab_=k)
+	if rtab_=="studies":
+		body.add_child(lab("Things that can always be a little better. There's no last step, and each costs a third more than the one before.",DIM,16))
+		if not g.gr.studies_open():
+			body.add_child(lab("They begin when you reach the second galaxy.",Color("ffb08a"),17))
+			return
+		card("Pay for more people","%s credits buys %s research."%[nice(g.gr.grant()),nice(g.gr.grant_rp())],{cr=g.gr.grant()},"Pay",func(): g.gr.endow(); refresh(),g.res.cr<g.gr.grant(),short_of({cr=g.gr.grant()}) if g.res.cr<g.gr.grant() else "",["crew",Color("f2c46d")])
+		for k in Grow.STUDY:
+			var n=int(g.gr.study.get(k[0],0))
+			var c=g.gr.scost(k)
+			card("%s%s"%[k[1],"  %d"%n if n>0 else ""],"%s: %s a step.%s"%[k[2],g.gr.fx_text(k[3])," So far: %s."%g.gr.fx_text(times(k[3],n)) if n>0 else ""],{rp=c},"Study",func(): g.gr.work_on(k[0]); refresh(),g.res.rp<c,short_of({rp=c}) if g.res.rp<c else "",["research",ACC])
+		return
 	if rtab_=="choices":
 		body.add_child(lab("Small steps. Each one is a choice between two, and choosing one closes the other.",DIM,16))
 		for B in Grow.BRANCH:
@@ -804,6 +815,10 @@ func p_research():
 		var G=Data.GAL[k]; if not g.gal_known(k): unk+=1; continue
 		proj_section("From %s: %s"%[G.name,Data.THEMES[G.theme].who.to_lower()],Data.TECH.keys().filter(func(id): return Data.TECH[id].get("theme","")==G.theme),Color(Data.THEMES[G.theme].col))
 	if unk>0: body.add_child(lab("%d galaxies you haven't reached have their own to teach."%unk if unk>1 else "One galaxy you haven't reached has its own to teach.",DIM,15))
+func times(fx,n):
+	var o={}
+	for k in fx: o[k]=fx[k]*n
+	return o
 func proj_section(title,ids,col=INK):
 	var open_=ids.filter(func(k): return not g.tech.has(k)); var done=ids.filter(func(k): return g.tech.has(k))
 	var l_=lab("%s  %d of %d"%[title,done.size(),ids.size()],col,20,true); body.add_child(l_)
@@ -1655,6 +1670,7 @@ func p_paths():
 	body.add_child(c)
 	if Data.big: crossing(gsel)
 	else: for kx in g.ind.cx: crossing(int(kx))
+	if Data.war: the_war(gsel)
 	if g.fn.on!=null: body.add_child(lab("%s: %s."%[Data.AREAS[int(g.fn.on.i)].name,g.fn.line(int(g.fn.on.i)).to_lower()],Color("ff9a7a"),17))
 	if g.rv.line()!="": body.add_child(lab(g.rv.line(),Color("ff9a7a"),17))
 	var a=Data.AREAS[sel_area]; var st=g.areas[sel_area]; body.add_child(lab(a.name,INK,24,true)); body.add_child(lab("Yours" if st.won else "Held by the Dominion" if g.rv.held.has(sel_area) and g.rv.stage>=3 else "Theirs, for now" if g.fn.garrison(sel_area)>0.0 else "Nobody's yet",Color("f0d09a") if st.won else Color("ff7a5c") if g.rv.held.has(sel_area) and g.rv.stage>=3 else DIM,18)); body.add_child(lab(a.rule,DIM,17)); if Data.big: place_front(sel_area)
@@ -1683,6 +1699,7 @@ func p_paths():
 	for o in from:
 		var kd=g.gt.holder(o,i); var I=Gates.INFO[kd]; head("The gate from %s"%Data.AREAS[o].name,"gate"); banner("g_"+kd,I[0],I[1],150,Color("e4d8ff")); body.add_child(lab(I[2],Color("b9a8ff"),17)); body.add_child(lab("Good against it: "+I[3].left(1).to_lower()+I[3].substr(1),Color("8fc8e8"),16))
 		var nd=g.gt.rec(o,i); var fl_=g.all_ships().filter(func(s): return s.ar==o and not s.cls in Data.CIV and s.drone==null); var me=str_of(fl_); versus(nd,me)
+		if not g.exit_ready(o,i) and not g.gt.opened(o,i) and not Data.is_exit(o,i) and i!=13: body.add_child(lab(g.wr.why_gate(o,i),Color("ffb08a"),17)); continue
 		if not g.exit_ready(o,i) and not g.gt.opened(o,i): var k_=Data.gal_of(o); body.add_child(lab("It sleeps until every place in %s is yours: %d of %d so far."%[Data.GAL[k_].name,g.gal_held(k_),Data.GAL[k_].areas.size()],Color("ffb08a"),17)); continue
 		if o==g.view:
 			var bo=g.gt.for_gate(i)
@@ -1694,7 +1711,7 @@ var gsel=-1
 func spot_(i,k):
 	# where a place goes on the panel's map: the real sky, seen from above
 	var o=Data.off_of(i)
-	return Vector2(202,186)+Vector2(o.x,o.z)*.0222
+	return Vector2(202,186)+Vector2(o.x,o.z)*(.0205 if Data.war and k>0 else .0222)
 func draw_ground(c,k):
 	var G=Data.GAL[k]
 	var kn=g.gal_known(k)
@@ -1730,10 +1747,17 @@ func draw_ground(c,k):
 			c.draw_arc(p,r,0,TAU,26,Color(col,.95 if kn_ else .7),2.0,true)
 			if kn_ and fr: c.draw_line(p-Vector2(3,3),p+Vector2(3,3),col,1.6,true); c.draw_line(p-Vector2(3,-3),p+Vector2(3,-3),col,1.6,true)
 		if i==g.view: c.draw_circle(p,3.4,Color(.05,.04,.03) if st.won else Color.WHITE)
+		if not st.won and kn_ and g.wr.use(i)!="" and g.wr.stands(i):
+			# what they use it for
+			var kp=g.wr.use(i)=="keep"
+			var sz=18.0 if kp else 13.0
+			c.draw_circle(p,(r+5) if kp else (r+3),Color(.03,.03,.035))
+			c.draw_arc(p,(r+5) if kp else (r+3),0,TAU,26,Color(col,.95),2.2 if kp else 1.6,true)
+			c.draw_texture_rect(Icons.tex(War.USE[g.wr.use(i)].ic),Rect2(p-Vector2(sz,sz)*.5,Vector2(sz,sz)),false,Color("ff9a7a") if kp else col)
 		if g.fn.role(i)!="": c.draw_texture_rect(Icons.tex(Front.ROLE[g.fn.role(i)].ic),Rect2(p+Vector2(r+2,-r-12),Vector2(18,18)),false,Color("8fc8e8"))
 		if (g.fn.on!=null and int(g.fn.on.i)==i) or int(st.get("foe",0))>0: c.draw_arc(p,r+4+2.5*absf(sin(g.T*4.0)),0,TAU,26,Color(1,.36,.26),2.4,true)
 		elif g.fn.open_role(i): c.draw_arc(p,r+4,0,TAU,26,Color("8fc8e8"),1.8,true)
-		if kn_ and (not fr or i==sel_area): names.append([p+Vector2(0,r+15),Data.AREAS[i].name.trim_prefix("The "),col])
+		if kn_ and (not fr or i==sel_area or (g.wr.use(i)=="keep" and not st.won)): names.append([p+Vector2(0,r+15),Data.AREAS[i].name.trim_prefix("The "),col])
 	for q in names:
 		var w=F.get_string_size(q[1],0,-1,14).x
 		var x=clampf(q[0].x-w/2,4,400-w)
@@ -1761,6 +1785,7 @@ func place_front(i):
 		versus(int(g.fn.on.v),str_of(df),"Attackers","Your warships")
 		body.add_child(dress_btn(btn("Send every warship to defend it",func(): g.wd.send(df,i,Vector3(0,6,40)); refresh(),df.is_empty()),"go"))
 	if a.won and i!=0:
+		if g.wr.use(i)!="": body.add_child(lab("It was their %s. %s"%[War.USE[g.wr.use(i)].n.to_lower(),War.USE[g.wr.use(i)].b],Color("8fc8e8"),16))
 		var k=g.fn.rank(i)
 		head("%s%s"%[Front.RANK[k],", "+Front.ROLE[g.fn.role(i)].n.to_lower() if g.fn.role(i)!="" else ""],"star")
 		if k<6:
@@ -1778,10 +1803,33 @@ func place_front(i):
 	if not g.fn.wild(i) or not g.wd.has(i): return
 	var v=g.fn.garrison(i)
 	if v<=0.0: return
+	if g.wr.use(i)!="":
+		var U=War.USE[g.wr.use(i)]
+		head("Their "+U.n.to_lower() if g.wr.use(i)!="keep" else "%s's keep"%g.wr.lord(g.wr.reg(i)),U.ic)
+		body.add_child(lab(U.d,INK,16))
+		body.add_child(lab(U.w,Color("ffb08a"),16))
+		body.add_child(lab("Once you've settled it: "+U.b.left(1).to_lower()+U.b.substr(1),Color("8fc8e8"),16))
+	var ws=g.fn.near(i).filter(func(q): return g.wr.use(q)=="watch" and g.wr.stands(q) and g.wr.reg(q)==g.wr.reg(i))
+	if ws.size()>0 and not g.wr.broken(g.wr.reg(i)): body.add_child(lab("The watch post at %s will send help here once you attack."%Data.AREAS[ws[0]].name,Color("ff9a7a"),16))
 	head("Held by %s"%g.fn.who(i),"sword")
 	var al=g.all_ships().filter(func(s): return not s.cls in Data.CIV and s.drone==null and s.cls!="scout")
 	versus(int(v),str_of(al),"Garrison","Your warships")
 	body.add_child(dress_btn(btn("Send every warship to clear it",func(): g.wd.send(al,i,Vector3(0,6,40)); refresh(),al.is_empty()),"go"))
+func the_war(k):
+	# who holds this galaxy, region by region, and what's holding them up
+	if k<1 or not g.gal_known(k) or g.gal_done(k): return
+	var L=range(Data.REG.size()).filter(func(r): return Data.REG[r].k==k and Data.REG[r].areas.any(func(i): return g.wd.has(i)))
+	if L.is_empty(): return
+	head("Who holds it","sword")
+	for r in L:
+		var R=Data.REG[r]
+		var kp=int(R.keep)
+		var won_=R.areas.filter(func(i): return g.areas[i].won).size()
+		var c=card(g.wr.lord(r),"%s\n%d of its %d places are yours."%[g.wr.advice(r),won_,R.areas.size()],"","" if not g.wd.has(kp) else "Show the keep",func(): sel_area=kp; refresh(),false,"",["star" if not g.wr.broken(r) else "check",Color("ff9a7a") if not g.wr.broken(r) else Color("8fd07a")])
+		if g.wr.broken(r): continue
+		var bits=[]
+		for u in ["yard","works","store","watch"]: if g.wr.left(r,u)>0: bits.append(chip(War.USE[u].ic,str(g.wr.left(r,u)),INK,War.USE[u].n+": "+War.USE[u].d,Color("ff9a7a")))
+		if bits.size()>0: c.get_meta("v").add_child(chips(bits))
 func crossing(k):
 	var q=g.ind.cx.get(str(k))
 	if q==null: return
@@ -1836,9 +1884,11 @@ func p_galaxy(k):
 		if e!=null: body.add_child(lab("The way in is the gate from %s, in %s. %s keeps it."%[Data.AREAS[e[0]].name,Data.GAL[k-1].name,Gates.INFO[Gates.kind(e[0],e[1])][0]],INK,16))
 		return
 	head("Places %d of %d"%[g.gal_held(k),G.areas.size()])
-	for a in G.areas:
+	for a in G.areas.filter(func(q): return g.wd.has(q) or not g.fn.wild(q)):
 		var st_=g.areas[a]; var w=("yours, %d bubble"+("" if st_.n==1 else "s"))%st_.n if st_.won else "held by the Dominion" if g.rv.held.has(a) and g.rv.stage>=2 else place_word(a)
 		var b=btn("%s  —  %s"%[Data.AREAS[a].name,w],func(): sel_area=a; show_panel("paths")); b.alignment=HORIZONTAL_ALIGNMENT_LEFT; body.add_child(b)
+	var un_=G.areas.filter(func(q): return not g.wd.has(q) and g.fn.wild(q)).size()
+	if un_>0: body.add_child(lab("%d more that nobody has seen yet."%un_,DIM,16))
 	var e=G.exit
 	if e!=null:
 		head("The way on"); var kd=Gates.kind(e[0],e[1]); var I=Gates.INFO[kd]; var stt=g.gal_state(k)
@@ -2011,7 +2061,7 @@ func _draw():
 			if cam.is_position_behind(q.pos): continue
 			var p=cam.unproject_position(q.pos); if not Rect2(Vector2.ZERO,vs).has_point(p): continue
 			var a=Data.AREAS[q.to]; var r=cam.unproject_position(q.pos+cam.global_basis.y*13).distance_to(p); var c=Color(Data.DCOL[a.t]) if not g.areas[q.to].won else Color("9fd8ff"); if r<9: draw_arc(p,7,0,TAU,24,c,2,true); r=9
-			if r<260: txt(p+Vector2(0,r+16),a.name,c,17,true,FB); txt(p+Vector2(0,r+34),(("Held by "+g.fn.who(q.to) if g.wd.has(q.to) and g.fn.garrison(q.to)>0.0 else "Nobody has been there" if not g.wd.has(q.to) else "Open") if q.k>.5 else "The expedition is loading" if g.ind.barred(g.cur,q.to) else Gates.INFO[g.gt.holder(g.cur,q.to)][0]+" is here"),Color(c,.85),15)
+			if r<260: txt(p+Vector2(0,r+16),a.name,c,17,true,FB); txt(p+Vector2(0,r+34),((("Their "+g.wr.word(q.to) if g.wr.word(q.to)!="" else "Held by "+g.fn.who(q.to)) if g.wd.has(q.to) and g.fn.garrison(q.to)>0.0 else "Nobody has been there" if not g.wd.has(q.to) else "Open") if q.k>.5 else "The expedition is loading" if g.ind.barred(g.cur,q.to) else Gates.INFO[g.gt.holder(g.cur,q.to)][0]+" is here"),Color(c,.85),15)
 	if g.fa.near(): txt(Vector2(vs.x/2,vs.y-128),"R  Drift with the herd",Color("8fe0d4"),22)
 	if not far and menu_n==null and g.started:
 		var q=g.jb.job(); var yb=vs.y-74.0; var xb=12.0 if rail_off else 94.0
@@ -2093,20 +2143,21 @@ func draw_talk(cam,vs):
 		var p=cam.unproject_position(q.n.global_position+Vector3.UP*1.0*q.n.get_parent().scale.x)-Vector2(0,20); var a=clampf(min(q.l,4.2-q.l)*4.0,0,1); var w=F.get_string_size(q.t,0,-1,16).x; p.x=clampf(p.x,w/2+150,vs.x-w/2-150); var r=Rect2(p.x-w/2-9,p.y-25,w+18,26); draw_style_box(sb(Color(.93,.89,.81,.95*a),Color(0,0,0,0),7,0),r); draw_colored_polygon(PackedVector2Array([Vector2(p.x-5,p.y),Vector2(p.x+5,p.y),Vector2(p.x,p.y+8)]),Color(.93,.89,.81,.95*a)); draw_string(F,Vector2(p.x-w/2,p.y-6),q.t,0,-1,16,Color(.13,.10,.08,a))
 func place_word(i):
 	# what a place you don't hold is to you
-	if g.fn.garrison(i)>0.0 and g.wd.has(i): return "held by "+g.fn.who(i)
+	if g.fn.garrison(i)>0.0 and g.wd.has(i): return ("their %s"%g.wr.word(i) if g.wr.word(i)!="" else "held by "+g.fn.who(i))
 	if g.wd.has(i): return "open to settle"
 	return "nobody has been there" if g.fn.wild(i) else "behind a gate"
 func plain(i,q):
 	# from far off only what matters is named: the strongholds, wherever there's trouble, and whatever the mouse is on
 	if not g.fn.wild(i): return false
 	if int(g.areas[i].get("foe",0))>0 or (g.fn.on!=null and int(g.fn.on.i)==i) or i==g.view: return false
+	if g.wr.use(i)=="keep" and g.wd.has(i) and g.wr.stands(i): return false
 	return q.distance_to(get_local_mouse_position())>26.0
 func place_mark(p,i,f=1.0,off=Vector2(0,28),show=true):
 	# one of your places, seen from far off
 	var st=g.areas[i]; var c=Color("f0d09a") if st.won else Color("9fd8ff"); var trouble=int(st.get("foe",0))>0; if trouble: c=Color(1,.45,.35)
 	draw_circle(p,22,Color(c,.06*f)); draw_circle(p,13,Color(c,.10*f)); draw_arc(p,9.0+(3.0*absf(sin(g.T*4.0)) if trouble else 0.0),0,TAU,36,Color(c,.95*f),2,true); draw_circle(p,2.6,Color(c,f))
 	if not show: return
-	txt(p+off,Data.AREAS[i].name,Color(c,f),17,true,FB); var sub="under attack" if trouble else "cut off" if st.won and not g.wd.supplied(i) else "%d bubble%s"%[st.n,"" if int(st.n)==1 else "s"] if st.n>0 else "held by "+g.fn.who(i) if g.fn.garrison(i)>0.0 else "not settled"
+	txt(p+off,Data.AREAS[i].name,Color(c,f),17,true,FB); var sub="under attack" if trouble else "cut off" if st.won and not g.wd.supplied(i) else "%d bubble%s"%[st.n,"" if int(st.n)==1 else "s"] if st.n>0 else ("their "+g.wr.word(i) if g.wr.word(i)!="" else "held by "+g.fn.who(i)) if g.fn.garrison(i)>0.0 else "not settled"
 	txt(p+off+Vector2(0,17),sub,Color(INK,.8*f),14)
 func lane_line(a,b,ok,red=false):
 	var c=Color(1,.4,.3) if red else Color(ACC) if ok else Color(.6,.5,.45); draw_line(a,b,Color(c,.35),1.6,true); var L=a.distance_to(b); if not ok or L<8: return
@@ -2131,6 +2182,7 @@ func draw_far(cam,vs):
 			var pc=Color("f0d09a") if g.areas[i].won else Color(Data.THEMES[Data.GAL[Data.gal_of(i)].theme].col) if g.wd.has(i) else Color(.6,.58,.55)
 			draw_circle(P[i],7,Color(pc,.10))
 			if g.areas[i].won: draw_circle(P[i],3.6,Color(pc,.95))
+			elif g.wd.has(i) and g.wr.use(i)!="" and g.wr.stands(i): draw_texture_rect(Icons.tex(War.USE[g.wr.use(i)].ic),Rect2(P[i]-Vector2(7,7),Vector2(14,14)),false,Color(pc,.95))
 			else: draw_arc(P[i],3.8,0,TAU,20,Color(pc,.9 if g.wd.has(i) else .45),1.5,true)
 			continue
 		var q=P[i]; var nm=Data.AREAS[i].name; var w_=F.get_string_size(nm,0,-1,17).x+10; var off=Vector2(0,26); var ok=false
