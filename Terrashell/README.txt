@@ -13,6 +13,7 @@ WHAT'S NEW IN 8.9
 Every lord goes about it differently. One comes looking for you. One builds in stone and never attacks. One hears
   everything, so every place next door sends help. One keeps it all in the strongroom, one shares nothing with anybody,
   one drives them hard, and one runs when it goes badly. Empire and your fleets' orders tell you who you're dealing with.
+The enemy stops growing once you hold most of the map, so the last battles stay winnable.
 
 WHAT'S NEW IN 8.8
 A second sandbox on the main menu: the Long War. It starts you in the third galaxy with about 400 cities, two fleets

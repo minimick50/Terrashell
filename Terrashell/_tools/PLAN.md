@@ -32,7 +32,7 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
 - [x] (8.8) A story in three parts from each of the other peoples (`Peoples.TALE`)
 - [x] (8.8) The Long War sandbox (`saves/war.dat`, made by the test `mkwar` from a `road` save: make it again if saves change shape)
 - [ ] A calmer interface: fewer cards and badges, more of the screen for the world. The owner says it feels like a mobile game. (8.7 folds the Next card to a line, hides distant health bars, crowded ship names and the key list. Still to do: the left bar and the top bar)
-- [ ] 60+ hours, timed galaxy by galaxy after every change (`tests.sh road`)
+- [ ] 60+ hours, timed galaxy by galaxy after every change (`tests.sh road`). 8.9: nearly 30 for the test player, who never stops to look at anything
 
 ## Done, and smaller things for later
 - [x] Faults from the first picture review
