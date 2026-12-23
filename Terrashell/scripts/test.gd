@@ -5945,6 +5945,22 @@ func _ready():
 		if g.hs.turned!=1 or g.gr.v("cap")<=0.0:
 			no7.call("no thanks for it")
 		print("DONE")
+	if "shelves" in want:
+		# how full the shelves at home are in a saved campaign, and what the Lamp Road makes of them. FROM is the save
+		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
+		g.hud.menu(false)
+		g.load_game()
+		run(3.0,.5)
+		for k in 4:
+			g.cw.begin(k)
+		g.ind.measure()
+		for k in 4:
+			if not g.cw.P.has(str(k)):
+				print("SHELVES road ",k+1," can't start: ",g.cw.why(k))
+				continue
+			for x in g.cw.P[str(k)].all:
+				print("SHELVES road ",k+1," ",x," wants ",g.cw.P[str(k)].all[x]," have ",int(g.res.get(x,0.0))," of ",int(g.ind.room.get(x,0.0))," (",int(100*g.res.get(x,0.0)/maxf(1.0,g.ind.room.get(x,1.0))),"%) making ",snappedf(g.ind.made.get(x,0.0) if g.ind.get("made") is Dictionary else g.rate.get(x,0.0),.1)," a second")
+		print("DONE")
 	if "depths" in want:
 		# how many stops it is from where you arrive in each galaxy to everywhere else in it
 		for sd in [3,31,77,1234,9001]:
@@ -6002,7 +6018,7 @@ func _ready():
 		if W_.piers(0)!=1:
 			no8.call("the first ring never went up")
 		var x8=W_.P["0"].need.keys()[0]
-		g.res[x8]=g.ind.room.get(x8,400.0)*.2
+		g.res[x8]=W_.least(x8)*.9
 		var b8=float(W_.P["0"].need[x8])
 		W_.load_up(0,60.0)
 		if float(W_.P["0"].need[x8])<b8-.01:

@@ -2091,7 +2091,7 @@ func lamp_road(k):
 	if not W.K.has(str(k)): head("The Lamp Road","road")
 	var n=W.piers(k)
 	if not W.P.has(str(k)):
-		card("A road to %s"%nx,"Six lit rings, starting at %s. Each one is made of whatever you can spare from home, a little at a time, and lifts everybody's work by 0.6%%. When it's whole, ships step straight across, and it comes out wherever you choose."%Data.AREAS[W.head(k)].name,"","Start it",func(): W.begin(k); refresh(),W.why(k)!="",W.why(k),["road",Color("f2c46d")])
+		card("A road to %s"%nx,"Six lit rings, starting at %s. Each one is made out of what you have at home, a little at a time, and lifts everybody's work by 0.6%%. When it's whole, ships step straight across, and it comes out wherever you choose."%Data.AREAS[W.head(k)].name,"","Start it",func(): W.begin(k); refresh(),W.why(k)!="",W.why(k),["road",Color("f2c46d")])
 		return
 	var c=Control.new()
 	c.custom_minimum_size=Vector2(300,34)
@@ -2113,10 +2113,10 @@ func lamp_road(k):
 		body.add_child(lab("Whole. Ships go straight from %s to %s, everybody works 3.6%% harder for it, and there are four more berths."%[Data.AREAS[W.head(k)].name,Data.AREAS[W.head(k+1)].name],Color("8fd07a"),16))
 		return
 	var q=W.P[str(k)]
-	body.add_child(lab("%d of 6 rings lit. The next is %d%% paid for. It takes only what you can spare: a quarter of every shelf stays put."%[n,int(100*W.ready(k))],INK,16))
+	body.add_child(lab("%d of 6 rings lit. The next is %d%% paid for. It loads from home a little at a time, and never takes the last of anything."%[n,int(100*W.ready(k))],INK,16))
 	var L=[]
 	for x in q.all:
-		var short_=q.need.has(x) and g.res.get(x,0.0)<=g.ind.room.get(x,400.0)*.25
+		var short_=q.need.has(x) and g.res.get(x,0.0)<=W.least(x)+1.0
 		L.append(chip(x,short(int(ceil(float(q.need.get(x,0.0))))) if q.need.has(x) else "all there",Color("8fd07a") if not q.need.has(x) else Color("ff9a7a") if short_ else INK,"%s: %s"%[Data.RNAME[x],"all there" if not q.need.has(x) else "%s still to come%s"%[nice(int(ceil(float(q.need[x])))),". There's none to spare at home" if short_ else ""]]))
 	body.add_child(chips(L))
 	body.add_child(btn("Stop building for now" if q.on else "Carry on building",func(): q.on=not q.on; refresh()))

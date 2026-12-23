@@ -148,8 +148,8 @@ func load_up(k,dt):
 	if not q.on or not held(k):
 		return
 	for x in q.need.keys():
-		# only what's to spare. a quarter of every shelf stays where it is
-		var n=minf(float(q.need[x]),minf(q.all[x]/240.0*dt,maxf(0.0,g.res.get(x,0.0)-g.ind.room.get(x,400.0)*.25)))
+		# a little at a time, never more than half of what's there to take, and never the last of anything
+		var n=minf(float(q.need[x]),minf(q.all[x]/480.0*dt,maxf(0.0,g.res.get(x,0.0)-least(x))*.5))
 		if n<=0.0:
 			continue
 		g.res[x]-=n
@@ -158,6 +158,8 @@ func load_up(k,dt):
 			q.need.erase(x)
 	if q.need.is_empty():
 		raise(k)
+func least(x):
+	return minf(g.ind.room.get(x,400.0)*.02,800.0)
 func raise(k):
 	var q=P[str(k)]
 	q.n=int(q.n)+1
@@ -301,6 +303,6 @@ func word():
 	# for the Next card
 	for k in 4:
 		if can(k) and not P.has(str(k)) and why(k)=="":
-			return ["Build a road to %s"%Data.GAL[k+1].name,"Six lit rings, made out of whatever you can spare. When it's whole, ships step straight across.","road",""]
+			return ["Build a road to %s"%Data.GAL[k+1].name,"Six lit rings, made a little at a time out of what you have at home. When it's whole, ships step straight across.","road",""]
 	return []
 

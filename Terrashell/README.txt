@@ -16,7 +16,7 @@ The Recall. When you reach the last galaxy a bell rings, and everything that sti
   over your own rooftops. Leave it and the place goes dark, some of them stay to hold it, and the rest march on. The
   bell can ring three times. Turn a Recall back and everybody works harder for it, and more crews sign on.
 The Lamp Road. Once you hold a place in the next galaxy you can build a road to it: six lit rings, made a little at a time
-  out of whatever home can spare. Every ring makes the whole empire work harder. A finished span lets ships step straight
+  out of what you have at home. Every ring makes the whole empire work harder. A finished span lets ships step straight
   across, and you choose where it comes out, so the front can be four steps from home and not twenty. You can see it
   growing from the galaxies view and in the sky at either end. Lose the place at one end and the road is broken.
 Fleets sent to fight for a galaxy also win back places that have fallen, and a fleet on guard goes to meet a host.
