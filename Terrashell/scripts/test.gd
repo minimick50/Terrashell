@@ -5534,13 +5534,29 @@ func _ready():
 		run(1.0)
 		settle()
 		g.hud.rail_fit()
+		g.hud.bar_fit()
 		g.hud.guide_upd()
 		g.hud.toasts=[]
 		run(.6)
 		await shot("calm")
+		if not g.hud.quiet_:
+			printerr("SCRIPT ERROR: CALM the top bar isn't quiet")
+		g.res.food=20.0
+		g.rate.food=-3.0
+		g.hud.bar_fit()
+		print("CALM shown ",g.hud.low_.keys())
+		if not g.hud.low_.has("food"):
+			printerr("SCRIPT ERROR: CALM running out of food and it doesn't say")
+		g.hud.tick=0.0
+		g.hud._process(.016)
+		g.hud.toasts=[]
+		await shot("calm_low")
 		g.hud.show_panel("market")
 		run(.4)
 		g.hud.rail_fit()
+		g.hud.bar_fit()
+		if g.hud.quiet_:
+			printerr("SCRIPT ERROR: CALM the market is open and the numbers are hidden")
 		await shot("calm_panel")
 		g.hud.show_panel("")
 		print("DONE")

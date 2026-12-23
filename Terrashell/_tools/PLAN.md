@@ -32,7 +32,7 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
 - [x] (8.8) An empire that looks its size: traffic on the roads and lanes, and the whole of it drawn inside the galaxies
 - [x] (8.8) A story in three parts from each of the other peoples (`Peoples.TALE`)
 - [x] (8.8) The Long War sandbox (`saves/war.dat`, made by the test `mkwar` from a `road` save: make it again if saves change shape)
-- [ ] A calmer interface: fewer cards and badges, more of the screen for the world. The owner says it feels like a mobile game. (8.7 folds the Next card to a line, hides distant health bars, crowded ship names and the key list. Still to do: the left bar and the top bar)
+- [x] (9.0) A calmer interface: the side bar folds to pictures, the top bar shows only credits and what is running out (`bar_fit`), the Next card and the job card are one line until you point at them
 - [ ] 60+ hours, timed galaxy by galaxy after every change (`tests.sh road`). 8.9: nearly 30 for the test player, who never stops to look at anything
 
 ## Done, and smaller things for later
@@ -49,7 +49,7 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
 - [x] New interface: side bar, icons, photographs, tabs, key pages (8.3)
 - [x] Bathhouse, observatory, theatre; events tied to buildings and events in two parts (8.3)
 - [ ] The people walking about in rooms all share a few faces and never sit down: seats in the theatre, somebody in the pool
-- [ ] Planet jobs have no pictures or insides yet, unlike everything else you build
+- [x] (9.0) Planet jobs have pictures (`fac_scene` in test.gd, `pics.sh f_`). No insides yet
 - [x] (9.0) Haulers, bulk carriers and the quarry ship have their own hulls
 
 Ideas that don't suit the game are not worth adding: no city-building chores, no long lists of tiny choices, no new galaxies.

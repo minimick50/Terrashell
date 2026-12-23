@@ -2360,8 +2360,12 @@ func _ready():
 		# the screen as it is for somebody who knows their way about
 		g.hud.menu(false); g.late_game(); run(2.0); g.gd.step=99
 		g.hud.help_t=0.0
-		g.focus(g.cities[0],150); g.cp_g=.4; run(1.0); settle(); g.hud.rail_fit(); g.hud.guide_upd(); g.hud.toasts=[]; run(.6); await shot("calm")
-		g.hud.show_panel("market"); run(.4); g.hud.rail_fit(); await shot("calm_panel"); g.hud.show_panel("")
+		g.focus(g.cities[0],150); g.cp_g=.4; run(1.0); settle(); g.hud.rail_fit(); g.hud.bar_fit(); g.hud.guide_upd(); g.hud.toasts=[]; run(.6); await shot("calm")
+		if not g.hud.quiet_: printerr("SCRIPT ERROR: CALM the top bar isn't quiet")
+		g.res.food=20.0; g.rate.food=-3.0; g.hud.bar_fit(); print("CALM shown ",g.hud.low_.keys()); if not g.hud.low_.has("food"): printerr("SCRIPT ERROR: CALM running out of food and it doesn't say")
+		g.hud.tick=0.0; g.hud._process(.016); g.hud.toasts=[]; await shot("calm_low")
+		g.hud.show_panel("market"); run(.4); g.hud.rail_fit(); g.hud.bar_fit(); if g.hud.quiet_: printerr("SCRIPT ERROR: CALM the market is open and the numbers are hidden")
+		;await shot("calm_panel"); g.hud.show_panel("")
 		print("DONE")
 	if "bigplay" in want:
 		# a real late game played for real: FROM a saved campaign, with fleets under orders and a steward in every galaxy

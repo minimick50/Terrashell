@@ -337,6 +337,45 @@ func rail_fit():
 	droppan.z_index=0 if slim_ else 2
 	droppan.modulate.a=.88 if slim_ else 1.0
 	droppan.reset_size()
+var quiet_=false
+var job_t=0.0
+var low_={}
+func bar_fit():
+	# along the top: credits, and whatever is running out. the rest are pictures until you point at them, or open something that costs
+	var want_=int(g.op.v.bar)==0 and knows() and panel=="" and not topbar.get_global_rect().grow(6.0).has_point(get_local_mouse_position())
+	var now_={}
+	for k in top:
+		var r=g.rate.get(k,0.0)+g.eco.flow.get(k,0.0)
+		if k=="cr" or r<-.005 and g.res[k]/-r<(900.0 if low_.has(k) else 600.0): now_[k]=true
+	if want_==quiet_ and now_.keys()==low_.keys(): return
+	quiet_=want_
+	low_=now_
+	topbar.add_theme_stylebox_override("panel",top_haze() if quiet_ else top_plate())
+	for k in top:
+		var show_=not quiet_ or low_.has(k)
+		res_b[k].r.get_child(1).visible=show_
+		res_b[k].i.modulate.a=1.0 if show_ else .55
+var haze_=null
+func top_haze():
+	# no plate, only enough shade behind it to read by
+	if haze_==null:
+		var gr=Gradient.new()
+		gr.set_color(0,Color(.02,.018,.022,.86))
+		gr.set_color(1,Color(.02,.018,.022,0.0))
+		var tx=GradientTexture2D.new()
+		tx.gradient=gr
+		tx.fill_from=Vector2(0,0)
+		tx.fill_to=Vector2(0,1)
+		tx.width=4
+		tx.height=64
+		haze_=StyleBoxTexture.new()
+		haze_.texture=tx
+		haze_.content_margin_left=14
+		haze_.content_margin_right=12
+		var p_=top_plate()
+		haze_.content_margin_top=p_.get_margin(SIDE_TOP)
+		haze_.content_margin_bottom=p_.get_margin(SIDE_BOTTOM)
+	return haze_
 var fitw=0.0
 var fitx=100.0
 func short(n): return "%.2fm"%(n/1e6) if n>=1e6 else "%.1fk"%(n/1e3) if n>=1e4 else "%d"%n
@@ -426,8 +465,19 @@ func guide_upd():
 	var n=g.gd.next(); gtitle.text=n[0]; gtext.text=n[1]; gtext.custom_minimum_size=Vector2(330,F.get_multiline_string_size(n[1],HORIZONTAL_ALIGNMENT_LEFT,328,16).y+3); gwhat=n[2]; gstep.text=n[3]; var calm=gmin or (n[3]=="" and not gbox.get_global_rect().grow(6.0).has_point(get_local_mouse_position()))      # with the tutorial behind you it's one line until you point at it
 	gshow.visible=n[2]!="" and not calm; gtext.visible=not calm
 	var sk=gbox.get_child(0).get_child(3).get_node_or_null("skip"); if sk: sk.visible=n[3]!="" and not gmin
-	gbox.get_child(0).get_child(3).visible=not calm; gbox.size=Vector2.ZERO
-	var vs=get_viewport_rect().size; gbox.reset_size(); gbox.position=Vector2(vs.x-gbox.size.x-18,vs.y-gbox.size.y-226)
+	gbox.get_child(0).get_child(3).visible=not calm
+	gbox.get_child(0).get_child(0).visible=gmin or not calm
+	if calm and not gmin: gtitle.text="Next:  "+n[0]
+	gtitle.add_theme_font_size_override("font_size",18 if calm else 20)
+	gbox_fit()
+func gbox_fit():
+	# only as big as what's in it. the words settle a frame late, so this is looked at every frame
+	var want_=gbox.get_combined_minimum_size()
+	var vs=get_viewport_rect().size
+	var at=Vector2(vs.x-want_.x-18,vs.y-want_.y-226)
+	if gbox.size.is_equal_approx(want_) and gbox.position.is_equal_approx(at): return
+	gbox.reset_size()
+	gbox.position=at
 func refresh():
 	if g==null or body==null: return
 	g.sel=g.sel.filter(func(x): return g.valid(x))
@@ -1588,7 +1638,7 @@ func settings():
 			h.add_child(s)
 			h.add_child(n)
 		if g.started: v.add_child(lab("Running now: %d of %d places."%[g.wd.W.size(),g.wd.opened()],DIM,16))
-		for q in [["Graphics",["Fast","Balanced","High"],g.quality,func(i): set_quality(i); O.put("quality",i)],["Text size",["Small","Normal","Large","Huge"],[.85,1.0,1.2,1.4].find(O.v.ui),func(i): O.put("ui",[.85,1.0,1.2,1.4][i])],["Up and down in flight",["Normal","Flipped"],1 if O.v.flip else 0,func(i): O.put("flip",i==1)],["Window",["Window","Fullscreen"],1 if get_window().mode==Window.MODE_FULLSCREEN else 0,func(i): O.put("full",i==1); if i==0: get_window().mode=Window.MODE_WINDOWED]]:
+		for q in [["Graphics",["Fast","Balanced","High"],g.quality,func(i): set_quality(i); O.put("quality",i)],["Text size",["Small","Normal","Large","Huge"],[.85,1.0,1.2,1.4].find(O.v.ui),func(i): O.put("ui",[.85,1.0,1.2,1.4][i])],["Top bar",["Quiet","Everything"],int(O.v.bar),func(i): O.put("bar",i)],["Up and down in flight",["Normal","Flipped"],1 if O.v.flip else 0,func(i): O.put("flip",i==1)],["Window",["Window","Fullscreen"],1 if get_window().mode==Window.MODE_FULLSCREEN else 0,func(i): O.put("full",i==1); if i==0: get_window().mode=Window.MODE_WINDOWED]]:
 			var h=HBoxContainer.new()
 			h.add_theme_constant_override("separation",5)
 			v.add_child(h)
@@ -1628,7 +1678,10 @@ func settings():
 func set_quality(q): g.quality=q; City.bias=[.55,1.0,1.35][q]; var vp=get_viewport(); vp.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_4X,Viewport.MSAA_8X][q]; vp.scaling_3d_scale=[.8,1.0,1.0][q]
 var opt_done=false
 func _process(dt):
-	if g.started and droppan!=null: rail_fit()
+	if g.started and droppan!=null:
+		rail_fit()
+		bar_fit()
+		if gbox!=null and gbox.visible: gbox_fit()
 	if not opt_done and g and g.op: opt_done=true; if g.op.v.quality>=0: set_quality(int(g.op.v.quality))
 	for t in toasts: t.l-=dt
 	for q in floats: q.l-=dt
@@ -2303,7 +2356,24 @@ func _draw():
 	if not far and menu_n==null and g.started:
 		var q=g.jb.job(); var yb=vs.y-74.0; var xb=12.0 if rail_off else 56.0 if knows() else 94.0
 		if g.areas[g.view].won and q and g.pilot==null and not side.visible and (g.gd.off or g.gd.step>=Guide.STEPS.size()):
-			var p=g.jb.progress(); var f=clampf(float(p[0])/max(1,p[1]),0,1); plq(Rect2(xb,yb-26,372,62)); draw_texture_rect(Icons.tex("missions"),Rect2(xb+12,yb-15,26,26),false,ACC); txt(Vector2(xb+48,yb-4),q[0],ACC,19,false,FB); txt(Vector2(xb+48,yb+15),q[1] if q[1].length()<52 else q[1].left(49)+"...",INK,15,false); draw_rect(Rect2(xb+48,yb+22,312,5),Color(.03,.027,.027)); draw_rect(Rect2(xb+49,yb+23,310*f,3),ACC)
+			var p=g.jb.progress(); var f=clampf(float(p[0])/max(1,p[1]),0,1)
+			var tw=FB.get_string_size(q[0],0,-1,18).x
+			if Rect2(xb,yb-26,maxf(372.0,tw+70.0),72).has_point(get_local_mouse_position()): job_t=.35
+			job_t-=get_process_delta_time()
+			if job_t<=0.0:
+				# one line until you point at it
+				plq(Rect2(xb,yb+4,tw+52,32))
+				draw_texture_rect(Icons.tex("missions"),Rect2(xb+10,yb+10,20,20),false,ACC)
+				txt(Vector2(xb+38,yb+24),q[0],INK,18,false,FB)
+				draw_rect(Rect2(xb+38,yb+30,tw,2),Color(.03,.027,.027))
+				draw_rect(Rect2(xb+38,yb+30,tw*f,2),ACC)
+			else:
+				plq(Rect2(xb,yb-26,372,62))
+				draw_texture_rect(Icons.tex("missions"),Rect2(xb+12,yb-15,26,26),false,ACC)
+				txt(Vector2(xb+48,yb-4),q[0],ACC,19,false,FB)
+				txt(Vector2(xb+48,yb+15),q[1] if q[1].length()<52 else q[1].left(49)+"...",INK,15,false)
+				draw_rect(Rect2(xb+48,yb+22,312,5),Color(.03,.027,.027))
+				draw_rect(Rect2(xb+49,yb+23,310*f,3),ACC)
 		var R=g.rad.now; if not R.is_empty(): var t=(R.w+":  " if R.w!="" else "")+R.t; var a=clampf(min(R.l,3.2-R.l)*5.0,0,1); var w=F.get_string_size(t,0,-1,18).x; var ry=134.0 if g.gt.f!=null else 0.0; plq(Rect2(vs.x/2-w/2-14,62+ry,w+28,29),null,a); txt(Vector2(vs.x/2,82+ry),t,Color(.78,.9,1,a),18)
 	if menu_n==null and g.started and g.pilot==null and not far and not g.orbit and g.drag0==null and not over_ui():
 		g.hov_t-=get_process_delta_time(); var mp=get_local_mouse_position(); if g.hov_t<=0: g.hov_t=.06; g.hov=g.what(mp)

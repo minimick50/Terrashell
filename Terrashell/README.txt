@@ -16,6 +16,9 @@ The Recall. When you reach the last galaxy a bell rings, and everything that sti
   over your own rooftops. Leave it and the place goes dark, some of them stay to hold it, and the rest march on. The
   bell can ring three times. Turn a Recall back and everybody works harder for it, and more crews sign on.
 Fleets sent to fight for a galaxy also win back places that have fallen, and a fleet on guard goes to meet a host.
+A quieter screen. Once you know your way about, the bar along the top shows your credits and whatever is running out, and
+  the rest wait as small pictures until you point at them or open something that costs. The Next card and the job card
+  are one line each. Settings has a switch if you'd rather see every number all the time.
 Every job you can give a planet has a photograph now: smelters on the lava, farms to the horizon, jellies over the world
   you left wild.
 Haulers, bulk carriers and quarry ships have their own hulls: they had been drawn, but the game was still showing the
