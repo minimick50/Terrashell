@@ -5098,11 +5098,18 @@ func _ready():
 			g.hud.toasts=[]
 			g.hud.bigt.l=0.0
 			await shot("wl_panel_%d"%k)
+		g.gd.step=99
+		for i in g.wd.W:
+			for c in g.wd.W[i].cities:
+				c.hp=c.maxhp
+		print("LOOK places ",g.wd.all().size()," awake ",g.wd.W.size()," nodes ",Performance.get_monitor(Performance.OBJECT_NODE_COUNT)," video MB ",int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)/1e6))
 		g.hud.show_panel("")
-		g.wd.look(int(Data.GAL[2].areas[0]))
-		for q in [["net",1500.0],["wide",5200.0],["sys",9400.0]]:
+		for q in [["home_city",0,150.0,.35],["home_net",0,520.0,.5],["home_wide",0,1300.0,.7],["home_far",0,3400.0,.8],["sys",0,g.view_d(2),.6],["gals",0,g.view_d(3),.7],["out_net",int(Data.GAL[1].areas[0]),420.0,.5]]:
+			g.wd.look(q[1])
 			g.follow=null
-			g.cd_g=q[1]
+			g.ct_g=g.seat().position if g.seat()!=null else Vector3.ZERO
+			g.cd_g=q[2]
+			g.cp_g=q[3]
 			run(3.0)
 			settle()
 			g.hud.toasts=[]

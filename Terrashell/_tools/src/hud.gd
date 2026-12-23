@@ -410,9 +410,10 @@ func guide_upd():
 	var on=g.started and g.pilot==null and menu_n==null and not g.room.on and not g.bay.on and g.gt.f==null and not card_ev.visible
 	var was=gbox.visible; gbox.visible=on; if not on: return
 	gbox.modulate.a=1.0 if was else 0.0   # it is the wrong height until its words have been laid out once
-	var n=g.gd.next(); gtitle.text=n[0]; gtext.text=n[1]; gtext.custom_minimum_size=Vector2(330,F.get_multiline_string_size(n[1],HORIZONTAL_ALIGNMENT_LEFT,328,16).y+3); gwhat=n[2]; gstep.text=n[3]; gshow.visible=n[2]!="" and not gmin; gtext.visible=not gmin
+	var n=g.gd.next(); gtitle.text=n[0]; gtext.text=n[1]; gtext.custom_minimum_size=Vector2(330,F.get_multiline_string_size(n[1],HORIZONTAL_ALIGNMENT_LEFT,328,16).y+3); gwhat=n[2]; gstep.text=n[3]; var calm=gmin or (n[3]=="" and not gbox.get_global_rect().grow(6.0).has_point(get_local_mouse_position()))      # with the tutorial behind you it's one line until you point at it
+	gshow.visible=n[2]!="" and not calm; gtext.visible=not calm
 	var sk=gbox.get_child(0).get_child(3).get_node_or_null("skip"); if sk: sk.visible=n[3]!="" and not gmin
-	gbox.get_child(0).get_child(3).visible=not gmin; gbox.size=Vector2.ZERO
+	gbox.get_child(0).get_child(3).visible=not calm; gbox.size=Vector2.ZERO
 	var vs=get_viewport_rect().size; gbox.reset_size(); gbox.position=Vector2(vs.x-gbox.size.x-18,vs.y-gbox.size.y-226)
 func refresh():
 	if g==null or body==null: return
@@ -1638,7 +1639,7 @@ func _process(dt):
 			;if n==1 and g.sel[0].nm!="": a=["The %s[/b], %s[b]"%[g.sel[0].nm.trim_prefix("The "),g.sel[0].title.to_lower()]]
 			;if n==1 and g.sel[0].rk>0: a[0]+=", %s, %d kills"%[Yard.RANK[g.sel[0].rk].to_lower(),g.sel[0].kl]
 			;sellab.text="[b]%s[/b]   strength %d%%   %s"%[", ".join(a),100*hp/max(1,mh),{"idle":"mining" if g.sel[0].cls=="miner" else "holding","move":"moving","attack":"attacking","guard":"guarding","survey":"exploring","repair":"in dock" if g.sel[0].docked else "heading for repairs"}.get(g.sel[0].order,"")]
-		hint.visible=not g.room.on
+		hint.visible=not g.room.on and (g.pilot!=null or g.gd.step<99 or help_t>0.0)      # once you know your way about it's only in the way. Settings lists every key
 		hint.text=("W S throttle   A D slide   Shift boost   Q dodge   E special   T target   G autopilot   V view   F leave" if g.pilot else "Click a marked world to see it   wheel zoom   right drag orbit   Page Up and Page Down change level   H home" if g.cd>9500 else "Left click select   right click order   right drag turn   wheel zoom   WASD move   F fly   J missions   G warships   O photo   Space trouble   Esc for every key" if help_t>0 else "") if menu_n==null and not g.bay.on else ""
 	var vr=get_viewport_rect().size
 	if size!=vr: position=Vector2.ZERO; size=vr
@@ -2145,6 +2146,7 @@ func _draw():
 	if g.bay.on: g.bay.draw(self,F,FB); draw_toasts(size); return
 	var cam=g.cam; var cp=cam.global_position; var vs=size; var names=[]; var far=g.cd>9500 and g.pilot==null
 	if far: draw_far(cam,vs)
+	if not far and g.pilot==null and g.cd>170.0: traffic(cam)
 	for c in g.cities:
 		if far: break
 		if c.owner_id==1 and not g.known_nem: continue
@@ -2154,7 +2156,7 @@ func _draw():
 		if c==g.sel_city and panel=="city": draw_arc(p,r*1.04+3,0,TAU,64,Color(ACC,.8),2,true)
 		if r<5: draw_circle(p,4,col)
 		if r<150 and (r>26 or c.kind=="home" or c.owner_id!=0): names.append([cp.distance_to(c.position)*(.5 if c.kind=="home" or c==g.sel_city else 1.0),p+Vector2(0,r+18),c.title+("  %d"%c.level if c.owner_id==0 else ""),Color(col,clampf((r-3)/12.0,.55,1))])
-		if c.hp<c.maxhp*.98: bar(p+Vector2(0,r+24),max(40,r),c.hp/c.maxhp,Color("ff7a5c") if c.owner_id!=0 else Color("8fd07a"))
+		if c.hp<c.maxhp*.98 and (r>17.0 or c.owner_id!=0 or (r>6.0 and (c.hp<c.maxhp*.35 or g.T-c.hit_at<12.0))): bar(p+Vector2(0,r+24),max(40,r),c.hp/c.maxhp,Color("ff7a5c") if c.owner_id!=0 else Color("8fd07a"))
 		if c.dead: txt(p,"DARK",Color("ff7a5c"),18)
 	names.sort_custom(func(a,b): return a[0]<b[0]); var used=[]; lused=used
 	for q in names:
@@ -2314,14 +2316,41 @@ func place_mark(p,i,f=1.0,off=Vector2(0,28),show=true):
 	if not show: return
 	txt(p+off,Data.AREAS[i].name,Color(c,f),17,true,FB); var sub="under attack" if trouble else "cut off" if st.won and not g.wd.supplied(i) else "%d bubble%s"%[st.n,"" if int(st.n)==1 else "s"] if st.n>0 else "home of "+Peoples.WHO[g.pe.holds(i)].n if g.pe.holds(i)>0 else ("their "+g.wr.word(i) if g.wr.word(i)!="" else "held by "+g.fn.who(i)) if g.fn.garrison(i)>0.0 else "not settled"
 	txt(p+off+Vector2(0,17),sub,Color(INK,.8*f),14)
-func lane_line(a,b,ok,red=false):
+func lane_line(a,b,ok,red=false,n=3):
 	var c=Color(1,.4,.3) if red else Color(ACC) if ok else Color(.6,.5,.45); draw_line(a,b,Color(c,.35),1.6,true); var L=a.distance_to(b); if not ok or L<8: return
-	for i in 3: var t=fmod(g.T*.035+i/3.0,1.0); draw_circle(a.lerp(b,t),2.4,Color(c.lightened(.35),.95)); draw_circle(b.lerp(a,fmod(t+.17,1.0)),1.7,Color(c,.8))
+	for i in n: var t=fmod(g.T*.035+i/float(n),1.0); draw_circle(a.lerp(b,t),2.4,Color(c.lightened(.35),.95)); draw_circle(b.lerp(a,fmod(t+.17,1.0)),1.7,Color(c,.8))
+func busy_on(a,b):
+	# how much goes along a lane: the more places depend on it, the more
+	if not g.areas[a].won or not g.areas[b].won: return 1
+	return clampi(2+int(mini(int(g.tr.behind.get(a,1)),int(g.tr.behind.get(b,1)))),2,12)
+func traffic(cam):
+	# what's on the roads, once you're too far off to see the trams themselves: two ways, and more of it near a big city
+	var f=clampf((g.cd-170.0)/160.0,0.0,1.0)*clampf((5200.0-g.cd)/1500.0,0.0,1.0)
+	if f<=.01: return
+	var cp=cam.global_position
+	var big_=clampf(g.cd/900.0,0.0,1.0)
+	for l in g.links:
+		if l.a.owner_id!=0 or l.pts.size()<4 or l.a.dead or l.b.dead or float(l.get("cut",0.0))>0.0: continue
+		var m=l.pts.size()
+		if cam.is_position_behind(l.pts[m/2]) or cp.distance_to(l.pts[m/2])>4200.0: continue
+		var n=clampi(int(m/22.0*(1.0+.12*minf(l.a.level,l.b.level))),2,9)
+		var sd=(l.a.id*37+l.b.id*11)%100*.01
+		for k in n:
+			var out_=k%2==0
+			var t=fposmod((g.T*(9.0+3.0*sd)/m)*(1.0 if out_ else -1.0)+float(k)/n+sd,1.0)
+			var x=t*(m-1.001)
+			var i=int(x)
+			var w=l.pts[i].lerp(l.pts[i+1],x-i)
+			var p=cam.unproject_position(w)
+			var c=Color(1.0,.84,.52) if out_ else Color(.62,.86,1.0)
+			var e=f*minf(1.0,minf(t,1.0-t)*14.0)
+			draw_circle(p,2.6-1.0*big_,Color(c,.22*e))
+			draw_circle(p,1.25-.35*big_,Color(c.lightened(.3),.95*e))
 func draw_empire(cam):
 	# the places near this one, as you pull back from it
 	var P={}; var f=clampf((g.cd-700.0)/500.0,0,1)
 	for i in g.wd.all(): if g.wd.near(i,g.view): var w=g.wd.off(i)-g.wd.off(g.view); if not cam.is_position_behind(w): P[i]=cam.unproject_position(w)
-	for e in Gates.edges(): if P.has(e[0]) and P.has(e[1]): lane_line(P[e[0]],P[e[1]],g.gt.open(e[0],e[1]))
+	for e in Gates.edges(): if P.has(e[0]) and P.has(e[1]): lane_line(P[e[0]],P[e[1]],g.gt.open(e[0],e[1]),false,busy_on(e[0],e[1]))
 	for i in P: if i!=g.view or g.cd>1500: place_mark(P[i],i,f,Vector2(0,28),not plain(i,P[i]) or g.cd<2600)
 	if g.cd>1500: fleet_marks(self,func(i): return P.get(i),1.15)
 func draw_far(cam,vs):
@@ -2329,7 +2358,7 @@ func draw_far(cam,vs):
 	for i in Data.AREAS.size():
 		var w=g.cosmos.spot_of(i,t); if w==null or cam.is_position_behind(w): continue
 		P[i]=cam.unproject_position(w)
-	for e in Gates.edges(): if P.has(e[0]) and P.has(e[1]) and g.gt.opened(e[0],e[1]) and (g.wd.has(e[0]) or g.wd.has(e[1])): var red=g.rv.stage>=2 and (g.rv.held.has(e[0]) or g.rv.held.has(e[1])); lane_line(P[e[0]],P[e[1]],g.gt.open(e[0],e[1]) or red,red)
+	for e in Gates.edges(): if P.has(e[0]) and P.has(e[1]) and g.gt.opened(e[0],e[1]) and (g.wd.has(e[0]) or g.wd.has(e[1])): var red=g.rv.stage>=2 and (g.rv.held.has(e[0]) or g.rv.held.has(e[1])); lane_line(P[e[0]],P[e[1]],g.gt.open(e[0],e[1]) or red,red,busy_on(e[0],e[1]))
 	# places that sit close together on screen move their names out of each other's way
 	var LB=[]; var order=P.keys(); order.sort_custom(func(a,b): return int(g.wd.has(a))>int(g.wd.has(b)) if g.wd.has(a)!=g.wd.has(b) else P[a].y<P[b].y)
 	for i in order:
