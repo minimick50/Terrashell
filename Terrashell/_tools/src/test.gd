@@ -2863,7 +2863,7 @@ func _ready():
 		var m9=float(N.L["0"].need.metal)
 		g.res.metal=50000.0
 		run(5.0,.5)
-		if float(N.L["0"].need.metal)>=m9: no9.call("the lantern isn't being built")
+		if float(N.L["0"].need.get("metal",0.0))>=m9: no9.call("the lantern isn't being built: %.1f of %.1f, metal %.0f, on %s, stands at %d won %s, speed %.1f, event %s, crews %d, t %.2f"%[N.L["0"].need.metal,m9,g.res.metal,N.on,N.L["0"].at,g.areas[int(N.L["0"].at)].won,g.speed,g.ev!=null,g.cw.crews(),N.t])
 		var g9=N.dark(k9).reduce(func(a_,i): return a_+g.fn.garrison(i),0.0)
 		for j in 2: N.L[str(k9)].need={}; N.load_up(k9)
 		run(4.0); g.wd.look(int(N.L[str(k9)].at)); g.follow=null; g.ct_g=Vector3(0,90,0); g.cd_g=250.0; g.cp_g=.2; run(1.0); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("night_building")

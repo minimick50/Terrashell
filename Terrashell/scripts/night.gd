@@ -237,6 +237,9 @@ func bill(k,n):
 		var nv=Data.NATIVE.get(Data.GAL[j].theme,"")
 		if nv!="":
 			o[nv]=g.cw.fair(nv,C.nat*SHARE[n]*g.pace*(.6 if j==k else .1),1250.0,.5)
+	for x in o.keys():
+		if o[x]<=0:
+			o.erase(x)
 	return o
 func why(k):
 	if not on:
@@ -258,8 +261,9 @@ func stand(k):
 func begin(k):
 	if L.has(str(k)) or why(k)!="":
 		return
-	var b=bill(k,0)
-	L[str(k)]={n=0,at=stand(k),all=b,need=b.duplicate(),on=true}
+	L[str(k)]={n=0,at=stand(k),all={},need={},on=true}
+	L[str(k)].all=bill(k,0)
+	L[str(k)].need=L[str(k)].all.duplicate()
 	g.notify("They've started on the lantern for %s. It'll stand over %s."%[Data.GAL[k].name,Data.AREAS[int(L[str(k)].at)].name],"f2c46d")
 	g.play("good")
 	was_=""
@@ -277,7 +281,7 @@ func load_up(k):
 		var n=g.cw.take(x,q.all[x],float(q.need[x]),1.0,.5,2400.0)
 		if n<=0.0:
 			continue
-		g.res[x]-=n
+		g.res[x]=maxf(0.0,g.res[x]-n)
 		q.need[x]-=n
 		if q.need[x]<=.01:
 			q.need.erase(x)
