@@ -10,28 +10,31 @@ var res={}; var rate={}; var cities=[]; var ships=[]; var signals=[]; var links=
 var T=0.0; var speed=1.0; var started=false; var nid=1; var rp_target=""; var known_nem=false; var nem={power=0.0,next=240.0,raid=600.0,res=0.0}; var won=false; var stats_={kills=0,lost=0,built=0,found=0}
 var cam:Camera3D; var ct=Vector3.ZERO; var cd=34.0; var cyaw=0.0; var cpitch=.44; var ct_g=Vector3.ZERO; var cd_g=34.0; var cy_g=0.0; var cp_g=.5; var pilot=null; var pv=Vector2.ZERO; var throttle=0.0; var pcam=Basis.IDENTITY; var pfire=0.0; var shake=0.0; var follow=null
 var sel_city=null; var sel=[]; var drag0=null; var orbit=false; var rmb0=Vector2.ZERO; var rmbm=0.0; var hud; var env:Environment; var skym
-var sg=Saga.new(); var bj=Feats.new(); var nb=Neigh.new(); var ph=Photo.new(); var vy=Vey.new(); var tr=Trade.new(); var fn=Front.new(); var ind=Industry.new(); var wr=War.new(); var ad=Admiral.new(); var pe=Peoples.new(); var ax_t=0.0; var ng=0; var routes={}; var gd=Guide.new(); var hired=0; var cine={}; var bl=Builds.new(); var sel_gal=-1; var room; var risen_q=[]; var gal_said={}; var goods_h=1.0; var ws=7; var sel_star=-1; var tram_mi; var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var goods={}; var tram_data=[]; var booms=[]; var snd={}; var link_mat; var dyn=0; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
+var sg=Saga.new(); var bj=Feats.new(); var nb=Neigh.new(); var ph=Photo.new(); var vy=Vey.new(); var tr=Trade.new(); var fn=Front.new(); var ind=Industry.new(); var wr=War.new(); var ad=Admiral.new(); var pe=Peoples.new(); var sd=Steward.new(); var hushed=false; var ax_t=0.0; var ng=0; var routes={}; var gd=Guide.new(); var hired=0; var cine={}; var bl=Builds.new(); var sel_gal=-1; var room; var risen_q=[]; var gal_said={}; var goods_h=1.0; var ws=7; var sel_star=-1; var tram_mi; var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var goods={}; var tram_data=[]; var booms=[]; var snd={}; var link_mat; var dyn=0; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
 func _ready():
 	get_tree().auto_accept_quit=false; cam=Camera3D.new(); cam.fov=38; cam.near=.15; cam.far=600000; add_child(cam)
 	env=Environment.new(); var sky=Sky.new(); skym=ShaderMaterial.new(); skym.shader=load("res://shaders/sky.gdshader"); sky.sky_material=skym; sky.radiance_size=Sky.RADIANCE_SIZE_32; sky.process_mode=Sky.PROCESS_MODE_QUALITY; env.background_mode=Environment.BG_SKY; env.sky=sky; env.ambient_light_source=Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED; env.tonemap_mode=Environment.TONE_MAPPER_ACES; env.tonemap_exposure=1.05; env.glow_enabled=true; env.glow_intensity=.5; env.glow_bloom=.03; env.glow_hdr_threshold=1.0; env.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
 	var we=WorldEnvironment.new(); we.environment=env; add_child(we)
-	sg.g=self; bj.g=self; nb.g=self; vy.g=self; tr.g=self; fn.g=self; ind.g=self; wr.g=self; ad.g=self; pe.g=self; op.g=self; op.load_(); eco.g=self; rv.g=self; gt.g=self; hg.g=self; sv.g=self; rd2.g=self; yd.g=self; fa.g=self; jb.g=self; gr.g=self; bd.g=self; rad.g=self; au=Sound.new(); au.g=self; add_child(au)
+	sg.g=self; bj.g=self; nb.g=self; vy.g=self; tr.g=self; fn.g=self; ind.g=self; wr.g=self; ad.g=self; pe.g=self; sd.g=self; op.g=self; op.load_(); eco.g=self; rv.g=self; gt.g=self; hg.g=self; sv.g=self; rd2.g=self; yd.g=self; fa.g=self; jb.g=self; gr.g=self; bd.g=self; rad.g=self; au=Sound.new(); au.g=self; add_child(au)
 	glob=Node3D.new(); add_child(glob); net=glob; wd.g=self; rl.g=self; fl.g=self; st.g=self; bl.g=self; gd.g=self; build_space(); link_mat_ready(); cosmos=Cosmos.new(); cosmos.g=self; add_child(cosmos); rl.make_sites()
 	bay.g=self; add_child(bay); bay.visible=false; room=Room.new(); room.g=self; add_child(room); room.visible=false; wd.reset(); hud=load("res://scripts/hud.gd").new(); hud.g=self; var cl=CanvasLayer.new(); add_child(cl); cl.add_child(hud); ph.g=self; add_child(ph)
 	City.statics(); var home=add_city("home",Vector3.ZERO,0); home.title="Emberhold"; ct_g=Vector3(0,-.4,0)
 	if OS.has_environment("TS_TEST"): add_child(load("res://scripts/test.gd").new())
 const NEARBY=["cannon","laser","hit","boom","bigboom","shield","salvage","hush","sonar"]
 func play(n):
+	if hushed: return      # a steward at work: no fanfares
 	if cur!=view and n in NEARBY: return
 	au.play(n)
 func here_(t): return t if cur==view else A_().name+": "+t
 func say(t,c="e8d5b0"): journal.push_front({t=T,s=t,c=c}); if journal.size()>80: journal.pop_back()
 func quiet(t,c="e8d5b0",mark=false):
+	if hushed: return
 	t=here_(t)
 	# goes in the journal, and lights the Missions tab if it needs an answer. never a pop-up
 	journal.push_front({t=T,s=t,c=c}); if journal.size()>120: journal.pop_back()
 	if mark and hud: hud.ring_tab()
 func notify(t,c="e8d5b0"):
+	if hushed: return
 	t=here_(t); say(t,c); hud.toast(t,c)
 func build_space():
 	var m=City.city_mat(); m.set_shader_parameter("tscale",.09); m.set_shader_parameter("gain",.55)
@@ -59,7 +62,7 @@ func clear():
 	res={cr=320.0,food=90.0,water=90.0,energy=70.0,ore=70.0,metal=190.0,crystal=20.0,circuits=24.0,hull=20.0,ammo=40.0,rp=0.0,glass=150.0,parts=6.0}
 	for k in Data.RES: if not res.has(k): res[k]=0.0
 	;for k in Data.PRICE: price[k]=Data.PRICE[k]
-	eco.reset(); rv.reset(); gt.reset(); hg.reset(); sv.reset(); yd.reset(); jb.reset(); gr.reset(); bd.reset(); rad.reset(); rl.reset(); sg.reset(); bj.reset(); nb.reset(); vy.reset(); tr.reset(); fn.reset(); ind.reset(); wr.reset(); ad.reset(); pe.reset(); st.found={}; st.clear(); fl.best={}; fl.run=null; fl.rings_down(); sig_t=200.0
+	eco.reset(); rv.reset(); gt.reset(); hg.reset(); sv.reset(); yd.reset(); jb.reset(); gr.reset(); bd.reset(); rad.reset(); rl.reset(); sg.reset(); bj.reset(); nb.reset(); vy.reset(); tr.reset(); fn.reset(); ind.reset(); wr.reset(); ad.reset(); pe.reset(); sd.reset(); hushed=false; st.found={}; st.clear(); fl.best={}; fl.run=null; fl.rings_down(); sig_t=200.0
 	factions=[{name="Meridian Combine",rel=20.0,pact=false,ally=false,pos=Vector3(250,8,170),seed="Merchant houses. They buy anything and remember every debt.",col="e0b560",kinds=["home","mining","energy"]},{name="Halcyon Accord",rel=30.0,pact=false,ally=false,pos=Vector3(-260,-6,120),seed="Garden worlds that outlawed warships, then regretted it.",col="8fd07a",kinds=["garden","farm","research"]}]
 func new_game(f={},seed_=-2):
 	Data.make(randi()%1000000 if seed_==-2 else seed_,3); cosmos.galaxies(); clear(); areas[0].sup=1e12; var h=add_city("home",Vector3.ZERO,0); h.title="Emberhold"; sel_city=h; founder=f; start_with(f)
@@ -401,7 +404,39 @@ func road_tier():
 	var lv=1; for c in cities: if c.owner_id==0 and c.kind=="home": lv=maxi(lv,c.level)
 	return 1+int(lv>=2)+int(lv>=4)+int(lv>=6)
 func remake_roads():
-	for l in links: if is_instance_valid(l.node): l.node.mesh=link_mesh(l.pts,l.a.owner_id==1,link_kind(l.a,l.b))
+	# only when the home cities have grown enough for a better road
+	var rt=road_tier()
+	for l in links: if is_instance_valid(l.node) and int(l.get("rt",0))!=rt: lay(l)
+# roads are long and full of small parts, so their shapes are worked out on another core and put down when they're ready
+var laying=[]
+func lay(l):
+	var h={a=null}
+	var pts=l.pts
+	var red=l.a.owner_id==1
+	var lk=link_kind(l.a,l.b)
+	var rt=road_tier() if not red else 1
+	l.rt=road_tier()
+	for q in laying: if q.node==l.node: q.node=null
+	laying.append({node=l.node,h=h,id=WorkerThreadPool.add_task(func(): h.a=link_arrays(pts,red,lk,rt),false)})
+func lay_tick(n=2):
+	var i=0
+	while i<laying.size() and n>0:
+		var q=laying[i]
+		if not WorkerThreadPool.is_task_completed(q.id):
+			i+=1
+			continue
+		WorkerThreadPool.wait_for_task_completion(q.id)
+		laying.remove_at(i)
+		if q.node!=null and is_instance_valid(q.node) and q.h.a!=null:
+			var m=ArrayMesh.new()
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,q.h.a,[],{},(Mesh.ARRAY_CUSTOM_RGBA_HALF<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)|(Mesh.ARRAY_CUSTOM_RGBA8_UNORM<<Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+			q.node.mesh=m
+			n-=1
+func laid():
+	# wait for every road, for pictures and tests
+	while laying.size()>0:
+		if not WorkerThreadPool.is_task_completed(laying[0].id): OS.delay_msec(2)
+		lay_tick(99)
 func mine(): return cities.filter(func(c): return c.owner_id==0)
 func nem_cities(): return cities.filter(func(c): return c.owner_id==1)
 # ------------------------------------------------------------ links between bubbles
@@ -411,7 +446,7 @@ func link_pts(a,b):
 	for i in n+1: var t=float(i)/n; pts.append(p0.bezier_interpolate(p1,p2,p3,t)-Vector3(0,sin(t*PI)*1.2,0))
 	return pts
 func add_link(a,b):
-	var pts=link_pts(a,b); var n=pts.size()-1; var red=a.owner_id==1; var node=MeshInstance3D.new(); node.mesh=link_mesh(pts,red,link_kind(a,b)); node.material_override=link_mat; node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; net.add_child(node); var l={a=a,b=b,pts=pts,node=node}; links.append(l)
+	var pts=link_pts(a,b); var n=pts.size()-1; var red=a.owner_id==1; var node=MeshInstance3D.new(); node.material_override=link_mat; node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; net.add_child(node); var l={a=a,b=b,pts=pts,node=node,rt=0}; lay(l); links.append(l)
 	# the line goes into each bubble through a brass arch with glass doors
 	for e in [[0,1,a],[n,n-1,b]]:
 		if not (e[2] is City): continue
@@ -432,8 +467,7 @@ const GOODS=["mining","foundry","farm","ice","energy","shipyard"]
 func link_kind(a,b):
 	for c in [a,b]: if c is City and c.kind!="home" and c.kind!="relay": return c.kind
 	return ""
-func link_mesh(pts,red,lk=""):
-	var rt=road_tier() if not red else 1
+static func link_arrays(pts,red,lk,rt):
 	var V=PackedVector3Array();var N=PackedVector3Array();var C=PackedColorArray();var B=PackedByteArray();var A=PackedByteArray();var I=PackedInt32Array()
 	var bk=func(v,e): var b=PackedByteArray(); b.resize(8); b.encode_half(0,v*1.15); b.encode_half(2,v*.95); b.encode_half(4,v*.72); b.encode_half(6,e); return b
 	var quad=func(a,b,c,d,nn,col,lit,e,dt):
@@ -490,7 +524,7 @@ func link_mesh(pts,red,lk=""):
 		if rt>=4 and i%5==2 and i>2 and i<P.size()-3:
 			for k in 9: var an=PI*k/8.0; var an2=PI*(k+1)/8.0; var p1=a[0]+a[1]*cos(an)*.86+up*(.16+sin(an)*1.35); var p2=a[0]+a[1]*cos(an2)*.86+up*(.16+sin(an2)*1.35); if k<8: box.call((p1+p2)/2,a[1],up,a[2],.03,.03,.03,rail,.6,0.0); box.call(p1.lerp(p2,.5),(p2-p1).normalized(),a[2],(p2-p1).normalized().cross(a[2]),p1.distance_to(p2)*.5,.022,.04,rail,.55,0.0)
 			box.call(a[0]+up*1.52,a[1],up,a[2],.08,.05,.08,lampc,.8,1.6)
-	var arr=[]; arr.resize(Mesh.ARRAY_MAX); arr[0]=V; arr[1]=N; arr[3]=C; arr[Mesh.ARRAY_CUSTOM0]=B; arr[Mesh.ARRAY_CUSTOM1]=A; arr[Mesh.ARRAY_INDEX]=I; var m=ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr,[],{},(Mesh.ARRAY_CUSTOM_RGBA_HALF<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)|(Mesh.ARRAY_CUSTOM_RGBA8_UNORM<<Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); return m
+	var arr=[]; arr.resize(Mesh.ARRAY_MAX); arr[0]=V; arr[1]=N; arr[3]=C; arr[Mesh.ARRAY_CUSTOM0]=B; arr[Mesh.ARRAY_CUSTOM1]=A; arr[Mesh.ARRAY_INDEX]=I; return arr
 # ------------------------------------------------------------ building & economy
 func can(cost):
 	for k in cost: if res[k]<cost[k]: return false
@@ -661,6 +695,7 @@ func slow_beat(d):
 	fn.tick(d)
 	ad.tick(d)
 	pe.tick(d)
+	sd.tick(d)
 	if won and eco.ending=="" and ev==null: ev={e=throne_choice(),c=seat(),done=""}; hud.show_event()
 	event_tick(d)
 func area_econ(dt,asleep=false):
@@ -1367,7 +1402,8 @@ var tram_near=[]
 var tram_look=0.0
 var tram_n=0
 func _process(dt):
-	dt=min(dt,.1); warp_tick(dt); wd.trip_tick(dt); portal_tick(dt); au.tick(dt); fx_tick(dt); var sd=dt*speed if started else 0.0; T+=sd
+	dt=min(dt,.1); if laying.size()>0: lay_tick()
+	warp_tick(dt); wd.trip_tick(dt); portal_tick(dt); au.tick(dt); fx_tick(dt); var sd=dt*speed if started else 0.0; T+=sd
 	if started and sd>0: fa.tick(sd); eco.spin(sd); pe.spin(sd); rad.tick(sd); if pilot: jb.c.flown+=sd
 	if started and sd>0:
 		sim_acc+=sd
@@ -1801,7 +1837,7 @@ func save(quietly=false):
 		wd.enter(i); areas[i].s=snap(ships)
 	for i in wd.Z: areas[i].s=wd.Z[i].s
 	wd.enter(o_)
-	var d={known=known_nem,nem=nem,cur=view}; d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),adm=ad.dump(),peo=pe.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	var d={known=known_nem,nem=nem,cur=view}; d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),adm=ad.dump(),peo=pe.dump(),std=sd.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	if quietly:
 		var cp=d.duplicate(true)
@@ -1818,7 +1854,8 @@ func leave():
 	# every way out comes through here: the menu, the window's own cross, the end of a test.
 	# Godot 4.4 can hang for ever if it shuts down with shaders still queued to build. So: save, stop drawing, let that queue run dry, then go
 	if leaving: return
-	leaving=true; save(); speed=0.0; AudioServer.set_bus_mute(0,true); hud.closing(); get_viewport().disable_3d=true; var t0=Time.get_ticks_msec()
+	leaving=true; for q in laying: WorkerThreadPool.wait_for_task_completion(q.id)
+	laying=[]; save(); speed=0.0; AudioServer.set_bus_mute(0,true); hud.closing(); get_viewport().disable_3d=true; var t0=Time.get_ticks_msec()
 	for i in 2:
 		var id=WorkerThreadPool.add_task(func(): pass,false)
 		while not WorkerThreadPool.is_task_completed(id):
@@ -1864,7 +1901,7 @@ func load_game(path=SAVE):
 	eco.undump(d.get("eco",{})); diff=int(d.get("diff",1)); gt.undump(d.get("gt",{})); rv.undump(d.get("rv",{})); hg.undump(d.get("hg",{})); sv.undump(d.get("sv",{})); yd.undump(d.get("yd",{})); jb.undump(d.get("jb",{})); gr.undump(d.get("gr",{})); rl.undump(d.get("rl",{})); fl.undump(d.get("fl",{})); st.found=d.get("sig_",{}); st.allies=d.get("sal_",{}); st.clear(); bd.undump(d.get("bd",{})); wake_all(d.get("zz",{}),v_); for k_ in d.get("went",{}): wd.went[int(k_)]=float(d.went[k_])
 	;gr.recount(); wd.apply_all(); nid=max(nid,int(d.nid))
 	for i in 2: factions[i].merge(d.f[i],true); factions[i].cities=factions[i].cities.map(func(x): return int(x))
-	bj.undump(d.get("bj",{})); nb.undump(d.get("nb",[])); vy.undump(d.get("vy",{})); tr.undump(d.get("trd",{})); fn.undump(d.get("fnt",{})); ind.undump(d.get("ind",{})); wr.undump(d.get("war",{})); ad.undump(d.get("adm",{})); pe.undump(d.get("peo",{})); sg.undump(d.get("sg",{})); gr.recount(); wd.apply_all()
+	bj.undump(d.get("bj",{})); nb.undump(d.get("nb",[])); vy.undump(d.get("vy",{})); tr.undump(d.get("trd",{})); fn.undump(d.get("fnt",{})); ind.undump(d.get("ind",{})); wr.undump(d.get("war",{})); ad.undump(d.get("adm",{})); pe.undump(d.get("peo",{})); sd.undump(d.get("std",{})); sg.undump(d.get("sg",{})); gr.recount(); wd.apply_all()
 	rebonus(); rl.deco(); started=true; wd.look(v_ if wd.has(v_) else 0); wd.slow(.01); sel_city=seat(); focus(sel_city,60)
 func wake_all(zz={},v_=0):
 	# the places that were awake come back at once. the ones asleep stay asleep, whatever size the empire is

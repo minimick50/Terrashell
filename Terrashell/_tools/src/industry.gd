@@ -343,7 +343,9 @@ func sites():
 				var o=g.cur
 				var id=c.id
 				g.wd.enter(i)
+				g.hushed=g.sd.has(Data.gal_of(i))
 				for x in g.cities: if x.id==id: x.need={}; finish(x)
+				g.hushed=false
 				g.wd.enter(o)
 				break
 			for k in c.need: need[k]=need.get(k,0.0)+c.need[k]

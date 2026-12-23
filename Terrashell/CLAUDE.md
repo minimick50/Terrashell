@@ -71,6 +71,8 @@ Last measured campaign (8.6), normal pace and danger: second galaxy at 275 minut
 
 The other peoples are `peoples.gd` (`g.pe`, test `peoples`): `AREAS[i].pw` is whose place it was made as, `areas[i].pw` who has it now, and `g.safe(i)` means yours or theirs. Anything that asks "is this place still the enemy's?" must use `g.safe` or `Front.garrison`, not `won`.
 
+Stewards are `steward.gd` (`g.sd`, test `stewards`). While one works `g.hushed` is on: no sounds, notices or journal, and `gr.changed()` waits. Roads are shaped on other cores: `lay(l)` queues one, `lay_tick` puts it down, and `g.laid()` waits for them all (pictures and tests).
+
 Fleets are `admiral.gd` (`g.ad`, test `fleets`): a ship's `group` from 1 to 8 is its fleet, `F[n]` holds the standing order, and `act(n)` runs every two seconds.
 
 To try out a later galaxy without playing up to it, `road` leaves a save at each new galaxy (`$TS_OUT/at_3.json`), and `FROM=that file` starts from there. `FULL=8 HUGE=1` with the `perf` test settles every place there is.

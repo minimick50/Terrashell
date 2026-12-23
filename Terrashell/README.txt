@@ -32,12 +32,18 @@ Fleets, under Fleet. Put warships together, give them one order and they see to 
   for a whole galaxy, guard one, or go home and mend. They gather before they attack, choose what to go for next, pull
   back when it goes badly, call the settlers in behind them, and your yards replace what they lose. You say how bold
   they should be. Flags on the maps show where each fleet is and where it's bound.
+Stewards. Once you hold four places in a galaxy you can give it one, under Empire. Say what it should be known for (forge
+  country, the breadbasket, the arsenal, the university, the free market) and how freely to spend, and its steward
+  builds the cities, grows them, chooses their districts and says what each place is for. No more building a thousand
+  cities by hand, though you still can.
 Empire shows it all: what each place is for, who runs each region, and what's still propping up the keep.
 Studies, under Research. Small improvements with no last step, from the second galaxy on. Spare credits can pay for them.
 Settling deep in enemy ground takes more, and it takes goods from the galaxies you already hold.
 A calmer screen. The Next card is one line until you point at it, health bars only show up close or under fire, and
   the list of keys goes away once you've finished the tutorial. Settings still has it.
 The roads look busy from further out, and lanes that feed more of your empire carry more.
+Fixed: growing a home city in a large place could stop the game for several seconds, and waking a large place for half
+  a second. Roads are now built to one side and appear a moment later.
 Fixed: in an empire of several hundred cities, asteroids, trams and whole cities could turn red.
 A very large empire runs much more smoothly, and in a big battle only the ships you point at show their names.
 

@@ -2357,7 +2357,7 @@ func toast(t,c="e8d5b0"):
 	if toasts.size()>3:
 		toasts.pop_front()
 func float_text(p,t,c):
-	if g.cur!=g.view:
+	if g.cur!=g.view or floats.any(func(q): return q.p.distance_to(p)<16.0):
 		return
 	floats.append({p=p,t=t,c=c,l=1.6})
 	if floats.size()>14:
@@ -3033,6 +3033,7 @@ func p_paths():
 			crossing(int(kx))
 	if Data.war:
 		the_war(gsel)
+	steward_card(gsel)
 	if g.fn.on!=null:
 		body.add_child(lab("%s: %s."%[Data.AREAS[int(g.fn.on.i)].name,g.fn.line(int(g.fn.on.i)).to_lower()],Color("ff9a7a"),17))
 	if g.rv.line()!="":
@@ -3291,6 +3292,32 @@ func place_front(i):
 	versus(int(v),str_of(al),"Garrison","Your warships")
 	fleet_btns(i,"take",i)
 	body.add_child(dress_btn(btn("Send every warship to clear it",func(): g.wd.send(al,i,Vector3(0,6,40)); refresh(),al.is_empty()),"go"))
+func steward_card(k):
+	# who looks after a galaxy for you, what for, and how freely
+	if not g.sd.can(k):
+		return
+	var on_=g.sd.has(k)
+	var s=g.sd.S.get(k,{p=0,ch="any"})
+	head("Its steward","crew")
+	body.add_child(lab(g.sd.line(k) if on_ else "%s will build this galaxy up for you: cities, levels, districts and what each place is for. You can still do any of it yourself."%Steward.NAMES[k],INK if on_ else DIM,16))
+	var r=[]
+	for n in 3:
+		r.append(btn(Steward.PURSE[n][0],func(): g.sd.hire(k,n); refresh(),s.p==n))
+	row(r)
+	body.add_child(lab(Steward.PURSE[s.p][1],DIM,15))
+	if not on_:
+		return
+	var gr=GridContainer.new()
+	gr.columns=3
+	gr.add_theme_constant_override("h_separation",5)
+	gr.add_theme_constant_override("v_separation",5)
+	body.add_child(gr)
+	for c in Steward.CH:
+		var b=btn(Steward.CH[c].n,func(): g.sd.charter(k,c); refresh(),s.ch==c)
+		b.size_flags_horizontal=SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size",15)
+		gr.add_child(b)
+	body.add_child(lab(Steward.CH[s.ch].d,Color("8fc8e8"),16))
 func the_war(k):
 	# who holds this galaxy, region by region, and what's holding them up
 	if not g.gal_known(k) or g.gal_done(k):

@@ -98,11 +98,17 @@ func front_word():
 			if v<bv*1.35 and not g.wr.use(best) in ["yard","works","keep"]:
 				best=i
 				bv=v
+	for k in 5: if g.sd.can(k) and not g.sd.S.has(k) and g.sd.held(k).size()>=6: return ["Give %s a steward"%Data.GAL[k].name,"Say what it should be known for, and its steward builds it up while you see to the war.","steward_%d"%k,""]
 	if g.ad.F.is_empty() and Data.big and g.ad.loose().size()>=6: return ["Give your warships one order","Put them in a fleet, tell it whose ground to take, and it sees to the rest.","fleets",""]
 	var mine_=g.hud.strength(g.all_ships().filter(func(s): return not s.cls in Data.CIV and s.drone==null and s.cls!="scout"))
 	if mine_>=bv*1.25: return ["Take %s"%Data.AREAS[best].name,"%s hold it with %d. You have %d.%s"%[g.fn.who(best),int(bv),int(mine_)," "+War.USE[g.wr.use(best)].w if g.wr.use(best)!="" else ""],"place_"+str(best),""]
 	return ["Build more warships","The weakest place on the front is %s, held with %d. You have %d. About %d would do it."%[Data.AREAS[best].name,int(bv),int(mine_),int(snappedf(bv*1.25,50))],"fleet",""]
 func go(what):
+	if what.begins_with("steward_"):
+		g.hud.gsel=int(what.substr(8))
+		g.hud.sel_area=int(Data.GAL[g.hud.gsel].areas[0])
+		g.hud.show_panel("paths")
+		return
 	if what=="fleets":
 		g.hud.ftab="fleets"
 		g.hud.fsel=0

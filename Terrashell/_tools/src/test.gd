@@ -5,6 +5,7 @@ func out_(): return OS.get_environment("TS_OUT") if OS.has_environment("TS_OUT")
 func saves_(): return OS.get_environment("TS_SAVES") if OS.has_environment("TS_SAVES") else "res://_tools/saves/"
 func shot(nm,fr=3):
 	if DisplayServer.get_name()=="headless": return
+	g.laid()
 	for i in fr: await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out_().path_join("t_"+nm+".png")); print("shot ",nm," cities ",g.cities.size()," ships ",g.ships.size()," draws ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," tris ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 func run(sec,step=.1): for i in int(sec/step): g._process(step)
@@ -118,7 +119,9 @@ func kit(n,rank):
 	# roughly what a player has learned by the time they meet a tier n enemy
 	for t in Grow.TREE: if t[1]<=n and t[0].begins_with("fleet"): g.gr.pick[t[0]]=randi()%2
 	g.crew.voss=rank; g.crew.mara=rank; g.gr.perk={voss=range(rank-1).map(func(_x): return 0),mara=range(rank-1).map(func(_x): return 1)}; g.gr.recount()
-func settle(): for i in 60: g.camera(.1)
+func settle():
+	g.laid()
+	for i in 60: g.camera(.1)
 func _ready():
 	g=get_parent(); await get_tree().process_frame; var want=OS.get_environment("TS_TEST").split(",")
 	if "menu" in want: settle(); await shot("menu")
@@ -2100,6 +2103,71 @@ func _ready():
 				if L.is_empty(): continue
 				g.wd.open_area(L[0])
 				g.wd.look(L[0]); g.follow=null; g.ct_g=Vector3(0,2,0); g.cd_g=150.0 if u=="keep" else 118.0; g.cp_g=.36; run(2.5); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("camp_%d_%s"%[k,u])
+		print("DONE")
+	if "stewards" in want:
+		# a galaxy handed to a steward: it grows by itself, within the purse it was given, and without a word
+		var no6=func(w): printerr("SCRIPT ERROR: STEWARDS ",w)
+		g.hud.menu(false); g.late_game(); run(2.0)
+		for i in Data.GAL[0].areas.slice(0,9):
+			if not g.wd.has(i): g.wd.open_area(i)
+			if g.wd.hub(i)==null:
+				g.wd.enter(i)
+				for s in g.ships.duplicate(): if s.side!=0: g.gone(s); s.queue_free()
+				g.areas[i].gar=0.0
+				g.wd.store(); g.wd.enter(0)
+				g.wd.settle(i,2)
+		g.wd.enter(0)
+		for i in g.wd.W.keys(): if i>0: g.wd.doze(i)
+		var D=g.sd
+		var count=func(): return [g.wd.bubbles().size(),g.wd.bubbles().reduce(func(x,c): return x+c.level,0)]
+		var calm_=func():
+			g.ev_t=9e9; g.fn.next=9e9; g.rv.next=9e9; g.bj.next=9e9; g.party=9e9
+			for i in g.areas.size(): g.areas[i].sup=g.T+500.0
+		print("STEWARDS places ",D.held(0).size()," can hire ",D.can(0)," to start with ",count.call())
+		if not D.can(0): no6.call("nobody to hire")
+		var c0=count.call()
+		g.res.cr=60000.0
+		for k in ["metal","glass","ore","food","water","energy","crystal","circuits","parts","hull"]: g.res[k]=g.ind.room.get(k,4000.0)*.9
+		D.charter(0,"forge")
+		D.hire(0,2)
+		var said0=g.journal.size()
+		var t0=g.T
+		var worst=0.0
+		while g.T-t0<600.0:
+			calm_.call()
+			for k in ["metal","glass","ore","food","water","energy","crystal","circuits","parts","hull"]: g.res[k]=maxf(g.res[k],g.ind.room.get(k,4000.0)*.5)
+			run(5.0,.25)
+		var c1=count.call()
+		var kinds={}
+		for c in g.wd.bubbles(): kinds[c.kind]=int(kinds.get(c.kind,0))+1
+		print("STEWARDS ten minutes on: ",c0," -> ",c1," '",D.line(0),"' credits left ",int(g.res.cr)," kinds ",kinds," roles ",g.areas.filter(func(a): return a.has("role")).size())
+		if c1[0]<c0[0]+6 or c1[1]<c0[1]+8: no6.call("hardly anything was built")
+		if g.res.cr<0.0: no6.call("it spent what you haven't got")
+		var loud=g.journal.slice(0,maxi(0,g.journal.size()-said0)).filter(func(q): return q.s.contains("laid out") or q.s.contains("Everything has arrived"))
+		if loud.size()>0: no6.call("it talks too much: "+str(loud.slice(0,2)))
+		# how long one visit holds the game up
+		var ts=[]
+		g.set_meta("prof",1)
+		for n in 24:
+			var u0=Time.get_ticks_usec()
+			D.act(0)
+			ts.append((Time.get_ticks_usec()-u0)/1000.0)
+			run(1.0,.25)
+		ts.sort()
+		print("STEWARDS one visit takes ",snappedf(ts[12],.1)," ms, worst ",snappedf(ts[-1],.1))
+		# a careful one leaves the purse alone
+		D.hire(0,1)
+		g.res.cr=900.0
+		var b1=[D.S[0].nb,D.S[0].ng]
+		for n in 12: calm_.call(); g.res.cr=900.0; D.S[0].tt=0.0; run(2.0,.25)
+		print("STEWARDS careful with 900 credits: ",b1," -> ",[D.S[0].nb,D.S[0].ng])
+		if D.S[0].nb>b1[0]: no6.call("a careful steward spent the last of it")
+		D.hire(0,0)
+		g.hud.gsel=0; g.hud.sel_area=0; D.hire(0,2); g.hud.show_panel("paths"); run(.3); await get_tree().process_frame; await get_tree().process_frame; g.hud.side.get_child(0).get_node("S").scroll_vertical=380; run(.1); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("steward"); g.hud.show_panel("")
+		var was=str(D.S)
+		g.save(); g.load_game(); run(.5)
+		print("STEWARDS after a save: ",g.sd.S)
+		if g.sd.S[0].p!=2 or g.sd.S[0].ch!="forge": no6.call("the save lost it")
 		print("DONE")
 	if "warlook" in want:
 		# what a late galaxy looks like on the screens: FROM a saved campaign

@@ -195,7 +195,16 @@ func learn(id,i):
 	var t=node(id); if t==null or pick.has(id) or locked(t)!="": return
 	if g.res.rp<tcost(t): return g.notify("That needs %d research."%tcost(t),"ff9a7a")
 	g.res.rp-=tcost(t); pick[id]=i; g.play("research"); changed(); gain("orin",14+6*t[1]); g.notify("%s. %s."%[t[3+i][0],fx_text(t[3+i][2]).capitalize()],"c79bff")
+var stale=false
+func here(i):
+	# what's new in one place, without going round the whole empire. that's done for everybody a little later
+	g.areas[i].gr=area_fx()
+	recount()
+	for c in g.cities: if c.owner_id==0: g.apply_city(c)
+	stale=true
 func changed():
+	if g.hushed: return
+	stale=false
 	var o=g.cur
 	for i in g.wd.live():
 		g.wd.enter(i)

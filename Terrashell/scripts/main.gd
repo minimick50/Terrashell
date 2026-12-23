@@ -65,6 +65,8 @@ var ind=Industry.new()
 var wr=War.new()
 var ad=Admiral.new()
 var pe=Peoples.new()
+var sd=Steward.new()
+var hushed=false
 var ax_t=0.0
 var ng=0
 var routes={}
@@ -196,6 +198,7 @@ func _ready():
 	wr.g=self
 	ad.g=self
 	pe.g=self
+	sd.g=self
 	op.g=self
 	op.load_()
 	eco.g=self
@@ -251,6 +254,8 @@ func _ready():
 		add_child(load("res://scripts/test.gd").new())
 const NEARBY=["cannon","laser","hit","boom","bigboom","shield","salvage","hush","sonar"]
 func play(n):
+	if hushed:
+		return
 	if cur!=view and n in NEARBY:
 		return
 	au.play(n)
@@ -261,6 +266,8 @@ func say(t,c="e8d5b0"):
 	if journal.size()>80:
 		journal.pop_back()
 func quiet(t,c="e8d5b0",mark=false):
+	if hushed:
+		return
 	t=here_(t)
 	# goes in the journal, and lights the Missions tab if it needs an answer. never a pop-up
 	journal.push_front({t=T,s=t,c=c})
@@ -269,6 +276,8 @@ func quiet(t,c="e8d5b0",mark=false):
 	if mark and hud:
 		hud.ring_tab()
 func notify(t,c="e8d5b0"):
+	if hushed:
+		return
 	t=here_(t)
 	say(t,c)
 	hud.toast(t,c)
@@ -436,6 +445,8 @@ func clear():
 	wr.reset()
 	ad.reset()
 	pe.reset()
+	sd.reset()
+	hushed=false
 	st.found={}
 	st.clear()
 	fl.best={}
@@ -1437,9 +1448,44 @@ func road_tier():
 			lv=maxi(lv,c.level)
 	return 1+int(lv>=2)+int(lv>=4)+int(lv>=6)
 func remake_roads():
+	# only when the home cities have grown enough for a better road
+	var rt=road_tier()
 	for l in links:
-		if is_instance_valid(l.node):
-			l.node.mesh=link_mesh(l.pts,l.a.owner_id==1,link_kind(l.a,l.b))
+		if is_instance_valid(l.node) and int(l.get("rt",0))!=rt:
+			lay(l)
+# roads are long and full of small parts, so their shapes are worked out on another core and put down when they're ready
+var laying=[]
+func lay(l):
+	var h={a=null}
+	var pts=l.pts
+	var red=l.a.owner_id==1
+	var lk=link_kind(l.a,l.b)
+	var rt=road_tier() if not red else 1
+	l.rt=road_tier()
+	for q in laying:
+		if q.node==l.node:
+			q.node=null
+	laying.append({node=l.node,h=h,id=WorkerThreadPool.add_task(func(): h.a=link_arrays(pts,red,lk,rt),false)})
+func lay_tick(n=2):
+	var i=0
+	while i<laying.size() and n>0:
+		var q=laying[i]
+		if not WorkerThreadPool.is_task_completed(q.id):
+			i+=1
+			continue
+		WorkerThreadPool.wait_for_task_completion(q.id)
+		laying.remove_at(i)
+		if q.node!=null and is_instance_valid(q.node) and q.h.a!=null:
+			var m=ArrayMesh.new()
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,q.h.a,[],{},(Mesh.ARRAY_CUSTOM_RGBA_HALF<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)|(Mesh.ARRAY_CUSTOM_RGBA8_UNORM<<Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+			q.node.mesh=m
+			n-=1
+func laid():
+	# wait for every road, for pictures and tests
+	while laying.size()>0:
+		if not WorkerThreadPool.is_task_completed(laying[0].id):
+			OS.delay_msec(2)
+		lay_tick(99)
 func mine():
 	return cities.filter(func(c): return c.owner_id==0)
 func nem_cities():
@@ -1473,11 +1519,11 @@ func add_link(a,b):
 	var n=pts.size()-1
 	var red=a.owner_id==1
 	var node=MeshInstance3D.new()
-	node.mesh=link_mesh(pts,red,link_kind(a,b))
 	node.material_override=link_mat
 	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	net.add_child(node)
-	var l={a=a,b=b,pts=pts,node=node}
+	var l={a=a,b=b,pts=pts,node=node,rt=0}
+	lay(l)
 	links.append(l)
 	# the line goes into each bubble through a brass arch with glass doors
 	for e in [[0,1,a],[n,n-1,b]]:
@@ -1523,8 +1569,7 @@ func link_kind(a,b):
 		if c is City and c.kind!="home" and c.kind!="relay":
 			return c.kind
 	return ""
-func link_mesh(pts,red,lk=""):
-	var rt=road_tier() if not red else 1
+static func link_arrays(pts,red,lk,rt):
 	var V=PackedVector3Array()
 	var N=PackedVector3Array()
 	var C=PackedColorArray()
@@ -1666,9 +1711,7 @@ func link_mesh(pts,red,lk=""):
 	arr[Mesh.ARRAY_CUSTOM0]=B
 	arr[Mesh.ARRAY_CUSTOM1]=A
 	arr[Mesh.ARRAY_INDEX]=I
-	var m=ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr,[],{},(Mesh.ARRAY_CUSTOM_RGBA_HALF<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)|(Mesh.ARRAY_CUSTOM_RGBA8_UNORM<<Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
-	return m
+	return arr
 # ------------------------------------------------------------ building & economy
 func can(cost):
 	for k in cost:
@@ -1967,6 +2010,7 @@ func slow_beat(d):
 	fn.tick(d)
 	ad.tick(d)
 	pe.tick(d)
+	sd.tick(d)
 	if won and eco.ending=="" and ev==null:
 		ev={e=throne_choice(),c=seat(),done=""}
 		hud.show_event()
@@ -3771,6 +3815,8 @@ var tram_look=0.0
 var tram_n=0
 func _process(dt):
 	dt=min(dt,.1)
+	if laying.size()>0:
+		lay_tick()
 	warp_tick(dt)
 	wd.trip_tick(dt)
 	portal_tick(dt)
@@ -4787,7 +4833,7 @@ func save(quietly=false):
 		areas[i].s=wd.Z[i].s
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}
-	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),adm=ad.dump(),peo=pe.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),adm=ad.dump(),peo=pe.dump(),std=sd.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	if quietly:
 		var cp=d.duplicate(true)
@@ -4815,6 +4861,9 @@ func leave():
 	if leaving:
 		return
 	leaving=true
+	for q in laying:
+		WorkerThreadPool.wait_for_task_completion(q.id)
+	laying=[]
 	save()
 	speed=0.0
 	AudioServer.set_bus_mute(0,true)
@@ -4966,6 +5015,7 @@ func load_game(path=SAVE):
 	wr.undump(d.get("war",{}))
 	ad.undump(d.get("adm",{}))
 	pe.undump(d.get("peo",{}))
+	sd.undump(d.get("std",{}))
 	sg.undump(d.get("sg",{}))
 	gr.recount()
 	wd.apply_all()
