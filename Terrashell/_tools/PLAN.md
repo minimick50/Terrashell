@@ -36,7 +36,7 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
 - [x] (8.8) A story in three parts from each of the other peoples (`Peoples.TALE`)
 - [x] (8.8) The Long War sandbox (`saves/war.dat`, made by the test `mkwar` from a `road` save: make it again if saves change shape)
 - [x] (9.0) A calmer interface: the side bar folds to pictures, the top bar shows only credits and what is running out (`bar_fit`), the Next card and the job card are one line until you point at them
-- [ ] 60+ hours, timed galaxy by galaxy after every change (`tests.sh road`). 8.9: nearly 30 for the test player, who never stops to look at anything
+- [ ] 60+ hours, timed galaxy by galaxy after every change (`tests.sh road`). 8.9: nearly 30 to the Throne for the test player, who never stops to look at anything. 9.1: about three more after it, in the Long Night (`NIGHT=1 WON=1`). Not yet timed from start to finish with the Recall, the Lamp Road and the Long Night all in
 
 ## Done, and smaller things for later
 - [x] Faults from the first picture review
