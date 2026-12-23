@@ -1969,7 +1969,7 @@ func place_front(i):
 	body.add_child(dress_btn(btn("Send every warship to clear it",func(): g.wd.send(al,i,Vector3(0,6,40)); refresh(),al.is_empty()),"go"))
 func the_war(k):
 	# who holds this galaxy, region by region, and what's holding them up
-	if k<1 or not g.gal_known(k) or g.gal_done(k): return
+	if not g.gal_known(k) or g.gal_done(k): return
 	var L=range(Data.REG.size()).filter(func(r): return Data.REG[r].k==k and Data.REG[r].areas.any(func(i): return g.wd.has(i)))
 	if L.is_empty(): return
 	head("Who holds it","sword")

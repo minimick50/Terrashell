@@ -20,6 +20,7 @@ An enemy that works. Past the first galaxy every place they hold has a job, and 
 Every region has a lord, sitting in a keep. The more yards, works, stores and watch posts still stand, the stronger the
   keep. Go straight for it, or take it apart from the outside in: it's up to you. When it falls everybody nearby is a
   third weaker, the attacks stop, and the last of them start to give up.
+A small one waits in the first galaxy: a raider captain with a keep, a yard and a works, to learn on.
 The guardians between the great places of a galaxy wake once the lord on your side of them has fallen.
 You're not alone out there. Four other peoples live in the later galaxies, each with a few places of its own: the Ferry
   Guild, the Lamplit Cantons, the Ironwrights and the Last Parish. Send what they ask for and come when they're attacked,
@@ -34,6 +35,10 @@ Fleets, under Fleet. Put warships together, give them one order and they see to 
 Empire shows it all: what each place is for, who runs each region, and what's still propping up the keep.
 Studies, under Research. Small improvements with no last step, from the second galaxy on. Spare credits can pay for them.
 Settling deep in enemy ground takes more, and it takes goods from the galaxies you already hold.
+A calmer screen. The Next card is one line until you point at it, health bars only show up close or under fire, and
+  the list of keys goes away once you've finished the tutorial. Settings still has it.
+The roads look busy from further out, and lanes that feed more of your empire carry more.
+Fixed: in an empire of several hundred cities, asteroids, trams and whole cities could turn red.
 A very large empire runs much more smoothly, and in a big battle only the ships you point at show their names.
 
 WHAT'S NEW IN 8.6

@@ -252,6 +252,22 @@ static func peoples(A,own,r):
 static func regions(A,own,r):
 	# each stronghold's ground is a region, or two or three if there's a lot of it. the place furthest in is the keep, and the rest are given jobs
 	REG=[]
+	# a small one in the first galaxy, to learn on: a captain in a keep, a yard and a works
+	var first=[]
+	var fm=-1
+	for m in GAL[0].areas:
+		var L=own.keys().filter(func(i): return own[i]==m)
+		if L.size()>first.size():
+			first=L
+			fm=m
+	if first.size()>=3:
+		first.sort_custom(func(a,b): return A[a].dep<A[b].dep if A[a].dep!=A[b].dep else a<b)
+		var kp0=first[-1]
+		for x in first.size():
+			A[first[x]].rg=0
+			if first[x]!=kp0: A[first[x]].use=["yard","works","","watch"][x%4] if x<4 else ""
+		A[kp0].use="keep"
+		REG.append({k=0,m=fm,keep=kp0,areas=first})
 	for k in range(1,5):
 		for m in GAL[k].areas:
 			var all=own.keys().filter(func(i): return own[i]==m)

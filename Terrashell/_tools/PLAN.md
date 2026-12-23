@@ -22,7 +22,7 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
 - [x] (8.7) Research piled up unspent: studies with no last step (`Grow.STUDY`)
 - [x] (8.7) **Galaxies two to five were a sweep:** a place every four minutes with a fleet three times too strong, and none mattered more than another. Now 138 places, and an enemy whose places have jobs that the others lean on, with regions, lords and keeps (`war.gd`)
 - [x] (8.7) Other peoples in the later galaxies, who ask for things, are attacked, take ground and take sides (`peoples.gd`)
-- [ ] The first galaxy has none of the enemy's jobs: one small keep there would teach them before they matter
+- [x] (8.7) One small region with a keep in the first galaxy, to learn on
 - [x] (8.7) Fleets with standing orders (`admiral.gd`)
 - [ ] An empire that looks its size: busy traffic, whole regions to run
 - [ ] A calmer interface: fewer cards and badges, more of the screen for the world. The owner says it feels like a mobile game

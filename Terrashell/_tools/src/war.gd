@@ -11,6 +11,7 @@ const USE={
 	keep={n="Keep",ic="star",d="The lord of the region sits here. It's stronger for every yard, works, store and watch post still standing.",w="When it falls the others lose heart: a third weaker, no more attacks, and the weakest give up.",b="Everything in the region works 10% faster."}}
 const ORDER=["keep","yard","works","store","watch"]
 const LORD={
+	raiders=["Captain",["Nan Splinter","Tolliver Vane","Dry Sully","Marsh Pellew"]],
 	undead=["Abbess",["Orrel","Maudlin","Vesper","Tamsin Grey"]],machines=["Foreman",["Nine","Ratchet","Tally","Old Governor"]],
 	swarm=["Broodmother",["Ixil","Sethra","Umm","Chirr"]],shard=["Lenswarden",["Pell","Isolde Quartz","Adamant","Sabine"]],
 	abyss=["Captain",["Drownwell","Merrow","Fathom Jack","Lady Brack"]],dominion=["Marshal",["Kessler","Ottoline Rusk","Varga","Hesper Crane"]]}
@@ -18,6 +19,7 @@ const SAID=["You've come a long way to be buried.","Count your ships. I have.","
 var g
 var t=0.0
 var t60=0.0
+var told={}           # lords who have had their say
 var called={}         # watch post -> when it last sent help
 var took={}           # places whose fall has been told
 var downs={}          # regions whose lord has fallen
@@ -27,6 +29,7 @@ func reset():
 	t=0.0
 	t60=0.0
 	called={}
+	told={}
 	took={}
 	downs={}
 	cnt={}
@@ -249,6 +252,9 @@ func wake(i):
 	if Data.war and g.fn.camped(i): mend(i)
 func help(i):
 	g.areas[i].mt=g.T
+	if use(i)=="keep" and not told.has(i):
+		told[i]=1
+		g.notify("%s: \"%s\""%[lord(reg(i)),SAID[(i+absi(Data.gseed))%SAID.size()]],"ff9a7a")
 	var a=g.areas[i]
 	if g.fn.garrison(i)>float(a.get("gf",1e12))*.96: return
 	for q in g.fn.near(i):

@@ -5130,7 +5130,7 @@ func _ready():
 				sz.append(R.areas.size())
 				if Data.AREAS[R.keep].use!="keep" or R.areas.filter(func(i): return Data.AREAS[i].use=="keep" if Data.AREAS[i].has("use") else false).size()!=1:
 					bad_.append("%d region %d has no one keep"%[sd,r])
-				if not R.areas.any(func(i): return Data.AREAS[i].get("use","")=="yard") and R.areas.size()>3:
+				if not R.areas.any(func(i): return Data.AREAS[i].get("use","")=="yard") and R.areas.size()>3 and R.k>0:
 					bad_.append("%d region %d has no yard"%[sd,r])
 				# every place in it can be reached from its stronghold without passing a guardian
 				var q=[R.m]
@@ -5146,6 +5146,8 @@ func _ready():
 					if seen_.has(i):
 						bad_.append("%d %d is in two regions"%[sd,i])
 					seen_[i]=1
+			if Data.REG[0].k!=0:
+				bad_.append("%d nothing to learn on"%sd)
 			for k in range(1,5):
 				for i in Data.GAL[k].areas:
 					if i>=14 and not seen_.has(i) and not Data.AREAS[i].has("pw"):

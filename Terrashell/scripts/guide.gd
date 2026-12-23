@@ -163,11 +163,18 @@ func front_word():
 			if v<bv*1.35 and not g.wr.use(best) in ["yard","works","keep"]:
 				best=i
 				bv=v
+	if g.ad.F.is_empty() and Data.big and g.ad.loose().size()>=6:
+		return ["Give your warships one order","Put them in a fleet, tell it whose ground to take, and it sees to the rest.","fleets",""]
 	var mine_=g.hud.strength(g.all_ships().filter(func(s): return not s.cls in Data.CIV and s.drone==null and s.cls!="scout"))
 	if mine_>=bv*1.25:
 		return ["Take %s"%Data.AREAS[best].name,"%s hold it with %d. You have %d.%s"%[g.fn.who(best),int(bv),int(mine_)," "+War.USE[g.wr.use(best)].w if g.wr.use(best)!="" else ""],"place_"+str(best),""]
 	return ["Build more warships","The weakest place on the front is %s, held with %d. You have %d. About %d would do it."%[Data.AREAS[best].name,int(bv),int(mine_),int(snappedf(bv*1.25,50))],"fleet",""]
 func go(what):
+	if what=="fleets":
+		g.hud.ftab="fleets"
+		g.hud.fsel=0
+		g.hud.show_panel("fleet")
+		return
 	if what.begins_with("place_"):
 		g.hud.sel_area=int(what.substr(6))
 		g.hud.gsel=Data.gal_of(g.hud.sel_area)
