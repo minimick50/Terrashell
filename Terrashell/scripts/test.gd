@@ -6365,6 +6365,13 @@ func _ready():
 				print("WAYS metal wanted: lamp road ",g.cw.P.keys().map(func(k): return [k,g.cw.P[k].n,int(g.cw.P[k].need.get("metal",0)),int(g.cw.P[k].all.get("metal",0))])," peoples ",g.pe.P.keys().map(func(k): return g.pe.P[k].want)," expedition ",g.ind.cx.keys().map(func(k): return int(g.ind.cx[k].need.get("metal",0)))," in dock ",g.all_ships().filter(func(q): return q.side==0 and q.order=="repair").size()," orders ",g.eco.auto)
 			print("WAYS metal rate %+.1f in %.1f room %d reserve %d"%[g.rate.metal,g.tr.inn.get("metal",0.0),int(g.ind.room.metal),int(g.fr.reserve("metal"))])
 			print("WAYS %3d s  due %d saving %s  metal %d parts %d cr %d  idle %s  lines %s  stewards %s"%[n*10,g.fr.due,g.fr.saving,int(g.res.metal),int(g.res.parts),int(g.res.cr),g.fr.idle,g.fr.L,g.sd.S.keys().map(func(k): return [k,g.sd.S[k].p,snappedf(g.sd.S[k].tt,.1),snappedf(float(g.sd.S[k].get("wy",0.0))-g.T,.1)])])
+		g.hud.ktab="books"
+		g.hud.show_panel("market")
+		run(.4)
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("ways_books")
+		g.hud.show_panel("")
 		print("DONE")
 	if "ledger" in want:
 		# an empire's books at one moment: what's made and used, at home and away, what stands idle, and where the money comes from. FROM is the save
