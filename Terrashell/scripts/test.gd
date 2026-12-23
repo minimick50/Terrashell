@@ -1022,6 +1022,30 @@ func _ready():
 			lap.call("lines")
 			g.wr.tick(1.0)
 			g.pe.tick(1.0)
+			for h in g.hs.H.duplicate():
+				# a host is met if the fleet is free and strong enough, and otherwise it walks in
+				if h.t>40.0 or g.T<float(g.get_meta("busy",0.0)):
+					continue
+				var sf_=g.hud.strength(g.wd.fleet())
+				if sf_<h.v*1.05:
+					continue
+				g.set_meta("busy",g.T+200.0+120.0*h.v/maxf(1.0,sf_))
+				var fq=clampf(.62*exp(-(sf_/maxf(1.0,h.v)-1.1)*1.1),0.0,.6)
+				for x in g.wd.fleet():
+					if not x is Mem and is_instance_valid(x) and g.warship(x) and randf()<fq:
+						var oq_=g.cur
+						g.wd.enter(x.ar)
+						g.gone(x)
+						g.sel.erase(x)
+						x.queue_free()
+						g.wd.store()
+						g.wd.enter(oq_)
+				print("%5.1f min  HOST broken %s %d with %d"%[g.T/60,h.nm,int(h.v),int(sf_)])
+				g.hs.broken(h,int(h.to))
+			var hw_=g.hs.H.reduce(func(x,h): return x+int(h.took),0)
+			g.hs.tick(1.0)
+			if g.hs.H.reduce(func(x,h): return x+int(h.took),0)>hw_:
+				print("%5.1f min  HOST took a place, hosts left %s"%[g.T/60,str(g.hs.H.map(func(h): return [h.nm,int(h.v)]))])
 			if tick%30==0:
 				for k in g.pe.P:
 					if not g.pe.P[k].want.is_empty() and g.pe.why_send(k)=="":
@@ -5516,6 +5540,144 @@ func _ready():
 		g.hud.toasts=[]
 		await shot("warstart_map")
 		g.hud.show_panel("")
+		print("DONE")
+	if "hulls" in want:
+		# the working ships side by side, as they are in the game
+		g.hud.menu(false)
+		g.late_game()
+		run(1.0)
+		g.gd.step=99
+		for s in g.ships.duplicate():
+			g.gone(s)
+			s.queue_free()
+		var x=-52.0
+		for k in ["freighter","hauler","bulk","miner","quarry","barge","salvager","surveyor","tender"]:
+			var s=g.add_ship(k,0,Vector3(x,120,0))
+			s.rotation.y=PI*.5
+			s.order="hold"
+			x+=9.0+Data.LEN[k]*.55
+			print("HULLS ",k," length ",Data.LEN[k]," is ",snappedf((s.mi.mesh.get_aabb().size*s.mi.scale).x,.1)," by ",snappedf((s.mi.mesh.get_aabb().size*s.mi.scale).z,.1))
+		g.follow=null
+		g.ct_g=Vector3(8,118,0)
+		g.cd_g=120.0
+		g.cp_g=.5
+		g.cy_g=.5
+		settle()
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("hulls")
+		g.ct_g=Vector3(-24,119,0)
+		g.cd_g=52.0
+		settle()
+		g.hud.toasts=[]
+		await shot("hulls_close")
+		print("DONE")
+	if "recall" in want:
+		# the three hosts: one met by a fleet, one that nobody meets, and one that's saved halfway through
+		var no7=func(w):
+			printerr("SCRIPT ERROR: RECALL ",w)
+		g.start_war()
+		g.hud.menu(false)
+		run(2.0)
+		var R_=g.hs
+		var A=g.ad
+		var calm_=func():
+			g.ev_t=9e9
+			g.fn.next=9e9
+			g.rv.next=9e9
+			g.bj.next=9e9
+			g.party=9e9
+			for k in g.pe.P:
+				g.pe.P[k].st=9e9
+		R_.ring()
+		print("RECALL hosts ",R_.H.map(func(h): return [h.nm,int(h.v),"galaxy %d"%h.k,Data.AREAS[int(h.to)].name,int(h.t)]))
+		if R_.H.size()!=3:
+			no7.call("there aren't three")
+		var h0=R_.H[0]
+		h0.v=52000.0
+		h0.t=260.0
+		R_.H[1].t=9e9
+		R_.H[2].t=9e9
+		A.order(1,"hunt",h0.id)
+		run(2.5,.25)
+		print("RECALL ",A.F[1].st)
+		g.hud.gsel=int(h0.k)
+		g.hud.sel_area=int(h0.to)
+		g.hud.show_panel("paths")
+		run(.4)
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("recall_map")
+		g.hud.show_panel("")
+		print("RECALL next: ",g.gd.next())
+		var t0=g.T
+		var shot_=false
+		var said_=""
+		while R_.host(h0.id)!=null and g.T-t0<1100.0:
+			calm_.call()
+			run(5.0,.25)
+			var w=A.F[1].st.split(".")[0].split(",")[0]
+			if w!=said_:
+				print("RECALL %4d s  %s"%[int(g.T-t0),A.F[1].st])
+				said_=w
+			if h0.here and not shot_:
+				shot_=true
+				run(14.0,.25)
+				g.wd.look(int(h0.to))
+				g.follow=null
+				g.ct_g=Vector3(-20,6,20)
+				g.cd_g=170.0
+				g.cp_g=.42
+				run(1.0)
+				settle()
+				g.hud.toasts=[]
+				g.hud.bigt.l=0.0
+				await shot("recall_fight")
+				g.wd.look(0)
+		print("RECALL met: broken ",R_.host(h0.id)==null," beaten ",R_.beat," place still ours ",g.areas[int(h0.to)].won)
+		if R_.beat!=1 or not g.areas[int(h0.to)].won:
+			no7.call("the fleet didn't stop it")
+		# nobody there
+		var h1=R_.H[0]
+		var i1=int(h1.to)
+		h1.t=1.0
+		var won0=g.areas.filter(func(a): return a.won).size()
+		run(6.0,.25)
+		print("RECALL nobody met ",h1.nm,": ",Data.AREAS[i1].name," ours ",g.areas[i1].won," garrison ",int(g.fn.garrison(i1))," left ",int(h1.v)," next ",Data.AREAS[int(h1.to)].name if h1.to>=0 else "nowhere")
+		if g.areas[i1].won or g.fn.garrison(i1)<=0.0 or h1.to<0 or g.areas.filter(func(a): return a.won).size()!=won0-1:
+			no7.call("it walked through and changed nothing")
+		# taken back
+		A.order(1,"war",Data.gal_of(i1))
+		A.F[1].how="bold"
+		t0=g.T
+		while not g.areas[i1].won and g.T-t0<900.0:
+			calm_.call()
+			h1.t=9e9
+			run(5.0,.25)
+		print("RECALL taken back: ",g.areas[i1].won," after ",int(g.T-t0)," s, ",A.F[1].st)
+		if not g.areas[i1].won:
+			no7.call("nobody took it back")
+		# saved while one is being fought
+		A.order(2,"hunt",h1.id)
+		h1.v=30000.0
+		h1.t=400.0
+		t0=g.T
+		while not h1.here and g.T-t0<700.0:
+			calm_.call()
+			run(5.0,.25)
+		print("RECALL second fight on: ",h1.here)
+		g.save()
+		g.load_game()
+		run(1.0)
+		print("RECALL after a save: ",g.hs.H.map(func(h): return [h.nm,int(h.v),h.here,int(h.t)])," left over ",g.wd.W.keys().map(func(i): return (g.ships if i==g.cur else g.wd.W[i].ships).filter(func(s): return is_instance_valid(s) and s.side==1 and not s.has_meta("gar") and s.order=="raid").size()).reduce(func(a,b): return a+b,0)," order ",g.ad.F[2].o," ",g.ad.F[2].h)
+		if g.hs.H.size()!=2 or g.ad.F[2].o!="hunt":
+			no7.call("the save lost it")
+		# turned back
+		for h in g.hs.H.duplicate():
+			g.hs.broken(h,int(h.to))
+		print("RECALL turned back ",g.hs.turned," gifts ",g.hs.gifts())
+		if g.hs.turned!=1 or g.gr.v("cap")<=0.0:
+			no7.call("no thanks for it")
 		print("DONE")
 	if "warlook" in want:
 		# what a late galaxy looks like on the screens: FROM a saved campaign

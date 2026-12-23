@@ -66,6 +66,7 @@ var wr=War.new()
 var ad=Admiral.new()
 var pe=Peoples.new()
 var sd=Steward.new()
+var hs=Recall.new()
 var hushed=false
 var ax_t=0.0
 var ng=0
@@ -199,6 +200,7 @@ func _ready():
 	ad.g=self
 	pe.g=self
 	sd.g=self
+	hs.g=self
 	op.g=self
 	op.load_()
 	eco.g=self
@@ -446,6 +448,7 @@ func clear():
 	ad.reset()
 	pe.reset()
 	sd.reset()
+	hs.reset()
 	hushed=false
 	st.found={}
 	st.clear()
@@ -2013,6 +2016,7 @@ func slow_beat(d):
 	ad.tick(d)
 	pe.tick(d)
 	sd.tick(d)
+	hs.tick(d)
 	if won and eco.ending=="" and ev==null:
 		ev={e=throne_choice(),c=seat(),done=""}
 		hud.show_event()
@@ -4670,7 +4674,7 @@ func snap(list):
 	var d={known=known_nem,nem=nem.duplicate(true),cur=cur}
 	d.c=cities.filter(func(c): return not (c.owner_id==1 and c.title=="Hidden yard")).map(func(c): return {k=c.kind,l=c.level,o=c.owner_id,p=v3(c.position),i=c.id,par=c.parent_i,t=c.title,hp=c.hp,dead=c.dead,q=c.queue,gov=c.gov,mood=c.mood,x=c.extra,ds=c.dist,fx=c.fix,rp=c.rep,fm=c.form,mk=c.mechs,ln=c.line,nd=c.need,na=c.all,nu=c.up,cm=c.comf,bl=c.blds,mxh=c.maxhp,rad=c.radius(),rok=rd2.k(c) if c.owner_id==0 else 1.0})
 	d.links=links.map(func(l): return [l.a.id,l.b.id])
-	d.s=list.filter(func(s): return s.boss==null and s.drone==null and s.side!=4 and s.order!="scout" and not s.duty.get("k","") in ["convoy","feat"] and not s.has_meta("feat")).map(pack)
+	d.s=list.filter(func(s): return s.boss==null and s.drone==null and s.side!=4 and s.order!="scout" and not s.duty.get("k","") in ["convoy","feat"] and not s.has_meta("feat") and not s.has_meta("host")).map(pack)
 	d.wr=sv.snap()
 	d.rs=rd2.snap()
 	d.rk=rx.snap()
@@ -4840,7 +4844,7 @@ func save(quietly=false):
 		areas[i].s=wd.Z[i].s
 	wd.enter(o_)
 	var d={known=known_nem,nem=nem,cur=view}
-	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),adm=ad.dump(),peo=pe.dump(),std=sd.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),adm=ad.dump(),peo=pe.dump(),std=sd.dump(),rcl=hs.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	if quietly:
 		var cp=d.duplicate(true)
@@ -4953,6 +4957,9 @@ func start_war():
 	keep_prev()
 	load_game("user://war_start.json")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://war_start.json"))
+	focus(seat(),205.0)
+	cd=cd_g
+	cp_g=.42
 	hud.big(Data.GAL[2].name)
 	notify("Thirty places, and a lord over every region. Your fleets are waiting: open Fleet and give them their orders.","f2c46d")
 func load_game(path=SAVE):
@@ -5040,6 +5047,7 @@ func load_game(path=SAVE):
 	ad.undump(d.get("adm",{}))
 	pe.undump(d.get("peo",{}))
 	sd.undump(d.get("std",{}))
+	hs.undump(d.get("rcl",{}))
 	sg.undump(d.get("sg",{}))
 	gr.recount()
 	wd.apply_all()

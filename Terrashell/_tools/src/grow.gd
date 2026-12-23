@@ -106,6 +106,7 @@ func recount():
 		add(g.nb.gifts())
 		add(g.fn.gifts())
 		add(g.pe.gifts())
+		add(g.hs.gifts())
 		if g.eco.ending=="vey": add({dmg=.06})
 func add(fx): for k in fx: sum[k]=sum.get(k,0.0)+fx[k]
 # districts whose effect reaches past their own glass

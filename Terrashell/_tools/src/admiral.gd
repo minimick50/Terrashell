@@ -21,9 +21,9 @@ func undump(d):
 	for k in d:
 		var f=blank(int(k))
 		for q in d[k]: f[q]=d[k][q]
-		for q in ["at","r","k","want","post"]: f[q]=int(f[q])
+		for q in ["at","r","k","want","post","h"]: f[q]=int(f[q])
 		F[int(k)]=f
-func blank(n): return {nm=NAMES[n],o="none",at=-1,r=-1,k=-1,how="steady",want=0,set=true,st="",til=0.0,post=0,mend=false,won=0,tk=false}
+func blank(n): return {nm=NAMES[n],o="none",at=-1,r=-1,k=-1,how="steady",want=0,h=-1,set=true,st="",til=0.0,post=0,mend=false,won=0,tk=false}
 # ---- who's in it
 func ships(n): return g.wd.fleet().filter(func(s): return s.group==n and g.warship(s))
 func loose(): return g.wd.fleet().filter(func(s): return g.warship(s) and not F.has(s.group) and s!=g.pilot and s.title!="Wayfarer")
@@ -70,8 +70,10 @@ func order(n,o,x=-1):
 		"take": f.at=x
 		"region": f.r=x
 		"war","guard": f.k=x
+		"hunt": f.h=x
 	t=0.0
 	g.play("click")
+func foe_at(i): return g.fn.camped(i) or (g.areas[i].get("fallen",false) and g.fn.garrison(i)>0.0)      # theirs, or yours until lately
 func aims(f):
 	# everywhere this order takes in that's still theirs and can be reached
 	var L=[]
@@ -79,7 +81,7 @@ func aims(f):
 		"take": L=[f.at]
 		"region": L=Data.REG[f.r].areas if f.r>=0 and f.r<Data.REG.size() else []
 		"war": L=Data.GAL[f.k].areas if f.k>=0 else []
-	return L.filter(func(i): return i>=0 and g.wd.has(i) and g.fn.camped(i) and g.wd.route(0,i)!=null)
+	return L.filter(func(i): return i>=0 and g.wd.has(i) and foe_at(i) and g.wd.route(0,i)!=null)
 func odds(i):
 	# what it would take, counting whoever would come to help
 	var v=g.fn.garrison(i)
@@ -147,10 +149,11 @@ func act(n):
 		return
 	if f.o=="home" or f.mend: return mend(n,L,me,all)
 	if f.o=="guard": return guard(n,L,me,all)
-	if f.o=="take" and not g.fn.camped(f.at):
+	if f.o=="hunt": return hunt(n,L,me,all)
+	if f.o=="take" and not foe_at(f.at):
 		return settle(n,f.at,L)
-	if f.tk and f.at>=0 and not g.fn.camped(f.at): return settle(n,f.at,L)
-	if f.at<0 or not g.fn.camped(f.at):
+	if f.tk and f.at>=0 and not foe_at(f.at): return settle(n,f.at,L)
+	if f.at<0 or not foe_at(f.at):
 		f.at=-1
 		if me<all*.72:
 			f.mend=true
@@ -231,7 +234,7 @@ func assault(n,i,L,me,all):
 func press(i,there):
 	# nobody stands about: each goes for whoever is nearest
 	if there.is_empty() or not g.wd.W.has(i): return
-	var foe=g.wr.gars(i)
+	var foe=(g.ships if i==g.cur else g.wd.W[i].ships).filter(func(s): return is_instance_valid(s) and s.hp>0 and s.side in [1,2] and (s.has_meta("gar") or s.has_meta("host") or s.has_meta("fr")))
 	if foe.is_empty(): return
 	for s in there:
 		if s is Mem or s==g.pilot or s.order in ["repair","move"] and s.goal!=null and s.position.distance_to(s.goal)>30.0: continue
@@ -294,12 +297,30 @@ func mend(n,L,me,all):
 	if hp>.93 and out==0:
 		f.mend=false
 		if f.o=="home": f.o="none"; f.post=y
+func hunt(n,L,me,all):
+	# one of the hosts of the Recall: get to where it's bound before it does, and break it
+	var f=F[n]
+	var h=g.hs.host(f.h)
+	if h==null:
+		f.o="none"
+		f.at=-1
+		f.post=where(n)
+		f.st="Standing by."
+		return
+	if me<all*.3:
+		f.mend=true
+		return mend(n,L,me,all)
+	f.at=int(h.to)
+	var out=go(L,f.at)
+	press(f.at,L.filter(func(s): return s.ar==f.at))
+	f.st="Fighting %s in %s. %s of them left, %s of us."%[h.nm,Data.AREAS[f.at].name,g.hud.nice(int(h.v)),g.hud.nice(int(me))] if h.here else "%s in %s for %s, due in %s."%["Waiting" if out==0 else "On the way to wait",Data.AREAS[f.at].name,h.nm,g.hud.mmss(h.t)]
 func guard(n,L,me,all):
 	# they keep to your side of the line, and go wherever there's trouble in the galaxy they've been given
 	var f=F[n]
 	var to=-1
 	if g.fn.on!=null and Data.gal_of(int(g.fn.on.i))==f.k: to=int(g.fn.on.i)
 	if to<0 and g.pe.met(f.k) and g.pe.P[f.k].sg!=null: to=int(g.pe.P[f.k].sg.i)
+	if to<0: for h in g.hs.H: if h.k==f.k and to<0: to=int(h.to)
 	if to<0:
 		for i in Data.GAL[f.k].areas: if i<g.areas.size() and g.areas[i].won and int(g.areas[i].get("foe",0))>0 and (to<0 or i==f.at): to=i
 	if to>=0 and me>all*.35:

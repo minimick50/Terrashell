@@ -8,14 +8,14 @@ func rng(): return D().rng*rngk
 const RED=["fighter","corvette","frigate","cruiser","flagship","dart","lancer","destroyer","monitor","carrier"]
 var body=""
 const HM=["core","corvette","cruiser","fighter","flagship","frigate","gun","node"]
-func pre(): return body if body!="" else "h_"+cls if hush and cls in HM else "s_"+Data.ALIAS[cls][0] if Data.ALIAS.has(cls) else "s_way%d"%(stage+1) if cls=="scout" else ("n_" if side!=0 and side!=3 and cls in RED else "s_")+cls
+func pre(): return body if body!="" else "h_"+cls if hush and cls in HM else "s_way%d"%(stage+1) if cls=="scout" else ("n_" if side!=0 and side!=3 and cls in RED else "s_")+cls
 func setup(c,s,st=0):
 	cls=c; side=s; stage=st
 	var key="r" if s in [1,2] else "b" if s==0 else "c"
 	if not mats.has(key): mats[key]=City.city_mat(); mats[key].set_shader_parameter("tscale",.3); mats[key].set_shader_parameter("gain",1.05)
 	if pm==null: pm=CylinderMesh.new(); pm.top_radius=1.0; pm.bottom_radius=.12; pm.height=1.0; pm.radial_segments=12; pm.rings=6; pm.cap_top=false; pm.cap_bottom=false
 	if not pmat.has(key): pmat[key]=ShaderMaterial.new(); pmat[key].shader=load("res://shaders/plume.gdshader"); pmat[key].set_shader_parameter("col",Vector3(1.0,.22,.08) if key=="r" else Vector3(.22,.5,1.0)); pmat[key].render_priority=1
-	mi=MeshInstance3D.new(); mi.material_override=mats[key] if not has_meta("paint") else painted(mats[key],get_meta("paint")); mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.scale=Vector3.ONE*Data.SS*(Data.ALIAS[cls][1] if Data.ALIAS.has(cls) else 1.0); add_child(mi); set_lod(1); if pre()=="b_cath": mi.rotation.y=-2.214   # the model was drawn facing another way
+	mi=MeshInstance3D.new(); mi.material_override=mats[key] if not has_meta("paint") else painted(mats[key],get_meta("paint")); mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.scale=Vector3.ONE*Data.SS; add_child(mi); set_lod(1); if pre()=="b_cath": mi.rotation.y=-2.214   # the model was drawn facing another way
 	;for e in City.mesh(pre()+"_0").get_meta("info").paths:
 		if e.name=="dome": glass(e)
 		if e.name!="engine": continue

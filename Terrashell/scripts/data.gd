@@ -56,7 +56,6 @@ const SHIP={
 const CIV=["freighter","miner","salvager","barge","surveyor","hauler","bulk","quarry"]
 const FREIGHT={freighter=1,hauler=2,bulk=4}   # how much each carries
 const MINERS=["miner","quarry","barge"]
-const ALIAS={hauler=["freighter",1.45],bulk=["freighter",2.05],quarry=["miner",1.35]}   # until they have their own designs
 const WAY=[22.0,30.0,42.0]       # the Wayfarer's three hulls
 const WAYK=[1.0,4.5,17.0]         # hull and shields: a grown Wayfarer is worth one and a half flagships
 const WAYKD=[1.0,2.5,6.5]         # damage

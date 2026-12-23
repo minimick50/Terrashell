@@ -25,6 +25,7 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
 - [x] (8.7) One small region with a keep in the first galaxy, to learn on
 - [x] (8.7) Stewards who build up whole galaxies (`steward.gd`)
 - [x] (8.7) Fleets with standing orders (`admiral.gd`)
+- [x] (9.0) The Recall: hosts that march through what you hold once you reach the last galaxy (`recall.gd`)
 - [x] (8.9) Lords who each fight in their own way (`War.WAY`)
 - [ ] On cards so old that they need OpenGL (before about 2013) only 4,096 things can have colours of their own, so a very large place can still show red patches there
 - [x] (8.8) A large empire stays asleep: raids, building sites, stewards and convoys no longer wake places
@@ -49,6 +50,6 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
 - [x] Bathhouse, observatory, theatre; events tied to buildings and events in two parts (8.3)
 - [ ] The people walking about in rooms all share a few faces and never sit down: seats in the theatre, somebody in the pool
 - [ ] Planet jobs have no pictures or insides yet, unlike everything else you build
-- [ ] Haulers and bulk carriers look like freighters, and the quarry ship looks like the miner: give each its own hull
+- [x] (9.0) Haulers, bulk carriers and the quarry ship have their own hulls
 
 Ideas that don't suit the game are not worth adding: no city-building chores, no long lists of tiny choices, no new galaxies.

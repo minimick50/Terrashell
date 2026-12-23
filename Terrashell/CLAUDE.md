@@ -73,6 +73,8 @@ The other peoples are `peoples.gd` (`g.pe`, test `peoples`): `AREAS[i].pw` is wh
 
 Stewards are `steward.gd` (`g.sd`, test `stewards`). While one works `g.hushed` is on: no sounds, notices or journal, and `gr.changed()` waits. Roads are shaped on other cores: `lay(l)` queues one, `lay_tick` puts it down, and `g.laid()` waits for them all (pictures and tests).
 
+The Recall is `recall.gd` (`g.hs`, test `recall`): three hosts, each `H[i]` with where it's bound (`to`) and when (`t`). Its ships carry the meta `host` and are never saved; a host caught in a battle when the game is saved lands again a minute later.
+
 Fleets are `admiral.gd` (`g.ad`, test `fleets`): a ship's `group` from 1 to 8 is its fleet, `F[n]` holds the standing order, and `act(n)` runs every two seconds.
 
 **Nothing may wake a sleeping place without a good reason,** or in a large empire they all end up awake (test `bigplay` with `FROM=` a late save shows how many are, and why). Use `wd.books(i, f)` to do something to a place on paper, `Industry.settle_up` for a finished site, and `wd.nap(i, seconds)` after a visit that couldn't be avoided. `beat()` gives the twice-a-second work 2.6 ms of each picture.

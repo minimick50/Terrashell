@@ -92,6 +92,9 @@ func next():
 	if g.fn.on!=null:
 		var i=int(g.fn.on.i)
 		return ["Defend %s"%Data.AREAS[i].name,"%s want it back. %s. Send your warships from Empire."%[g.fn.who(i),g.fn.line(i)],"place_"+str(i),""]
+	var hw=host_word()
+	if hw.size()>0:
+		return hw
 	var need=[]
 	for k in ["food","water","energy","ore","metal"]:
 		if g.rate.get(k,0.0)<-.02 and g.res.get(k,0.0)<g.rate.get(k,0.0)*-180.0:
@@ -130,6 +133,17 @@ func next():
 		if float(g.routes[kk].cut)>0:
 			return ["Clear the raid in %s"%Data.GAL[kk].name,"Raiders have cut the trade route. Send the fleet, or wait %d seconds."%int(g.routes[kk].cut),"galaxy_"+str(kk),""]
 	return ["Grow","Upgrade your cities, claim a planet, or hire another crew under Fleet.","build",""]
+func host_word():
+	# the Recall comes before anything else
+	if not g.hs.on():
+		return []
+	var L=g.hs.H.duplicate()
+	L.sort_custom(func(a,b): return a.t<b.t)
+	for h in L:
+		if g.ad.F.values().any(func(f): return f.o=="hunt" and f.h==h.id):
+			continue
+		return ["Meet %s"%h.nm,"%s Send a fleet to wait for it."%g.hs.line(h),"hosts",""]
+	return []
 func front_word():
 	# what the frontier wants: a role chosen, a cleared place settled, or the next garrison to beat
 	if not Data.big:
@@ -173,6 +187,11 @@ func front_word():
 		return ["Take %s"%Data.AREAS[best].name,"%s hold it with %d. You have %d.%s"%[g.fn.who(best),int(bv),int(mine_)," "+War.USE[g.wr.use(best)].w if g.wr.use(best)!="" else ""],"place_"+str(best),""]
 	return ["Build more warships","The weakest place on the front is %s, held with %d. You have %d. About %d would do it."%[Data.AREAS[best].name,int(bv),int(mine_),int(snappedf(bv*1.25,50))],"fleet",""]
 func go(what):
+	if what=="hosts":
+		g.hud.gsel=int(g.hs.H[0].k) if g.hs.on() else 1
+		g.hud.sel_area=int(g.hs.H[0].to) if g.hs.on() else g.view
+		g.hud.show_panel("paths")
+		return
 	if what.begins_with("steward_"):
 		g.hud.gsel=int(what.substr(8))
 		g.hud.sel_area=int(Data.GAL[g.hud.gsel].areas[0])

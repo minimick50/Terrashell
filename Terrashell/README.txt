@@ -1,4 +1,4 @@
-TERRASHELL - version 8.9: seven kinds of trouble (Claude build)
+TERRASHELL - version 9.0: the Recall (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,16 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 9.0
+The Recall. When you reach the last galaxy a bell rings, and everything that still answers to the Throne goes home by
+  way of the galaxies you hold. Three great hosts march from place to place. The maps show where each one is and where
+  it's bound, and the Next card tells you which nobody is waiting for. Order a fleet to meet one and there's a battle
+  over your own rooftops. Leave it and the place goes dark, some of them stay to hold it, and the rest march on. The
+  bell can ring three times. Turn a Recall back and everybody works harder for it, and more crews sign on.
+Fleets sent to fight for a galaxy also win back places that have fallen, and a fleet on guard goes to meet a host.
+Haulers, bulk carriers and quarry ships have their own hulls: they had been drawn, but the game was still showing the
+  freighter and the mining ship in their place.
 
 WHAT'S NEW IN 8.9
 Every lord goes about it differently. One comes looking for you. One builds in stone and never attacks. One hears

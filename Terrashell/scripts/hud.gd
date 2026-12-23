@@ -1159,6 +1159,8 @@ func p_one_fleet(n):
 			body.add_child(lab(q[1].left(1).to_upper()+q[1].substr(1)+".",DIM,16))
 		body.add_child(slim(L.reduce(func(x,s): return x+s.hp,0.0)/maxf(1.0,L.reduce(func(x,s): return x+s.maxhp,0.0)),Color(Admiral.COL[n]),8))
 	head("Orders","fleet")
+	for h in g.hs.H:
+		fl_order(n,"hunt",h.id,"Meet %s"%h.nm,g.hs.line(h),"warn")
 	for r in Data.REG.size():
 		var R=Data.REG[r]
 		if not g.gal_known(R.k) or not R.areas.any(func(i): return g.wd.has(i)) or not R.areas.any(func(i): return g.fn.wild(i) and not g.areas[i].won):
@@ -1198,7 +1200,7 @@ func p_one_fleet(n):
 	body.add_child(btn("Stand the fleet down",func(): A.part(n); fsel=0; refresh()))
 func fl_order(n,o,x,t_,d,ic):
 	var f=g.ad.F[n]
-	var on_=f.o==o and (x<0 or x==(f.r if o=="region" else f.k))
+	var on_=f.o==o and (x<0 or x==(f.r if o=="region" else f.h if o=="hunt" else f.k))
 	card(t_,d,"","Under way" if on_ else "Do it",func(): g.ad.order(n,o,x); refresh(),on_,"",[ic,Color(Admiral.COL[n]) if on_ else INK],on_)
 func pick_fleet(n):
 	for s_ in g.ad.ships(n):
@@ -1213,7 +1215,7 @@ func fleet_btns(i,o,x):
 		var f=g.ad.F[n]
 		if g.ad.ships(n).is_empty():
 			continue
-		var on_=f.o==o and (f.at if o=="take" else f.r if o=="region" else f.k)==x
+		var on_=f.o==o and (f.at if o=="take" else f.r if o=="region" else f.h if o=="hunt" else f.k)==x
 		body.add_child(btn("%s are on it"%f.nm if on_ else "Send %s (%s)"%[f.nm,nice(int(g.ad.might(g.ad.ships(n))))],func(): g.ad.order(n,o,x); refresh(),on_))
 func fleet_marks(c,at,sc=1.0):
 	# a flag for each fleet, and a line to wherever it's bound. at: place -> point on this drawing, or null
@@ -3053,6 +3055,7 @@ func p_paths():
 		for kx in g.ind.cx:
 			crossing(int(kx))
 	if Data.war:
+		the_recall()
 		the_war(gsel)
 	steward_card(gsel)
 	if g.fn.on!=null:
@@ -3209,6 +3212,7 @@ func draw_ground(c,k):
 		if kn_ and (not fr or i==sel_area or (g.wr.use(i)=="keep" and not st.won)):
 			names.append([p+Vector2(0,r+15),Data.AREAS[i].name.trim_prefix("The "),col])
 	fleet_marks(c,func(i): return spot_(i,k) if i in G.areas else null)
+	host_marks(c,func(i): return spot_(i,k) if i in G.areas else null)
 	for q in names:
 		var w=F.get_string_size(q[1],0,-1,14).x
 		var x=clampf(q[0].x-w/2,4,400-w)
@@ -3350,6 +3354,37 @@ func steward_card(k):
 		b.add_theme_font_size_override("font_size",15)
 		gr.add_child(b)
 	body.add_child(lab(Steward.CH[s.ch].d,Color("8fc8e8"),16))
+func the_recall():
+	# the hosts, where they're bound, and who's going to meet them
+	if not g.hs.on():
+		return
+	head("The Recall","warn")
+	for h in g.hs.H:
+		card(h.nm,g.hs.line(h),"","Show it",func(): gsel=int(h.k); sel_area=int(h.to); refresh(),false,"",["sword",Color("ff7a5c")])
+		fleet_btns(-1,"hunt",h.id)
+func host_marks(c,at,sc=1.0):
+	# a red banner for each host, and the road it's on
+	for h in g.hs.H:
+		var q=at.call(int(h.to))
+		if q==null:
+			continue
+		var p=at.call(int(h.at)) if h.at>=0 else null
+		if p==null:
+			p=q+Vector2(58,-40)*sc
+		if not h.here:
+			var d=(q-p).normalized()
+			var l=p.distance_to(q)
+			var x=fmod(g.T*12.0,11.0)
+			while x<l-8.0:
+				c.draw_line(p+d*x,p+d*minf(l-6.0,x+6.0),Color(1,.34,.24,.95),2.2*sc,true)
+				x+=11.0
+			p=p.lerp(q,clampf(1.0-h.t/420.0,0.0,.86)) if h.at>=0 else p
+		else:
+			p=q+Vector2(12,-12)*sc
+		c.draw_arc(q,(13.0+2.5*absf(sin(g.T*4.0)))*sc,0,TAU,26,Color(1,.34,.24),2.2*sc,true)
+		c.draw_circle(p,8.5*sc,Color(.10,.02,.02,.95))
+		c.draw_arc(p,8.5*sc,0,TAU,24,Color(1,.34,.24),1.8*sc,true)
+		c.draw_colored_polygon(PackedVector2Array([p+Vector2(-4,-5)*sc,p+Vector2(5,-1)*sc,p+Vector2(-4,4)*sc]),Color(1,.55,.4))
 func the_war(k):
 	# who holds this galaxy, region by region, and what's holding them up
 	if not g.gal_known(k) or g.gal_done(k):
@@ -4220,6 +4255,7 @@ func draw_empire(cam):
 			place_mark(P[i],i,f,Vector2(0,28),not plain(i,P[i]) or g.cd<2600)
 	if g.cd>1500:
 		fleet_marks(self,func(i): return P.get(i),1.15)
+		host_marks(self,func(i): return P.get(i),1.15)
 func draw_far(cam,vs):
 	draw_far_(cam,vs)
 	var t=g.cosmos.tier(g.cd)
@@ -4277,6 +4313,7 @@ func draw_far(cam,vs):
 				txt(q+off+Vector2(0,2),nm,Color("ff7a5c"),16,true,FB)
 				txt(q+off+Vector2(0,19),"the Dominion",Color("ff9a7a"),14)
 	fleet_marks(self,func(i): return P.get(i),1.15)
+	host_marks(self,func(i): return P.get(i),1.15)
 func draw_far_(cam,vs):
 	var co=g.cosmos
 	var t=co.tier(g.cd)
@@ -4414,6 +4451,7 @@ func gal_places(cam,k,r):
 		if (g.fn.on!=null and int(g.fn.on.i)==i) or int(g.areas[i].get("foe",0))>0:
 			draw_arc(P[i],6.0+2.0*absf(sin(g.T*4.0)),0,TAU,20,Color(1,.36,.26),1.8,true)
 	fleet_marks(self,func(i): return P.get(i),.8)
+	host_marks(self,func(i): return P.get(i),.8)
 func draw_gals(cam,vs,mp):
 	# the five galaxies, what lives in each, and how far you've got
 	var co=g.cosmos

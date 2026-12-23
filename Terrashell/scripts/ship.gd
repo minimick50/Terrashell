@@ -96,7 +96,7 @@ const RED=["fighter","corvette","frigate","cruiser","flagship","dart","lancer","
 var body=""
 const HM=["core","corvette","cruiser","fighter","flagship","frigate","gun","node"]
 func pre():
-	return body if body!="" else "h_"+cls if hush and cls in HM else "s_"+Data.ALIAS[cls][0] if Data.ALIAS.has(cls) else "s_way%d"%(stage+1) if cls=="scout" else ("n_" if side!=0 and side!=3 and cls in RED else "s_")+cls
+	return body if body!="" else "h_"+cls if hush and cls in HM else "s_way%d"%(stage+1) if cls=="scout" else ("n_" if side!=0 and side!=3 and cls in RED else "s_")+cls
 func setup(c,s,st=0):
 	cls=c
 	side=s
@@ -123,7 +123,7 @@ func setup(c,s,st=0):
 	mi=MeshInstance3D.new()
 	mi.material_override=mats[key] if not has_meta("paint") else painted(mats[key],get_meta("paint"))
 	mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.scale=Vector3.ONE*Data.SS*(Data.ALIAS[cls][1] if Data.ALIAS.has(cls) else 1.0)
+	mi.scale=Vector3.ONE*Data.SS
 	add_child(mi)
 	set_lod(1)
 	if pre()=="b_cath":

@@ -383,7 +383,8 @@ func fight(dt):
 		g.gr.gain("voss",14)
 func fall(i):
 	# every lamp goes out. the bubbles are still there, dark, if you can come back for them
-	on=null
+	if on!=null and int(on.i)==i:
+		on=null
 	fell+=1
 	var o=g.cur
 	g.wd.enter(i)
