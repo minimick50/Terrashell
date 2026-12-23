@@ -46,15 +46,16 @@ func build():
 		if e.name=="plinth": pl=e.pts
 	for i in 14:
 		var n=MeshInstance3D.new()
-		n.mesh=City.mesh("person%d_0"%(1+i%4) if City.has_mesh("person%d_0"%(1+i%4)) else "person1_0")
-		City.skin(n,City.mvm(2))
-		var h=n.mesh.get_aabb().size.y
-		n.scale=Vector3.ONE*(1.75/max(.01,h))
+		n.queue_free()
+		n=Folk.body(Folk.WORK[i%Folk.WORK.size()] if i%5!=4 else Folk.WARDEN[i%2])
+		n.add_child(Folk.shadow())
 		room.add_child(n)
 		var up=false
 		var a=spot_(up)
 		n.position=a
-		folk.append({n=n,a=a,b=spot_(up),w=randf()*4.0,up=up})
+		var f=Folk.one(n,"stand")
+		f.merge({b_=spot_(up),w=randf()*4.0,up=up,v=Folk.STRIDE[int(n.mesh.get_meta("man"))]})
+		folk.append(f)
 	for i in 3:
 		var n=MeshInstance3D.new()
 		n.mesh=City.mesh("truck%d_0"%i if City.has_mesh("truck%d_0"%i) else "truck1_0")
@@ -237,14 +238,17 @@ func tick(dt):
 	g.cam.position=AT_+c
 	g.cam.look_at(AT_+foc)
 	for f in folk:
+		Folk.shift(f,dt)
 		f.w-=dt
 		if f.w>0: continue
-		var to=f.b-f.n.position
+		var to=f.b_-f.n.position
 		if to.length()<.3:
 			f.w=randf_range(1.5,8.0)
-			f.b=spot_(false,signf(f.n.position.x) if f.n.position.x!=0.0 else 1)
+			Folk.now(f,["look","think","talk","wait","stand","listen"].pick_random())
+			f.b_=spot_(false,signf(f.n.position.x) if f.n.position.x!=0.0 else 1)
 			continue
-		f.n.position+=to.normalized()*dt*1.5
+		Folk.now(f,"walk")
+		f.n.position+=to.normalized()*dt*f.v*f.z
 		f.n.rotation.y=lerp_angle(f.n.rotation.y,atan2(to.x,to.z),min(1.0,dt*5.0))
 	for q in carts:
 		q.t=fmod(q.t+dt*q.v,1.0)

@@ -266,6 +266,8 @@ static func has_mesh(n):
 static func model(p):
 	if not models.has(p):
 		models[p]=Packed.mesh(p) if Packed.has(p) else load("res://meshes/"+p+".res")
+		if models[p]!=null and models[p].has_meta("person"):
+			Folk.dress(models[p])
 	return models[p]
 static var models={}
 static func std(m):
@@ -661,7 +663,7 @@ func set_near(b):
 				var v=r.randf_range(.85,1.2)*lane[0]
 				var o=r.randf()*L
 				for i in 1+int(fill()>.55):
-					add_mover("person%d"%r.randi_range(1,8),pts,loop,clampf(fposmod(o+i*L*.5,float(L)),L*.14,L*.86) if not loop else fposmod(o+i*L*.5,float(L)),v,lane[1],-.22,2)
+					add_mover("person%d"%Folk.pick(r),pts,loop,clampf(fposmod(o+i*L*.5,float(L)),L*.14,L*.86) if not loop else fposmod(o+i*L*.5,float(L)),v,lane[1],-.22,2)
 	add_mechs()
 	add_statues(info)
 	if info.paths.is_empty():
@@ -693,7 +695,7 @@ static func figures(parent,info,seed_,k_=1.0)->Array:
 	var out=[]
 	for q in info.get("spots",[]):
 		var k=str(q[0])
-		var nm="person%d"%r.randi_range(1,11) if k=="person" else "truck%d"%(int(q[6])%6) if k=="truck" else "mech%d"%clampi(int(q[6])%3,0,2)
+		var nm="person%d"%Folk.pick(r) if k=="person" else "truck%d"%(int(q[6])%6) if k=="truck" else "mech%d"%clampi(int(q[6])%3,0,2)
 		var n=MeshInstance3D.new()
 		n.mesh=mesh(nm+"_0")
 		n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -704,6 +706,7 @@ static func figures(parent,info,seed_,k_=1.0)->Array:
 		out.append(n)
 		if k=="person":
 			n.set_meta("who",true)
+			n.set_instance_shader_parameter("act",Vector4(0,2.0+out.size()%6,1.0,out.size()*3.7))
 	return out
 func stand_mechs(info):
 	# no road to walk in this design: they work where there's most room, in place of whoever was standing there

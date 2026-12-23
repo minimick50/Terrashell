@@ -51,7 +51,7 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
 
 - [x] New interface: side bar, icons, photographs, tabs, key pages (8.3)
 - [x] Bathhouse, observatory, theatre; events tied to buildings and events in two parts (8.3)
-- [x] (9.0) People sit down (`Room.seated` bends the standing models, `sit_down` says where): the theatre, the chapel and the bathhouse are full. The other rooms only have people walking
+- [x] (9.2) Real people, with motion capture, in every room, street and the hangar (`_tools/people`, `folk.gd`)
 - [x] (9.0) Planet jobs have pictures (`fac_scene` in test.gd, `pics.sh f_`). No insides yet
 - [x] (9.0) Haulers, bulk carriers and the quarry ship have their own hulls
 

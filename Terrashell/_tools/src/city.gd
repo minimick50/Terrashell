@@ -99,7 +99,9 @@ static func has_mesh(n):
 	var b=base_of(n)
 	return there("x_std/"+RESKIN.get(b,b)) or there(n)
 static func model(p):
-	if not models.has(p): models[p]=Packed.mesh(p) if Packed.has(p) else load("res://meshes/"+p+".res")
+	if not models.has(p):
+		models[p]=Packed.mesh(p) if Packed.has(p) else load("res://meshes/"+p+".res")
+		if models[p]!=null and models[p].has_meta("person"): Folk.dress(models[p])
 	return models[p]
 static var models={}
 static func std(m): return m!=null and m.has_meta("std")
@@ -307,7 +309,7 @@ func set_near(b):
 				;for i in n: add_mover("truck%d"%([0,1,2,4,5,3][r.randi_range(0,5 if kind=="military" else 4)]),pts,loop,fposmod(o+i*float(L)/n,float(L)),v,lane_,0.0,0); movers[-1].sc=truck_k(movers[-1].node.mesh)
 		if ground or path.name=="street":
 			for lane in [[1,.80],[-1,.98],[1,-.98],[-1,-.80]].slice(0,mini(2 if mechs>0 else 4,1+int(round(fill()*3.0)))): var v=r.randf_range(.85,1.2)*lane[0]; var o=r.randf()*L
-				;for i in 1+int(fill()>.55): add_mover("person%d"%r.randi_range(1,8),pts,loop,clampf(fposmod(o+i*L*.5,float(L)),L*.14,L*.86) if not loop else fposmod(o+i*L*.5,float(L)),v,lane[1],-.22,2)
+				;for i in 1+int(fill()>.55): add_mover("person%d"%Folk.pick(r),pts,loop,clampf(fposmod(o+i*L*.5,float(L)),L*.14,L*.86) if not loop else fposmod(o+i*L*.5,float(L)),v,lane[1],-.22,2)
 	add_mechs(); add_statues(info); if info.paths.is_empty(): stand_mechs(info)
 func add_statues(info):
 	# the people, mechs and trucks that were part of the city's own model stand exactly where they stood, wearing the current models
@@ -331,10 +333,12 @@ static func fade(n,k=1.0):
 static func figures(parent,info,seed_,k_=1.0)->Array:
 	var r=RandomNumberGenerator.new(); r.seed=seed_; var out=[]
 	for q in info.get("spots",[]):
-		var k=str(q[0]); var nm="person%d"%r.randi_range(1,11) if k=="person" else "truck%d"%(int(q[6])%6) if k=="truck" else "mech%d"%clampi(int(q[6])%3,0,2)
+		var k=str(q[0]); var nm="person%d"%Folk.pick(r) if k=="person" else "truck%d"%(int(q[6])%6) if k=="truck" else "mech%d"%clampi(int(q[6])%3,0,2)
 		var n=MeshInstance3D.new(); n.mesh=mesh(nm+"_0"); n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; skin(n,mvm(0)); parent.add_child(n)
 		n.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(q[4])))*Basis.from_scale((truck_k(n.mesh) if k=="truck" else Vector3.ONE)*float(q[5])),Vector3(q[1],q[2],q[3])); fade(n,k_); out.append(n)
-		if k=="person": n.set_meta("who",true)
+		if k=="person":
+			n.set_meta("who",true)
+			n.set_instance_shader_parameter("act",Vector4(0,2.0+out.size()%6,1.0,out.size()*3.7))
 	return out
 func stand_mechs(info):
 	# no road to walk in this design: they work where there's most room, in place of whoever was standing there

@@ -1,4 +1,4 @@
-TERRASHELL - version 9.1: the Long Night (Claude build)
+TERRASHELL - version 9.2: real people (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,15 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 9.2
+Real people. Everybody in the game has been replaced: thirty men and women with proper faces, hands, hair and clothes,
+  dyed in rust, olive, tan and brass to belong here. They move by motion capture. They sit, listen, think, chat with
+  their hands, laugh and applaud, each in their own time, and copies of the same person wear different clothes.
+Every room is alive and has its own light. The stage lights the audience. Candles light the chapel. There are workers at
+  the benches, readers at the tables, shoppers and stallholders in the market, and bathers in the pool.
+Rooms are filmed like scenes now: a wide shot, faces, something close, then round again. Drag to look round yourself.
+The new people are quicker to draw than the old ones.
 
 WHAT'S NEW IN 9.1
 The Long Night. The game no longer stops at the Throne. Its red lamps were keeping something out, and with nobody minding
@@ -397,3 +406,29 @@ PNG, JPG or WEBP. Upright head and shoulders works best.
 
 Saves every minute to %APPDATA%\Godot\app_userdata\Terrashell
 If it runs slowly: menu > Settings > Graphics: Fast.
+
+CREDITS
+The people in Terrashell are made from the Microsoft Rocketbox Avatar Library: https://github.com/microsoft/Microsoft-Rocketbox
+Their clothes have been recoloured and their models and movements reworked for this game. The library's licence:
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

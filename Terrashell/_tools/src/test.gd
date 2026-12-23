@@ -1085,17 +1085,91 @@ func _ready():
 		for f in [saves_().path_join("oldsave_v7.json"),saves_().path_join("oldsave_v3.json")]:
 			if FileAccess.file_exists(f): DirAccess.copy_absolute(f,ProjectSettings.globalize_path(g.SAVE)); g.load_game(); run(1); print("old save ",f," areas ",g.wd.W.keys()," gal ",Data.GAL.map(func(G): return G.areas)," planets ",g.rl.owned())
 		print("DONE")
+	if "street" in want:
+		# as close as you can get to people in the bubbles
+		g.hud.menu(false); g.late_game(); run(3.0); g.hud.visible=false
+		var n_=0
+		for k in ["home","garden","farm","foundry","military"]:
+			var c=g.mine().filter(func(x): return x.kind==k)
+			if c.is_empty(): continue
+			c=c[0]
+			g.follow=null; g.focus(c,c.radius()*1.6); run(1.0); settle()
+			var P_=c.movers.filter(func(q): return q.who).map(func(q): return q.node)+c.statues.filter(func(q): return q.has_meta("who"))
+			print("STREET ",k," people ",P_.size())
+			if P_.is_empty(): continue
+			P_.sort_custom(func(a_,b_): return a_.global_position.distance_to(g.cam.global_position)<b_.global_position.distance_to(g.cam.global_position))
+			g.set_process(false)
+			g.cam.global_position=P_[0].global_position+(g.cam.global_position-P_[0].global_position).normalized()*c.scale.x*2.6
+			g.cam.look_at(P_[0].global_position+Vector3.UP*c.scale.x*.35)
+			await shot("street_%s"%k)
+			g.set_process(true)
+		print("DONE")
+	if "people" in want:
+		# everybody in a row, on a plain stage, then close to a few of them
+		g.hud.menu(false)
+		var sv=SubViewport.new()
+		sv.size=Vector2i(1800,1000)
+		sv.own_world_3d=true
+		sv.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+		add_child(sv)
+		var en=WorldEnvironment.new()
+		en.environment=Environment.new()
+		en.environment.background_mode=Environment.BG_COLOR
+		en.environment.background_color=Color(.10,.085,.075)
+		sv.add_child(en)
+		var cm=Camera3D.new()
+		cm.fov=30
+		sv.add_child(cm)
+		Folk.close_up(range(1,Folk.N+1))
+		Folk.arrive(true)
+		var r_=RandomNumberGenerator.new()
+		r_.seed=4
+		var L_=[]
+		var do_=["stand","look","wait","talk","chat","listen","think","walk","laugh","clap","present","stand","sit","sitlook"]
+		for i in Folk.N:
+			var n=MeshInstance3D.new()
+			n.mesh=City.mesh("person%d_0"%(i+1))
+			sv.add_child(n)
+			n.scale=Vector3.ONE*(1.75/.81)
+			n.position=Vector3((i%14-6.5)*.95,0,-(i/14)*2.4)
+			Folk.act(n,do_[i%14],r_)
+			L_.append(n)
+		cm.current=true
+		var sn=func(nm): for i in 5: await get_tree().process_frame
+			;await RenderingServer.frame_post_draw; sv.get_texture().get_image().save_png(OS.get_environment("TS_OUT")+"/t_"+nm+".png")
+		if OS.has_environment("ONLY"):
+			# a few of them, close to, from the front, the side and behind
+			var W_=OS.get_environment("ONLY").split(",")
+			for n in L_: n.visible=false
+			for i in W_.size():
+				for j in 3:
+					var n=L_[int(W_[i])-1] if j==0 else L_[int(W_[i])-1].duplicate()
+					if j>0: sv.add_child(n); Folk.act(n,do_[(i+j*3)%14],r_)
+					n.visible=true
+					n.position=Vector3((i-(W_.size()-1)*.5)*2.4+(j-1)*.8,0,0)
+					n.rotation.y=[0.0,1.6,3.1][j]
+			cm.position=Vector3(0,1.5,W_.size()*2.9)
+			cm.look_at(Vector3(0,.95,0))
+			await sn.call("people_few")
+			for i in W_.size():
+				# and their heads
+				cm.position=Vector3((i-(W_.size()-1)*.5)*2.4+.05,1.72,1.35)
+				cm.look_at(Vector3((i-(W_.size()-1)*.5)*2.4-.02,1.62,0))
+				await sn.call("head_%s"%W_[i])
+		for q in [] if OS.has_environment("ONLY") else [["people_a",Vector3(-3.4,1.35,7.4),Vector3(-3.4,.9,0)],["people_b",Vector3(3.4,1.35,7.4),Vector3(3.4,.9,0)],["people_c",Vector3(-4.3,1.55,2.3),Vector3(-4.7,1.35,0)],["people_d",Vector3(.6,1.55,2.3),Vector3(.4,1.35,0)],["people_e",Vector3(3.4,3.1,3.2),Vector3(3.2,1.0,-2.4)],["people_f",Vector3(-3.4,3.1,3.2),Vector3(-3.4,1.0,-2.4)]]:
+			cm.position=q[1]
+			cm.look_at(q[2])
+			await sn.call(q[0])
+		print("DONE")
 	if "sitting" in want:
 		# the people who sit down, on their own, from the front and the side
 		g.hud.menu(false); g.new_game({name="Elias Vale",look="elias",mods={}},777); run(1)
 		var t9=Time.get_ticks_msec(); g.room.open(g.cities[0],"theatre"); print("SITTING opened in ",Time.get_ticks_msec()-t9," ms"); for i in 25: g._process(.1)
-		;print("SITTING kinds ",g.room.crowd.size()," people ",g.room.crowd.reduce(func(a_,q): return a_+q.at.size(),0))
-		for q in g.room.crowd: print("SITTING box ",q.mm.mesh.get_aabb()," parts ",q.mm.mesh.get_surface_count()," first ",q.mm.get_instance_transform(0).origin," seen ",q.n.is_visible_in_tree()," mat ",q.mm.mesh.surface_get_material(0)!=null)
-		for q in g.room.crowd:
-			var bb_=q.mm.mesh.get_aabb()
-			var up_=City.mesh("person1_0").get_aabb().size.y
-			if q.mm.mesh.get_surface_count()<5 or bb_.size.y>up_*.9 or bb_.size.z<.24: printerr("SCRIPT ERROR: SITTING somebody isn't sitting down ",bb_)
-		if g.room.crowd.size()<8: printerr("SCRIPT ERROR: SITTING the seats are empty")
+		;print("SITTING kinds ",g.room.crowd.size()," people ",g.room.crowd.reduce(func(a_,q): return a_+q.P.size(),0))
+		for q in g.room.crowd: if q.P.is_empty() or q.mm.mesh.get_surface_count()<1 or not q.mm.mesh.has_meta("person"): printerr("SCRIPT ERROR: SITTING an empty group")
+		if g.room.crowd.size()<12: printerr("SCRIPT ERROR: SITTING the seats are empty")
+		Folk.arrive(true)
+		for k in g.room.faces: if not Folk.large.has(k): printerr("SCRIPT ERROR: SITTING ",k," has no close-up picture")
 		g.room.free=true
 		g.room.foc=Vector3(-4.5,1.2,1.0); g.room.dist=7.5; g.room.yaw=PI+.35; g.room.pitch=.24; g._process(.1); await shot("sit_front")
 		g.room.foc=Vector3(-5.0,1.2,4.0); g.room.dist=9.0; g.room.yaw=.4; g.room.pitch=.45; g._process(.1); await shot("sit_back")
@@ -1105,7 +1179,7 @@ func _ready():
 		g.hud.menu(false); g.new_game({name="Elias Vale",look="elias",mods={}},777); run(1); var h=g.cities[0]
 		var only=OS.get_environment("ROOMS").split(",") if OS.has_environment("ROOMS") else ["workshop","market","lab","greenhouse","refinery","reactor","chapel","archive","battery","lantern","observatory","bathhouse","theatre"]
 		for id in only:
-			g.room.open(h,id); for i in 25: g._process(.1)
+			g.room.open(h,id); Folk.arrive(true); for i in 25: g._process(.1)
 			await shot("rm_%s_a"%id); for i in 90: g._process(.1)
 			await shot("rm_%s_b"%id); for i in 90: g._process(.1)
 			await shot("rm_%s_c"%id); g.room.close()
@@ -1424,8 +1498,9 @@ func _ready():
 			var c=g.mine().filter(func(x): return x.kind=="garden")[0]
 			if Builds.T[id].has("gun"):
 				# guns are photographed from outside, on their deck
-				c.blds=[id]; run(1); var dk=c.ax[0]; g.follow=null; g.ct_g=dk.global_transform*Vector3(10.1,-4.1,0); g.cd_g=c.radius()*.42; g.cp_g=.24; g.cy_g=-dk.rotation.y-c.rotation.y+PI/2+.55; settle(); run(.3); await snap.call("b_"+id); c.blds=[]; continue
-			g.room.open(c,id); for i in int({archive=205,greenhouse=205,market=205,workshop=205,lab=25,observatory=25,bathhouse=25,theatre=25}.get(id,15)): g._process(.1)
+				c.blds=[id]; run(4); if c.ax.is_empty(): continue
+				;var dk=c.ax[0]; g.follow=null; g.ct_g=dk.global_transform*Vector3(10.1,-4.1,0); g.cd_g=c.radius()*.42; g.cp_g=.24; g.cy_g=-dk.rotation.y-c.rotation.y+PI/2+.55; settle(); run(.3); await snap.call("b_"+id); c.blds=[]; continue
+			g.room.open(c,id); Folk.arrive(true); for i in int({theatre=112,bathhouse=115,battery=60}.get(id,25)): g._process(.1)
 			await snap.call("b_"+id); g.room.close()
 		print("DONE")
 	if "haul" in want:

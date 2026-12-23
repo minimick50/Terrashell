@@ -23,6 +23,7 @@ var drag=false
 var moved=0.0
 var fade=0.0
 var mesh_name=""
+var faces=[]
 var crowd=[]
 func open(c,id):
 	if c==null or not is_instance_valid(c):
@@ -35,9 +36,12 @@ func open(c,id):
 	kind=id
 	g.stats_.room_seen=1
 	build(Builds.T[id].room)
+	Folk.close_up(faces)
+	Folk.light(mood(mesh_name))
 	on=true
 	visible=true
 	t=0.0
+	cut=0
 	free=false
 	fade=1.0
 	g.cosmos.visible=false
@@ -55,6 +59,8 @@ func close():
 		return
 	on=false
 	visible=false
+	Folk.far_off()
+	Folk.light()
 	g.env.glow_hdr_threshold=1.0
 	g.env.glow_intensity=.5
 	g.cosmos.visible=true
@@ -106,13 +112,22 @@ func build(rn):
 				walk.append(Vector3(randf_range(-12,12),.02,randf_range(-30,30)))
 		if cam_pts.size()<4:
 			cam_pts=[Vector3(10,5,26),Vector3(0,2,0),Vector3(-8,3,8),Vector3(0,2,-10),Vector3(6,7,-20),Vector3(0,1,0)]
-		var n_=clampi(walk.size()/2,6,16) if mn!="room_theatre_0" else 5
+		var n_=clampi(walk.size()/2,5,11) if mn!="room_theatre_0" else 3
+		var K_=WHO.get(mn,Folk.TOWN)
 		for i in n_:
-			var n=somebody((i*5+3)%11+1)
-			var wi=(i*walk.size())/n_
-			n.position=walk[wi]
-			folk.append({n=n,i=wi,d=1 if i%2 else -1,b=walk[(wi+1)%walk.size()],w=randf()*5.0})
+			var f=walker(K_[(i*5+3)%K_.size()] if K_.size()%5>0 else K_[(i*3+1)%K_.size()])
+			f.i=(i*walk.size())/n_
+			f.d=1 if i%2 else -1
+			f.n.position=walk[f.i]
+			f.b_=walk[(f.i+1)%walk.size()]
+			folk.append(f)
 		sit_down(mn)
+		var here={}
+		for f in folk:
+			here[f.k]=1
+		for q in crowd:
+			here[int(q.mm.mesh.get_meta("person"))]=1
+		faces=here.keys()
 	# the turrets share one room: the light changes with the gun
 	var G=Builds.T[kind].get("gun","")
 	var c=Builds.GUN[G][4] if G!="" and G!="battery" else Color(1,.75,.4)
@@ -120,88 +135,103 @@ func build(rn):
 	for e in extra:
 		e.m.set_shader_parameter("col",Vector3(c.r,c.g,c.b)*.4)
 	foc=Vector3.ZERO
-func somebody(k):
-	var n=MeshInstance3D.new()
-	n.mesh=City.mesh("person%d_0"%k if City.has_mesh("person%d_0"%k) else "person1_0")
-	City.skin(n,City.mvm(2))
-	n.scale=Vector3.ONE*(1.75/maxf(.01,n.mesh.get_aabb().size.y))
+const WHO={room_theatre_0=[9,8,24,5],room_chapel_0=Folk.TOWN,room_bathhouse_0=[13,26,24,16],room_market_0=Folk.TOWN,room_lab_0=Folk.LEARNED,room_archive_0=Folk.LEARNED,room_observatory_0=Folk.LEARNED,room_greenhouse_0=[6,20,16,24,14,7,18],room_workshop_0=Folk.WORK,room_refinery_0=Folk.WORK,room_reactor_0=Folk.WORK,room_battery_0=[8,9,1,2,5,14,21]}
+# how each room's own light falls on people. places are in the room's own measure
+const MOOD={
+	room_theatre_0={key_dir=Vector3(0,.30,-1),key_col=Vector3(.62,.42,.25),sky=Vector3(.20,.135,.115),ground=Vector3(.14,.065,.05),lamp1=Vector4(0,3.4,-8.6,7.5),lamp1c=Vector3(1.0,.68,.42),lamp2=Vector4(0,5.6,4.2,4.0),lamp2c=Vector3(.62,.44,.27)},
+	room_chapel_0={key_dir=Vector3(-.85,.5,.15),key_col=Vector3(.78,.55,.34),sky=Vector3(.22,.175,.15),ground=Vector3(.13,.09,.07),lamp1=Vector4(0,2.6,-11.6,5.0),lamp1c=Vector3(1.6,.9,.42),lamp2=Vector4(8.5,5.5,2,6.0),lamp2c=Vector3(.7,.48,.3)},
+	room_bathhouse_0={key_dir=Vector3(.5,.8,.35),key_col=Vector3(.52,.40,.29),sky=Vector3(.34,.28,.24),ground=Vector3(.12,.21,.22),lamp1=Vector4(0,3.9,-3,6.0),lamp1c=Vector3(1.15,.78,.46),lamp2=Vector4(0,2.4,10,4.0),lamp2c=Vector3(1.0,.55,.28)},
+	room_market_0={key_dir=Vector3(-.8,.55,.2),key_col=Vector3(.66,.47,.30),sky=Vector3(.28,.22,.18),ground=Vector3(.17,.105,.08),lamp1=Vector4(0,5.0,-4,7.0),lamp1c=Vector3(1.05,.72,.42),lamp2=Vector4(0,5.0,6,7.0),lamp2c=Vector3(1.05,.72,.42)},
+	room_lab_0={key_dir=Vector3(.2,1,.3),key_col=Vector3(.66,.70,.74),sky=Vector3(.36,.39,.43),ground=Vector3(.20,.20,.21)}}
+const HOME_={key_dir=Vector3(-.4,.8,.4),key_col=Vector3(.76,.58,.40),sky=Vector3(.30,.25,.21),ground=Vector3(.17,.125,.095)}
+func mood(mn):
+	var m=MOOD.get(mn,HOME_).duplicate()
+	for k in ["lamp1","lamp2"]:
+		if m.has(k):
+			m[k]=Vector4(m[k].x+AT_.x,m[k].y+AT_.y,m[k].z+AT_.z,m[k].w)
+	return m
+func walker(k,W_=null):
+	var n=Folk.body(k)
 	add_child(n)
-	if City.std(n.mesh):
-		n.set_instance_shader_parameter("gain",.5)
-		n.set_instance_shader_parameter("glow",.12)
-	return n
-# ---- people sitting down
-const HIP=.355
-const KNEE=.185
-static var sat={}
-static func seated(k):
-	# the standing model, bent at the hip and again at the knee. y=0 is the seat, and they face +z like everybody else
-	if sat.has(k):
-		return sat[k]
-	var m=City.mesh("person%d_0"%k)
-	# the leg as a curve: a turn forward at the hip, along the seat, and a turn down at the knee
-	var steps=60
-	var P=[]
-	var A=[]
-	var c=Vector2(0,0)
-	for i in steps+1:
-		var s=HIP*i/steps
-		var a=(smoothstep(0.0,.07,s)-smoothstep(HIP-KNEE-.045,HIP-KNEE+.045,s))*PI*.5
-		P.append(c)
-		A.append(a)
-		c+=Vector2(sin(a),-cos(a))*HIP/steps
-	var o=ArrayMesh.new()
-	for q in m.get_surface_count():
-		var arr=m.surface_get_arrays(q)
-		var V:PackedVector3Array=arr[Mesh.ARRAY_VERTEX]
-		var N=arr[Mesh.ARRAY_NORMAL]
-		for i in V.size():
-			var v=V[i]
-			if v.y>=HIP or absf(v.x)>.145 and v.y>KNEE*.8:
-				continue
-			var u=clampi(int((HIP-v.y)/HIP*steps),0,steps)
-			var a=A[u]
-			V[i]=Vector3(v.x,HIP+P[u].y+v.z*sin(a),P[u].x+v.z*cos(a))
-			if N!=null:
-				var w=N[i]
-				N[i]=Vector3(w.x,w.y*cos(a)+w.z*sin(a),-w.y*sin(a)+w.z*cos(a))
-		for i in V.size():
-			V[i].y-=HIP-.05
-		arr[Mesh.ARRAY_VERTEX]=V
-		if N!=null:
-			arr[Mesh.ARRAY_NORMAL]=N
-		# the extra numbers each point carries have to be handed on in the form they came in
-		o.add_surface_from_arrays(m.surface_get_primitive_type(q),arr,[],{},m.surface_get_format(q)&(0xFFF<<Mesh.ARRAY_FORMAT_CUSTOM_BASE))
-		o.surface_set_material(q,m.surface_get_material(q))
-	sat[k]=o
-	return o
-func gather(L,kinds,sit=true):
-	# L is where each of them is: [place, which way they face]
+	n.add_child(Folk.shadow())
+	var f=Folk.one(n,"stand")
+	f.merge({k=k,v=Folk.STRIDE[int(n.mesh.get_meta("man"))],i=0,d=1,b_=Vector3.ZERO,w=randf()*5.0,idle=["stand","look","wait","think"]})
+	if W_!=null:
+		f.wk=W_
+	return f
+# ---- people who stay where they are. each is [place, which way they face, what they might be doing], and copies of one person share a drawing
+func gather(L,kinds,k_=1.0):
 	var by={}
 	for i in L.size():
 		var k=kinds[(i+(i/kinds.size())*2)%kinds.size()]
 		if not by.has(k):
 			by[k]=[]
 		by[k].append(L[i])
+	var r=RandomNumberGenerator.new()
+	r.seed=L.size()*31+kinds[0]
 	for k in by:
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
-		mm.mesh=seated(k) if sit else City.mesh("person%d_0"%k)
+		mm.use_colors=true
+		mm.use_custom_data=true
+		mm.mesh=City.mesh("person%d_0"%k)
 		mm.instance_count=by[k].size()
 		var n=MultiMeshInstance3D.new()
 		n.multimesh=mm
-		n.set_instance_shader_parameter("gain",.5)
-		n.set_instance_shader_parameter("glow",.12)
+		n.lod_bias=5.0
+		n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(n)
-		var q={n=n,mm=mm,at=by[k],sit=sit,z=1.75/maxf(.01,City.mesh("person%d_0"%k).get_aabb().size.y)}
-		crowd.append(q)
-		sway(q)
-func sway(q):
-	for i in q.at.size():
-		var a=q.at[i]
-		var ph=a[0].x*3.1+a[0].z*1.7
-		var b=Basis(Vector3.UP,a[1]+sin(t*.23+ph)*(.16 if q.sit else .5))*Basis(Vector3.BACK,sin(t*.7+ph*2.0)*.03)*Basis(Vector3.RIGHT,sin(t*.31+ph)*.03)
-		q.mm.set_instance_transform(i,Transform3D(b.scaled(Vector3.ONE*q.z),a[0]+Vector3(0,0.0 if q.sit else sin(t*.9+ph)*.05,0)))
+		var P=[]
+		for i in by[k].size():
+			var a=by[k][i]
+			var sc=Folk.SIZE*k_*r.randf_range(.965,1.035)
+			mm.set_instance_transform(i,Transform3D(Basis(Vector3.UP,a[1]+r.randf_range(-.09,.09)).scaled(Vector3.ONE*sc),a[0]))
+			# the first wears what they came in. the copies have their own coats
+			mm.set_instance_color(i,Folk.cloth(r) if i>0 or r.randf()<.35 else Color(1,1,1,0))
+			var w=Folk.at(a[2][r.randi()%a[2].size()])
+			P.append({a=w,b=w,z=1.0,o=r.randf()*30.0,t=r.randf_range(2.0,14.0),doing=a[2],m=0.0})
+			show_(mm,i,P[-1])
+		crowd.append({n=n,mm=mm,P=P})
+func show_(mm,i,p):
+	mm.set_instance_custom_data(i,Color(p.a,p.b,p.z*p.z*(3.0-2.0*p.z),p.o+1.0))
+func change(p,w):
+	if int(p.b)==int(w):
+		return
+	if p.z>=.5:
+		p.a=p.b
+	p.b=w
+	p.z=0.0
+var laugh_t=9.0
+func mill(dt):
+	# they shift about, each in their own time. now and then something on the stage goes down well and it runs through the house
+	if mesh_name=="room_theatre_0":
+		laugh_t-=dt
+		if laugh_t<=0.0:
+			laugh_t=randf_range(13.0,24.0)
+			var w=["sitlaugh","sitclap","sitlaugh"].pick_random()
+			for q in crowd:
+				for p in q.P:
+					if randf()<.78:
+						p.m=randf_range(.05,1.3)
+						p.w=w
+	for q in crowd:
+		for i in q.P.size():
+			var p=q.P[i]
+			if p.m>0.0:
+				p.m-=dt
+				if p.m<=0.0:
+					change(p,Folk.at(p.w))
+					p.t=randf_range(4.0,7.5)
+			p.t-=dt
+			if p.t<=0.0:
+				p.t=randf_range(6.0,18.0)
+				change(p,Folk.at(p.doing.pick_random()))
+			if p.z<1.0:
+				p.z=minf(1.0,p.z+dt*2.4)
+				show_(q.mm,i,p)
+const SIT=["sit","sit","sitlook","sitease","sitface"]
+func seat(x,y,z,face):
+	return [Vector3(x,y-.475,z),face,SIT]
 func sit_down(mn):
 	var r=RandomNumberGenerator.new()
 	r.seed=hash(mn)
@@ -212,58 +242,109 @@ func sit_down(mn):
 			for i in 7:
 				for s in [-1,1]:
 					for j in 7:
-						if r.randf()<.74:
-							L.append([Vector3(s*(1.75+j*1.02),maxf(0.0,(i-1)*.16)+.58,-4.12+i*2.05),PI])
+						if r.randf()<.78:
+							L.append(seat(s*(1.75+j*1.02),maxf(0.0,(i-1)*.16)+.58,-4.22+i*2.05,PI))
 			for i in 3:
 				for s in [-1,1]:
 					for e in [-.6,.7]:
-						if r.randf()<.7:
-							L.append([Vector3(s*10.85,4.25,-2.4+i*4.9+e),PI+s*.35])
-			gather(L,[1,3,5,7,9,11,4,2,8,10,6])
+						if r.randf()<.75:
+							L.append(seat(s*10.85,4.25,-2.4+i*4.9+e,PI+s*.35))
+			gather(L,[5,16,19,12,21,10,17,22,15,3,11,23,18,9,20,24,7,26,14,25,2],1.06)
 			for i in 5:
-				var n=somebody([2,10,6,4,9][i])
 				var W_=[]
 				for j in 6:
-					W_.append(Vector3(r.randf_range(-6.4,6.4),1.36,r.randf_range(-11.2,-8.9)))
-				n.position=W_[0]
-				folk.append({n=n,i=0,d=1,b=W_[1],w=randf()*3.0,wk=W_})
-		"room_market_0":
-			# round the rim of the fountain, and three deep at the better stalls
-			for i in 11:
-				var a_=i*TAU/11.0+.2
-				if r.randf()<.8:
-					L.append([Vector3(sin(a_)*2.82,.6,cos(a_)*2.82),a_])
-			gather(L,[7,1,11,3,9,5])
-			L=[]
-			for i in 5:
-				for s in [-1,1]:
-					for j in 3:
-						if r.randf()<.62:
-							L.append([Vector3(s*(4.75-.55*(j%2)),.02,-11.9+i*5.0+j*.85),s*PI*.5+r.randf_range(-.4,.4)])
-			gather(L,[8,2,6,4,10,5,3],false)
+					W_.append(Vector3(r.randf_range(-6.0,6.0),1.36,r.randf_range(-11.0,-9.0)))
+				var f=walker([19,17,9,18,1][i],W_)
+				f.n.position=W_[0]
+				f.b_=W_[1]
+				f.idle=[["present","chat"],["dance","chat"],["present","laugh"],["dance","present"],["chat","laugh"]][i]
+				folk.append(f)
 		"room_chapel_0":
 			for i in 7:
 				for s in [-1,1]:
 					for j in 5:
-						if r.randf()<.42:
-							L.append([Vector3(s*4.4-2.0+j*1.0,.45,-5.0+i*2.6),PI])
-			gather(L,[1,3,7,9,11,4])
+						if r.randf()<.46:
+							L.append([Vector3(s*4.4-2.0+j*1.0,.45-.475,-5.02+i*2.6),PI,["sitbow","sitbow","sit","sitface"]])
+			gather(L,[19,16,24,2,17,22,11,5,12,18,20,26])
 		"room_bathhouse_0":
-			# in up to the chest, on the benches, and one to a tub
-			for i in 40:
-				var p=Vector3(r.randf_range(-2.8,2.8),-.62,r.randf_range(-9.0,5.4))
-				if L.size()<11 and not L.any(func(q): return q[0].distance_to(p)<1.5):
-					L.append([p,r.randf()*TAU])
-			for i in 4:
-				if i!=2:
-					L.append([Vector3(8.5,-.36,-9.5+i*5.4),-PI*.5])
-			gather(L,[3,9,11,1,4],false)
+			# in up to the chest, a few on the benches, and one to a tub
+			for i in 60:
+				var p=Vector3(r.randf_range(-2.7,2.7),-.80,r.randf_range(-9.0,5.2))
+				if L.size()<10 and not L.any(func(q): return q[0].distance_to(p)<1.6):
+					L.append([p,r.randf()*TAU,["stand","look","talk","listen","chat"]])
+			for i in [0,1,3]:
+				L.append([Vector3(8.5,-.46,-9.5+i*5.4),-PI*.5,["stand","look"]])
+			gather(L,Folk.SWIM)
 			L=[]
 			for i in 4:
 				for e in [-1.0,.1,1.1]:
-					if r.randf()<.6:
-						L.append([Vector3(-8.85,.55,-9.5+i*5.4+e),PI*.5])
-			gather(L,[1,7,3,9])
+					if r.randf()<.55:
+						L.append(seat(-8.95,.55,-9.5+i*5.4+e,PI*.5))
+			gather(L,[27,16,29,22,30])
+		"room_archive_0":
+			# at the ends of the reading tables, with something open in front of them
+			for i in 4:
+				for s in [-1,1]:
+					for e in [-.55,.55]:
+						if r.randf()<.62:
+							L.append([Vector3(e,0,-9.0+i*5.4+s*2.08),PI if s>0 else 0.0,["think","wait","look","talk","listen"]])
+			gather(L,[19,16,26,12,22,11,10])
+		"room_lab_0":
+			for i in 3:
+				for s in [-1,1]:
+					for e in [-1.5,0.0,1.5]:
+						if r.randf()<.58:
+							L.append([Vector3(s*4.42,0,-8.0+i*6.4+e),s*PI*.5+r.randf_range(-.3,.3),["think","look","talk","listen","wait"]])
+			gather(L,[25,12,16,11,26,24,10])
+		"room_workshop_0":
+			for i in [1,3]:
+				for s in [-1,1]:
+					for e in [-1.0,.5]:
+						L.append([Vector3(s*4.98,0,-10.0+i*5.2+e),s*PI*.5+r.randf_range(-.4,.4),["think","look","talk","listen","chat"]])
+			gather(L,[1,14,3,2,4,21,5])
+		"room_greenhouse_0":
+			for i in 4:
+				for s in [-1,1]:
+					if r.randf()<.8:
+						L.append([Vector3(s*4.22,0,-10.5+i*5.6+r.randf_range(-1.2,1.2)),s*PI*.5+r.randf_range(-.4,.4),["think","look","talk","wait"]])
+			gather(L,[6,20,14,7,18,24])
+		"room_market_0":
+			# round the rim of the fountain, and two deep at the better stalls
+			for i in 11:
+				var a_=i*TAU/11.0+.2
+				if r.randf()<.8:
+					L.append(seat(sin(a_)*2.80,.6,cos(a_)*2.80,a_))
+			gather(L,[17,5,24,1,16,22,11,20])
+			L=[]
+			for i in 5:
+				for s in [-1,1]:
+					for j in 3:
+						if r.randf()<.7:
+							L.append([Vector3(s*(4.72-.75*(j%2)),0,-11.9+i*5.0+j*.95),s*PI*.5+r.randf_range(-.5,.5),["look","think","wait","talk","listen","chat"]])
+			gather(L,[12,3,18,10,14,21,15,19,26,7,23,2,9])
+			L=[]
+			for i in 5:
+				for s in [-1,1]:
+					L.append([Vector3(s*8.35,0,-11.0+i*5.0),-s*PI*.5,["talk","chat","present","look"]])
+			gather(L,[13,6,20,24,22])
+# how each room is filmed: from where, looking at what, and where both have drifted to nine seconds later. then a cut to the next
+const SHOTS={
+	room_theatre_0=[[Vector3(5.4,3.0,8.6),Vector3(-1,3.0,-9),Vector3(4.7,3.0,8.0),Vector3(-.5,3.2,-9)],[Vector3(6.4,2.5,-6.5),Vector3(-1.0,1.25,1.0),Vector3(3.6,2.4,-6.5),Vector3(-3.2,1.25,.6)],[Vector3(-4.8,2.5,-4.9),Vector3(1.0,2.4,-11.0),Vector3(-3.4,2.4,-5.0),Vector3(1.6,2.4,-11.0)]],
+	room_chapel_0=[[Vector3(8.6,2.2,7.0),Vector3(0,1.2,1.0),Vector3(8.2,2.2,4.6),Vector3(0,1.2,-1.2)],[Vector3(0,2.3,12.8),Vector3(0,3.4,-13),Vector3(0,2.1,10.6),Vector3(0,3.4,-13)],[Vector3(-1.4,1.9,-8.6),Vector3(-4.6,1.0,-1.5),Vector3(1.2,1.9,-8.6),Vector3(4.0,1.0,-1.5)]],
+	room_market_0=[[Vector3(3.5,2.3,-9.2),Vector3(-1.0,1.3,0),Vector3(2.4,2.3,-8.8),Vector3(.4,1.3,1.0)],[Vector3(1.2,1.9,9.6),Vector3(6.2,1.2,2.0),Vector3(1.8,1.9,8.0),Vector3(6.4,1.2,.4)],[Vector3(-3.4,1.8,7.2),Vector3(.2,1.0,-1.0),Vector3(-3.9,1.8,5.2),Vector3(.2,1.0,-1.0)]],
+	room_bathhouse_0=[[Vector3(1.6,3.0,11.6),Vector3(-.6,1.7,-6),Vector3(.4,2.8,11.0),Vector3(-.3,1.7,-6)],[Vector3(3.3,1.5,6.4),Vector3(-1.0,.6,-2.5),Vector3(3.1,1.5,4.6),Vector3(-1.2,.6,-4.0)]],
+	room_lab_0=[[Vector3(-1.2,2.3,11.0),Vector3(4.2,1.2,1.0),Vector3(.8,2.2,9.6),Vector3(4.6,1.2,-.5)],[Vector3(2.2,2.0,-8.6),Vector3(-4.6,1.2,-1.0),Vector3(1.6,2.0,-7.0),Vector3(-4.8,1.2,.6)]],
+	room_workshop_0=[[Vector3(2.2,2.3,11.2),Vector3(-4.6,1.1,3.6),Vector3(1.2,2.3,9.8),Vector3(-4.8,1.1,2.4)],[Vector3(-1.2,2.1,-8.2),Vector3(4.6,1.1,-3.2),Vector3(-.2,2.1,-8.4),Vector3(5.0,1.1,-2.0)]],
+	room_archive_0=[[Vector3(-2.3,2.3,12.0),Vector3(.4,1.2,.5),Vector3(-2.1,2.2,10.2),Vector3(.4,1.2,-1.5)],[Vector3(2.4,2.1,-11.4),Vector3(-.2,1.2,-2.0),Vector3(2.3,2.0,-9.6),Vector3(-.2,1.2,0)]],
+	room_greenhouse_0=[[Vector3(1.4,2.3,12.0),Vector3(-3.6,1.4,1.0),Vector3(.4,2.2,10.6),Vector3(-3.8,1.4,-.5)],[Vector3(-1.6,2.1,-11.0),Vector3(4.0,1.4,-2.0),Vector3(-.8,2.0,-9.8),Vector3(4.2,1.4,0)]]}
+var cut=0
+func shot(S):
+	var i=int(t/9.0)%S.size()
+	if i!=cut:
+		cut=i
+		fade=maxf(fade,.55)
+	var u=fmod(t,9.0)/9.0
+	return [S[i][0].lerp(S[i][2],u)+Vector3(0,sin(t*.5)*.015,0),S[i][1].lerp(S[i][3],u)]
 func on_track(u):
 	# the camera stays where the scene opens and sways a little, looking from one thing to the next. walking it through put it inside the furniture
 	var n=cam_pts.size()/2
@@ -306,7 +387,7 @@ func tick(dt):
 		f=f*f*(3.0-2.0*f)
 		var i0=i if i<n-1 else m-i
 		var i1=i+1 if i<n-1 else m-i-1
-		var tk_=on_track(lerpf(i0,i1,f))
+		var tk_=shot(SHOTS[mesh_name]) if SHOTS.has(mesh_name) else on_track(lerpf(i0,i1,f))
 		cpos=tk_[0]
 		look=tk_[1]
 		var d=cpos-look
@@ -323,25 +404,31 @@ func tick(dt):
 	g.cam.fov=46.0
 	g.cam.position=AT_+cpos
 	g.cam.look_at(AT_+look)
+	Folk.arrive()
 	for f in folk:
+		Folk.shift(f,dt)
 		f.w-=dt
 		if f.w>0:
 			continue
-		var to=f.b-f.n.position
+		var to=f.b_-f.n.position
 		to.y=0.0
-		if to.length()<.3:
-			# on to the next point along the aisle; now and then turn round
-			f.w=randf_range(.5,6.0) if randf()<.5 else 0.0
+		if to.length()<.12:
+			# on to the next point along the aisle, or a while where they are
+			if randf()<(.85 if f.has("wk") else .4):
+				f.w=randf_range(3.0,9.0)
+				Folk.now(f,f.idle.pick_random())
 			if randf()<.15:
 				f.d=-f.d
 			var w_=f.get("wk",walk)
 			f.i=posmod(f.i+f.d,w_.size())
-			f.b=w_[f.i]
+			f.b_=w_[f.i]
 			continue
-		f.n.position+=to.normalized()*dt*1.3
-		f.n.rotation.y=lerp_angle(f.n.rotation.y,atan2(to.x,to.z),minf(1.0,dt*5.0))
-	for q in crowd:
-		sway(q)
+		Folk.now(f,"walk")
+		var turn=angle_difference(f.n.rotation.y,atan2(to.x,to.z))
+		f.n.rotation.y+=turn*minf(1.0,dt*4.0)
+		# round a corner they lean into it, not slide sideways
+		f.n.position+=to.normalized()*dt*f.v*(.35+.65*maxf(0.0,cos(turn)))*f.z
+	mill(dt)
 	for e in extra:
 		e.m.set_shader_parameter("fade",.35+.2*sin(t*2.2+e.ph)+.1*sin(t*7.1+e.ph*2.0))
 func input(e):

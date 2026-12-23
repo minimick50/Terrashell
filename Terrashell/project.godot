@@ -6,7 +6,7 @@ config/features=PackedStringArray("4.4","Forward Plus")
 config/icon="res://tex/icon.png"
 boot_splash/bg_color=Color(0.01,0.01,0.015,1)
 boot_splash/show_image=false
-config/version="9.1"
+config/version="9.2"
 [display]
 window/size/viewport_width=1600
 window/size/viewport_height=900
