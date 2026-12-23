@@ -2741,6 +2741,13 @@ func _ready():
 		if R_.beat!=1 or not g.areas[int(h0.to)].won: no7.call("the fleet didn't stop it")
 		# nobody there
 		var h1=R_.H[0]
+		for k_ in [1,2,3]:
+			# somewhere with none of ours in it
+			var free7=R_.targets(k_).filter(func(i): return i!=0 and not (g.wd.W.has(i) and g.wr.there(i)))
+			if free7.size()>0:
+				h1.to=int(free7[0])
+				h1.k=k_
+				break
 		var i1=int(h1.to)
 		h1.t=1.0
 		var won0=g.areas.filter(func(a): return a.won).size()
