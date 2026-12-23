@@ -16,6 +16,8 @@ The Recall. When you reach the last galaxy a bell rings, and everything that sti
   over your own rooftops. Leave it and the place goes dark, some of them stay to hold it, and the rest march on. The
   bell can ring three times. Turn a Recall back and everybody works harder for it, and more crews sign on.
 Fleets sent to fight for a galaxy also win back places that have fallen, and a fleet on guard goes to meet a host.
+Every job you can give a planet has a photograph now: smelters on the lava, farms to the horizon, jellies over the world
+  you left wild.
 Haulers, bulk carriers and quarry ships have their own hulls: they had been drawn, but the game was still showing the
   freighter and the mining ship in their place.
 

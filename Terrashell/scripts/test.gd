@@ -86,6 +86,183 @@ func throne_(kind_,no2):
 		print("THRONE fallen: won ",g.won," over ",g.rv.over)
 		if not g.won:
 			no2.call("beating it doesn't win the game")
+func fac_scene(id,at):
+	var F=Realm.FAC[id]
+	var n=Node3D.new()
+	g.net.add_child(n)
+	n.position=at
+	# turned to face away from home's own planet, or it would be behind every one of them
+	n.rotation.y=PI
+	var r=RandomNumberGenerator.new()
+	r.seed=hash(id)
+	var sky_=id in ["skimmers","moon_yards","storm_watch","ring_mines","promenade","archive","dock","trade","harbour"]
+	# the ground: a real curve of the planet it belongs to
+	var ty=F.ty if F.ty>=0 else {dock=1,guns=2,trade=1}[id]
+	var P=g.cosmos.planets.filter(func(q): return not q.home and q.ty==ty)[0]
+	var R=150.0 if not sky_ else 95.0
+	var sp=SphereMesh.new()
+	sp.radius=R
+	sp.height=R*2
+	sp.radial_segments=160
+	sp.rings=80
+	var gm=P.m.duplicate()
+	gm.set_shader_parameter("fade",1.0)
+	gm.set_shader_parameter("lights",0.0)
+	gm.set_shader_parameter("sun",Vector3(-.55,1.0,-.75).normalized())
+	var gr=MeshInstance3D.new()
+	gr.mesh=sp
+	gr.material_override=gm
+	gr.position=Vector3(0,-R-2.0,0) if not sky_ else Vector3(-34,-R*.92,-96)
+	gr.rotation=Vector3(r.randf()*3,r.randf()*6,0)
+	n.add_child(gr)
+	var put=func(m,p,s,ry=0.0,glow=1.6,rx=0.0):
+		var me=City.mesh(m)
+		if me==null:
+			return null
+		var k=MeshInstance3D.new()
+		k.mesh=me
+		var mt=City.city_mat()
+		mt.set_shader_parameter("tscale",.12)
+		mt.set_shader_parameter("glow",glow)
+		mt.set_shader_parameter("gain",1.15)
+		City.skin(k,mt)
+		k.scale=Vector3.ONE*s/maxf(.5,me.get_aabb().size.length())
+		# standing on the ground, wherever that is by then
+		var y=p.y
+		if not sky_:
+			y+=sqrt(maxf(0.0,R*R-p.x*p.x-p.z*p.z))-R-2.0
+		k.position=Vector3(p.x,y,p.z)
+		k.rotation=Vector3(rx,ry,0)
+		n.add_child(k)
+		return k
+	var glowball=func(p,s,c):
+		var m=ShaderMaterial.new()
+		m.shader=load("res://shaders/sprite.gdshader")
+		m.set_shader_parameter("col",Vector3(c.r,c.g,c.b))
+		m.set_shader_parameter("core",.16)
+		var q=QuadMesh.new()
+		q.size=Vector2(2,2)
+		var k=MeshInstance3D.new()
+		k.mesh=q
+		k.material_override=m
+		k.scale=Vector3.ONE*s
+		k.position=p
+		n.add_child(k)
+	var ship=func(c,p,ry):
+		var s=g.add_ship(c,0,at+Vector3(-p.x,p.y,-p.z))
+		s.set_meta("pose",1)
+		s.rotation.y=ry+PI
+		s.order="hold"
+		s.visible=true
+		return s
+	var town=func(kind,p,s,lv=4):
+		# a bubble city, standing on the ground
+		var c=g.add_city(kind,at,0,lv)
+		c.set_meta("pose",1)
+		var k=s/maxf(1.0,c.radius()*2.0)
+		c.scale*=k
+		var y=sqrt(maxf(0.0,R*R-p.x*p.x-p.z*p.z))-R-2.0
+		c.position=at+Vector3(-p.x,y+s*.24+p.y,-p.z)
+		c.rotation.y=r.randf()*6
+		c.near=false
+		return c
+	match id:
+		"smelter":
+			for q in [[0,2,24],[-24,-12,19],[23,-17,20],[-4,-38,16]]:
+				town.call("foundry",Vector3(q[0],0,q[1]),q[2])
+		"mirrors":
+			for i in 11:
+				for j in 8:
+					put.call("o_panel_1",Vector3((i-5)*7.4+(j%2)*3.4,2.4,(j-5)*8.4),5.8,.5,.35,-.8)
+		"deep_lab":
+			town.call("research",Vector3(3,0,2),25)
+			put.call("monolith_0",Vector3(-21,4,-14),18,0,2.6)
+		"farms":
+			for i in 5:
+				for j in 4:
+					town.call("farm",Vector3((i-2)*20.0+(j%2)*10.0,0,-j*20.0+6),19,2+j)
+		"wild":
+			for i in 9:
+				put.call("jelly_%d"%(i%2),Vector3(-26+i*7.0,13+sin(i*1.7)*6,-i%4*13.0+4),r.randf_range(7,15),r.randf()*6,1.2)
+		"harbour":
+			put.call("y_exchange_0",Vector3(2,2,-6),30,.4)
+			for q in [["hauler",-17,9,8,1.1],["freighter",18,3,10,-1.0],["bulk",12,14,-24,.8],["freighter",-22,-3,-12,2.2]]:
+				ship.call(q[0],Vector3(q[1],q[2],q[3]),q[4])
+		"quarry":
+			town.call("mining",Vector3(-7,0,-1),25)
+			for i in 11:
+				put.call("dep_ore_0",Vector3(r.randf_range(-40,40),0,r.randf_range(-44,-10)),r.randf_range(6,13),r.randf()*6)
+				ship.call("quarry",Vector3(16,7,6),-.6)
+		"proving":
+			town.call("military",Vector3(-13,0,-4),23)
+			for i in 7:
+				put.call("hulk_1",Vector3(12+r.randf_range(-6,26),1,-4-i*7),r.randf_range(9,15),r.randf()*6)
+				ship.call("frigate",Vector3(12,13,6),-2.2)
+		"old_city":
+			for i in 13:
+				var a=i*TAU/13
+				put.call("monolith_0" if i%3 else "ruin_0",Vector3(cos(a)*(11+i%4*7),2.5,sin(a)*(11+i%4*7)-9),r.randf_range(8,17),r.randf()*6,2.4)
+		"skimmers":
+			for q in [[0,2,0,17,.5],[-17,8,-20,12,.7],[18,-4,-14,12,.3],[7,14,-42,11,.6]]:
+				put.call("o_skim_0",Vector3(q[0],q[1],q[2]),q[3],q[4],2.0)
+		"moon_yards":
+			put.call("o_yard_0",Vector3(-2,3,0),27,.6,2.0)
+			put.call("o_yard_0",Vector3(24,11,-42),20,1.4,2.0)
+			for i in 7:
+				put.call("rock%d_0"%(i%3),Vector3(-36+i*12,16+sin(i*2.0)*9,-52-i*3),r.randf_range(4,9),i)
+				ship.call("cruiser",Vector3(4,-5,13),1.2)
+		"storm_watch":
+			put.call("o_ring_0",Vector3(0,4,0),30,.4,2.2)
+			for i in 3:
+				put.call("p_dish_0",Vector3(-11+i*11,12,3-i*4),8,i*.9)
+		"ring_mines":
+			for i in 90:
+				var a=-.5+i*.034
+				put.call("rock%d_0"%(i%3) if i%3 else "dep_crystal_0",Vector3(-70+i*1.7+r.randf_range(-2,2),4+sin(a)*6+r.randf_range(-1.6,1.6),-6-absf(i-45)*.5+r.randf_range(-6,6)),r.randf_range(1.4,5),r.randf()*6)
+			put.call("o_skim_0",Vector3(-7,8,9),13,.6,2.0)
+			put.call("o_skim_0",Vector3(17,3,2),10,1.0,2.0)
+		"promenade":
+			put.call("o_ring_0",Vector3(0,1,-4),36,.3,2.4)
+			put.call("y_orchard_0",Vector3(0,4,-4),17,.4)
+			for i in 12:
+				var a=i*TAU/12
+				put.call("p_lantern_0",Vector3(cos(a)*23,2,sin(a)*23-4),3,a)
+		"archive":
+			put.call("o_ring_0",Vector3(-3,2,-3),29,.9,2.0)
+			put.call("monolith_0",Vector3(-3,5,-3),21,.2,2.8)
+			put.call("monolith_0",Vector3(21,8,-30),17,.9,2.8)
+		"ice_works":
+			town.call("ice",Vector3(-3,0,1),25)
+			for i in 8:
+				put.call("berg_0",Vector3(r.randf_range(-42,42),0,-14-i*6),r.randf_range(10,20),r.randf()*6)
+		"vaults":
+			for i in 7:
+				put.call("room_refinery_0" if false else "o_ring_0",Vector3(-24+i%4*16.0,1.5,-i/4*22.0),16,.3,2.4,PI*.5)
+				put.call("monolith_0",Vector3(0,3,-13),15,0,2.8)
+		"listening":
+			for i in 9:
+				for j in 8:
+					put.call("p_dish_0",Vector3((i-4)*7.4+(j%2)*3.6,2.4,-j*8.2+12),7.4,.7+r.randf()*.1)
+		"dock":
+			put.call("o_yard_0",Vector3(-2,3,-3),33,.8,2.0)
+			ship.call("flagship",Vector3(4,2,12),1.15)
+			ship.call("tender",Vector3(-21,11,4),2.0)
+		"guns":
+			for q in [[0,4,22],[-25,-10,18],[24,-13,18],[3,-34,17]]:
+				town.call("military",Vector3(q[0],0,q[1]),q[2])
+		"trade":
+			put.call("y_exchange_0",Vector3(0,3,-2),35,.5)
+			for q in [["hauler",-21,-4,8,.9],["hauler",21,9,-6,-2.0],["freighter",13,-7,12,2.6]]:
+				ship.call(q[0],Vector3(q[1],q[2],q[3]),q[4])
+	var c_=Color(F.c[0],F.c[1],F.c[2])
+	for q in [[Vector3(26,30,34),Color(1.0,.93,.82),4.6,110.0],[Vector3(-34,14,-26),c_,3.4,90.0],[Vector3(0,9,4),c_.lerp(Color.WHITE,.4),1.6,46.0]]:
+		var l=OmniLight3D.new()
+		l.position=q[0]
+		l.light_color=q[1]
+		l.light_energy=q[2]
+		l.omni_range=q[3]
+		n.add_child(l)
+	return n
 func auto_lines():
 	# the test player's idea of running an economy: see what's short, put a spare city to it, and take it off again when there's plenty
 	var I=g.ind
@@ -3652,6 +3829,36 @@ func _ready():
 			await snap.call("g_"+k)
 		g.gt.wipe()
 		g.gt.clear()
+		for id in Realm.FAC:
+			# planet jobs: each one a small scene on the ground, or in the sky over it
+			if only.size()>0 and not "f_"+id in only and not "f_" in only:
+				continue
+			var st_=fac_scene(id,far)
+			g.follow=null
+			g.ct_g=far+Vector3(0,3.5,0)
+			g.cd_g=52.0
+			g.cp_g=.23
+			g.cy_g=.6+PI
+			for q in g.ships:
+				q.visible=q.has_meta("pose")
+			for q in g.cities:
+				q.visible=q.has_meta("pose")
+			for q in g.links:
+				q.node.visible=false
+			if g.planet!=null:
+				g.planet.visible=false
+			settle()
+			run(.2)
+			await snap.call("f_"+id)
+			st_.queue_free()
+			for q in g.ships.duplicate():
+				if is_instance_valid(q) and q.has_meta("pose"):
+					g.gone(q)
+					q.queue_free()
+			for q in g.cities.duplicate():
+				if q.has_meta("pose"):
+					g.cities.erase(q)
+					q.queue_free()
 		for id in Builds.T:
 			if only.size()>0 and not "b_"+id in only:
 				continue

@@ -3583,7 +3583,7 @@ func p_planet(s):
 		card("Claim it","A claim ship, a beacon and a flag. Once it's yours it has room for three jobs.",c,"Claim",func(): R.claim(s),w!="" or not g.can(c),w if w!="" else short_of(c))
 		head("What it could be for")
 		for id in R.options_native(s):
-			body.add_child(lab("%s: %s"%[Realm.FAC[id].name,R.fac_text(id)],Color("8fc8e8"),15))
+			card(Realm.FAC[id].name,R.fac_text(id),"","",Callable(),false,"","f_"+id)
 		return
 	var B=R.built(s)
 	head("Jobs  %d of %d"%[B.size(),Realm.SLOTS])
@@ -3592,9 +3592,9 @@ func p_planet(s):
 		var F_=Realm.FAC[f.id]
 		if int(f.lv)<3:
 			var u=R.up_cost(s,j)
-			card("%s, level %d"%[F_.name,f.lv],F_.d,u,"Upgrade",func(): R.upgrade(s,j),not g.can(u),"Now: %s. Next: %s."%[R.fac_text(f.id,f.lv),R.fac_text(f.id,f.lv+1)])
+			card("%s, level %d"%[F_.name,f.lv],F_.d,u,"Upgrade",func(): R.upgrade(s,j),not g.can(u),"Now: %s. Next: %s."%[R.fac_text(f.id,f.lv),R.fac_text(f.id,f.lv+1)],"f_"+f.id)
 		else:
-			card("%s, level 3"%F_.name,F_.d,"","",Callable(),false,"Now: %s. As good as it gets."%R.fac_text(f.id,3))
+			card("%s, level 3"%F_.name,F_.d,"","",Callable(),false,"Now: %s. As good as it gets."%R.fac_text(f.id,3),"f_"+f.id)
 	if B.size()>=Realm.SLOTS:
 		return
 	head("Give it a job")
@@ -3607,7 +3607,7 @@ func p_planet(s):
 		if w.begins_with("Research"):
 			body.add_child(lab("%s: %s"%[F_.name,w],Color(.55,.52,.48),15))
 			continue
-		card(F_.name,F_.d,c,"Build",func(): R.build(s,id),w!="" or not g.can(c),R.fac_text(id)+(". "+w if w!="" else ". "+short_of(c) if not g.can(c) else ""))
+		card(F_.name,F_.d,c,"Build",func(): R.build(s,id),w!="" or not g.can(c),R.fac_text(id)+(". "+w if w!="" else ". "+short_of(c) if not g.can(c) else ""),"f_"+id)
 func big(t):
 	bigt={t=t,l=7.0}
 # ---- founder creation
