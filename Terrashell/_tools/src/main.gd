@@ -1893,6 +1893,21 @@ func thin(d,berths):
 			berths[0]-=cp
 		keep.append(q)
 	d.s=keep
+const WAR_START="res://saves/war.dat"
+func start_war():
+	# straight into the third galaxy, with an empire somebody has already built. made by the test "mkwar" from a played campaign
+	var z=FileAccess.get_file_as_bytes(WAR_START)
+	if z.is_empty(): return
+	var f=FileAccess.open("user://war_start.json",FileAccess.WRITE)
+	var raw_=z.decompress_dynamic(-1,FileAccess.COMPRESSION_GZIP)
+	f.store_buffer(raw_)
+	f.close()
+	if raw_.is_empty(): return notify("That start could not be read.","ff9a7a")
+	keep_prev()
+	load_game("user://war_start.json")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://war_start.json"))
+	hud.big(Data.GAL[2].name)
+	notify("Thirty places, and a lord over every region. Your fleets are waiting: open Fleet and give them their orders.","f2c46d")
 func load_game(path=SAVE):
 	saved()
 	var d=JSON.parse_string(FileAccess.get_file_as_string(path)); if d==null: d=JSON.parse_string(FileAccess.get_file_as_string(SAVE+".bak"))

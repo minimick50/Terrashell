@@ -2453,6 +2453,8 @@ func menu(on):
 		if FileAccess.file_exists(g.SAVE) if g else false:
 			L.append(["Load last save",func(): menu(false); g.load_game(); refresh()])
 		L.append(["Late-game sandbox",func(): g.shelve(); menu(false); g.late_game(); help_t=25.0; show_panel("")])
+		if FileAccess.file_exists(g.WAR_START):
+			L.append(["Long-war sandbox",func(): g.shelve(); menu(false); g.start_war(); show_panel("")])
 		L.append(["Settings",settings])
 		L.append(["Quit",func(): g.leave()])
 		for q in L:

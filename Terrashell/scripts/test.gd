@@ -5323,6 +5323,133 @@ func _ready():
 			re[k_]=int(re.get(k_,0))+1
 		print("BIG awake because ",re,"\nBIG long pictures ",aw)
 		print("DONE")
+	if "mkwar" in want:
+		# makes the start of the long-war sandbox out of a campaign's save: FROM. run it again whenever saves change shape
+		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
+		g.hud.menu(false)
+		g.load_game()
+		run(1.0)
+		var m=int(Data.GAL[2].areas[0])
+		if g.wd.hub(m)==null:
+			g.wd.settle(m,5)
+		g.wd.enter(m)
+		var kinds_=Data.place(m).kinds
+		for n in 5:
+			var c=g.raw(kinds_[n%kinds_.size()],g.mine()[0],34.0)
+			if c!=null:
+				c.level=4
+		if not g.mine().any(func(c): return c.kind=="shipyard"):
+			var c=g.raw("shipyard",g.mine()[0],36.0)
+			if c!=null:
+				c.level=5
+		for c in g.mine():
+			g.apply_city(c)
+		g.wd.sums(m)
+		g.wd.enter(0)
+		g.gd.step=99
+		g.gd.off=true
+		g.known_nem=true
+		for q in ["plate","fields","guns"]:
+			g.gr.study[q]=maxi(9,int(g.gr.study.get(q,0)))
+		g.gr.changed()
+		var lo=g.ad.loose()
+		lo.sort_custom(func(a,b): return a.maxhp>b.maxhp)
+		for i in lo.size():
+			var s=g.wd.real(lo[i])
+			if s==null:
+				continue
+			s.group=1 if i%3<2 else 2
+		g.ad.F[1]=g.ad.blank(1)
+		g.ad.F[2]=g.ad.blank(2)
+		for n in [1,2]:
+			var L=g.ad.ships(n)
+			for x in L:
+				var s=g.wd.real(x)
+				if s==null:
+					continue
+				if s.ar!=m:
+					var a0=s.ar
+					g.wd.enter(a0)
+					g.gone(s)
+					g.wd.store()
+					s.reparent(g.wd.W[m].net,false)
+					s.ar=m
+					g.wd.W[m].ships.append(s)
+					g.wd.enter(0)
+				s.position=Vector3(-60+(L.find(x)%8)*15,10+n*6,70+(L.find(x)/8)*14)
+				s.home=s.position
+				s.goal=null
+				s.way=[]
+				s.order="idle"
+				s.hp=s.maxhp
+				s.sh=s.maxsh
+				s.crew=g.hg.need(s)
+			g.ad.F[n].post=m
+			g.ad.F[n].want=L.size()
+		g.ad.order(2,"guard",1)
+		g.ad.F[1].how="bold"
+		var least=g.wd.all().filter(func(i): return g.fn.camped(i)).map(func(i): return int(g.ad.odds(i)))
+		least.sort()
+		print("MKWAR the weakest places need ",least.slice(0,4))
+		for k in 3:
+			if g.sd.can(k):
+				g.sd.hire(k,1)
+				g.sd.charter(k,["any","forge","harvest"][k])
+		for k in g.pe.P:
+			g.pe.P[k].rel=maxf(g.pe.P[k].rel,58.0)
+			g.pe.P[k].sg=null
+		for k in Data.K:
+			g.res[k]=g.ind.room.get(k,4000.0)*.55
+		g.res.cr=180000.0
+		g.res.rp=40000.0
+		for i in g.wd.W:
+			for c in g.wd.W[i].cities:
+				c.hp=c.maxhp
+		for i in g.wd.Z:
+			for c in g.wd.Z[i].c:
+				c.q.hp=c.maxhp
+		g.journal=[]
+		g.party=300.0
+		g.fn.next=500.0
+		g.sel=[]
+		g.sel_city=null
+		for i in g.wd.W.keys():
+			if i!=0 and i!=m:
+				g.wd.doze(i)
+		g.wd.look(m)
+		run(2.0)
+		g.save()
+		var raw_=FileAccess.get_file_as_string(g.SAVE).to_utf8_buffer()
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://saves"))
+		var fo=FileAccess.open("res://saves/war.dat",FileAccess.WRITE)
+		fo.store_buffer(raw_.compress(FileAccess.COMPRESSION_GZIP))
+		fo.close()
+		print("MKWAR ",raw_.size()," -> ",FileAccess.get_file_as_bytes("res://saves/war.dat").size()," places ",g.wd.all().size()," awake ",g.wd.W.size()," cities ",g.total_bubbles()," fleets ",[1,2].map(func(n): return [g.ad.ships(n).size(),int(g.ad.might(g.ad.ships(n)))]))
+		print("DONE")
+	if "warstart" in want:
+		# the long-war sandbox, as the menu starts it
+		g.start_war()
+		g.hud.menu(false)
+		run(4.0)
+		print("WARSTART places ",g.wd.all().size()," awake ",g.wd.W.size()," cities ",g.total_bubbles()," fleets ",g.ad.F.keys()," looking at ",Data.AREAS[g.view].name," next: ",g.gd.next())
+		if g.wd.all().size()<30 or g.ad.F.size()<2:
+			printerr("SCRIPT ERROR: WARSTART it's not the empire it should be")
+		if FileAccess.get_file_as_string("res://saves/war.dat").contains("@"):
+			printerr("SCRIPT ERROR: WARSTART an address in it")
+		g.focus(g.seat(),190.0)
+		g.cp_g=.42
+		settle()
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("warstart")
+		g.hud.gsel=2
+		g.hud.sel_area=g.view
+		g.hud.show_panel("paths")
+		run(.4)
+		g.hud.toasts=[]
+		await shot("warstart_map")
+		g.hud.show_panel("")
+		print("DONE")
 	if "warlook" in want:
 		# what a late galaxy looks like on the screens: FROM a saved campaign
 		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))

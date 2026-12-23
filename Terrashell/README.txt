@@ -10,6 +10,8 @@ Late-game sandbox   Your whole first galaxy settled, the way into the second ope
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
 
 WHAT'S NEW IN 8.8
+A second sandbox on the main menu: the Long War. It starts you in the third galaxy with about 400 cities, two fleets
+  and stewards already at work, so you can see the war, the keeps and the other peoples without playing up to them.
 The galaxies look the way they should: five great spirals of stars and dust, with your whole empire drawn inside them.
   Every place is a light in the colour of whoever holds it, the roads between yours are drawn in, keeps are ringed,
   and your fleets fly their flags.
