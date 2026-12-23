@@ -3253,6 +3253,17 @@ func people_card(k):
 	v.add_child(lab("%d places in %s."%[g.pe.places(k).size(),Data.GAL[k].name],DIM,15))
 	if p.sg!=null:
 		v.add_child(lab("Under attack at %s, strength %s."%[Data.AREAS[int(p.sg.i)].name,nice(int(p.sg.v))] if p.sg.here else "%s will be attacked in %s, strength %s. They're asking for help."%[Data.AREAS[int(p.sg.i)].name,mmss(p.sg.t),nice(int(p.sg.v))],Color("ff9a7a"),16))
+	var tl=g.pe.tale(k)
+	if tl!=null:
+		var tc=g.pe.tale_cost(k)
+		v.add_child(lab(tl[1],Color(w.col),19,true))
+		v.add_child(lab(tl[2],INK,16))
+		v.add_child(tag("It takes",chips(tc.keys().map(func(x): return chip(x,nice(tc[x]),INK if g.res.get(x,0.0)>=tc[x] else Color("ff9a7a"),Data.RNAME[x])))))
+		v.add_child(btn("Help them" if g.can(tc) else short_of(tc),func(): g.pe.tell(k); refresh(),not g.can(tc)))
+	elif g.pe.part_(k)>=3:
+		v.add_child(lab("%s stands beside your home. %s."%[Peoples.KEEP[k].n,Peoples.KEEP[k].g],Color("f0d09a"),15))
+	elif g.pe.part_(k)>0:
+		v.add_child(lab(Peoples.TALE[k][g.pe.part_(k)-1][4],DIM,15))
 	if not p.want.is_empty():
 		var why=g.pe.why_send(k)
 		v.add_child(lab("They're asking for %s %s, for %s credits."%[nice(p.want.n),Data.RNAME[p.want.k].to_lower(),nice(p.want.cr)],ACC,16))

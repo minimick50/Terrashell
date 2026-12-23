@@ -8,6 +8,24 @@ const WHO=[{},
 	{n="The Ironwrights",s="They build ships the way other people keep bees.",col="d98a5a",ic="build",fx={yard=.15,hull=.05},g="Faster yards and tougher hulls",mesh="y_exchange_0",hi="Who did that weld? No, don't tell me. Come in."},
 	{n="The Last Parish",s="The Dominion has always meant to get round to them.",col="b7d18a",ic="heart",fx={dmg=.06,mood=4},g="Ships hit harder, and people sleep better",mesh="y_orchard_0",hi="We'd stopped setting a place for visitors. Sit down, sit down."}]
 const STEP=[[85,"Sworn to you","They fly with you: every garrison in this galaxy is a tenth weaker, and attacks on you here come a fifth weaker."],[65,"Allied","They go to war beside you, and take ground from the enemy themselves."],[45,"Friendly","Your fleets can mend in their docks, and they share what they're good at."],[0,"Wary","They keep their distance. Send what they ask for, and come when they're attacked."]]
+# something each of them would only tell a friend. three parts: how much they have to trust you, what it's called, what they say, what it takes, and how it ends
+const TALE=[[],
+	[[40,"A boat that isn't ours","A boat has been working our route for two hundred years. It isn't one of ours. It's never late. We'd like to fit out something fast enough to ask it why.",["parts","cloth"],"It wouldn't stop. But it slowed down, which the old hands say is as good as hello."],
+	[62,"The extra stop","It has a timetable. It's ours, from the year the Guild began, with one stop on it that nobody has heard of. We want to go and look.",["instr","food"],"The stop is a platform, a bench and a lamp. Somebody has been filling the lamp."],
+	[82,"The far end of the line","We mean to put that stop back on the timetable, and build the other end of the line beside you.",["metal","glass","engine"],"The boat came in at nine minutes past. It tied up. It hasn't left."]],
+	[[40,"The forty-first vote","We held a vote. Forty voters, forty-one papers. The extra one was right. We'd like to hold it again properly, with refreshments.",["brandy","cloth"],"Forty-one again. It voted for shorter meetings. It carried."],
+	[62,"The empty chair","We've put out a chair for it. The library has found minutes in the same hand, from before there was a library. We need better glasses to read them.",["instr","crystal"],"The oldest page says: \"Proposed, that we leave the lamp on for whoever comes.\" Carried, with nobody present."],
+	[82,"The lending library","We'd like to put the books where anybody can reach them, beside you, and leave the lamp on.",["glass","parts","instr"],"The first book borrowed was the minutes. It's been returned. There's a note in it that says thank you."]],
+	[[40,"The unsigned weld","Every weld here is signed. There's a ship on slip nine with none signed at all, and nobody started her. Send plate. Let's see what she does.",["metal","parts"],"The plate was gone by morning and she's eleven feet longer. Very neat work. Annoyingly neat."],
+	[62,"A gap the shape of an engine","She's left a hole in her side the shape of an engine. That's as close to a please as we've had.",["engine","circuits"],"She fitted it herself. Then she swept the slip."],
+	[82,"Somewhere to go","She's finished, and she won't launch until there's somewhere to go to. We'd like to build her a berth beside you.",["metal","hull","glass"],"She went down the slip at dawn without a bottle or a speech. She's moored by your home now, and ships near her mend."]],
+	[[40,"The bell that rang first","Our bell rings before trouble comes. This week it rang and nothing came. It's still ringing, very quietly. Sit up with us. Bring something warm.",["food","brandy"],"At four in the morning it stopped. Everybody had stayed. Somebody said perhaps that was what it was for."],
+	[62,"The names inside","There are names cast inside the bell. We thought they were the founders'. The last one is yours. We'd like to clean it and read the rest.",["cloth","instr"],"It was cast three hundred years ago. We've decided to take it as an invitation."],
+	[82,"A second bell","We'd like to cast another and hang it by you, so each can hear if the other's in trouble.",["metal","glass","hull"],"They rang together once, when it was hung. Nothing was coming. It was just to say so."]]]
+const KEEP=[{},{n="The Long Ferry",fx={trade=.08,room=.08},g="Better prices, and more room at home for goods",mesh="y_exchange_0",at=[-205,46,95],s=40.0},
+	{n="The Lending Library",fx={r_rp=.08,xp=.08},g="More research, and crews learn faster",mesh="y_orchard_0",at=[175,-38,-165],s=40.0},
+	{n="The Unsigned Berth",fx={repair=.15,yard=.08,cap=4},g="Ships mend and are built faster, and four more berths",mesh="scaffold_1",at=[-95,-58,-215],s=52.0},
+	{n="The Second Bell",fx={dmg=.04,mood=3},g="Ships hit harder, and people sleep better",mesh="b_bell_0",at=[225,62,65],s=30.0}]
 const ASK=[["glass","cloth","food"],["cloth","parts","brandy","food"],["parts","brandy","instr","metal"],["instr","brandy","parts","circuits"],["instr","engine","brandy","hull"]]
 var g
 var P={}
@@ -17,6 +35,7 @@ func reset():
 	P={}
 	t=0.0
 	towns={}
+	gifts_={}
 func dump():
 	return P
 func undump(d):
@@ -25,6 +44,7 @@ func undump(d):
 		return
 	for k in d:
 		P[int(k)]=d[k]
+		P[int(k)].tale=int(P[int(k)].get("tale",0))
 		if P[int(k)].sg!=null:
 			P[int(k)].sg.i=int(P[int(k)].sg.i)
 func holds(i):
@@ -67,6 +87,10 @@ func gifts():
 		if m>0.0 and places(k).size()>0:
 			for q in WHO[k].fx:
 				o[q]=o.get(q,0.0)+WHO[k].fx[q]*m
+	for k in P:
+		if part_(k)>=3:
+			for q in KEEP[k].fx:
+				o[q]=o.get(q,0.0)+KEEP[k].fx[q]
 	return o
 # ---- time
 func tick(dt):
@@ -126,6 +150,35 @@ func ask(k):
 	P[k].want={k=x,n=maxi(20,n),cr=int(snappedf(v*1.4,50)),rp=int(snappedf(v*.12,10))}
 	P[k].till=g.T+1500.0
 	g.notify("%s are asking for %s %s. They'll pay %d credits, and remember it."%[WHO[k].n,g.hud.nice(P[k].want.n),Data.RNAME[x].to_lower(),P[k].want.cr],WHO[k].col)
+func part_(k):
+	return int(P[k].get("tale",0))
+func tale(k):
+	# the next part of what they'd like to tell you, if they trust you that far
+	if not met(k) or part_(k)>=3 or places(k).is_empty():
+		return null
+	var q=TALE[k][part_(k)]
+	return q if rel(k)>=q[0] else null
+func tale_cost(k):
+	var q=TALE[k][part_(k)]
+	var v=(2600.0+230.0*g.fn.ground())*Data.PAY[Data.GAL[k].t]*[1.0,1.7,2.8][part_(k)]
+	var o={}
+	for x in q[3]:
+		o[x]=int(snappedf(minf(v/q[3].size()/Data.PRICE[x],g.ind.room.get(x,1e6)*.7),5))
+	return o
+func tell(k):
+	var q=tale(k)
+	if q==null or not g.can(tale_cost(k)):
+		return false
+	g.pay(tale_cost(k))
+	P[k].tale=part_(k)+1
+	g.hud.big(q[1])
+	g.notify(q[4],WHO[k].col)
+	g.play("victory" if part_(k)==3 else "good")
+	warm(k,7.0)
+	if part_(k)==3:
+		g.notify("%s stands beside your home. %s."%[KEEP[k].n,KEEP[k].g],"f2c46d")
+		g.gr.changed()
+	return true
 func why_send(k):
 	var w=P[k].want
 	return "You have %s of %s."%[g.hud.nice(int(g.res.get(w.k,0.0))),g.hud.nice(w.n)] if g.res.get(w.k,0.0)<w.n else ""
@@ -243,7 +296,38 @@ func advance(k):
 	g.notify("%s have thrown the enemy out of %s, and mean to stay."%[WHO[k].n,Data.AREAS[i].name],"8fd07a")
 	g.play("good")
 # ---- what their places look like
+var gifts_={}
 func pitch():
+	for k in P:
+		# what a finished story leaves beside your home
+		if part_(k)<3 or not g.wd.W.has(0) or (gifts_.has(k) and is_instance_valid(gifts_[k])):
+			continue
+		var m=MeshInstance3D.new()
+		m.mesh=City.mesh(KEEP[k].mesh)
+		if m.mesh==null:
+			continue
+		var mt=City.city_mat()
+		mt.set_shader_parameter("tscale",.12)
+		mt.set_shader_parameter("glow",1.5)
+		City.skin(m,mt)
+		m.scale=Vector3.ONE*KEEP[k].s/maxf(.5,m.mesh.get_aabb().size.length())
+		m.position=Vector3(KEEP[k].at[0],KEEP[k].at[1],KEEP[k].at[2])
+		m.rotation.y=k*1.3
+		g.wd.W[0].net.add_child(m)
+		gifts_[k]=m
+		if k==3:
+			# and there she is, with nobody's name on her
+			var sh=MeshInstance3D.new()
+			sh.mesh=City.mesh("n_cruiser_0")
+			if sh.mesh==null:
+				continue
+			var sm=City.city_mat()
+			sm.set_shader_parameter("tscale",.3)
+			sm.set_shader_parameter("glow",1.6)
+			City.skin(sh,sm)
+			m.add_child(sh)
+			sh.top_level=true
+			sh.global_transform=Transform3D(Basis.from_euler(Vector3(0,k*1.3,0)).scaled(Vector3.ONE*58.0/maxf(.5,sh.mesh.get_aabb().size.length())),m.position+Vector3(0,2,0))
 	for i in g.wd.W:
 		var k=holds(i)
 		var c=towns.get(i)

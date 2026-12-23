@@ -2093,6 +2093,28 @@ func _ready():
 		print("PEOPLES allied: places ",n0," -> ",E.places(1).size()," sworn ",E.sworn(1)," the galaxy counts ",g.gal_held(1))
 		if E.places(1).size()<=n0: no5.call("they stayed at home")
 		g.hud.gsel=1; g.hud.sel_area=i0; g.hud.show_panel("paths"); run(.3); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("people_map"); g.hud.show_panel("")
+		# their story, to the end
+		for n in 3:
+			E.P[1].rel=[40.0,62.0,82.0][n]-1.0
+			if E.tale(1)!=null: no5.call("they told a stranger")
+			E.P[1].rel+=1.0
+			var tc=E.tale_cost(1)
+			for x in tc: g.res[x]=0.0
+			if E.tell(1): no5.call("told for nothing")
+			for x in tc: g.ind.room[x]=1e7; g.res[x]=float(tc[x])
+			print("PEOPLES part ",n+1," '",E.tale(1)[1],"' takes ",tc," told ",E.tell(1))
+		run(3.0,.25)
+		print("PEOPLES story over: ",E.part_(1)," gift stands ",E.gifts_.has(1)," shares ",E.gifts())
+		if E.part_(1)!=3 or not E.gifts_.has(1) or not E.gifts().has("room"): no5.call("nothing came of it")
+		E.P[2]={rel=70.0,str=0.0,want={},wt=9e9,till=0.0,sg=null,st=9e9,ex=9e9,took=0,lost=0,kept=0,tale=3}
+		E.P[3]=E.P[2].duplicate()
+		E.P[4]=E.P[2].duplicate()
+		run(3.0,.25)
+		g.wd.look(0); g.follow=null
+		for k in [1,2,3,4]:
+			var pk=Vector3(Peoples.KEEP[k].at[0],Peoples.KEEP[k].at[1],Peoples.KEEP[k].at[2])
+			g.ct_g=pk; g.cd_g=95.0; g.cp_g=.3; run(2.0); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("people_gift%d"%k)
+		for k in [2,3,4]: E.P.erase(k)
 		var was=[E.rel(1),E.places(1),E.P[1].took,E.P[1].kept]
 		g.save(); g.load_game(); run(1.0)
 		var now_=[g.pe.rel(1),g.pe.places(1),int(g.pe.P[1].took),int(g.pe.P[1].kept)]
