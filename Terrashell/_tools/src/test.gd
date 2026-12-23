@@ -2946,6 +2946,14 @@ func _ready():
 			g.set_process(true)
 		var from_=float(OS.get_environment("NEAR")) if OS.has_environment("NEAR") else 0.0
 		var upto_=float(OS.get_environment("FAR")) if OS.has_environment("FAR") else 1e9
+		if "e" in only:
+			# twenty even steps between as close as the wheel goes and as far: one spot, one angle, and each step the same number of times further back
+			for n in range(int(from_),mini(20,int(upto_)+1)):
+				var de=7.0*pow(2.2e7/7.0,n/19.0)
+				g.follow=null; g.ct_g=h_.position+Vector3(0,-1.6,0); g.cd_g=de; g.cd=de; g.cp_g=.42; g.cy_g=.7
+				run(1.0); g.follow=null; g.ct_g=h_.position+Vector3(0,-1.6,0); g.cd_g=de; g.cp_g=.42; g.cy_g=.7; settle()
+				print("ZOOM step ",n+1," wanted ",de," is ",g.cd," tilt ",g.cp_g)
+				await shot("ze_%02d"%(n+1))
 		if only=="" or "w" in only:
 			g.follow=null; g.ct_g=h_.position
 			for cd_ in [7,10,14,20,30,42,60,90,140,220,390,700,1200,2200,4500,9000,16000,3.0e4,6.0e4,1.0e5,1.8e5,3.5e5,6.0e5,8.5e5,1.3e6,2.2e6,3.6e6,6.0e6,9.5e6,1.4e7,2.2e7]:
