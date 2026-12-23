@@ -21,7 +21,8 @@ A very large empire runs smoothly at last. Places you weren't looking at were be
   sites, stewards and passing convoys until nearly all of them were running at once. Now that work is done on paper,
   and in an empire of 68 places about 11 are awake instead of 62.
 Raids on a large empire come one at a time, and places well inside your lines see off most of them by themselves.
-Fleets with the same orders join forces when none of them is strong enough alone.
+Fleets with the same orders join forces when none of them is strong enough alone, and say what's short when they're
+  waiting for settlers. Stewards send settlers to anywhere you've cleared.
 The last galaxy is held a little less heavily: it was a slow grind instead of a hard fight.
 In the great fights, the warnings of what's about to land look like energy instead of coloured glass.
 

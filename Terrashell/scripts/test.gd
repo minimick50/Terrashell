@@ -5217,6 +5217,36 @@ func _ready():
 		var loud=g.journal.slice(0,maxi(0,g.journal.size()-said0)).filter(func(q): return q.s.contains("laid out") or q.s.contains("Everything has arrived"))
 		if loud.size()>0:
 			no6.call("it talks too much: "+str(loud.slice(0,2)))
+		# somewhere cleared and left empty: the steward sends the settlers
+		var em=Data.GAL[0].areas.filter(func(i): return not g.areas[i].won)
+		if em.size()==0:
+			em=[Data.GAL[0].areas[-1]]
+			g.wd.enter(em[0])
+			for l in g.links:
+				l.node.queue_free()
+			g.links=[]
+			g.tram_data=[]
+			for c in g.mine():
+				g.cities.erase(c)
+				c.queue_free()
+			g.wd.store()
+			g.wd.enter(0)
+			g.areas[em[0]].won=false
+		if not g.wd.has(em[0]):
+			g.wd.open_area(em[0])
+		g.wd.enter(em[0])
+		for s in g.ships.duplicate():
+			if s.side!=0:
+				g.gone(s)
+				s.queue_free()
+		g.wd.store()
+		g.wd.enter(0)
+		g.areas[em[0]].gar=0.0
+		for k in g.wd.found_cost(em[0]):
+			g.res[k]=maxf(g.res.get(k,0.0),g.wd.found_cost(em[0])[k]*4.0)
+		print("STEWARDS an empty place, '",g.wd.found_why(em[0]),"': sends settlers ",D.colonise(0,D.S[0])," now '",g.wd.found_why(em[0]),"'")
+		if g.wd.found_why(em[0])=="":
+			no6.call("nobody was sent")
 		# how long one visit holds the game up
 		var ts=[]
 		g.set_meta("prof",1)

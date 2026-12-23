@@ -267,7 +267,11 @@ func settle(n,i,L):
 		f.em=i
 		f.til=g.T+420.0
 	if f.set and g.wd.found_why(i)=="" and g.can(g.wd.found_cost(i)): g.wd.found(i)
-	f.st="Holding %s until %s."%[nm,"the settlers arrive" if g.wd.fleet().any(func(s): return s.duty.get("k","")=="colony" and int(s.duty.to)==i) else "you can afford to settle it" if f.set else "you settle it"]
+	f.st="Holding %s until %s."%[nm,"the settlers arrive" if g.wd.fleet().any(func(s): return s.duty.get("k","")=="colony" and int(s.duty.to)==i) else "you can afford to settle it. It takes more "+lacks(i) if f.set else "you settle it"]
+func lacks(i):
+	var c=g.wd.found_cost(i)
+	var L=c.keys().filter(func(k): return g.res.get(k,0.0)<c[k]).map(func(k): return Data.RNAME[k].to_lower())
+	return " and ".join([", ".join(L.slice(0,-1)),L[-1]]) if L.size()>1 else str(L[0]) if L.size()==1 else "time"
 func mend(n,L,me,all):
 	var f=F[n]
 	var y=hurt_yard(n)

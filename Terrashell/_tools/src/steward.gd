@@ -80,10 +80,21 @@ func wants(i):
 		if g.gr.dist_open(c): return true
 	if n<h: return true
 	return L.any(func(c): return c.level<top and c.need.is_empty() and g.ind.grow_why(c)=="")
+func colonise(k,s):
+	# somewhere the enemy has been cleared out of, and nobody has moved in yet
+	for i in Data.GAL[k].areas:
+		if not g.wd.has(i) or g.safe(i) or g.wd.found_why(i)!="" or g.pe.can_give(i): continue
+		var c=g.wd.found_cost(i)
+		if not g.can(c) or g.res.cr<c.cr*(1.0+.25*PURSE[s.p][2]): continue
+		g.wd.found(i)
+		s.nb+=1
+		return true
+	return false
 func act(k):
 	var P=held(k)
 	if P.is_empty(): return false
 	var s=S[k]
+	if colonise(k,s): return true
 	for n in mini(P.size(),12):
 		s.i=(s.i+1)%P.size()
 		var i=P[s.i]

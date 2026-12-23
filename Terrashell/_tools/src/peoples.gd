@@ -274,7 +274,7 @@ func pitch():
 		if k==3:
 			# and there she is, with nobody's name on her
 			var sh=MeshInstance3D.new()
-			sh.mesh=City.mesh("n_cruiser_0")
+			sh.mesh=City.mesh("h_cruiser_0")
 			if sh.mesh==null: continue
 			var sm=City.city_mat()
 			sm.set_shader_parameter("tscale",.3)

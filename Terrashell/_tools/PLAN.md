@@ -25,7 +25,10 @@ The game is meant to be about size and scale, with 60+ hours in a campaign. Meas
 - [x] (8.7) One small region with a keep in the first galaxy, to learn on
 - [x] (8.7) Stewards who build up whole galaxies (`steward.gd`)
 - [x] (8.7) Fleets with standing orders (`admiral.gd`)
-- [ ] An empire that looks its size: busy traffic, whole regions to run
+- [x] (8.8) A large empire stays asleep: raids, building sites, stewards and convoys no longer wake places
+- [x] (8.8) An empire that looks its size: traffic on the roads and lanes, and the whole of it drawn inside the galaxies
+- [x] (8.8) A story in three parts from each of the other peoples (`Peoples.TALE`)
+- [x] (8.8) The Long War sandbox (`saves/war.dat`, made by the test `mkwar` from a `road` save: make it again if saves change shape)
 - [ ] A calmer interface: fewer cards and badges, more of the screen for the world. The owner says it feels like a mobile game. (8.7 folds the Next card to a line, hides distant health bars, crowded ship names and the key list. Still to do: the left bar and the top bar)
 - [ ] 60+ hours, timed galaxy by galaxy after every change (`tests.sh road`)
 

@@ -3331,7 +3331,7 @@ func steward_card(k):
 	var on_=g.sd.has(k)
 	var s=g.sd.S.get(k,{p=0,ch="any"})
 	head("Its steward","crew")
-	body.add_child(lab(g.sd.line(k) if on_ else "%s will build this galaxy up for you: cities, levels, districts and what each place is for. You can still do any of it yourself."%Steward.NAMES[k],INK if on_ else DIM,16))
+	body.add_child(lab(g.sd.line(k) if on_ else "%s will build this galaxy up for you: cities, levels, districts, what each place is for, and settlers for anywhere you clear. You can still do any of it yourself."%Steward.NAMES[k],INK if on_ else DIM,16))
 	var r=[]
 	for n in 3:
 		r.append(btn(Steward.PURSE[n][0],func(): g.sd.hire(k,n); refresh(),s.p==n))
