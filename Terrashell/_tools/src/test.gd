@@ -208,6 +208,34 @@ func auto_lines():
 		if g.res[k]>I.room.get(k,400.0)*.7 and not I.cx.values().any(func(q): return q.need.has(k)): g.eco.auto[k]=["sell",I.room.get(k,400.0)*.55]
 		elif g.eco.auto.get(k,["",0])[0]=="sell" and g.res[k]<I.room.get(k,400.0)*.5: g.eco.auto.erase(k)
 	I.arrange()
+func play_plots():
+	# the stories of the middle galaxies, played by sums: the fleet goes to whoever it can beat, one at a time
+	var P=g.plo
+	var was=str(P.Q.keys().map(func(k): return [k,P.Q[k].a,P.Q[k].n]))
+	P.tick(1.0)
+	for h in P.V.duplicate():
+		if not P.V.has(h): continue
+		var q=P.Q[h.pl]
+		if h.kd=="walk" and q.kind:
+			if h.took>0 and h.t<=1.0 and randf()<.7: P.at_walk(h,int(h.to),true)
+			continue
+		if g.T<float(g.get_meta("busy",0.0)) or h.t>40.0 and h.took==0: continue
+		var sf=g.hud.strength(g.wd.fleet())
+		if sf<h.v*1.05 or randf()>.02: continue
+		g.set_meta("busy",g.T+120.0+120.0*h.v/maxf(1.0,sf))
+		var fq=clampf(.62*exp(-(sf/maxf(1.0,h.v)-1.1)*1.1),0.0,.6)
+		for x in g.wd.fleet():
+			if not x is Mem and is_instance_valid(x) and g.warship(x) and randf()<fq:
+				var o=g.cur
+				g.wd.enter(x.ar); g.gone(x); g.sel.erase(x); x.queue_free(); g.wd.store(); g.wd.enter(o)
+		print("%5.1f min  PLOT beat %s %d with %d"%[g.T/60,h.nm,int(h.v),int(sf)])
+		P.beaten(h,int(h.to))
+	for k in P.Q:
+		var q=P.Q[k]
+		if q.th=="abyss" and q.a==1: for j in g.gals_reached(): P.post(k,j)
+		if q.th=="abyss" and q.a==2 and P.mine_(k,"beast").is_empty() and P.held(k).size()>0: P.bait(k,P.held(k)[0])
+	var now_=str(P.Q.keys().map(func(k): return [k,P.Q[k].a,P.Q[k].n]))
+	if now_!=was: print("%5.1f min  PLOT %s  in your places %s"%[g.T/60,str(P.Q.keys().map(func(k): return [k+1,P.Q[k].th,P.Q[k].a,P.Q[k].n])),str(P.V.map(func(h): return h.kd))])
 func auto_ways():
 	# better supply lines where most people stand about, and a counting house wherever it pays for itself in a couple of hours
 	var F=g.fr
@@ -532,6 +560,7 @@ func _ready():
 						g.wd.enter(x.ar); g.gone(x); g.sel.erase(x); x.queue_free(); g.wd.store(); g.wd.enter(oq_)
 				print("%5.1f min  HOST broken %s %d with %d"%[g.T/60,h.nm,int(h.v),int(sf_)])
 				g.hs.broken(h,int(h.to))
+			play_plots()
 			for k_ in 4:
 				if g.cw.can(k_) and not g.cw.P.has(str(k_)): g.cw.begin(k_)
 			var ln_=range(4).map(func(k_): return g.cw.piers(k_))
@@ -2813,6 +2842,101 @@ func _ready():
 		print("RECALL turned back ",g.hs.turned," gifts ",g.hs.gifts())
 		if g.hs.turned!=1 or g.gr.v("cap")<=0.0: no7.call("no thanks for it")
 		print("MEMORY %d MB, objects %d"%[Performance.get_monitor(Performance.MEMORY_STATIC)/1048576,Performance.get_monitor(Performance.OBJECT_COUNT)])
+		print("DONE")
+	if "plots" in want:
+		# what the enemy in each middle galaxy gets up to: all five stories from beginning to end, with a real fight in each, saved half way
+		var noP=func(w): printerr("SCRIPT ERROR: PLOTS ",w)
+		g.start_war(); g.hud.menu(false); run(2.0)
+		var P=g.plo
+		var calmP=func(): g.ev_t=9e9; g.fn.next=9e9; g.rv.next=9e9; g.bj.next=9e9; g.party=9e9; g.hs.next=9e9; g.fn.on=null
+		calmP.call()
+		for i in Data.GAL[1].areas: if g.fn.wild(i) and not g.areas[i].won and g.pe.theirs(i)<=0 and P.held(1).size()<6: g.areas[i].won=true; if not g.wd.has(i): g.wd.open_area(i)
+		for i in P.held(1): if g.wd.hub(i)==null: g.wd.settle(i,2)
+		print("PLOTS held in the second galaxy ",P.held(1).map(func(i): return Data.AREAS[i].name))
+		P.reset()
+		P.second()
+		if not P.Q.has(1): noP.call("nothing begins in the second galaxy")
+		print("PLOTS begins by itself: ",P.Q)
+		var big_=g.wd.fleet().filter(func(s): return g.warship(s))
+		for th in ["swarm","undead","machines","shard","abyss"]:
+			P.reset()
+			if OS.has_environment("ONLY") and not th in OS.get_environment("ONLY").split(","): continue
+			for k in g.res: g.res[k]=maxf(g.res[k],90000.0)
+			g.res.rp=500000.0
+			P.Q[1]={th=th,a=0,n=0,t=0.0}
+			P.begin(1)
+			var h=P.V[0] if P.V.size()>0 else null
+			print("PLOTS ",th," : ",P.state(1)," | ",P.V.map(func(x): return P.line(x))," | next ",P.word())
+			calmP.call(); run(1.0)
+			if h!=null and P.sat(h):
+				var rt=g.fn.out(int(h.to),"metal")
+				print("PLOTS   work there ",snappedf(rt,.01)," garrisons ",snappedf(P.grip(1),.01))
+			if th=="abyss" and P.lanes(1)>.4: noP.call("the lines still run")
+			# look at it, in the place itself
+			var at_=int(h.to) if h!=null else P.held(1)[0]
+			if th=="undead": h.t=0.0; P.second(); at_=int(h.to)
+			g.wd.look(at_); g.follow=null; run(2.0); P.was_=""; P.see()
+			var hb=g.wd.hub(at_)
+			g.ct_g=hb.position; g.cd_g=hb.radius()*6.5; g.cp_g=.3; g.cy_g=.5; g.hud.show_panel(""); g.hud.visible=not OS.has_environment("LOOK"); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("plot_"+th)
+			g.hud.gsel=1; g.hud.sel_area=at_; g.hud.show_panel("paths"); run(.3); g.hud.toasts=[]; g.hud.bigt.l=0.0
+			await get_tree().process_frame; g.hud.side.get_child(0).get_node("S").scroll_vertical=360; run(.1); await shot("plot_%s_page"%th); g.hud.show_panel("")
+			if OS.has_environment("LOOK"): continue
+			if th in ["swarm","machines","shard"]:
+				# a real fight, with a fleet that's strong enough
+				for s in big_: if is_instance_valid(s): s.maxhp*=1.0
+				h.v=minf(h.v,g.hud.strength(big_.filter(func(s): return is_instance_valid(s)))*.4)
+				for s in big_:
+					if not is_instance_valid(s): continue
+					if s.ar!=at_: s.way=[]; g.wd.cross(s,at_)
+					s.position=hb.position+Vector3(randf_range(-30,30),6,hb.radius()+34.0); s.goal=null; s.order="idle"
+				var t0=g.T
+				var n0=int(P.Q[1].n)
+				while P.Q[1].n==n0 and g.T-t0<900.0:
+					calmP.call(); run(5.0,.1); await breathe()
+				print("PLOTS   met it after ",int(g.T-t0)," s, count ",P.Q[1].n)
+				if P.Q[1].n==n0: noP.call(th+": the fleet never beat it. here %s v %d"%[h.here,int(h.v)])
+			if th=="swarm":
+				if P.V.is_empty(): P.Q[1].t=0.0; P.second()
+				var sm=P.mine_(1,"nest")
+				if sm.size()>0: P.smoke(sm[0])
+				P.Q[1].n=6; P.second()
+			if th=="undead":
+				var g0=0
+				while P.Q[1].a==1 and g0<40:
+					g0+=1
+					if P.V.is_empty(): P.Q[1].t=0.0; P.second(); continue
+					var w=P.V[0]
+					if w.took==0: P.at_walk(w,int(w.to),false)
+					P.at_walk(w,int(w.to),true)
+				print("PLOTS   walked with them, then ",P.state(1)," wants ",P.Q[1].get("all",{}))
+				if P.Q[1].a!=2: noP.call("the walk never led anywhere")
+				P.was_=""; P.see(); g.wd.look(int(P.Q[1].at)); run(1.0); P.was_=""; P.see(); hb=g.wd.hub(int(P.Q[1].at)); g.ct_g=hb.position; g.cd_g=hb.radius()*6.5; settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("plot_grave")
+				for z in 3: if P.Q[1].has("need"): P.Q[1].need={}; P.load_up(1,P.Q[1])
+			if th=="machines":
+				P.Q[1].t=0.0; P.second()
+				var ce=P.mine_(1,"count")
+				if ce.size()>0: P.lie(ce[0])
+				P.Q[1].n=6; P.second()
+			if th=="shard":
+				P.Q[1].n=4; P.second()
+				P.Q[1].need={}; P.load_up(1,P.Q[1])
+				print("PLOTS   the original is in ",P.state(1))
+				if P.Q[1].a==3: g.areas[P.Q[1].at].won=true; P.second(); g.areas[P.Q[1].at].won=P.Q[1].at in P.held(1)
+			if th=="abyss":
+				for j in g.gals_reached(): P.post(1,j)
+				for j in P.Q[1].posts: P.Q[1].posts[j]=0.0
+				for z in 4: P.Q[1].t=0.0; P.second()
+				print("PLOTS   heard it: ",P.state(1))
+				P.bait(1,P.held(1)[0])
+			# saved and loaded half way through the last act
+			if P.Q[1].a==2:
+				var bf=str([P.Q[1].a,P.Q[1].n,P.V.map(func(x): return [x.kd,x.to])])
+				var dd=JSON.parse_string(JSON.stringify(P.dump()))
+				P.undump(dd)
+				if str([P.Q[1].a,P.Q[1].n,P.V.map(func(x): return [x.kd,x.to])])!=bf: noP.call(th+": a save changes it: "+bf)
+				for x in P.V.duplicate(): if x.kd in ["mother","audit","beast"]: print("PLOTS   ",P.line(x)); P.beaten(x,int(x.to))
+			print("PLOTS   ended: ",P.fin," gives ",P.gifts())
+			if P.Q[1].a!=9 or not P.fin.has(th): noP.call(th+" has no end")
 		print("DONE")
 	if "books" in want:
 		# supply lines, running costs, idle cities given other work, late research that needs goods as well, and the page that shows it all

@@ -89,7 +89,7 @@ func broken(r):
 func mult(i):
 	# how much stronger a garrison is for what's round it
 	var r=reg(i)
-	var hp_=.9 if g.pe.sworn(Data.gal_of(i)) else 1.0
+	var hp_=(.9 if g.pe.sworn(Data.gal_of(i)) else 1.0)*g.plo.grip(Data.gal_of(i))
 	if r<0:
 		return hp_
 	var m=hp_+.12*left(r,"works")-(.12 if use(i)=="works" and stands(i) else 0.0)

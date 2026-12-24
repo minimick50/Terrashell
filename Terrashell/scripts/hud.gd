@@ -1212,6 +1212,8 @@ func p_one_fleet(n):
 	head("Orders","fleet")
 	for h in g.hs.H:
 		fl_order(n,"hunt",h.id,"Meet %s"%h.nm,g.hs.line(h),"warn")
+	for h in g.plo.V:
+		fl_order(n,"hunt",h.id,"%s %s"%["Walk with" if h.kd=="walk" and g.plo.Q[h.pl].kind else "Stop" if h.kd in ["walk","audit","mother","beast"] else "Go after",h.nm],g.plo.line(h),"warn")
 	for r in Data.REG.size():
 		var R=Data.REG[r]
 		if not g.gal_known(R.k) or not R.areas.any(func(i): return g.wd.has(i)) or not R.areas.any(func(i): return g.fn.wild(i) and not g.areas[i].won):
@@ -3187,6 +3189,7 @@ func p_paths():
 	if Data.war:
 		the_night(gsel)
 		the_recall()
+		the_plot(gsel)
 		the_war(gsel)
 	lamp_road(gsel)
 	steward_card(gsel)
@@ -3349,6 +3352,7 @@ func draw_ground(c,k):
 	lamp_marks(c,func(i): return spot_(i,k) if i in G.areas else null)
 	night_marks(c,func(i): return spot_(i,k) if i in G.areas else null)
 	host_marks(c,func(i): return spot_(i,k) if i in G.areas else null)
+	plot_marks(c,func(i): return spot_(i,k) if i in G.areas else null)
 	for q in names:
 		var w=F.get_string_size(q[1],0,-1,14).x
 		var x=clampf(q[0].x-w/2,4,400-w)
@@ -3612,6 +3616,81 @@ func the_recall():
 	for h in g.hs.H:
 		card(h.nm,g.hs.line(h),"","Show it",func(): gsel=int(h.k); sel_area=int(h.to); refresh(),false,"",["sword",Color("ff7a5c")])
 		fleet_btns(-1,"hunt",h.id)
+func the_plot(k):
+	# what the enemy here is up to, and everything that can be done about it
+	var P=g.plo
+	for x in P.Q:
+		var q=P.Q[x]
+		if q.a==0 or q.a==9:
+			continue
+		# it's told on the page of its own galaxy, and of any it has got into
+		var here=P.mine_(x).filter(func(h): return int(h.k)==k)
+		if x!=k and here.is_empty() and not (q.th=="abyss" and k<g.gals_reached()):
+			continue
+		var D=Plots.T[q.th]
+		head(D.n,D.ic)
+		body.add_child(lab(P.state(x),INK,17))
+		body.add_child(lab(D.how,DIM,15))
+		if q.th=="undead" and q.a==1:
+			row([btn("Walk with them",func(): q.kind=true; refresh(),q.kind),btn("Stop them",func(): q.kind=false; refresh(),not q.kind)])
+			body.add_child(lab("Your ships will fall in beside them." if q.kind else "Your ships will open fire.",Color("8fc8e8") if q.kind else Color("ff9a7a"),15))
+		if q.has("need"):
+			body.add_child(slim(P.ready(q),ACC,8))
+			body.add_child(chips(q.need.keys().map(func(y): return chip(y,short(q.need[y]),INK,"%s still to come. They take what you can spare."%Data.RNAME[y]))))
+		if q.th=="abyss" and q.a==1:
+			var j=k
+			if q.posts.has(j):
+				body.add_child(lab("There's a listening post in %s%s."%[Data.GAL[j].name,"" if q.posts[j]<=0.0 else ", ready in "+mmss(q.posts[j])],Color("8fd07a"),16))
+			else:
+				var pc=P.post_cost(x)
+				card("A listening post in %s"%Data.GAL[j].name,"It hears the thing below when it feeds on this galaxy.",pc,"Put it out",func(): P.post(x,j); refresh(),not g.can(pc),short_of(pc),["eye",ACC])
+		if q.th=="abyss" and q.a==2:
+			var bc=P.bait_cost(x)
+			var why_=P.bait_why(x,sel_area)
+			card("Bait it at %s"%Data.AREAS[sel_area].name,"It comes up five minutes later. Have every ship you can spare there first.",bc,"Send the convoy",func(): P.bait(x,sel_area); refresh(),why_!="" or not g.can(bc),why_ if why_!="" else short_of(bc),["eye",ACC])
+		for h in (P.mine_(x) if x==k else here):
+			card(h.nm.left(1).to_upper()+h.nm.substr(1),P.line(h),"","Show it",func(): gsel=int(h.k); sel_area=int(h.to); refresh(),false,"",["sword",Color(Data.THEMES[q.th].col)])
+			if h.kd=="nest":
+				priced_btn("Smoke it out",P.smoke_cost(h),func(): P.smoke(h); refresh(),h.here)
+			if h.kd=="count":
+				priced_btn("Give it the wrong answers",P.lie_cost(h),func(): P.lie(h); refresh(),h.here)
+			fleet_btns(-1,"hunt",h.id)
+func priced_btn(t,c,f,off=false):
+	var r=HBoxContainer.new()
+	r.add_theme_constant_override("separation",8)
+	var b=btn(t,f,off or not g.can(c))
+	b.size_flags_horizontal=SIZE_EXPAND_FILL
+	b.tooltip_text=short_of(c)
+	r.add_child(b)
+	r.add_child(chips(c.keys().map(func(k): return chip(k,short(c[k]),INK if g.res.get(k,0.0)>=c[k] else Color("ff9a7a"),"%s: you have %s"%[Data.RNAME[k],nice(g.res.get(k,0.0))]))))
+	body.add_child(r)
+func plot_marks(c,at,sc=1.0):
+	# whoever has settled in a place of yours, and whoever is on the road to one
+	for h in g.plo.V:
+		var q=at.call(int(h.to))
+		if q==null:
+			continue
+		var col=Color(Data.THEMES[g.plo.Q[h.pl].th].col)
+		if h.took==0 and h.at>=0:
+			var p=at.call(int(h.at))
+			if p!=null:
+				var d=(q-p).normalized()
+				var l=p.distance_to(q)
+				var x=fmod(g.T*10.0,11.0)
+				while x<l-8.0:
+					c.draw_line(p+d*x,p+d*minf(l-6.0,x+6.0),Color(col,.95),2.2*sc,true)
+					x+=11.0
+		c.draw_arc(q,(12.0+2.0*absf(sin(g.T*3.0)))*sc,0,TAU,26,col,2.2*sc,true)
+		var m=q+Vector2(12,-12)*sc
+		c.draw_circle(m,7.5*sc,Color(.03,.03,.035,.95))
+		c.draw_arc(m,7.5*sc,0,TAU,22,col,1.8*sc,true)
+		c.draw_circle(m,2.8*sc,col)
+	for x in g.plo.Q:
+		var q=g.plo.Q[x]
+		if q.a in [2,3] and q.has("at") and q.th!="abyss":
+			var p=at.call(int(q.at))
+			if p!=null:
+				c.draw_arc(p,14.0*sc,0,TAU,26,Color(Data.THEMES[q.th].col),2.4*sc,true)
 func host_marks(c,at,sc=1.0):
 	# a red banner for each host, and the road it's on
 	for h in g.hs.H:
@@ -4518,6 +4597,7 @@ func draw_empire(cam):
 	if g.cd>1500:
 		fleet_marks(self,func(i): return P.get(i),1.15)
 		host_marks(self,func(i): return P.get(i),1.15)
+		plot_marks(self,func(i): return P.get(i),1.15)
 func draw_far(cam,vs):
 	draw_far_(cam,vs)
 	var t=g.cosmos.tier(g.cd)
@@ -4577,6 +4657,7 @@ func draw_far(cam,vs):
 	fleet_marks(self,func(i): return P.get(i),1.15)
 	night_marks(self,func(i): return P.get(i),1.15)
 	host_marks(self,func(i): return P.get(i),1.15)
+	plot_marks(self,func(i): return P.get(i),1.15)
 func draw_far_(cam,vs):
 	var co=g.cosmos
 	var t=co.tier(g.cd)
@@ -4716,6 +4797,7 @@ func gal_places(cam,k,r):
 	fleet_marks(self,func(i): return P.get(i),.8)
 	night_marks(self,func(i): return P.get(i),.8)
 	host_marks(self,func(i): return P.get(i),.8)
+	plot_marks(self,func(i): return P.get(i),.8)
 func draw_gals(cam,vs,mp):
 	# the five galaxies, what lives in each, and how far you've got
 	var co=g.cosmos

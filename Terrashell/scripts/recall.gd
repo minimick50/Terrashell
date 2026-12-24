@@ -38,8 +38,10 @@ func undump(d):
 		H.append(h)
 func on():
 	return H.size()>0
+func all():
+	return H+g.plo.V
 func host(id):
-	for h in H:
+	for h in all():
 		if h.id==id:
 			return h
 	return null
@@ -161,6 +163,8 @@ func land(h,i):
 		s.title="Dominion "+Data.SHIP[cl].name.to_lower()
 		if h.get("ng",false):
 			g.nt.unlit(s)
+		elif h.has("pl"):
+			g.plo.dress(s,h)
 		L.append(s)
 	g.fn.harden(L,h.v)
 	g.alert_p=hub.position if hub!=null else from
@@ -168,7 +172,10 @@ func land(h,i):
 	g.alert_a=i
 	g.wd.store()
 	g.wd.enter(o)
-	g.notify("%s has reached %s, and you're waiting for it. Strength %d."%[h.nm,Data.AREAS[i].name,int(snappedf(h.v,100))],"ff7a5c")
+	if h.has("pl"):
+		g.notify("Your ships have found %s in %s. Strength %d."%[h.nm,Data.AREAS[i].name,int(snappedf(h.v,100))],"ff7a5c")
+	else:
+		g.notify("%s has reached %s, and you're waiting for it. Strength %d."%[h.nm,Data.AREAS[i].name,int(snappedf(h.v,100))],"ff7a5c")
 	g.play("alert")
 func crew(h,i):
 	return (g.ships if i==g.cur else g.wd.W[i].ships if g.wd.W.has(i) else []).filter(func(s): return is_instance_valid(s) and s.hp>0 and s.has_meta("host") and int(s.get_meta("host"))==h.id)

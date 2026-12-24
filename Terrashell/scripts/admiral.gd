@@ -379,6 +379,9 @@ func hunt(n,L,me,all):
 	f.at=int(h.to)
 	var out=go(L,f.at)
 	press(f.at,L.filter(func(s): return s.ar==f.at))
+	if g.plo.V.has(h) and not h.here and g.plo.sat(h):
+		f.st="On the way to %s."%Data.AREAS[f.at].name if out>0 else "In %s, with %s."%[Data.AREAS[f.at].name,h.nm]
+		return
 	f.st="Fighting %s in %s. %s of them left, %s of us."%[h.nm,Data.AREAS[f.at].name,g.hud.nice(int(h.v)),g.hud.nice(int(me))] if h.here else "%s in %s for %s, due in %s."%["Waiting" if out==0 else "On the way to wait",Data.AREAS[f.at].name,h.nm,g.hud.mmss(h.t)]
 func guard(n,L,me,all):
 	# they keep to your side of the line, and go wherever there's trouble in the galaxy they've been given
@@ -389,7 +392,7 @@ func guard(n,L,me,all):
 	if to<0 and g.pe.met(f.k) and g.pe.P[f.k].sg!=null:
 		to=int(g.pe.P[f.k].sg.i)
 	if to<0:
-		for h in g.hs.H:
+		for h in g.hs.all():
 			if h.k==f.k and to<0:
 				to=int(h.to)
 	if to<0:

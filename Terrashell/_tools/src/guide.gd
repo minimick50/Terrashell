@@ -61,6 +61,8 @@ func next():
 	if hw.size()>0: return hw
 	var nw=g.nt.word()
 	if nw.size()>0: return nw
+	var pw=g.plo.word()
+	if pw.size()>0: return pw
 	var need=[]; for k in ["food","water","energy","ore","metal"]: if g.rate.get(k,0.0)<-.02 and g.res.get(k,0.0)<g.rate.get(k,0.0)*-180.0: need.append(k)
 	if need.size()>0: var fix={food="an Agri World",water="an Ice World",energy="a Reactor World",ore="a Mining World",metal="a Foundry"}; return ["Running short of %s"%Data.RNAME[need[0]].to_lower(),"Build %s, or buy some at the Market."%fix[need[0]],"build",""]
 	if g.rp_target=="" and Data.TECH.keys().any(func(k): return not g.tech.has(k) and g.why_locked(k)==""): return ["Pick a research project","The laboratories have nothing to save up for.","research",""]
@@ -122,7 +124,7 @@ func front_word():
 	if mine_>=bv*1.25: return ["Take %s"%Data.AREAS[best].name,"%s hold it with %d. You have %d.%s"%[g.fn.who(best),int(bv),int(mine_)," "+War.USE[g.wr.use(best)].w if g.wr.use(best)!="" else ""],"place_"+str(best),""]
 	return ["Build more warships","The weakest place on the front is %s, held with %d. You have %d. About %d would do it."%[Data.AREAS[best].name,int(bv),int(mine_),int(snappedf(bv*1.25,50))],"fleet",""]
 func go(what):
-	if what.begins_with("night_"):
+	if what.begins_with("night_") or what.begins_with("plot_"):
 		g.hud.gsel=int(what.get_slice("_",1))
 		g.hud.show_panel("paths")
 		return

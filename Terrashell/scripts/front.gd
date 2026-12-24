@@ -470,12 +470,13 @@ func deg(i):
 	return 2.0 if rank(i)>=5 else 1.0
 func out(i,k):
 	# what a place's rank and role do to what it makes, and what its neighbours' roles do
+	var hit_=g.plo.out(i)
 	if i==0:
 		var m0=1.0
 		for q in near(0):
 			if role(q)=="works":
 				m0+=.08*deg(q)
-		return m0+(g.sd.bonus(0,k) if not g.sd.S.is_empty() else 0.0)
+		return (m0+(g.sd.bonus(0,k) if not g.sd.S.is_empty() else 0.0))*maxf(.35,hit_)
 	var m=1.0+.05*(rank(i)-1)
 	var r=role(i)
 	if r=="works" and k!="cr" and k!="rp":
@@ -489,7 +490,7 @@ func out(i,k):
 	for q in near(i):
 		if role(q)=="works":
 			m+=.08*deg(q)
-	return m+(g.wr.works(i,k) if Data.war else 0.0)+(g.sd.bonus(i,k) if not g.sd.S.is_empty() else 0.0)
+	return (m+(g.wr.works(i,k) if Data.war else 0.0)+(g.sd.bonus(i,k) if not g.sd.S.is_empty() else 0.0))*hit_
 func mood(i):
 	var m=0.0
 	for q in near(i):

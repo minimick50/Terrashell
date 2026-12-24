@@ -57,7 +57,7 @@ func tier(k):
 	return Data.COST[Data.AREAS[Data.GAL[k].areas[0]].t]
 # ---- supply lines
 func carry(k):
-	return (1.0+.6*lines(k))*(1.0+g.gr.v("haul"))
+	return (1.0+.6*lines(k))*(1.0+g.gr.v("haul"))*g.plo.lanes(k)
 func neat(v):
 	return int(snappedf(v,10.0 if v<1000.0 else 100.0 if v<20000.0 else 1000.0)) if v>=100.0 else maxi(1,int(v))
 func line_cost(k):
