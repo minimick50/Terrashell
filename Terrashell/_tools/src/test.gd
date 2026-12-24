@@ -610,7 +610,7 @@ func _ready():
 				await get_tree().process_frame
 				if tick%1800==0: g.save(true); g.saved(); DirAccess.copy_absolute(ProjectSettings.globalize_path(g.SAVE),out_().path_join("last.json"))
 				us.at=Time.get_ticks_usec()
-				if tick%3000==0: print("%5.1f min  SPEED %.1f game seconds a second, places %d awake %d"%[g.T/60,3000.0*1000.0/maxf(1.0,Time.get_ticks_msec()-float(g.get_meta("ms",0))),g.wd.all().size(),g.wd.W.size()]," ms each second: ",us.keys().filter(func(q): return q!="at").map(func(q): return "%s %.1f"%[q,us[q]/3000.0/1000.0])); g.set_meta("ms",Time.get_ticks_msec()); us={at=Time.get_ticks_usec()}
+				if tick%(600 if OS.has_environment("PROF") else 3000)==0: print("%5.1f min  SPEED %.1f game seconds a second, places %d awake %d"%[g.T/60,3000.0*1000.0/maxf(1.0,Time.get_ticks_msec()-float(g.get_meta("ms",0))),g.wd.all().size(),g.wd.W.size()]," ms each second: ",us.keys().filter(func(q): return q!="at").map(func(q): return "%s %.1f"%[q,us[q]/3000.0/1000.0])); g.set_meta("ms",Time.get_ticks_msec()); us={at=Time.get_ticks_usec()}
 			if g.ev and g.ev.done=="":
 				for i in g.ev.e.o.size(): var o=g.ev.e.o[i]; if g.ev.done=="" and not (o.has("crew") and not g.crew.has(o.crew)) and not (o.has("c") and not g.can(o.c)): g.choose(i)
 				g.close_event()
@@ -3487,6 +3487,13 @@ func _ready():
 		for h in g.hs.H.slice(1): g.hs.H.erase(h)
 		h9.v=24000.0
 		h9.t=330.0
+		# somewhere the fleet can get to without fighting through the dark first
+		var way9=func(i): var r=g.wd.route(g.ad.where(1),i); return r!=null and not r.any(func(j): return N.holds(j))
+		if not way9.call(int(h9.to)):
+			for k_ in N.gals():
+				for i in g.hs.targets(k_):
+					if way9.call(i) and not way9.call(int(h9.to)): h9.to=i; h9.k=k_
+		print("NIGHT they'll meet it at ",Data.AREAS[int(h9.to)].name)
 		A9.order(1,"hunt",h9.id)
 		var t9=g.T
 		N.tide=9e9
@@ -3520,7 +3527,8 @@ func _ready():
 		# lanterns
 		N.tide=9e9
 		print("NIGHT next card ",N.word())
-		for k in N.gals(): N.begin(k)
+		for k in [0,k9]+N.gals(): N.begin(k)
+		if N.L.size()!=Night.CREWS: no9.call("there should be two lanterns going up, and there are %d"%N.L.size())
 		print("NIGHT first stage: ",N.L["0"].all)
 		var m9=float(N.L["0"].need.metal)
 		g.res.metal=50000.0
@@ -3534,6 +3542,10 @@ func _ready():
 		var g8=N.dark(k9).reduce(func(a_,i): return a_+g.fn.garrison(i),0.0)
 		print("NIGHT lantern lit in ",Data.GAL[k9].name,": ",N.lit(k9)," what holds its dark places ",int(g9),"->",int(g8))
 		if not N.lit(k9) or g8>g9*.75: no9.call("the light does nothing")
+		var an9=g.hs.H.filter(func(h): return h.nm=="The Answer")
+		print("NIGHT the answer: ",an9.map(func(h): return [int(h.v),Data.AREAS[int(h.to)].name,int(h.t)])," against ",int(g.hud.strength(g.wd.fleet())))
+		if an9.size()!=1 or int(an9[0].to)!=int(N.L["0"].at): no9.call("nothing went for the next lantern")
+		g.hs.H=[]
 		for j in 12:
 			N.come()
 			if g.hs.H.any(func(h): return h.k==k9): no9.call("a tide came into a galaxy with a lantern"); break
@@ -3547,7 +3559,9 @@ func _ready():
 		if not N.on or not N.lit(k9) or N.D.is_empty(): no9.call("the save lost it")
 		# the middle
 		for k in N.gals():
+			N.begin(k)
 			while not N.lit(k): N.L[str(k)].need={}; N.load_up(k)
+			g.hs.H=[]
 		N.hw=1.0
 		run(3.0)
 		print("NIGHT the middle: ",N.heart," ",Data.AREAS[maxi(0,N.heart)].name," strength ",int(g.fn.garrison(maxi(0,N.heart)))," next ",g.gd.next()[0])

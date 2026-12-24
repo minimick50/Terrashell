@@ -2238,7 +2238,7 @@ func the_night(k):
 		body.add_child(lab("The lantern in %s is lit. Nothing more will go dark here."%nm,Color("8fd07a"),16))
 		return
 	if not N.L.has(str(k)):
-		card("A lantern for %s"%nm,"Four stages, made at home out of what every galaxy has, a little at a time. While it's lit the night can't come any further into this galaxy, and half of what's already here can't stay.","","Start it",func(): N.begin(k); refresh(),N.why(k)!="",N.why(k),["home",Color("f2c46d")])
+		card("A lantern for %s"%nm,"Four stages, made at home out of what every galaxy has, a little at a time. While it's lit the night can't come any further into this galaxy, and half of what's already here can't stay. The rest goes for whichever lantern you're building next, so have a fleet there when you light one.","","Start it",func(): N.begin(k); refresh(),N.why(k)!="",N.why(k),["home",Color("f2c46d")])
 		return
 	var q=N.L[str(k)]
 	var at_=Data.AREAS[int(q.at)].name

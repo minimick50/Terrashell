@@ -1,15 +1,20 @@
 class_name Night
 extends RefCounted
 # the Long Night, after the Throne. its red lamps were keeping something out. places at the edges go dark, and the dark spreads along the lanes a tide at a time.
-# a lantern in each galaxy stops it there. they're built in four stages from home, out of what every galaxy makes, and once all five are lit the night has a middle, and it can be gone to
+# a lantern in each galaxy stops it there. they're built in four stages from home, two lanterns at a time, out of what every galaxy makes. each one that's lit makes the night go for the next,
+# and once all five are lit it has a middle, and it can be gone to
 const STAGES=4
 const SHARE=[.10,.13,.17,.22]      # how much of an expedition each stage costs
+const SPARE=[1250.0,1700.0,2300.0,3000.0]      # or what can be spared in this many seconds, if that's less
+const QUICK=[480.0,660.0,900.0,1200.0]      # the soonest a stage can be up, however full the stores are
+const CREWS=2
+const TIDE=[.42,.36,.31]      # how hard it comes at the least, against the fleet you have: one tide, two at once, three
 const PAINT="1d1533"
 const TRIM="7d5cff"
 const NAMES=["The First Dark","The Hush","The Long Shadow","The Unlit","The Dark Between","The Cold Side of the Window","The Quiet","The Rest of It"]
 const OPEN_=["Nobody asked why the Throne's lamps were red. Something has been leaning on the far side of that door for four hundred years, and there's nobody minding the light any more.",
 	"Three places at the edge have gone dark. They aren't burning, and nobody has called for help. They're just dark."]
-const HOW_="It spreads along the lanes, a tide at a time. It can't come into a galaxy that has a great lantern lit. Raise one in all five, and hold what you can until then. Everything is under Empire."
+const HOW_="It spreads along the lanes, a tide at a time. It can't come into a galaxy that has a great lantern lit. Raise one in all five, two at a time, and hold what you can until then. Everything is under Empire."
 const LIT=["You can see it from every bubble at home. Somebody has already hung washing in the light.",
 	"The lantern is lit, and four people have confessed to being afraid of the dark all along.",
 	"The lantern is lit. Things that had been standing at the edge of the light have thought better of it.",
@@ -108,6 +113,11 @@ func rim(k):
 func weight(i):
 	# how hard it comes, for a place like this one
 	return g.fn.force(i)/maxf(.2,g.wr.mult(i))*minf(.62,.26+.018*tides)*(1.0+.006*D.size())
+func hard(i,lo,hi=.6):
+	# never a walk, and never more than can be beaten with what you have left
+	var S=g.hud.strength(g.wd.fleet())
+	var w=weight(i)
+	return clampf(w,S*lo,maxf(S*hi,w*.3))
 func start():
 	on=true
 	g.hud.big("The Long Night")
@@ -178,13 +188,13 @@ func come():
 		# a people who like you keep their own windows lit, and it comes in thinner past them
 		var pals=Data.lanes(to).map(func(o): return g.pe.holds(o)).filter(func(p): return p>0 and g.pe.met(p) and g.pe.friend(p))
 		if pals.size()>0: g.quiet("%s have lit every window they have. It's thinner on that side."%Peoples.WHO[pals[0]].n,"8fd07a")
-		g.hs.H.append({id=1000+tides*10+n,nm=NAMES[(tides*3+n)%NAMES.size()],v=weight(to)*(1.0 if pals.is_empty() else .65),k=k,at=from,to=to,t=360.0,here=false,took=0,ng=true})
+		g.hs.H.append({id=1000+tides*10+n,nm=NAMES[(tides*3+n)%NAMES.size()],v=hard(to,TIDE[mini(G.size(),1 if tides<4 else 2 if tides<10 else 3)-1])*(1.0 if pals.is_empty() else .65),k=k,at=from,to=to,t=360.0,here=false,took=0,ng=true})
 		n+=1
 	if n>0:
 		var h=g.hs.H[-1]
 		g.notify("The night is moving: %s for %s%s. They'll be there in six minutes."%[h.nm,Data.AREAS[int(h.to)].name,"" if n==1 else ", and %s more"%["one","two","three"][n-2]],"b79dff")
 		g.play("alert")
-func took(h,i): put_out(i,float(h.v)*.85)
+func took(h,i): put_out(i,minf(float(h.v)*.85,weight(i)*1.3))      # however hard it came, winning the place back is no harder than winning it was
 func turned(h,i):
 	var pay=int(snappedf(900.0*Data.PAY[Data.GAL[h.k].t]*Data.COST[Data.GAL[h.k].t]**.5,100))
 	g.res.cr+=pay
@@ -194,17 +204,19 @@ func turned(h,i):
 func bill(k,n):
 	var o={}
 	var C=Industry.CROSSW[3]
-	for q in C: if q!="nat": o[q]=g.cw.fair(q,C[q]*SHARE[n]*g.pace,1250.0,.5)
+	for q in C: if q!="nat": o[q]=g.cw.fair(q,C[q]*SHARE[n]*g.pace,SPARE[n],.5)
 	for j in gals():
 		var nv=Data.NATIVE.get(Data.GAL[j].theme,"")
-		if nv!="": o[nv]=g.cw.fair(nv,C.nat*SHARE[n]*g.pace*(.6 if j==k else .1),1250.0,.5)
+		if nv!="": o[nv]=g.cw.fair(nv,C.nat*SHARE[n]*g.pace*(.6 if j==k else .1),SPARE[n],.5)
 	for x in o.keys(): if o[x]<=0: o.erase(x)
 	return o
 func why(k):
 	if not on: return "There's no need of one"
 	if not g.gal_known(k): return "Nobody has been there"
 	if not Data.GAL[k].areas.any(func(i): return g.areas[i].won): return "You need a place of your own there first"
+	if raising().size()>=CREWS: return "The lamplighters can only raise two at a time"
 	return ""
+func raising(): return L.keys().filter(func(k): return int(L[k].n)<STAGES)
 func stand(k):
 	# where it goes: where the Lamp Road comes out, if it's yours, and otherwise the first place that is
 	var h=g.cw.head(k)
@@ -227,8 +239,9 @@ func ready(k):
 func load_up(k):
 	var q=L[str(k)]
 	if not q.on or not g.areas[int(q.at)].won: return
+	var quick=QUICK[int(q.n)]*lerpf(1.0,g.pace,.5)
 	for x in q.need.keys():
-		var n=g.cw.take(x,q.all[x],float(q.need[x]),1.0,.5,2400.0)
+		var n=g.cw.take(x,q.all[x],float(q.need[x]),1.0,.5,quick*2.5,quick)
 		if n<=0.0: continue
 		g.res[x]=maxf(0.0,g.res[x]-n)
 		q.need[x]-=n
@@ -251,8 +264,21 @@ func raise(k):
 	for h in g.hs.H.duplicate(): if h.get("ng",false) and h.k==k and not h.here: g.hs.H.erase(h)
 	for i in dark(k): thin(i,.5)
 	if g.cosmos!=null: g.cosmos.lamps()
+	if lit_n()<gals().size(): answer()
 	if lit_n()>=gals().size(): g.notify("That's all of them. Everything that was spread along the edges is going back the way it came, and from here you can see where that is.","b79dff")
 	g.save()
+func answer():
+	# what was leaning on a galaxy that's lit now goes for the next lantern, before that one can be lit as well
+	var K=raising().filter(func(k): return g.areas[int(L[k].at)].won and not g.hs.H.any(func(h): return int(h.to)==int(L[k].at)))
+	if K.is_empty(): return
+	K.sort_custom(func(a,b): return int(L[a].n)+ready(int(a))>int(L[b].n)+ready(int(b)))
+	var k=int(K[0])
+	var to=int(L[K[0]].at)
+	var S=dark(k)
+	g.hs.H.append({id=1000+tides*10+8,nm="The Answer",v=hard(to,.55,.75),k=k,at=S.pick_random() if S.size()>0 else -1,to=to,t=480.0,here=false,took=0,ng=true})
+	tide=maxf(tide,540.0*lerpf(1.0,g.pace,.5))
+	g.notify("The night has seen it. Everything that was leaning on that galaxy is going for the next lantern, over %s. It'll be there in eight minutes. Be there first."%Data.AREAS[to].name,"ff7a5c")
+	g.play("alert")
 func thin(i,f):
 	# the light reaches a dark place, and some of what's in it can't stay
 	var o=g.cur
