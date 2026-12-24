@@ -1,4 +1,4 @@
-TERRASHELL - version 9.3: the economy (Claude build)
+TERRASHELL - version 9.4: the middle of the campaign (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,29 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 9.4
+Every enemy is up to something. Hold four places in the second, third or fourth galaxy and whoever lives there reaches back
+  into the places you already have, each in their own way, until you find how to end it:
+  The Swarm settles on your farms and spreads next door. Burn the nests out, or smoke them out, and their mother comes.
+  The Dead walk through your places towards home, very slowly, and everything stops while they pass. Walk with them, or
+    stop them. The two end differently.
+  The Machines sit in your best places and keep a third of what they make. Drive them out, or lie to them.
+  The Shardborn send copies of your own strongest fleet. Keep your ships in smaller fleets and there's less to copy.
+  The Deep eats your convoys, one galaxy at a time. Listen for it, then bait it.
+  Three of the five turn up in any game. Each one leaves you something for good.
+The Assembly. From the second galaxy on, your galaxies send people to sit in a hall and vote. Eighteen things to settle, a
+  choice between two laws each time, and every law lasts. What you build where decides who's for what. Back a side,
+  promise people brandy to bring them round, or keep out of it. A galaxy that gets its way works harder. One that keeps
+  losing goes on strike. It's under Council.
+One mouse wheel, all the way. From five galaxies down to a street, through a building's door, and in to somebody's face,
+  then all the way back out. The camera goes to exactly what you point at, and never sits inside a wall.
+The view from the network out to the planets isn't empty any more: the lanes between your places are lit, with traffic on
+  them, and everywhere anybody lives has a glow. The Lamp Road is a string of lamps now, at any distance.
+The greenhouse has real trees, with branches and thousands of leaves. There's food on the market stalls, tools on the
+  workshop benches, and glass on the laboratory tables.
+Names keep off the panels and off each other, and each galaxy's name sits beside its own galaxy.
+One of the men no longer has green hands.
 
 WHAT'S NEW IN 9.3
 Goods get home. In a big empire most cities used to stand idle: their sheds were full and nothing could carry it all away,

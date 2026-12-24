@@ -204,13 +204,17 @@ func aim(k):
 	return a
 func arrange():
 	# the guilds: see what's short, spare a city for it, and let it go when there's plenty. a couple of changes at a time
-	var P=plain()
+	for f in guild_work(): f.call()
+func guild_work(): return [let_go,basics,look_short,find_work]      # in four parts, so a big empire can do each in a picture of its own
+func let_go():
 	var M=made()
 	for k in Data.K:
 		if not can_make(k): continue
 		var have=g.res.get(k,0.0)
 		if have>maxf(aim(k)*1.6,room.get(k,1e6)*.5) and g.rate.get(k,0.0)>0.0 and int(M.get(k,0))>0: one_fewer(k)
+func basics():
 	# the basics come first
+	var M=made()
 	for q in [["metal","foundry"],["food","farm"],["water","ice"],["energy","energy"],["ore","mining"]]:
 		if g.res.get(q[0],0.0)<room.get(q[0],400.0)*.03 and g.rate.get(q[0],0.0)<.2:
 			for k in Data.K:
@@ -218,8 +222,11 @@ func arrange():
 					one_fewer(k)
 					break
 	# and nobody makes gears out of the last of the metal
-	var bare=g.res.get("metal",0.0)<room.get("metal",400.0)*.02 and g.res.get("parts",0.0)>40.0
-	if bare and int(M.get("parts",0))>0: one_fewer("parts")
+	if bare_() and int(M.get("parts",0))>0: one_fewer("parts")
+func bare_(): return g.res.get("metal",0.0)<room.get("metal",400.0)*.02 and g.res.get("parts",0.0)>40.0
+func look_short():
+	var P=plain()
+	var bare=bare_()
 	var L=[]
 	for k in Data.K:
 		if k=="parts" and bare: continue
@@ -237,6 +244,7 @@ func arrange():
 			var bk=Data.CITY[b].out.keys()[0]
 			if (P.get(b,0)>1 or g.res.get(bk,0.0)>room.get(bk,1e6)*.4) and LINE[b].any(func(l): return l.has("out") and (l.out.has(q[1]) or (l.has("nat") and q[1] in natives()))): ok=true
 		if ok and one_more(q[1]): n+=1
+func find_work():
 	# one galaxy a time, so nobody ever feels it
 	turn=(turn+1)%5
 	busy_up(turn,clampi(1+g.wd.all().size()/8,2,9))
@@ -483,7 +491,8 @@ func tick(dt):
 	gt_-=2.0
 	if guilds and gt_<=0.0:
 		gt_=24.0
-		arrange()
+		if g.beating: g.todo.append_array(guild_work())
+		else: arrange()
 	kt-=2.0
 	if kt<=0.0:
 		kt=12.0
