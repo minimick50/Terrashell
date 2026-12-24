@@ -85,7 +85,11 @@ func watches(): var t=0; for k in st: if st[k].get("use","")=="watch": t+=1
 func beaten(): var n=0; for k in st: if st[k].dead and int(st[k].by)!=1: n+=1
 	;return n
 func strength(a,b): var s=step(a,b); return HP[s]
-func rec(a,b): return int(REC[step(a,b)]*g.fn.press()*[.85,1.0,1.1,1.22][g.diff]*(.75 if Data.is_exit(a,b) and mini(Data.gal_of(a),Data.gal_of(b))==0 else 1.0))
+func door(a,b):
+	# on maps with the longer beginning each guardian in the first galaxy is more of a fight than the last, and the one at the way out most of all
+	if not Data.wide or mini(Data.gal_of(a),Data.gal_of(b))>0 or Data.lane(a,b): return 1.0
+	return 2.2 if Data.is_exit(a,b) else 1.0+.8*g.wr.asks(a,b)
+func rec(a,b): return int(REC[step(a,b)]*door(a,b)*g.fn.press()*[.85,1.0,1.1,1.22][g.diff]*(.75 if Data.is_exit(a,b) and mini(Data.gal_of(a),Data.gal_of(b))==0 else 1.0))
 # ---- putting them at their gates
 func place():
 	clear(); for q in g.portals: if not open(g.cur,q.to) and not g.ind.barred(g.cur,q.to) and (g.exit_ready(g.cur,q.to) or opened(g.cur,q.to)): wake_body(holder(g.cur,q.to),key(g.cur,q.to),step(g.cur,q.to),q.pos-q.pos.normalized()*30.0,q)
@@ -221,6 +225,8 @@ func wake(b):
 	if not b.has("pk"):
 		# it has been watching you take ground all this while
 		var pk=g.fn.press()
+		var e_=str(b.key).split("-")
+		if e_.size()==2: pk*=door(int(e_[0]),int(e_[1]))
 		b.pk=pk
 		b.H*=pk
 		b.dps*=sqrt(pk)

@@ -168,7 +168,7 @@ const STUDY=[
 	["sheds","Bigger warehouses","Room at home for goods",{room=.05},6000],["roads","Better roads","What trade brings in",{trade=.03},8000]]
 var study={}
 func scost(k): return int(k[4]*pow(1.32,int(study.get(k[0],0)))*g.pace)
-func studies_open(): return g.gals_reached()>=2
+func studies_open(): return g.gals_reached()>=2 or Data.wide and g.wr.downs.size()>=3
 func grant(): return maxi(20000,int(snappedf(g.res.cr*.25,1000)))
 func grant_rp(): return int(grant()/12)
 func endow():

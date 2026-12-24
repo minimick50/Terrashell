@@ -89,7 +89,7 @@ func broken(r):
 func mult(i):
 	# how much stronger a garrison is for what's round it
 	var r=reg(i)
-	var hp_=(.9 if g.pe.sworn(Data.gal_of(i)) else 1.0)*g.plo.grip(Data.gal_of(i))
+	var hp_=(.9 if g.pe.sworn(Data.gal_of(i)) else 1.0)*g.plo.grip(Data.gal_of(i),reg(i))
 	if r<0:
 		return hp_
 	var m=hp_+.12*left(r,"works")-(.12 if use(i)=="works" and stands(i) else 0.0)
@@ -113,7 +113,7 @@ func mult(i):
 func sends(i):
 	# whether anybody can still attack this place: somebody in its region has to have a yard, and a lord to give the order
 	var r=reg(i)
-	return r<0 or (not broken(r) and left(r,"yard")>0 and way(r)!="wall")
+	return r<0 or (not broken(r) and left(r,"yard")>0 and way(r)!="wall" and not (g.plo.on(0) and int(g.plo.Q[0].get("who",-1))==r))
 func push(i):
 	var r=reg(i)
 	if r<0:
@@ -154,15 +154,25 @@ func works(i,k):
 	return m
 func gate_ready(a,b):
 	# the guardians inside a galaxy stay asleep until the lord on this side of them has fallen
-	if not Data.war or Data.lane(a,b) or Data.gal_of(a)!=Data.gal_of(b) or Data.gal_of(a)==0:
+	if not Data.war or Data.lane(a,b) or Data.gal_of(a)!=Data.gal_of(b):
 		return true
+	if Data.gal_of(a)==0:
+		return not Data.wide or fallen_in(0)>=asks(a,b)
 	return keeps(a,b).is_empty()
+func fallen_in(k):
+	return downs.keys().filter(func(r): return Data.REG[r].k==k).size()
+func asks(a,b):
+	# in the first galaxy the guardians wake one after another: the first at once, the next when a captain has fallen, and the last when two have
+	return maxi(0,Data.GAL[0].areas.find(maxi(a,b))-1) if maxi(a,b)<14 else 0
 func keeps(a,b):
 	var m=int(Data.GAL[Data.gal_of(a)].areas[0])
 	if a!=m and b!=m:
 		return []
 	return range(Data.REG.size()).filter(func(r): return Data.REG[r].m==m and not broken(r))
 func why_gate(a,b):
+	if Data.gal_of(a)==0:
+		var n=asks(a,b)-fallen_in(0)
+		return "The guardian sleeps while the captains are about. %s, and it wakes."%("Beat one more of them" if n==1 else "Beat two of them") if Data.wide and n>0 else ""
 	var K=keeps(a,b)
 	return "The guardian sleeps while %s holds %s. Take the keep and it wakes."%[lord(K[0]),Data.AREAS[Data.REG[K[0]].keep].name] if K.size()>0 else ""
 # ---- what they do about it
@@ -252,13 +262,15 @@ func fell(r):
 	g.play("victory")
 	g.gr.gain("voss",40)
 	g.gr.changed()
-	if g.wd.has(R.m):
+	for m in [int(R.m)] if R.k>0 else [0]:
+		if not g.wd.has(m):
+			continue
 		var o=g.cur
-		g.wd.enter(R.m)
-		if g.portals.any(func(q): return not g.gt.open(R.m,q.to) and g.exit_ready(R.m,q.to)):
+		g.wd.enter(m)
+		if g.portals.any(func(q): return not g.gt.open(m,q.to) and g.exit_ready(m,q.to)):
 			g.gt.place()
-			if keeps(R.m,-1).is_empty():
-				g.notify("Something has woken at the gates of %s."%Data.AREAS[R.m].name,"c9b8ff")
+			if keeps(m,-1).is_empty() or R.k==0:
+				g.notify("Something has woken at the gates of %s."%Data.AREAS[m].name,"c9b8ff")
 		g.wd.enter(o)
 func steady(minute=false):
 	# a garrison is as strong as what stands behind it. when that changes, so does everybody already dug in

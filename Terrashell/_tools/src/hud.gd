@@ -772,7 +772,7 @@ func p_one_fleet(n):
 		body.add_child(slim(L.reduce(func(x,s): return x+s.hp,0.0)/maxf(1.0,L.reduce(func(x,s): return x+s.maxhp,0.0)),Color(Admiral.COL[n]),8))
 	head("Orders","fleet")
 	for h in g.hs.H: fl_order(n,"hunt",h.id,"Meet %s"%h.nm,g.hs.line(h),"warn")
-	for h in g.plo.V: fl_order(n,"hunt",h.id,"%s %s"%["Walk with" if h.kd=="walk" and g.plo.Q[h.pl].kind else "Stop" if h.kd in ["walk","audit","mother","beast"] else "Go after",h.nm],g.plo.line(h),"warn")
+	for h in g.plo.V: fl_order(n,"hunt",h.id,"%s %s"%["Walk with" if h.kd=="walk" and g.plo.Q[h.pl].kind else "Stop" if h.kd in ["walk","audit","mother","beast","king"] else "Go after",h.nm],g.plo.line(h),"warn")
 	for r in Data.REG.size():
 		var R=Data.REG[r]
 		if not g.gal_known(R.k) or not R.areas.any(func(i): return g.wd.has(i)) or not R.areas.any(func(i): return g.fn.wild(i) and not g.areas[i].won): continue
@@ -967,7 +967,7 @@ func p_research():
 	if rtab_=="studies":
 		body.add_child(lab("Things that can always be a little better. There's no last step, and each costs a third more than the one before.",DIM,16))
 		if not g.gr.studies_open():
-			body.add_child(lab("They begin when you reach the second galaxy.",Color("ffb08a"),17))
+			body.add_child(lab("They begin when three captains have fallen, or when you reach the second galaxy.",Color("ffb08a"),17))
 			return
 		card("Pay for more people","%s credits buys %s research."%[nice(g.gr.grant()),nice(g.gr.grant_rp())],{cr=g.gr.grant()},"Pay",func(): g.gr.endow(); refresh(),g.res.cr<g.gr.grant(),short_of({cr=g.gr.grant()}) if g.res.cr<g.gr.grant() else "",["crew",Color("f2c46d")])
 		for k in Grow.STUDY:
@@ -2338,6 +2338,14 @@ func the_plot(k):
 		head(D.n,D.ic)
 		body.add_child(lab(P.state(x),INK,17))
 		body.add_child(lab(D.how,DIM,15))
+		if q.th=="raiders" and q.a==2 and not q.has("who"):
+			var dc=P.debt_cost(x)
+			for r in P.captains(x):
+				card("Buy %s's debt"%g.wr.lord(r),"His garrisons are over a quarter weaker, and nobody sets out from %s to attack you again."%Data.AREAS[Data.REG[r].keep].name,dc,"Buy it",func(): P.buy_debt(x,r); refresh(),not g.can(dc),short_of(dc),["star",ACC])
+			card("Read them out","Every captain in the galaxy hears what the others pay. Every garrison is an eighth weaker, and the Toll King comes at once.","","Read them",func(): P.read_out(x); refresh(),false,"",["warn",ACC])
+		if q.th=="raiders" and q.a==4:
+			card("Give him the roads","He knows every one of them. %s, for good."%up1(g.gr.fx_text(Plots.END.toll_kept[2])),"","He can start Monday",func(): P.done(x,"toll_kept"); refresh(),false,"",["road",ACC])
+			card("Burn the barriers","And send him home without the coat. %s, for good."%up1(g.gr.fx_text(Plots.END.toll_broken[2])),"","Burn them",func(): P.done(x,"toll_broken"); refresh(),false,"",["warn",ACC])
 		if q.th=="undead" and q.a==1:
 			row([btn("Walk with them",func(): q.kind=true; refresh(),q.kind),btn("Stop them",func(): q.kind=false; refresh(),not q.kind)])
 			body.add_child(lab("Your ships will fall in beside them." if q.kind else "Your ships will open fire.",Color("8fc8e8") if q.kind else Color("ff9a7a"),15))
@@ -2356,6 +2364,7 @@ func the_plot(k):
 			card("Bait it at %s"%Data.AREAS[sel_area].name,"It comes up five minutes later. Have every ship you can spare there first.",bc,"Send the convoy",func(): P.bait(x,sel_area); refresh(),why_!="" or not g.can(bc),why_ if why_!="" else short_of(bc),["eye",ACC])
 		for h in (P.mine_(x) if x==k else here):
 			card(h.nm.left(1).to_upper()+h.nm.substr(1),P.line(h),"","Show it",func(): gsel=int(h.k); sel_area=int(h.to); refresh(),false,"",["sword",Color(Data.THEMES[q.th].col)])
+			if h.kd=="toll": priced_btn("Pay him to go away",P.pay_cost(h),func(): P.pay_off(h); refresh(),h.here)
 			if h.kd=="nest": priced_btn("Smoke it out",P.smoke_cost(h),func(): P.smoke(h); refresh(),h.here)
 			if h.kd=="count": priced_btn("Give it the wrong answers",P.lie_cost(h),func(): P.lie(h); refresh(),h.here)
 			fleet_btns(-1,"hunt",h.id)

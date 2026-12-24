@@ -1,7 +1,8 @@
 class_name Plots
 extends RefCounted
-# what the enemy in each of the middle galaxies is up to, besides holding it. each has a way of its own of reaching into the places you already have,
+# what the enemy in each galaxy but the last is up to, besides holding it. each has a way of its own of reaching into the places you already have,
 # and an end you have to find. it begins once you hold a few places in the galaxy, while that galaxy is still the newest you've reached.
+#   raiders  (galaxy one, on maps from 9.6 on) toll gates across your roads. fight them or pay them, read the ledgers, choose what to do with them, and the man himself comes
 #   swarm    broods settle on your farms and spread to whoever is next door. burn enough of them out and their mother comes looking
 #   undead   a procession walks through your places towards home, and everything stops while it passes. walk with it, or stop it
 #   machines counting engines sit in your best places and take a share. drive them out, or cook the books, and the auditor comes
@@ -10,6 +11,9 @@ extends RefCounted
 # whoever comes to a place of yours is in V, and marches, lands and fights as the hosts of the Recall do (h.pl says whose they are)
 const LATE=4            # places you hold before it begins
 const T={
+	raiders={n="The Toll King",ic="road",
+		start="A man in a very good coat has put a barrier across the road in %s. He says it's one crate in three. He says it always has been.",
+		how="A toll gate takes a third of what a place makes, and before long there's another next door. A fleet can shut one. Or you can pay him to go away, and he'll spend the money on guns. Either way he leaves his ledger behind. Five of those and you'll know who he works for."},
 	swarm={n="The Migration",ic="warn",
 		start="Something has come through the lanes in the night and settled in %s. It has eaten a terrace and a half. It doesn't seem angry. It seems hungry.",
 		how="A nest halves what a place makes, and before long it sends a brood next door. A fleet can burn one out, or your people can smoke it out for a price, though smoke only moves some of them along."},
@@ -26,6 +30,8 @@ const T={
 		start="A convoy has not come in from %s. Nor the one sent to look for it. There's no wreck, no signal and no fight. There's just less of the lane than there was.",
 		how="It feeds on one galaxy's supply lines at a time, and next to nothing gets through while it does. Put a listening post in each galaxy. Once you've heard it four times you'll know what it wants."}}
 const END={
+	toll_kept=["The Keeper of the Roads","He starts on Monday. The roads have never been so well kept. The barriers go up for anybody with a lamp, and he still can't walk past one without giving it a pat.",{haul=.15,calm=.12,r_cr=.03}],
+	toll_broken=["Firewood","The barriers burned for a week. The captains sent you a ham, with no card. Nobody has paid to cross a road in the Ember Reach since, and there are four songs about it, one of them clean.",{dmg=.05,hull=.03,mood=2}],
 	swarm=["The Mother of All of It is dead","It turns out they weren't invading. They were being chased, by winter, and nobody had ever shown them a granary. The last of the broods have been given one. They're very good at weeding.",{r_food=.08,out=.03}],
 	undead_kind=["The Long Grave","They've stopped. They went in one at a time, and the last of them turned round and did something with his hand that might have been a wave. Whatever your guns put down now stays down. It has somewhere to be.",{mood=4,calm=.12}],
 	undead_hard=["The Procession is broken","That's the last of them. Nobody cheered. There's a great deal of good plate in it, and your gunners have asked not to be put on that watch again.",{dmg=.05,r_hull=.08}],
@@ -34,6 +40,8 @@ const END={
 	abyss=["The Thing Below is dead","It took nine tugs to move it. Inside: forty-one convoys, a lighthouse, and a very surprised cat. The lanes have never run so well.",{haul=.25,sensor=.15}]}
 const WALK=["Your crews fell in beside them with their lamps turned down. Nobody was asked to.","One of theirs dipped a flag that hasn't flown for six hundred years. Yours dipped back.","They went by for an hour. Somebody on the bridge knew the hymn.",
 	"They've started leaving a gap in the line, about the size of one of your ships.","They showed your captain a chart. It has a place marked on it, and no name."]
+const GATES=["The gate in %s is down. The ledger was under his chair: names, dates, and a column headed 'grateful'. That's %d.","The gate in %s is firewood. The clerk ran off and left his lunch. %d ledgers now.","They held the gate in %s a good deal longer than it was worth. %d ledgers. The same few names keep coming up.","%s is open again. That's %d ledgers, all in one hand. He dots his i's with little crowns."]
+const PAID=["He counted it twice, tipped his hat, and left %s. He forgot his ledger. That's %d, and he has gone shopping for guns.","He'll be moving along from %s, then. He says you're his favourite. %d ledgers. More guns.","He has left %s, and left you a receipt with a ribbon on it. %d ledgers, and he can afford very good guns indeed."]
 const GRAVE=[["metal","glass"],["cloth","brandy"],["instr","parts"]]
 const GRAVEN=["cut out of the rock","lined and lit","finished, with room for more"]
 const LENS=["crystal","glass","instr"]
@@ -87,7 +95,10 @@ func gifts():
 func pay_k(k): return Data.PAY[Data.GAL[k].t]*Data.COST[Data.GAL[k].t]**.5
 # ---- what it does to you
 func out(i): return hit.get(i,1.0)
-func grip(k):
+func grip(k,r=-1):
+	if on(k) and Q[k].th=="raiders":
+		# a captain who owes you nothing any more, or all of them, once they've heard what the others pay
+		return (.72 if int(Q[k].get("who",-1))==r and r>=0 else 1.0)*(.88 if int(Q[k].get("read",0))>0 else 1.0)
 	# how much stronger the machines are for what they've taken off you, and weaker for what they've been told
 	if not on(k) or Q[k].th!="machines": return 1.0
 	return maxf(.7,1.0+.03*mine_(k,"count").size()-.04*int(Q[k].get("f",0)))
@@ -99,8 +110,8 @@ func sums():
 	hit={}
 	for h in V:
 		if not sat(h): continue
-		hit[h.to]=minf(hit.get(h.to,1.0),{nest=.5,count=.66,mirror=.6,walk=.0}.get(h.kd,1.0))
-func sat(h): return h.kd in ["nest","count","mirror","walk"] and h.took>0      # it has got there, and stopped
+		hit[h.to]=minf(hit.get(h.to,1.0),{toll=.66,nest=.5,count=.66,mirror=.6,walk=.0}.get(h.kd,1.0))
+func sat(h): return h.kd in ["toll","nest","count","mirror","walk"] and h.took>0      # it has got there, and stopped
 # ---- how it goes
 func tick(dt):
 	if not Data.war or g.won: return
@@ -109,7 +120,7 @@ func tick(dt):
 		t-=1.0
 		second()
 func second():
-	for k in [1,2,3]:
+	for k in [0,1,2,3] if Data.wide else [1,2,3]:
 		if not Q.has(k):
 			# not for a galaxy you left behind long ago
 			if g.gal_known(k) and T.has(theme(k)) and held(k).size()>=LATE and (g.gals_reached()<=k+1 or g.gals_reached()==k+2 and held(k+1).size()<LATE): Q[k]={th=theme(k),a=0,n=0,t=420.0*lerpf(1.0,g.pace,.5)}
@@ -145,6 +156,11 @@ func begin(k):
 	q.a=1
 	var x=T[q.th]
 	match q.th:
+		"raiders":
+			q.f=0
+			q.b=0
+			sit(add(k,"toll","a toll gate",i,weigh(i)*.18,600.0))
+			q.t=420.0
 		"swarm": sit(add(k,"nest","a nest",i,weigh(i)*.15,600.0)); q.t=420.0
 		"undead":
 			q.kind=true
@@ -192,7 +208,7 @@ func visit(h):
 	var i=int(h.to)
 	if h.here: return fight(h,i)
 	if not g.areas[i].won:
-		if h.kd in ["nest","count","mirror"]: V.erase(h); return sums()
+		if h.kd in ["toll","nest","count","mirror"]: V.erase(h); return sums()
 		h.to=onward(h)
 		h.t=maxf(h.t,120.0)
 		return
@@ -244,13 +260,122 @@ func onward(h):
 	return L.pick_random() if L.size()>0 else 0
 func dress(s,h):
 	var th=Data.THEMES[Q[h.pl].th]
-	s.title="%s %s"%[{swarm="Brood",undead="Silent",machines="Counting",shard="Mirrored",abyss="Drowned"}[Q[h.pl].th],Data.SHIP[s.cls].name.to_lower()]
+	s.title="%s %s"%[{raiders="Toll",swarm="Brood",undead="Silent",machines="Counting",shard="Mirrored",abyss="Drowned"}[Q[h.pl].th],Data.SHIP[s.cls].name.to_lower()]
 	if h.kd=="mirror": s.set_meta("trim","b48cff"); s.repaint("d8d2ee")
 	elif th.paint!="": s.repaint(th.paint)
-	if h.kd in ["mother","audit","beast"] and not h.has("lead"):
+	if h.kd in ["mother","audit","beast","king"] and not h.has("lead"):
 		h.lead=1
 		s.title=h.nm
 		s.scale*=2.2 if h.kd=="beast" else 1.7
+# ---- the raiders
+func do_raiders(k,q):
+	match int(q.a):
+		1:
+			if q.n>=5: return ledgers(k,q)
+			if q.t>0.0: return
+			q.t=450.0*lerpf(1.0,g.pace,.5)
+			if mine_(k,"toll").size()>=3: return
+			var F=free_(held(k))
+			if F.is_empty(): return
+			F.sort_custom(func(a,b): return worth(a)>worth(b))
+			var i=F[randi()%mini(3,F.size())]
+			sit(add(k,"toll","a toll gate",i,gate_v(i,q),600.0))
+			g.notify("There's a barrier across the road in %s now. It's one crate in three."%Data.AREAS[i].name,"ffb08a")
+		2: if q.t<=0.0: king(k,q,1.12)
+		4: if q.t<=0.0: done(k,"toll_broken")
+func gate_v(i,q): return weigh(i)*(.18+.03*int(q.get("f",0)))
+func at_toll(h,i,_near):
+	# business is good: another opens next door
+	h.t=690.0*lerpf(1.0,g.pace,.5)
+	h.v=minf(h.v*1.08,weigh(i)*.45)
+	if mine_(h.pl,"toll").size()>=6: return
+	var N=free_(Data.lanes(i).filter(func(o): return o!=0 and o<g.areas.size() and g.areas[o].won and g.fn.wild(o)))
+	if N.is_empty(): return
+	var j=N.pick_random()
+	sit(add(h.pl,"toll","a toll gate",j,gate_v(j,Q[h.pl]),690.0))
+	g.notify("Business is good in %s, so there's a second barrier in %s."%[Data.AREAS[i].name,Data.AREAS[j].name],"ff9a7a")
+func won_toll(_h,i,q):
+	q.n+=1
+	q.b+=1
+	g.notify(GATES[mini(q.b-1,3)]%[Data.AREAS[i].name,q.n],"8fd07a")
+func pay_cost(h): return {cr=int(snappedf(550.0*pay_k(h.pl)*(1.0+.7*int(Q[h.pl].get("f",0)))*(1.0+.03*g.fn.ground())*g.pace,10))}
+func pay_off(h):
+	if not V.has(h) or h.here or not g.can(pay_cost(h)): return
+	g.pay(pay_cost(h))
+	var q=Q[h.pl]
+	V.erase(h)
+	sums()
+	was_=""
+	q.n+=1
+	q.f+=1
+	g.play("good")
+	g.notify(PAID[mini(q.f-1,2)]%[Data.AREAS[int(h.to)].name,q.n],"f2c46d")
+func captains(k): return range(Data.REG.size()).filter(func(r): return Data.REG[r].k==k and not g.wr.broken(r))
+func ledgers(k,q):
+	q.a=2
+	q.t=900.0*lerpf(1.0,g.pace,.5)
+	for h in mine_(k): clear_(h)
+	sums()
+	was_=""
+	if captains(k).is_empty(): return king(k,q,.9)
+	g.hud.big("Five ledgers")
+	g.notify("Laid side by side they make one book. The captains don't work for the Toll King. They owe him. Every one of them pays him for the road his own supplies come in on, and every one of them thinks he's the only one.","f2c46d")
+	g.notify("You can buy one captain's debt, and he'll remember it. Or read the ledgers out on every frequency, and let them all hear. The choice is under Empire. He'll come for them himself in a quarter of an hour.","f2c46d")
+	g.play("research")
+	g.save()
+func debt_cost(k): return {cr=int(snappedf(2600.0*pay_k(k)*(1.0+.05*g.fn.ground())*g.pace,50))}
+func buy_debt(k,r):
+	var q=Q[k]
+	if q.a!=2 or q.has("who") or not r in captains(k) or not g.can(debt_cost(k)): return
+	g.pay(debt_cost(k))
+	q.who=r
+	q.t=minf(q.t,240.0)
+	g.play("good")
+	g.notify("%s read it twice, asked who else had seen it, and sent half the garrison home. Nobody will set out from there again. The Toll King has heard, and he's coming."%g.wr.lord(r),"8fd07a")
+	g.wr.steady()
+	was_=""
+func read_out(k):
+	var q=Q[k]
+	if q.a!=2 or q.has("who"): return
+	q.read=1
+	g.play("alert")
+	g.notify("You read it all out, with the sums. By the third page two captains had stopped speaking to each other and one was crying. Every garrison in the Ember Reach is an eighth weaker. He's on his way, and he isn't wearing the coat.","f2c46d")
+	g.wr.steady()
+	king(k,q,1.0)
+func king(k,q,m):
+	q.a=3
+	for h in mine_(k,"toll"): clear_(h)
+	var i=rim(k)
+	if i<0: i=held(k)[0] if held(k).size()>0 else 0
+	# what you paid him he has spent, and every gate you broke is one he can't call on
+	add(k,"king","The Toll King",i,weigh(i)*clampf(.78*m*(1.0+.09*int(q.f)-.05*int(q.b)),.5,1.15),420.0)
+	g.hud.big("The Toll King")
+	g.notify("He's coming in person, with everybody who still owes him. He'll be in %s in seven minutes, and then he's going home by way of yours. Stop him on the road."%Data.AREAS[i].name,"ff7a5c")
+	g.play("alert")
+	was_=""
+	g.save()
+func at_king(h,i,_n):
+	h.at=i
+	if i==0:
+		for x in Data.K: g.res[x]*=.88
+		g.res.cr*=.85
+		g.notify("The Toll King has been through Emberhold with a barrow. He took one crate in eight and a good deal of money, gave everybody a receipt, and he'll be round again.","ff7a5c")
+		h.to=onward(h)
+		h.t=600.0
+		return
+	var S=g.tr.store(i)
+	for x in S: S[x]*=.5
+	h.to=home_way(h)
+	h.t=230.0
+	g.notify("The Toll King has emptied half the sheds in %s, and he's bound for %s."%[Data.AREAS[i].name,Data.AREAS[int(h.to)].name],"ff7a5c")
+func won_king(h,_i,q):
+	q.a=4
+	q.t=1500.0
+	g.hud.big("The man in the good coat")
+	g.notify("He's sitting on the deck of what's left with the coat folded on his knee. He'd like to know what happens now. He has run roads for thirty years, he says, and never once lost a crate that was paid for. It's for you to say, under Empire.","f2c46d")
+	g.play("victory")
+	was_=""
+	g.save()
 # ---- the Swarm
 func do_swarm(k,q):
 	if q.a==1:
@@ -555,6 +680,7 @@ func line(h):
 	var v=g.hud.nice(int(h.v))
 	if h.here: return "Fighting in %s. %s of them left."%[nm,v]
 	match h.kd:
+		"toll": return "In %s, taking one crate in three. Strength %s. Another opens in %s."%[nm,v,g.hud.mmss(h.t)]
 		"nest": return "In %s, which makes half what it did. Strength %s. It spreads in %s."%[nm,v,g.hud.mmss(h.t)]
 		"count": return "In %s, keeping a third of everything. Strength %s."%[nm,v]
 		"mirror": return "In %s, where nobody can get past it. Strength %s."%[nm,v]
@@ -565,6 +691,7 @@ func state(k):
 	var q=Q[k]
 	if q.a==9: return "Over."
 	match q.th:
+		"raiders": return ["","%d ledgers of five."%q.n,"The ledgers are on the table. He'll come for them in %s."%g.hud.mmss(q.t),"He's on the road, with everybody who still owes him. Stop him before he gets to Emberhold.","He's beaten, and waiting to hear what happens to him."][int(q.a)]
 		"swarm": return "%d nests burned out. Six should be enough to find where they come from."%q.n if q.a==1 else "She's here. Break her and it's over."
 		"undead": return ("Walked with them %d times. Five, and they might say where they're going."%q.n if q.kind else "Broken %d times. A third would end it."%q.b) if q.a==1 else "The Long Grave is being dug at %s."%Data.AREAS[q.at].name
 		"machines": return "%d engines sent away. After six they'll send somebody important."%q.n if q.a==1 else "The Auditor is on the road. Stop it before it gets to Emberhold."
@@ -578,14 +705,16 @@ func word():
 		var show="plot_"+str(k)
 		var free=func(h): return not g.ad.F.values().any(func(f): return f.o=="hunt" and int(f.h)==h.id or f.o=="guard" and int(f.k)==int(h.k))
 		for h in mine_(k):
-			if h.kd in ["mother","audit","beast"] and free.call(h): return ["Meet %s"%h.nm,"%s Send a fleet."%line(h),show,""]
+			if h.kd in ["mother","audit","beast","king"] and free.call(h): return ["Meet %s"%h.nm,"%s Send a fleet."%line(h),show,""]
+		if q.th=="raiders" and q.a==2 and not q.has("who"): return ["Decide what to do with the ledgers","Buy one captain's debt, or read them out to everybody.",show,""]
+		if q.th=="raiders" and q.a==4: return ["Decide what becomes of the Toll King","He's waiting to hear.",show,""]
 		if q.th=="abyss" and q.a==1:
 			if not range(0,g.gals_reached()).all(func(j): return q.posts.has(j)) and q.posts.size()<4: return ["Put out listening posts","Something is eating the convoys. A post in each galaxy would hear where it is.",show,""]
 		if q.th=="abyss" and q.a==2 and mine_(k,"beast").is_empty(): return ["Bait the Thing Below","Choose where, and have your fleets waiting there.",show,""]
 		if q.th=="undead" and q.a==1:
 			for h in mine_(k,"walk"): if free.call(h): return ["Meet the Procession",line(h)+" Send a fleet to walk with them, or to stop them.",show,""]
 		for h in mine_(k):
-			if h.kd in ["nest","count","mirror"] and free.call(h): return ["%s in %s"%[{nest="Burn the nest",count="Drive out the engine",mirror="Break the reflection"}[h.kd],Data.AREAS[int(h.to)].name],"%s Send a fleet, or set one to guard the galaxy."%line(h),show,""]
+			if h.kd in ["toll","nest","count","mirror"] and free.call(h): return ["%s in %s"%[{toll="Shut the toll gate",nest="Burn the nest",count="Drive out the engine",mirror="Break the reflection"}[h.kd],Data.AREAS[int(h.to)].name],"%s Send a fleet, or set one to guard the galaxy."%line(h),show,""]
 	return []
 # ---- what you see of it, in the places that are awake
 func see():
@@ -611,6 +740,11 @@ func put(id,i,kd,k):
 	var R=hub.radius() if hub!=null else 14.0
 	var L=[]      # [model, its longest side, where, how much it glows, which way it faces, or null for any]
 	match kd:
+		"toll":
+			# a barge with a hut on it, moored where the road comes in, lamps either side, and a few of his friends
+			L=[["b_post_0",R*1.7,Vector3(R*1.75,-R*.25,R*.75),.35,Vector3.UP]]
+			for n in 2: L.append(["p_lantern_0",R*.26,Vector3(R*(1.05+.12*n),R*(.12-.3*n),R*(1.25-1.05*n)),.9,Vector3.UP])
+			for n in 5: L.append([["n_corvette_0","n_frigate_0","n_corvette_0","n_corvette_0","n_frigate_0"][n],R*[.34,.5,.32,.34,.46][n],Vector3(R*1.75,R*(.25+.1*(n%3)),R*.75)+around(r,R*.9,R*1.5),.3,null])
 		"nest":
 			# they crawl over the glass, thickest round the top
 			for n in 46:

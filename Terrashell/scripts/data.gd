@@ -106,6 +106,16 @@ static func _tech()->Dictionary:
 	 orbital_docks={name="Orbital docks",desc="Any planet you hold can take an Orbital dock: a berth, and faster repairs.",cost=600,reach=1,fac="dock"},
 	 planet_guns={name="Planet guns",desc="Any planet you hold can take Planet guns: harder-hitting bubbles everywhere.",cost=1200,reach=2,fac="guns"},
 	 trade_stations={name="Trade stations",desc="Any planet you hold can take a Trade station: credits, all day.",cost=2200,reach=3,fac="trade"},
+	 signal_books={name="Captured signal books",desc="They were writing everything down. Everything. Sensors see 12% further, and raids come less often.",cost=1100,lords=1,late=true,fx={sensor=.12,calm=.10},mat={metal=300}},
+	 riveted_keels={name="Riveted keels",desc="Their shipwrights had a trick with hot rivets and no sense of humour. Hulls are 6% stronger.",cost=2400,lords=1,late=true,fx={hull=.06},mat={metal=900,hull=60}},
+	 night_shift={name="The night shift",desc="There's no night out here, so somebody had to decide when it was. Everything your cities make +5%.",cost=5200,lords=2,late=true,fx={out=.05},mat={metal=1200,glass=250}},
+	 proving_grounds={name="Proving grounds",desc="A captain's old gunnery range, still set up, with his face on the target. Ships hit 6% harder.",cost=8200,lords=2,need="riveted_keels",late=true,fx={dmg=.06},mat={ammo=250,metal=1600}},
+	 long_cellars={name="Long cellars",desc="They'd been stealing for forty years and never thrown anything out. Room for 15% more of everything at home.",cost=13000,lords=3,late=true,fx={room=.15},mat={metal=2600,glass=500}},
+	 captains_charts={name="The captains' charts",desc="Four charts of the same sky, and none of them agree. Between them they're right. Room for four more warships, and all of them 6% faster.",cost=21000,lords=4,need="signal_books",late=true,fx={cap=4,speed=.06},mat={glass=900,hull=300}},
+	 two_ways={name="Double track",desc="One line out and one line back, and nobody waits in a siding singing. Supply lines carry a fifth more.",cost=46000,lords=5,late=true,fx={haul=.20},mat={metal=6000,parts=300}},
+	 tempered={name="Tempered panes",desc="Heated, cooled, and hit with a hammer by a man named Osric. Your bubbles are 12% stronger and ships' shields 5%.",cost=70000,lords=6,late=true,fx={cityhp=.12,shield=.05},mat={glass=3500,crystal=2500}},
+	 slip_foremen={name="Slip foremen",desc="Somebody whose whole job is knowing where the spanner is. Shipyards work a fifth faster.",cost=105000,lords=7,late=true,fx={yard=.20},mat={parts=1500,metal=9000}},
+	 weights={name="Common weights",desc="A pound is a pound now, from the Ember Reach outward. Two people have resigned over it. Credits +5%, and the empire costs 8% less to run.",cost=150000,lords=8,late=true,fx={r_cr=.05,books=-.08},mat={parts=2500,cloth=1500}},
 	 gauge={name="Standard gauge",desc="Every track, dock and crate the same width, from here to the far galaxies. Supply lines carry a third more.",cost=420000,reach=3,late=true,fx={haul=.35},mat={metal=9000,parts=2500}},
 	 cold_stores={name="Cold stores",desc="Insulated sheds in every place you hold. They keep half as much again before anybody has to stop work.",cost=300000,reach=3,late=true,fx={shed=.5},mat={glass=5000,metal=6000}},
 	 reckoners={name="Reckoning engines",desc="Brass, gears and punched cards, one in every counting house. The empire costs 15% less to run.",cost=700000,reach=3,late=true,fx={books=-.15},mat={instr=1200,parts=3000}},
@@ -236,8 +246,11 @@ const NAME2=["Reach","Shoal","Hollow","Cross","Stair","Narrows","Landing","Gap",
 const NAME3=["ford","wick","stead","haven","gate","holm","bury","ham"]
 const WILDS=[10,11,11,11,11]      # how many frontier places each galaxy has
 const WILDS_WAR=[10,21,27,31,35]      # and on maps made from 8.7 on
+const WILDS_WIDE=[20,33,27,31,35]      # and from 9.6 on, when the first two galaxies were made half as large again
 const NAME1B=["Aster","Bobbin","Cassock","Dovetail","Eddy","Foxglove","Gudgeon","Hawser","Isinglass","Juniper","Knapweed","Lodestar","Mullion","Nutmeg","Oxbow","Pumice","Quoin","Rowan","Shuttle","Teasel","Undercroft","Verdigris","Windlass","Yeoman","Almanac","Brindle","Cresset","Damson","Escapement","Furlong","Gossamer","Hobnail","Ironwort","Kiln","Lacquer","Mizzen","Nightjar","Orchard","Pilchard","Quarry","Ratline","Sorrel","Tamarisk","Vellum","Wherry","Bulwark","Capstan","Dimity","Elder","Fallstaff","Girder","Halyard","Jetsam","Lichen","Magpie","Pennant","Rampion","Sedge","Turnstile","Withy","Axle","Bracken","Corbel","Driftwood"]
+const NAME1C=["Alder","Bracket","Chantry","Elbow","Fennel","Hollin","Inkcap","Jetty","Kerbstone","Parish","Rennet","Scullery","Thatch","Vestry","Wicket","Aglet","Dimple","Gannet","Mattock","Bodkin","Quillet","Umbel","Samphire","Thimblerig","Pinafore","Larkspur","Trivet","Porridge","Mangle","Pippin"]      # and the longer beginning needs more of them
 static var big=false
+static var wide=false          # maps made from 9.6 on: four captains in the first galaxy, and five or six lords in the second
 static var open_end=false      # maps made from 8.6 on hide nothing behind the Throne. a map is made again from its seed, so older saves keep theirs
 static var war=false      # maps made from 8.7 on: more places, and every one the enemy holds has a job (war.gd)
 static var REG=[]         # their regions: {k galaxy, m stronghold, keep, areas}
@@ -265,7 +278,7 @@ static func regions(A,own,r):
 	# a small one in the first galaxy, to learn on: a captain in a keep, a yard and a works
 	var first=[]
 	var fm=-1
-	for m in GAL[0].areas:
+	for m in GAL[0].areas if not wide else []:
 		var L=own.keys().filter(func(i): return own[i]==m)
 		if L.size()>first.size():
 			first=L
@@ -278,7 +291,7 @@ static func regions(A,own,r):
 			if first[x]!=kp0: A[first[x]].use=["yard","works","","watch"][x%4] if x<4 else ""
 		A[kp0].use="keep"
 		REG.append({k=0,m=fm,keep=kp0,areas=first})
-	for k in range(1,5):
+	for k in range(0 if wide else 1,5):
 		for m in GAL[k].areas:
 			var all=own.keys().filter(func(i): return own[i]==m)
 			if all.is_empty(): continue
@@ -296,12 +309,12 @@ static func regions(A,own,r):
 			var groups=[]
 			for i in all: hang[i]=[i]
 			for i in deep_:
-				if hang[i].size()>=7:
+				if hang[i].size()>=(5 if wide and k==1 else 7):
 					groups.append(hang[i])
 					continue
 				if par[i]!=m: hang[par[i]].append_array(hang[i])
 			var over=all.filter(func(i): return not groups.any(func(L): return i in L))
-			if over.size()>=5 or groups.is_empty(): groups.append(over)
+			if over.size()>=(4 if wide and k==1 else 5) or groups.is_empty(): groups.append(over)
 			elif over.size()>0:
 				var best=groups[0]
 				for L in groups: if L.any(func(i): return par[i] in over) and (L.size()<best.size() or not best.any(func(i): return par[i] in over)): best=L
@@ -331,6 +344,7 @@ static func wilds(A,r):
 	laneof={}
 	var n1=NAME1.duplicate()
 	if war: n1.append_array(NAME1B)
+	if wide: n1.append_array(NAME1C)
 	var owned={}
 	REG=[]
 	for i in range(n1.size()-1,0,-1):
@@ -343,13 +357,23 @@ static func wilds(A,r):
 		var pts=[]
 		for m in majors: pts.append([m,A[m].o])
 		var fresh=[]
-		for q in (WILDS_WAR if war else WILDS)[k]:
+		var open_=war and (k>0 or wide)
+		for q in (WILDS_WIDE if wide else WILDS_WAR if war else WILDS)[k]:
 			var p=Vector3.ZERO
+			var gap_=-1.0
+			var gp_=Vector3.ZERO
 			for tr in 200:
 				var a=r.randf()*TAU
-				var d=r.randf_range(1700,8300 if war and k>0 else 7600)
+				var d=r.randf_range(1700,8300 if open_ else 7600)
 				p=Vector3(cos(a)*d,r.randf_range(-420,420),sin(a)*d)
-				if pts.all(func(x): return Vector2(x[1].x-p.x,x[1].z-p.z).length()>(1420.0 if war and k>0 else 1750.0)): break
+				if pts.all(func(x): return Vector2(x[1].x-p.x,x[1].z-p.z).length()>((1420.0 if not wide or k!=1 else 1280.0) if open_ else 1750.0)): break
+				if wide:
+					# if there's no gap wide enough, the widest there was
+					var cl_=pts.map(func(x): return Vector2(x[1].x-p.x,x[1].z-p.z).length()).min()
+					if cl_>gap_:
+						gap_=cl_
+						gp_=p
+					if tr==199: p=gp_
 			var i=A.size()
 			var gd=gk[(q+k*3+r.randi()%2)%gk.size()]
 			var Q=GROUND[gd]
@@ -364,7 +388,7 @@ static func wilds(A,r):
 		for i in fresh:
 			var best=majors[0]
 			for m in majors: if (m!=13 or not open_end) and A[m].o.distance_to(A[i].o)<A[best].o.distance_to(A[i].o): best=m
-			if war and k>0:
+			if open_:
 				# no stronghold has much more than its share
 				var most=ceili(1.25*fresh.size()/maxf(1.0,majors.filter(func(m): return m!=13).size()))
 				var L=majors.filter(func(m): return m!=13 and own.values().count(m)<most)
@@ -374,6 +398,18 @@ static func wilds(A,r):
 		var near0=fresh.duplicate()
 		near0.sort_custom(func(a,b): return A[a].o.length()<A[b].o.length())
 		for i in near0.slice(0,3): own[i]=majors[0]
+		if wide and k==0:
+			# four captains, and none of them with so little that he isn't worth the trouble
+			for n in 24:
+				var few=majors[0]
+				var many=majors[0]
+				for m in majors:
+					if own.values().count(m)<own.values().count(few): few=m
+					if own.values().count(m)>own.values().count(many): many=m
+				if own.values().count(few)>=4: break
+				var L=fresh.filter(func(i): return own[i]==many)
+				L.sort_custom(func(x,y): return A[x].o.distance_to(A[few].o)<A[y].o.distance_to(A[few].o))
+				own[L[0]]=few
 		for m in majors:
 			var inn=[m]
 			var todo=fresh.filter(func(i): return own[i]==m)
@@ -417,6 +453,7 @@ static func make(seed_:int,big_=false)->Array:
 	big=int(big_)>=1 and seed_>=0
 	open_end=big and int(big_)>=2
 	war=big and int(big_)>=3
+	wide=big and int(big_)>=4
 	# seed -1 is the old fixed map, for games saved before galaxies
 	gseed=seed_
 	var r=RandomNumberGenerator.new()

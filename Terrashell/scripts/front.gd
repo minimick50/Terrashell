@@ -43,6 +43,11 @@ func side(i):
 	return 1 if Data.GAL[Data.gal_of(i)].theme=="dominion" else 2
 const DEEP=[1.0,1.25,1.7,2.3,3.0]
 const DEEPW=[1.0,1.55,2.3,2.3,2.0]
+const STIFF=[1.65,1.35]
+func stiff(k):
+	if not Data.wide or k>1:
+		return 1.0
+	return lerpf(1.0,STIFF[0],clampf((ground()-2.0)/8.0,0.0,1.0)) if k==0 else STIFF[1]
 func deep(k):
 	return (DEEPW if Data.war else DEEP)[k]
 func press():
@@ -51,7 +56,7 @@ func force(i):
 	# sized to the fleet you'd have by now: a little at first, then about a thousand more for every place you hold
 	var n=float(ground())
 	var a=Data.AREAS[i]
-	return (600.0*a.t+1150.0*n*n/(n+4.0)*(1.0+(minf(n/80.0,1.12) if Data.war and n>10.0 else 0.0)))*deep(Data.gal_of(i))*g.wr.mult(i)*(1.0+.12*(int(a.get("dep",1))-1))*[.75,1.0,1.2,1.4][g.diff]*lerpf(1.0,g.pace,.3)
+	return (600.0*a.t+1150.0*n*n/(n+4.0)*(1.0+(minf(n/80.0,1.12) if Data.war and n>10.0 else 0.0)))*deep(Data.gal_of(i))*stiff(Data.gal_of(i))*g.wr.mult(i)*(1.0+.12*(int(a.get("dep",1))-1))*[.75,1.0,1.2,1.4][g.diff]*lerpf(1.0,g.pace,.3)
 func garrison(i):
 	# how much of it is left. a place nobody has seen yet still has all of it
 	if not wild(i) or g.areas[i].won or (g.pe.holds(i)>=0 and not g.pe.sieged(i)):

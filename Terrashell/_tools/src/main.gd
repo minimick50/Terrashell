@@ -65,7 +65,7 @@ func clear():
 	eco.reset(); rv.reset(); gt.reset(); hg.reset(); sv.reset(); yd.reset(); jb.reset(); gr.reset(); bd.reset(); rad.reset(); rl.reset(); sg.reset(); bj.reset(); nb.reset(); vy.reset(); tr.reset(); fn.reset(); ind.reset(); wr.reset(); ad.reset(); pe.reset(); sd.reset(); hs.reset(); cw.reset(); nt.reset(); fr.reset(); plo.reset(); asm.reset(); hushed=false; st.found={}; st.clear(); fl.best={}; fl.run=null; fl.rings_down(); sig_t=200.0
 	factions=[{name="Meridian Combine",rel=20.0,pact=false,ally=false,pos=Vector3(250,8,170),seed="Merchant houses. They buy anything and remember every debt.",col="e0b560",kinds=["home","mining","energy"]},{name="Halcyon Accord",rel=30.0,pact=false,ally=false,pos=Vector3(-260,-6,120),seed="Garden worlds that outlawed warships, then regretted it.",col="8fd07a",kinds=["garden","farm","research"]}]
 func new_game(f={},seed_=-2):
-	Data.make(randi()%1000000 if seed_==-2 else seed_,3); cosmos.galaxies(); clear(); areas[0].sup=1e12; var h=add_city("home",Vector3.ZERO,0); h.title="Emberhold"; sel_city=h; founder=f; start_with(f)
+	Data.make(randi()%1000000 if seed_==-2 else seed_,maxi(1,map_)); cosmos.galaxies(); clear(); areas[0].sup=1e12; var h=add_city("home",Vector3.ZERO,0); h.title="Emberhold"; sel_city=h; founder=f; start_with(f)
 	var s=add_ship("scout",0,Vector3(15,5,15)); s.title="Wayfarer"; gen_world(); if f.get("ship","")!="": add_ship(f.ship,0,Vector3(-14,4,18))
 	rl.deco(); theme(); started=true; focus(h,34); cy_g=0; cp_g=.5
 	if Data.big: wd.store(); fn.seen_from(0)
@@ -2035,7 +2035,7 @@ func save(quietly=false):
 		wd.enter(i); areas[i].s=snap(ships)
 	for i in wd.Z: areas[i].s=wd.Z[i].s
 	wd.enter(o_)
-	var d={known=known_nem,nem=nem,cur=view}; d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),adm=ad.dump(),peo=pe.dump(),std=sd.dump(),rcl=hs.dump(),cwy=cw.dump(),ngt=nt.dump(),frt=fr.dump(),plo=plo.dump(),asm=asm.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
+	var d={known=known_nem,nem=nem,cur=view}; d.merge({v=9,zz=wd.dump(),went=wd.went,gs=Data.gseed,founder=founder,debt=debt,pace=pace,free=free,areas=areas,unlocked=unlocked,gsd=gal_said,hired=hired,ng=ng,routes=routes,gd=gd.dump(),sg=sg.dump(),bj=bj.dump(),nb=nb.dump(),vy=vy.dump(),trd=tr.dump(),fnt=fn.dump(),ind=ind.dump(),big=4 if Data.wide else 3 if Data.war else 2 if Data.open_end else int(Data.big),war=wr.dump(),adm=ad.dump(),peo=pe.dump(),std=sd.dump(),rcl=hs.dump(),cwy=cw.dump(),ngt=nt.dump(),frt=fr.dump(),plo=plo.dump(),asm=asm.dump(),evt=ev_t,evl=ev_last,T=T,res=res,db=dep_back.map(func(q): return [q.k,v3(q.p),q.m,q.t,q.a]),tech=tech,crew=crew,nid=nid,rp=rp_target,won=won,st=stats_,price=price,eco=eco.dump(),rv=rv.dump(),rl=rl.dump(),fl=fl.dump(),sig_=st.found,sal_=st.allies,gt=gt.dump(),hg=hg.dump(),sv=sv.dump(),diff=diff,yd=yd.dump(),jb=jb.dump(),gr=gr.dump(),bd=bd.dump(),journal=journal.slice(0,40)})
 	d.f=factions.map(func(f): return {rel=f.rel,pact=f.pact,ally=f.ally,cities=f.cities,join=f.get("join",false),aid=f.get("aid",0.0)})
 	if quietly:
 		var cp=d.duplicate(true)
@@ -2047,6 +2047,7 @@ func write_save(d):
 	f.store_string(JSON.stringify(d)); f.close(); if FileAccess.file_exists(SAVE): DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE),ProjectSettings.globalize_path(SAVE+".bak"))
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE+".tmp"),ProjectSettings.globalize_path(SAVE))
 var leaving=false
+var map_=4            # which kind of map a new game gets: see Data.make
 func _notification(w): if w==NOTIFICATION_WM_CLOSE_REQUEST: leave()
 func leave():
 	# every way out comes through here: the menu, the window's own cross, the end of a test.
@@ -2166,6 +2167,11 @@ func why_locked(k):
 	var t=Data.TECH[k]; if t.has("need") and not tech.has(t.need): return "Needs "+Data.TECH[t.need].name
 	if t.has("theme") and not theme_known(t.theme): return "Something to learn from %s, once you reach them."%Data.THEMES[t.theme].who.to_lower()
 	if t.has("won") and not won: return "Opens once the Throne is yours"
+	if t.has("lords"):
+		# learned from the captains and lords you've beaten. on maps with none, from how far you've got
+		if not Data.war:
+			if gals_reached()<2+int(t.lords)/4: return "Opens later"
+		elif wr.downs.size()<int(t.lords): return "Opens when %s"%("a captain falls" if int(t.lords)==1 else "%d captains and lords have fallen, and %d %s"%[t.lords,wr.downs.size(),"has" if wr.downs.size()==1 else "have"])
 	if t.has("reach") and gals_reached()<=int(t.reach): return "Opens when you reach the %s galaxy"%["","second","third","fourth","fifth"][int(t.reach)]
 	if t.has("when"): var have=total_bubbles(); if have<t.when[1]: return "Needs %d bubbles, you have %d"%[t.when[1],have]
 	return ""

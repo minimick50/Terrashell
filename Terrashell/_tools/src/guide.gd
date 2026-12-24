@@ -65,6 +65,8 @@ func next():
 	if pw.size()>0: return pw
 	var need=[]; for k in ["food","water","energy","ore","metal"]: if g.rate.get(k,0.0)<-.02 and g.res.get(k,0.0)<g.rate.get(k,0.0)*-180.0: need.append(k)
 	if need.size()>0: var fix={food="an Agri World",water="an Ice World",energy="a Reactor World",ore="a Mining World",metal="a Foundry"}; return ["Running short of %s"%Data.RNAME[need[0]].to_lower(),"Build %s, or buy some at the Market."%fix[need[0]],"build",""]
+	var gw=g.ind.glass_word()
+	if gw.size()>0: return gw
 	if g.rp_target=="" and Data.TECH.keys().any(func(k): return not g.tech.has(k) and g.why_locked(k)==""): return ["Pick a research project","The laboratories have nothing to save up for.","research",""]
 	for c in g.mine():
 		if c.blds.size()<Builds.SLOTS and Builds.T.keys().any(func(id): return g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id))): return ["Put a building in %s"%c.title,"It has room for %d more, and you can afford one."%(Builds.SLOTS-c.blds.size()),"city_"+str(c.id),""]

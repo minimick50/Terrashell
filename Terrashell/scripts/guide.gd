@@ -111,6 +111,9 @@ func next():
 	if need.size()>0:
 		var fix={food="an Agri World",water="an Ice World",energy="a Reactor World",ore="a Mining World",metal="a Foundry"}
 		return ["Running short of %s"%Data.RNAME[need[0]].to_lower(),"Build %s, or buy some at the Market."%fix[need[0]],"build",""]
+	var gw=g.ind.glass_word()
+	if gw.size()>0:
+		return gw
 	if g.rp_target=="" and Data.TECH.keys().any(func(k): return not g.tech.has(k) and g.why_locked(k)==""):
 		return ["Pick a research project","The laboratories have nothing to save up for.","research",""]
 	for c in g.mine():

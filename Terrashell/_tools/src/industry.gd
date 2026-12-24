@@ -35,6 +35,10 @@ const CROSSW=[
 	{metal=60000,food=34000,glass=24000,parts=16000,cloth=26000,nat=14000},
 	{metal=420000,water=160000,parts=190000,brandy=60000,instr=60000,nat=70000},
 	{metal=950000,energy=600000,parts=400000,brandy=140000,instr=130000,engine=14000,nat=110000}]
+# and with a longer beginning there's more to send, and more people to send it
+const CROSSX=[
+	{metal=7500,food=6000,water=4000,glass=2600,cloth=1200},
+	{metal=95000,food=60000,energy=45000,glass=38000,parts=24000,cloth=36000,nat=22000}]
 var g
 var room={}           # how much home has room for, by good
 var cx={}             # the crossings under way: galaxy -> {to, from, all, need, on, t}
@@ -431,7 +435,7 @@ func barred(a,b):
 func begin(k,from,to):
 	if cx.has(str(k)): return
 	var all={}
-	var C=(CROSSW if Data.war else CROSS)[k]
+	var C=CROSSX[k] if Data.wide and k<2 else (CROSSW if Data.war else CROSS)[k]
 	for q in C:
 		var n=maxi(20,int(C[q]*g.pace*(1.0 if Data.big or k==0 else .12)))      # the small map from before 8.5 has a fifth of the places
 		if q=="nat":
@@ -515,8 +519,10 @@ func coming():
 	for c in g.wd.bubbles(): for q in c.queue: n+=int(Data.FREIGHT.has(q.c))
 	return n
 # ---- what the Next card says about all this
-func word():
+func glass_word():
 	if g.cur==0 and g.res.get("glass",0.0)<24.0 and g.rate.get("glass",0.0)<.25 and g.total_bubbles()<60: return ["You're nearly out of glass","Every new bubble is made of it. Buy some at the Market, or put a second Foundry on the Glassworks.","market",""]
+	return []
+func word():
 	for k in cx:
 		var q=cx[k]
 		var miss=q.need.keys().filter(func(x): return g.res.get(x,0.0)<minf(q.need[x],60.0) and g.rate.get(x,0.0)<.05)

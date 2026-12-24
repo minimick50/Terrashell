@@ -301,7 +301,7 @@ func auto_lines():
 	for k in Data.K:
 		want_[k]=I.aim(k)
 	for k in ["glass","parts","cloth","brandy","instr","engine"]:
-		if k=="glass" and g.res.glass<60.0 and g.res.cr>400.0:
+		if k=="glass" and g.res.glass<60.0 and g.res.cr>160.0:
 			g.eco.auto[k]=["buy",90.0]
 		elif g.res.cr>3000.0 and g.res[k]<want_[k]*.6 and k!="engine":
 			g.eco.auto[k]=["buy",want_[k]*.6]
@@ -373,8 +373,22 @@ func play_plots():
 				g.wd.enter(o)
 		print("%5.1f min  PLOT beat %s %d with %d"%[g.T/60,h.nm,int(h.v),int(sf)])
 		P.beaten(h,int(h.to))
-	for k in P.Q:
+	for k in P.Q.keys():
 		var q=P.Q[k]
+		if q.th=="raiders":
+			# pays when he's well off, buys the strongest captain's debt, and gives the man a job half the time
+			if q.a==1 and randf()<.01:
+				for h in P.mine_(k,"toll"):
+					if g.res.cr>P.pay_cost(h).cr*2.0:
+						P.pay_off(h)
+						break
+			if q.a==2 and not q.has("who") and randf()<.02 and P.captains(k).size()>0:
+				if g.can(P.debt_cost(k)):
+					P.buy_debt(k,P.captains(k)[-1])
+				elif q.t<200.0:
+					P.read_out(k)
+			if q.a==4 and randf()<.02:
+				P.done(k,"toll_kept" if randf()<.5 else "toll_broken")
 		if q.th=="abyss" and q.a==1:
 			for j in g.gals_reached():
 				P.post(k,j)
@@ -1459,11 +1473,14 @@ func _ready():
 					g.gr.endow()
 				if g.res.rp>g.gr.scost(sb)*1.2+(g.tech_cost(g.rp_target) if g.rp_target!="" else 0):
 					g.gr.work_on(sb[0])
-			var did=false
-			if g.res.cr>2500 and g.res.metal>400:
-				did=auto_planets(false)
-				if g.res.metal>1200.0*g.cost_k() or randf()<.25:
-					did=auto_blds(did)
+			# a person saves up: for glass when there's none, and for a colony ship when there's somewhere to send one
+			var hold_=g.total_bubbles()<160 and g.total_bubbles()>8 and (g.res.glass<30.0 or g.wd.W.keys().any(func(a): return g.wd.hub(a)==null and g.wd.found_why(a)=="" and not colon.has(a)))
+			var did=hold_
+			if not hold_:
+				if g.res.cr>2500 and g.res.metal>400:
+					did=auto_planets(false)
+					if g.res.metal>1200.0*g.cost_k() or randf()<.25:
+						did=auto_blds(did)
 			if g.res.cr>4000:
 				for q in [["metal",900.0],["circuits",160.0],["hull",300.0],["ammo",300.0]]:
 					if g.res[q[0]]<q[1]*g.cost_k():
@@ -6309,6 +6326,192 @@ func _ready():
 			no7.call("no thanks for it")
 		print("MEMORY %d MB, objects %d"%[Performance.get_monitor(Performance.MEMORY_STATIC)/1048576,Performance.get_monitor(Performance.OBJECT_COUNT)])
 		print("DONE")
+	if "toll" in want:
+		# the Toll King, from the first barrier to what becomes of him, each way it can go. a gate is really fought for, and it's saved and loaded half way
+		var noT=func(w):
+			printerr("SCRIPT ERROR: TOLL ",w)
+		g.hud.menu(false)
+		g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"},4242)
+		g.gd.step=99
+		run(1.0)
+		if not Data.wide:
+			noT.call("a new game isn't on the new kind of map")
+		var P=g.plo
+		var calmT=func():
+			g.ev=null
+			g.ev_t=9e9
+			g.fn.next=9e9
+			g.rv.next=9e9
+			g.bj.next=9e9
+			g.party=9e9
+			g.hs.next=9e9
+			g.fn.on=null
+			for k in g.res:
+				g.res[k]=maxf(g.res[k],60000.0)
+		calmT.call()
+		var L_=Data.GAL[0].areas.filter(func(i): return g.fn.wild(i))
+		L_.sort_custom(func(a,b): return int(Data.AREAS[a].dep)<int(Data.AREAS[b].dep))
+		for i in L_.slice(0,6):
+			g.areas[i].won=true
+			if not g.wd.has(i):
+				g.wd.open_area(i)
+		for i in L_.slice(0,6):
+			if g.wd.hub(i)==null:
+				g.wd.settle(i,3)
+		for c in ["cruiser","cruiser","cruiser","frigate","frigate","frigate","flagship","flagship"]:
+			var s=g.add_ship(c,0,Vector3(randf_range(-40,40),8,randf_range(40,80)))
+			s.home=s.position
+		run(2.0)
+		P.reset()
+		P.second()
+		if not P.Q.has(0):
+			noT.call("nothing begins in the first galaxy")
+		P.Q[0].t=0.0
+		P.second()
+		print("TOLL begins: ",P.state(0)," | ",P.V.map(func(x): return P.line(x))," | next ",P.word())
+		if P.V.size()!=1:
+			noT.call("there's no gate")
+		var h=P.V[0]
+		var at_=int(h.to)
+		print("TOLL work there ",snappedf(g.fn.out(at_,"metal"),.01))
+		if g.fn.out(at_,"metal")>.8:
+			noT.call("it takes nothing")
+		g.wd.look(at_)
+		g.follow=null
+		run(2.0)
+		P.was_=""
+		P.see()
+		var hb=g.wd.hub(at_)
+		g.ct_g=hb.position
+		g.cd_g=hb.radius()*6.5
+		g.cp_g=.3
+		g.cy_g=.5
+		g.hud.show_panel("")
+		settle()
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("toll_gate")
+		g.hud.gsel=0
+		g.hud.sel_area=at_
+		g.hud.show_panel("paths")
+		run(.3)
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("toll_map")
+		await get_tree().process_frame
+		g.hud.side.get_child(0).get_node("S").scroll_vertical=420
+		run(.1)
+		await shot("toll_page")
+		g.hud.show_panel("")
+		# it spreads
+		P.at_toll(h,at_,false)
+		print("TOLL gates after a while: ",P.V.size())
+		# fought for
+		var F_=g.wd.fleet().filter(func(s): return g.warship(s))
+		h.v=minf(h.v,g.hud.strength(F_)*.35)
+		for s in F_:
+			if s.ar!=at_:
+				s.way=[]
+				g.wd.cross(s,at_)
+			s.position=hb.position+Vector3(randf_range(-30,30),6,hb.radius()+34.0)
+			s.goal=null
+			s.order="idle"
+		var t0=g.T
+		while P.V.has(h) and g.T-t0<900.0:
+			calmT.call()
+			fast(5.0)
+			await breathe()
+		print("TOLL fought for: ledgers ",P.Q[0].n," after ",int(g.T-t0)," s")
+		if P.Q[0].n!=1:
+			noT.call("the fleet never shut it. here %s v %d"%[h.here,int(h.v)])
+		# paid off, and dearer every time
+		var c_=[]
+		while P.Q[0].n<5:
+			if P.V.is_empty():
+				P.Q[0].t=0.0
+				P.second()
+			var x=P.V[0]
+			calmT.call()
+			c_.append(P.pay_cost(x).cr)
+			P.pay_off(x)
+			if c_.size()>9:
+				noT.call("paying does nothing")
+				break
+		print("TOLL paid ",c_," ledgers ",P.Q[0].n)
+		P.second()
+		print("TOLL then: ",P.state(0)," captains ",P.captains(0).map(func(r): return g.wr.lord(r))," next ",P.word())
+		if P.Q[0].a!=2 or P.captains(0).size()<2:
+			noT.call("the ledgers lead nowhere")
+		g.hud.gsel=0
+		g.hud.show_panel("paths")
+		run(.3)
+		await get_tree().process_frame
+		g.hud.side.get_child(0).get_node("S").scroll_vertical=420
+		run(.1)
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("toll_ledgers")
+		g.hud.show_panel("")
+		g.save()
+		g.load_game()
+		run(1.0)
+		calmT.call()
+		if P.Q[0].a!=2 or P.Q[0].n!=5:
+			noT.call("the save lost it")
+		var r1=int(P.captains(0)[-1])
+		var kp=int(Data.REG[r1].keep)
+		var m0=g.wr.mult(kp)
+		P.buy_debt(0,r1)
+		print("TOLL a captain bought: his keep %.2f -> %.2f, sends anybody out %s"%[m0,g.wr.mult(kp),g.wr.sends(kp)])
+		if g.wr.mult(kp)>m0*.8 or g.wr.sends(kp):
+			noT.call("his debt bought nothing")
+		P.Q[0].t=0.0
+		P.second()
+		var K_=P.mine_(0,"king")
+		if K_.size()!=1:
+			noT.call("he never came")
+		print("TOLL ",P.state(0)," | ",P.line(K_[0])," against a place's ",int(P.weigh(int(K_[0].to))))
+		# nobody meets him: he walks all the way home
+		var n9=0
+		while int(K_[0].at)!=0 and n9<12:
+			P.at_king(K_[0],int(K_[0].to),false)
+			n9+=1
+		print("TOLL left alone he gets home in %d stops"%n9)
+		if n9>=12:
+			noT.call("he never gets home")
+		P.beaten(K_[0],int(K_[0].to))
+		print("TOLL ",P.state(0)," next ",P.word())
+		if P.Q[0].a!=4:
+			noT.call("beating him changes nothing")
+		g.hud.show_panel("paths")
+		run(.3)
+		await get_tree().process_frame
+		g.hud.side.get_child(0).get_node("S").scroll_vertical=420
+		run(.1)
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("toll_choice")
+		g.hud.show_panel("")
+		P.done(0,"toll_kept")
+		print("TOLL kept: ",g.gr.fx_text(P.gifts())," supply lines x",snappedf(1.0+g.gr.v("haul"),.01))
+		if g.gr.v("haul")<.14:
+			noT.call("the roads are no better")
+		# and the other way through it: read out, and burned
+		P.reset()
+		P.Q[0]={th="raiders",a=2,n=5,t=900.0,f=0,b=5}
+		P.read_out(0)
+		print("TOLL read out: garrisons x%.2f, "%P.grip(0),P.V.map(func(x): return P.line(x)))
+		if P.grip(0)>.9 or P.mine_(0,"king").size()!=1:
+			noT.call("reading them out does nothing")
+		P.beaten(P.V[0],int(P.V[0].to))
+		P.done(0,"toll_broken")
+		print("TOLL burned: ",g.gr.fx_text(P.gifts()))
+		g.save()
+		g.load_game()
+		run(1.0)
+		if not P.over("raiders") or P.on(0):
+			noT.call("the ending wasn't saved")
+		print("DONE")
 	if "plots" in want:
 		# what the enemy in each middle galaxy gets up to: all five stories from beginning to end, with a real fight in each, saved half way
 		var noP=func(w):
@@ -7128,6 +7331,101 @@ func _ready():
 			g.hud.toasts=[]
 			g.hud.bigt.l=0.0
 			await shot("dark_"+q[0])
+		print("DONE")
+	if "maps" in want:
+		# maps are made again from their seed when a save is loaded, so the old kinds must never change. HASHES are what they were
+		for kind_ in [0,1,2,3]:
+			var o_=""
+			for sd_ in [-1,7,77,4242,900001]:
+				Data.make(sd_,kind_)
+				o_+=str(hash(str(Data.AREAS)+str(Data.GAL)+str(Data.GATE)+str(Data.REG)))+" "
+			print("MAPS kind %d  %s"%[kind_,o_])
+		var low=1000000
+		for n in 40:
+			Data.make(n*7919+13,4)
+			var W_=[]
+			for k in 5:
+				W_.append(Data.GAL[k].areas.size())
+			var R0=Data.REG.filter(func(q): return q.k==0)
+			var R1=Data.REG.filter(func(q): return q.k==1)
+			var nm_={}
+			for a_ in Data.AREAS:
+				nm_[a_.name]=nm_.get(a_.name,0)+1
+			# every place can be got to from home by lanes and gates
+			var seen_={0:1}
+			var q_=[0]
+			while q_.size()>0:
+				var c_=q_.pop_front()
+				for i in Data.AREAS.size():
+					if not seen_.has(i) and (i in Data.AREAS[c_].to or c_ in Data.AREAS[i].to):
+						seen_[i]=1
+						q_.append(i)
+			var near_=1e9
+			for k in 2:
+				var L_=Data.GAL[k].areas
+				for i in L_:
+					for j in L_:
+						if i>=j:
+							continue
+						var d_=Data.off_of(i).distance_to(Data.off_of(j))
+						near_=minf(near_,d_)
+						if d_<900.0:
+							printerr("SCRIPT ERROR: MAPS %s (%d) and %s (%d) are %d apart in galaxy %d of map %d"%[Data.AREAS[i].name,i,Data.AREAS[j].name,j,d_,k,n])
+			low=mini(low,int(near_))
+			if n<8:
+				print("MAPS wide ",W_," captains ",R0.map(func(q): return q.areas.size())," lords ",R1.map(func(q): return q.areas.size())," nearest ",int(near_))
+			if W_!=[24,36,30,33,37] and n==0:
+				print("MAPS sizes ",W_)
+			if R0.size()!=4 or R0.any(func(q): return q.areas.size()<3):
+				printerr("SCRIPT ERROR: MAPS captains ",R0.map(func(q): return q.areas.size()))
+			if R1.size()<3:
+				printerr("SCRIPT ERROR: MAPS only %d lords in the second galaxy"%R1.size())
+			if seen_.size()!=Data.AREAS.size():
+				printerr("SCRIPT ERROR: MAPS somewhere can't be got to: %d of %d"%[seen_.size(),Data.AREAS.size()])
+			if nm_.values().max()>1:
+				printerr("SCRIPT ERROR: MAPS two places with one name")
+		print("MAPS nearest two places in forty maps: ",low)
+		# and what the first two look like on the page, and in the sky
+		g.hud.menu(false)
+		g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"},4242)
+		g.gd.step=99
+		run(1.0)
+		g.ev_t=9e9
+		g.party=9e9
+		for k in 2:
+			var n_=0
+			for i in Data.GAL[k].areas:
+				g.areas[i].seen=true
+				n_+=1
+				if n_<Data.GAL[k].areas.size()*(.85 if k==0 else .6):
+					g.areas[i].won=true
+					if not g.wd.has(i):
+						g.wd.open_area(i)
+						if g.wd.hub(i)==null:
+							g.wd.settle(i,2)
+		for k in 2:
+			g.hud.gsel=k
+			g.hud.sel_area=Data.GAL[k].areas[3]
+			g.hud.show_panel("paths")
+			run(.4)
+			settle()
+			g.hud.toasts=[]
+			g.hud.bigt.l=0.0
+			await shot("maps_page_%d"%k)
+			g.hud.show_panel("")
+			g.wd.look(Data.GAL[k].areas[0])
+			g.follow=null
+			g.ct_g=Vector3.ZERO
+			g.cp_g=.75
+			for q in [["near",2600.0],["system",Cosmos.VIEW[2]],["gal",Cosmos.VIEW[3]*.55]]:
+				g.cd_g=q[1]
+				run(2.0)
+				g.cd=g.cd_g
+				settle()
+				run(.3)
+				g.hud.toasts=[]
+				g.hud.bigt.l=0.0
+				await shot("maps_%s_%d"%[q[0],k])
 		print("DONE")
 	if "sums" in want:
 		# what a big empire's sums cost, piece by piece: FROM a saved campaign
