@@ -7265,7 +7265,7 @@ func _ready():
 		for h in g.hs.H.slice(1):
 			g.hs.H.erase(h)
 		h9.v=24000.0
-		h9.t=700.0
+		h9.t=330.0
 		A9.order(1,"hunt",h9.id)
 		var t9=g.T
 		N.tide=9e9
