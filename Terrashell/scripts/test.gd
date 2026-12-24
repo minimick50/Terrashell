@@ -6870,6 +6870,45 @@ func _ready():
 				print("GUARD %4d s  %s"%[int(g.T-t0),w_.left(330)])
 		print("GUARD after %d minutes: %d dealt with, %d still about, ended %s"%[int((g.T-t0)/60),P.Q[1].n,P.V.size(),str(P.fin)])
 		print("DONE")
+	if "closeup" in want:
+		# looking straight at the middle of each kind of city, as when it's double clicked: the camera must stand back from it, never inside a wall. and a blast ring
+		g.hud.menu(false)
+		g.late_game()
+		run(2.0)
+		g.ev_t=9e9
+		g.fn.next=9e9
+		g.bj.next=9e9
+		g.party=9e9
+		for k in ["military","foundry","home","shipyard","research"]:
+			var c=g.mine().filter(func(x): return x.kind==k)
+			if c.is_empty():
+				continue
+			g.focus(c[0],12.0)
+			g.cp_g=.42
+			run(1.0)
+			for i in 60:
+				await get_tree().process_frame
+				if g.sld.have.has(c[0].mi.mesh):
+					break
+			run(1.0)
+			settle()
+			var away_=g.cam.global_position.distance_to(g.cosmos.F)
+			print("CLOSEUP ",k," asked for 12, stands at %.1f"%away_)
+			if away_<11.0:
+				printerr("SCRIPT ERROR: CLOSEUP the camera is pushed into ",k)
+			g.hud.toasts=[]
+			await shot("closeup_"+k)
+		g.ct_g=Vector3(-60,30,60)
+		g.cd_g=90.0
+		g.follow=null
+		settle()
+		g.boom(g.ct_g,6.0)
+		g.ring(g.ct_g,26.0)
+		for i in 3:
+			g._process(.09)
+		g.hud.toasts=[]
+		await shot("closeup_ring")
+		print("DONE")
 	if "wheel" in want:
 		# one mouse wheel, all the way: every galaxy, down to a face in a crowd, and back out again
 		var noW=func(w):

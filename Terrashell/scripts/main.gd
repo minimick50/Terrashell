@@ -830,18 +830,12 @@ func ring(p,r):
 	if cur!=view:
 		return
 	var m=MeshInstance3D.new()
-	var q=TorusMesh.new()
-	q.inner_radius=.93
-	q.outer_radius=1.0
-	q.rings=48
-	q.ring_segments=6
+	var q=PlaneMesh.new()
+	q.size=Vector2(2.1,2.1)
 	m.mesh=q
-	var k=StandardMaterial3D.new()
-	k.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	k.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	k.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
-	k.albedo_color=Color(1,.72,.42,.55)
-	k.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var k=ShaderMaterial.new()
+	k.shader=load("res://shaders/blast.gdshader")
+	k.set_shader_parameter("seed",randf()*100.0)
 	m.material_override=k
 	m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.position=p
@@ -874,7 +868,7 @@ func death_tick(dt):
 		q.l+=dt
 		var u=q.l/1.1
 		q.n.scale=Vector3.ONE*max(.1,q.r*(1.0-pow(1.0-min(1.0,u),3.0)))
-		q.k.albedo_color.a=.55*max(0.0,1.0-u)
+		q.k.set_shader_parameter("fade",pow(maxf(0.0,1.0-u),1.4)*1.5)
 		q.o.light_energy=5.0*max(0.0,1.0-u*2.5)
 		if u>=1:
 			q.n.queue_free()
@@ -4156,7 +4150,8 @@ func camera(dt):
 		if started and cd<60.0:
 			# close in, the walls are real: never stand inside one
 			var cw_=city_here()
-			if cw_!=null and sld.near(cw_) and cd<16.0:
+			# only for somewhere the wheel brought you to, out in the open. looking at the middle of a city, there are walls between you and it, and they're what you came to see
+			if cw_!=null and sld.near(cw_) and cd<16.0 and street_p!=null and ct_g.distance_to(street_p)<.6:
 				var room_=sld.clear_from(cw_,cosmos.F,dir,pl)
 				push=lerpf(push,clampf(room_/pl,.12,1.0),1.0-exp(-dt*(14.0 if room_/pl<push else 3.0)))
 				if push<.995:
@@ -4452,6 +4447,7 @@ func command(mp):
 	hud.ping(g,Color(.5,.8,1))
 	play("order")
 var push=1.0
+var street_p=null
 const NEAREST=2.6
 var in_n=0
 var in_t=0.0
@@ -4516,6 +4512,7 @@ func street_at(mp):
 		if b==null:
 			return
 		ct_g=ct_g.lerp(b,.42 if cd_g>8.0 else .3)
+		street_p=ct_g
 		var v=sld.best(c,ct_g,cyaw,cpitch,cd_g)
 		if sld.clear_from(c,ct_g,Vector3(sin(cyaw)*cos(cpitch),sin(cpitch),cos(cyaw)*cos(cpitch)),cd_g)<cd_g*.9:
 			cy_g=v[0]

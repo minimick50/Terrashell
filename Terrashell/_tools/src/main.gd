@@ -180,7 +180,7 @@ func hulk(t):
 	boom(t.position,t.size()*.35)
 func ring(p,r):
 	if cur!=view: return
-	var m=MeshInstance3D.new(); var q=TorusMesh.new(); q.inner_radius=.93; q.outer_radius=1.0; q.rings=48; q.ring_segments=6; m.mesh=q; var k=StandardMaterial3D.new(); k.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED; k.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; k.blend_mode=BaseMaterial3D.BLEND_MODE_ADD; k.albedo_color=Color(1,.72,.42,.55); k.cull_mode=BaseMaterial3D.CULL_DISABLED; m.material_override=k; m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position=p; m.rotation=Vector3(randfn(0,.4),0,randfn(0,.4)); net.add_child(m)
+	var m=MeshInstance3D.new(); var q=PlaneMesh.new(); q.size=Vector2(2.1,2.1); m.mesh=q; var k=ShaderMaterial.new(); k.shader=load("res://shaders/blast.gdshader"); k.set_shader_parameter("seed",randf()*100.0); m.material_override=k; m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position=p; m.rotation=Vector3(randfn(0,.4),0,randfn(0,.4)); net.add_child(m)
 	var o=OmniLight3D.new(); o.light_color=Color(1,.7,.4); o.omni_range=r*4.0; o.light_energy=5.0; m.add_child(o); rings.append({n=m,k=k,o=o,r=r,l=0.0})
 func death_tick(dt):
 	for h in hulks:
@@ -188,7 +188,7 @@ func death_tick(dt):
 		if h.b<=0: h.b=randf_range(.10,.26); boom(h.n.position+h.n.global_basis.orthonormalized()*Vector3(randfn(0,.05),randfn(0,.05),randf_range(-.42,.42))*h.z,h.z*.10,h.z<12)
 		if h.l<=0: boom(h.n.position,h.z*.95); ring(h.n.position,h.z*1.9); wreckage(h.n.position,h.z*1.4,h.v); h.n.queue_free()
 	hulks=hulks.filter(func(h): return h.l>0)
-	for q in rings: q.l+=dt; var u=q.l/1.1; q.n.scale=Vector3.ONE*max(.1,q.r*(1.0-pow(1.0-min(1.0,u),3.0))); q.k.albedo_color.a=.55*max(0.0,1.0-u); q.o.light_energy=5.0*max(0.0,1.0-u*2.5); if u>=1: q.n.queue_free()
+	for q in rings: q.l+=dt; var u=q.l/1.1; q.n.scale=Vector3.ONE*max(.1,q.r*(1.0-pow(1.0-min(1.0,u),3.0))); q.k.set_shader_parameter("fade",pow(maxf(0.0,1.0-u),1.4)*1.5); q.o.light_energy=5.0*max(0.0,1.0-u*2.5); if u>=1: q.n.queue_free()
 	rings=rings.filter(func(q): return q.l<1.1)
 func fx_tick(dt):
 	death_tick(dt)
@@ -1626,7 +1626,8 @@ func camera(dt):
 		if started and cd<60.0:
 			# close in, the walls are real: never stand inside one
 			var cw_=city_here()
-			if cw_!=null and sld.near(cw_) and cd<16.0:
+			# only for somewhere the wheel brought you to, out in the open. looking at the middle of a city, there are walls between you and it, and they're what you came to see
+			if cw_!=null and sld.near(cw_) and cd<16.0 and street_p!=null and ct_g.distance_to(street_p)<.6:
 				var room_=sld.clear_from(cw_,cosmos.F,dir,pl)
 				push=lerpf(push,clampf(room_/pl,.12,1.0),1.0-exp(-dt*(14.0 if room_/pl<push else 3.0)))
 				if push<.995: cam.position=cosmos.F+dir*pl*push
@@ -1741,6 +1742,7 @@ func command(mp):
 	for s in list: s.goal=g+bs*formation(i,list.size(),s); s.order="move"; s.tgt=null; s.home=s.goal; i+=1
 	hud.ping(g,Color(.5,.8,1)); play("order")
 var push=1.0
+var street_p=null        # the last place the wheel came down to in a street
 const NEAREST=2.6       # as close as you get to the street before the next turn of the wheel takes you indoors
 var in_n=0
 var in_t=0.0
@@ -1792,6 +1794,7 @@ func street_at(mp):
 		if b==null and h!=null: b=h.position+h.normal*.22+Vector3.UP*.12
 		if b==null: return
 		ct_g=ct_g.lerp(b,.42 if cd_g>8.0 else .3)
+		street_p=ct_g
 		var v=sld.best(c,ct_g,cyaw,cpitch,cd_g)
 		if sld.clear_from(c,ct_g,Vector3(sin(cyaw)*cos(cpitch),sin(cpitch),cos(cyaw)*cos(cpitch)),cd_g)<cd_g*.9:
 			cy_g=v[0]
