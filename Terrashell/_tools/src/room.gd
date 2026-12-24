@@ -417,8 +417,22 @@ func draw(c,F,FB):
 	else:
 		var B=Builds.T[kind]
 		L=[B.name,"%s, %s"%[city.title,Data.AREAS[g.wd.area_of(city)].name],B.d,g.bl.text(kind)]
+	# something dark behind the words that fades out to the right, so that they can be read over a bright wall
+	var wide_=440.0
+	for q in [[L[0],44],[L[1],20],[L[2],17],[L[3],16]]: wide_=maxf(wide_,F.get_string_size(str(q[0]),0,-1,q[1]).x)
+	var ink_=Color(.02,.015,.012,.72*a)
+	var out_=Color(ink_,0.0)
+	var x1=70.0+wide_
+	var x2=x1+260.0
+	var y1=bar
+	var y2=bar+178.0
+	var y3=y2+70.0
+	c.draw_polygon(PackedVector2Array([Vector2(0,y1),Vector2(x1,y1),Vector2(x1,y2),Vector2(0,y2)]),PackedColorArray([ink_,ink_,ink_,ink_]))
+	c.draw_polygon(PackedVector2Array([Vector2(x1,y1),Vector2(x2,y1),Vector2(x2,y2),Vector2(x1,y2)]),PackedColorArray([ink_,out_,out_,ink_]))
+	c.draw_polygon(PackedVector2Array([Vector2(0,y2),Vector2(x1,y2),Vector2(x1,y3),Vector2(0,y3)]),PackedColorArray([ink_,ink_,out_,out_]))
+	c.draw_polygon(PackedVector2Array([Vector2(x1,y2),Vector2(x2,y2),Vector2(x1,y3)]),PackedColorArray([ink_,out_,out_]))
 	c.txt(Vector2(70,bar+70),L[0],Color(Color("d9a25c"),a),44,false,FB)
 	c.txt(Vector2(72,bar+104),L[1],Color(Color("ece3d4"),a*.9),20,false)
-	c.txt(Vector2(72,bar+134),L[2],Color(Color("9a9288"),a*.9),17,false)
-	c.txt(Vector2(72,bar+160),L[3],Color(Color("8fc8e8"),a*.9),16,false)
+	c.txt(Vector2(72,bar+134),L[2],Color(Color("cfc5b6"),a*.95),17,false)
+	c.txt(Vector2(72,bar+160),L[3],Color(Color("a6d8f2"),a*.95),16,false)
 	c.txt(Vector2(vs.x/2,vs.y-bar*.42),"Drag to look round    wheel closer    Space lets the camera drift again    A and D the others here    Esc leave",Color("9a9288"),16)

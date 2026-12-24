@@ -298,11 +298,54 @@ def battery(k):
     # the turntable and the breech, barrel going up through the roof
     k.lathe(0,0,-4,[(0,0),(5.0,0),(5.0,.4),(4.6,.5),(0,.5)],'gun',40)
     for i in range(24): a=i*math.pi/12; k.box(math.cos(a)*4.8,.4,-4+math.sin(a)*4.8,.4,.14,.3,'yellow' if i%2 else 'black',0,ry=-math.degrees(a))
-    k.box(0,.5,-4,5.2,2.6,4.4,'gun',.15,taper=.85); k.box(0,3.1,-4,4.2,1.6,3.6,'hulld',.12,taper=.8)
-    with k.at(0,3.6,-4,0,rx=-38):
-        k.cyl(0,0,0,1.5,3.0,'gun',28); k.cyl(0,3.0,0,1.15,9.0,'steel',24); k.cyl(0,3.0,0,1.3,.5,'gun',24); k.cyl(0,6.5,0,1.25,.4,'gun',24)
-    for q in (-1,1): k.box(q*2.7,.5,-4,.7,3.6,1.6,'hulld',.08); k.cyl(q*2.9,2.6,-4,.6,.8,'steel',16,rz=90)
-    k.box(0,.5,-1.6,2.0,1.4,.8,'dark',.05); k.box(0,1.2,-1.15,1.4,.6,.05,'redg',0)
+    # the carriage: riveted plate, brass where hands go, and stripes where they shouldn't
+    k.box(0,.5,-4,5.0,2.3,4.4,'hulld',.14,taper=.88); k.box(0,.5,-4,5.3,.35,4.7,'steel',.06); k.box(0,2.72,-4,4.6,.14,4.05,'brass',.03)
+    for q in (-1,1):
+        for z in (-5.6,-4.0,-2.4):
+            k.box(q*2.36,1.0,z,.08,1.35,1.25,'plated',.03)
+            for a in (-.5,.5):
+                for b in (.12,1.2): k.cyl(q*2.42,1.0+b,z+a,.055,.06,'brass',8,rz=90)
+        k.box(q*1.55,.95,-1.74,1.2,1.45,.08,'plated',.03)
+        for b in (.15,.75,1.3):
+            for a in (-.48,.48): k.cyl(q*1.55+a,.95+b,-1.68,.05,.06,'brass',8,rx=90)
+        for n in range(6): k.box(q*2.62,.55,-5.8+n*.72,.05,.24,.36,'yellow' if n%2 else 'black',0)
+    # two great arms, and the trunnion the gun turns on
+    for q in (-1,1):
+        k.box(q*2.0,2.8,-4,.55,2.5,2.3,'steel',.1,taper=.62); k.box(q*2.3,3.0,-4,.12,1.7,1.5,'bronze',.05,taper=.6)
+        k.cyl(q*2.36,4.75,-4,.78,.42,'steel',28,rz=90); k.cyl(q*2.6,4.75,-4,.56,.2,'brass',28,rz=90); k.cyl(q*2.72,4.75,-4,.2,.12,'bronze',16,rz=90)
+        for a in range(8): t=a*math.pi/4; k.cyl(q*2.72,4.75+math.sin(t)*.42,-4+math.cos(t)*.42,.05,.08,'steel',8,rz=90)
+    with k.at(0,4.75,-4,0,rx=-38):
+        # the piece itself, breech downwards, with the bands shrunk on
+        k.cyl(0,-3.3,0,1.38,3.9,'steel',36); k.cyl(0,.6,0,1.12,3.4,'hulld',32); k.cyl(0,4.0,0,.92,9.0,'steel',32)
+        for y,r_,h_,c_ in ((-3.35,1.5,.5,'brass'),(-2.0,1.46,.22,'bronze'),(-.75,1.46,.22,'bronze'),(.45,1.44,.4,'brass'),(2.2,1.18,.18,'bronze'),(3.85,1.18,.4,'brass'),(6.2,.99,.2,'bronze'),(8.6,.99,.2,'bronze'),(11.0,.99,.3,'brass')): k.cyl(0,y,0,r_,h_,c_,36)
+        # what takes the kick
+        for q in (-1,1):
+            k.cyl(q*.95,-1.6,1.15,.24,5.2,'brass',18); k.cyl(q*.95,3.6,1.15,.13,2.6,'steel',14)
+            for y in (-1.5,1.2,3.3): k.box(q*.95,y,.95,.62,.22,.7,'bronze',.04)
+        # the breech: a door as thick as a man, its wheel, and the light that says it's loaded
+        k.cyl(0,-3.75,0,1.12,.42,'hulld',32); k.cyl(0,-3.95,0,.82,.24,'steel',32); k.cyl(0,-4.1,0,.34,.2,'brass',20)
+        k.lathe(0,-4.42,0,[(1.02,0),(1.14,.05),(1.14,.15),(1.02,.2),(.95,.1)],'brass',36)
+        for a in range(6): k.box(0,-4.36,0,2.05,.07,.1,'brass',.01,ry=a*30)
+        k.cyl(0,-4.5,0,.2,.34,'bronze',16)
+        for a in range(10): t=a*math.pi/5; k.cyl(math.cos(t)*1.28,-3.5,math.sin(t)*1.28,.09,.2,'steel',10)
+        k.box(-1.35,-2.9,.6,.3,.5,.3,'dark',.04); k.box(-1.52,-2.75,.6,.03,.22,.2,'redg',0)
+    # the arc it's raised by, tooth by tooth
+    for q in (-1,1):
+        for a in range(15):
+            t=math.radians(196+a*7.2); y=4.75+math.sin(t)*2.55; z=-4+math.cos(t)*2.55
+            k.box(q*1.62,y-.16,z,.24,.34,.36,'bronze',.02,rx=-math.degrees(t)-90)
+            k.box(q*1.62,y-.05-math.sin(t)*-.24,z+math.cos(t)*.24,.2,.16,.16,'steel',.01,rx=-math.degrees(t)-90)
+        k.cyl(q*1.95,2.95,-1.9,.42,.5,'steel',18,rz=90); k.lathe(q*2.95,1.2,-1.2,[(.0,0),(.18,0),(.18,.9),(.0,.9)],'gun',12)
+        # the layers' seats and handwheels
+        k.box(q*3.05,.5,-1.1,.12,1.5,.12,'gun',.02); k.cyl(q*3.05,1.95,-1.35,.42,.07,'brass',24,rx=90); k.cyl(q*3.05,1.95,-1.3,.08,.2,'bronze',10,rx=90)
+        k.cyl(q*3.05,.9,-.35,.3,.12,'red',18); k.cyl(q*3.05,.5,-.35,.06,.4,'steel',8)
+        # floodlights at its feet, turned up on it
+        for x,z in ((4.1,.1),(4.3,-7.4)):
+            k.box(q*x,.5,z,.5,.08,.4,'gun',.02); k.box(q*(x+.2),.55,z,.05,.45,.3,'steel',.01)
+            k.box(q*(x-.02),.68,z,.3,.34,.44,'yellow',.04,rz=q*32); k.box(q*(x-.19),.76,z,.03,.28,.36,'lamp',.01,rz=q*32)
+            k.light(q*(x-.55),1.25,z,'#ffcf98',7.5)
+    k.box(0,.5,-1.0,1.7,1.15,.55,'steel',.05,taper=.9); k.box(0,1.45,-.95,1.35,.42,.3,'dark',.04); k.box(0,1.5,-.79,1.1,.3,.03,'redg',0)
+    k.light(0,2.6,1.4,'#ffd8b0',7.0); k.light(0,9.5,-7.5,'#ffcf98',9.0)
     # the shell hoist and racks of shells
     with k.at(-4.5,0,3.5,90,sc=2.4): parts.conveyor(k,0,0,0,5.0,0,.5,'crate')
     for q in (-1,1):
@@ -310,14 +353,14 @@ def battery(k):
             z=-12+i*4.6; x=q*(W-1.5)
             for b in range(3):
                 k.box(x,.4+b*1.4,z,1.2,.1,3.4,'gun',.01)
-                for c in range(6): k.cyl(x,.5+b*1.4,z-1.4+c*.56,.2,1.0,'brass',10,rz=90); k.cyl(x-q*.55,.5+b*1.4,z-1.4+c*.56,.21,.2,'red',10,rz=90)
+                for c in range(6): k.cyl(x,.5+b*1.4,z-1.4+c*.56,.2,1.0,'brass',18,rz=90); k.cyl(x-q*.55,.5+b*1.4,z-1.4+c*.56,.21,.2,'red',18,rz=90)
             [k.box(x+s*.55,0,z+t*1.65,.08,4.6,.08,'dark',0) for s in (-1,1) for t in (-1,1)]
         k.box(q*6.5,0,8,1.6,1.1,2.6,'gun',.05,taper=.8); k.box(q*6.5,1.1,8,1.2,.5,2.4,'dark',.04)
         for j in range(4): k.box(q*6.0,1.25,7.0+j*.6,.02,.3,.4,['redg','winh','cyang','redg'][j],0)
         for i in range(4): k.box(q*(W-.6),6.2,-12+i*7,.3,.3,.3,'redg',.02); k.light(q*(W-1.2),6.0,-12+i*7,'#ff3a20',1.5)
     k.light(0,6.5,-1.0,'#ffd0a0',8.)
     walkpath(k,[(-3.0,13),(-3.0,8),(-6.4,4.5),(-7.6,-1),(-7.6,-7),(-5.6,-11),(0,-11.8),(5.6,-11),(7.6,-7),(7.6,-1),(6.4,4.5),(3.0,8),(3.0,13)])
-    cams(k,[[(7.6,2.0,-9),(0,3.5,-4)],[(7.6,1.8,3),(10.5,1.5,-3)],[(0,2.4,12.5),(0,4,-4)],[(-7.6,1.8,3),(0,2.5,-4)],[(-7.6,2.6,-9),(0,6,-6)]])
+    cams(k,[[(6.6,2.6,5.2),(0,4.0,-4.2)],[(7.6,1.8,3),(10.5,1.5,-3)],[(0,2.2,9.5),(0,4.4,-4)],[(-3.6,2.2,2.2),(0,3.0,-3.4)],[(-7.6,2.0,-10.5),(0,5.6,-4.6)]])
     glows(k,[(0,1.5,-1.1),(-11.4,6.35,-12),(11.4,6.35,-12),(-11.4,6.35,-5),(11.4,6.35,-5),(-11.4,6.35,2),(11.4,6.35,2)])
 # ---------------------------------------------------------------- observatory: a brass telescope on a gear, an orrery over it, charts on every table
 def observatory(k):
