@@ -2496,6 +2496,18 @@ func begin():
 		for m in q[3]: if m=="ship": f.ship=q[3][m]
 			else: f.gift[m]=f.gift.get(m,0)+q[3][m]
 	f.sum=", ".join(bits); var pc=g.pace; g.shelve(); menu(false); g.diff=pickd; g.new_game(f); g.pace=pc; help_t=40.0; refresh(); show_panel("build")
+func taken(vs):
+	# where the screen's own furniture is, so nobody's name is written behind it
+	var o=[Rect2(0,0,vs.x,46)]
+	if panel!="" and side!=null and side.visible: o.append(side.get_global_rect().grow(4))
+	if gbox!=null and gbox.visible: o.append(gbox.get_global_rect().grow(6))
+	if g.cd<9500: o.append(Rect2(vs.x-218,vs.y-218,218,218))
+	var y=64.0
+	for t in toasts: o.append(Rect2(vs.x-470,y,470,30)); y+=32.0
+	return o
+func fits(rc):
+	for u in lused: if u.intersects(rc): return false
+	return true
 func ntxt(p,t,c,sz=15):
 	# a name that gives way to any name already there
 	var w=F.get_string_size(t,0,-1,sz).x
@@ -2531,7 +2543,7 @@ func _draw():
 		if r<150 and (r>26 or c.kind=="home" or c.owner_id!=0): names.append([cp.distance_to(c.position)*(.5 if c.kind=="home" or c==g.sel_city else 1.0),p+Vector2(0,r+18),c.title+("  %d"%c.level if c.owner_id==0 else ""),Color(col,clampf((r-3)/12.0,.55,1))])
 		if c.hp<c.maxhp*.98 and (r>17.0 or c.owner_id!=0 or (r>6.0 and (c.hp<c.maxhp*.35 or g.T-c.hit_at<12.0))): bar(p+Vector2(0,r+24),max(40,r),c.hp/c.maxhp,Color("ff7a5c") if c.owner_id!=0 else Color("8fd07a"))
 		if c.dead: txt(p,"DARK",Color("ff7a5c"),18)
-	names.sort_custom(func(a,b): return a[0]<b[0]); var used=[]; lused=used
+	names.sort_custom(func(a,b): return a[0]<b[0]); var used=taken(vs); lused=used
 	for q in names:
 		var w=F.get_string_size(q[2],0,-1,16).x; var rc=Rect2(q[1]-Vector2(w/2+4,15),Vector2(w+8,20)); if used.any(func(u): return u.intersects(rc)): continue
 		used.append(rc); txt(q[1],q[2],q[3],16)
@@ -2590,7 +2602,8 @@ func _draw():
 			if cam.is_position_behind(q.pos): continue
 			var p=cam.unproject_position(q.pos); if not Rect2(Vector2.ZERO,vs).has_point(p): continue
 			var a=Data.AREAS[q.to]; var r=cam.unproject_position(q.pos+cam.global_basis.y*13).distance_to(p); var c=Color(Data.DCOL[a.t]) if not g.areas[q.to].won else Color("9fd8ff"); if r<9: draw_arc(p,7,0,TAU,24,c,2,true); r=9
-			if r<260: txt(p+Vector2(0,r+16),a.name,c,17,true,FB); txt(p+Vector2(0,r+34),(("Home of "+Peoples.WHO[g.pe.holds(q.to)].n if g.wd.has(q.to) and g.pe.holds(q.to)>0 else ("Their "+g.wr.word(q.to) if g.wr.word(q.to)!="" else "Held by "+g.fn.who(q.to)) if g.wd.has(q.to) and g.fn.garrison(q.to)>0.0 else "Nobody has been there" if not g.wd.has(q.to) else "Open") if q.k>.5 else "The expedition is loading" if g.ind.barred(g.cur,q.to) else Gates.INFO[g.gt.holder(g.cur,q.to)][0]+" is here"),Color(c,.85),15)
+			var pn_=Rect2(p+Vector2(-FB.get_string_size(a.name,0,-1,17).x*.5-8,r),Vector2(FB.get_string_size(a.name,0,-1,17).x+16,38))
+			if r<260 and fits(pn_): lused.append(pn_); txt(p+Vector2(0,r+16),a.name,c,17,true,FB); txt(p+Vector2(0,r+34),(("Home of "+Peoples.WHO[g.pe.holds(q.to)].n if g.wd.has(q.to) and g.pe.holds(q.to)>0 else ("Their "+g.wr.word(q.to) if g.wr.word(q.to)!="" else "Held by "+g.fn.who(q.to)) if g.wd.has(q.to) and g.fn.garrison(q.to)>0.0 else "Nobody has been there" if not g.wd.has(q.to) else "Open") if q.k>.5 else "The expedition is loading" if g.ind.barred(g.cur,q.to) else Gates.INFO[g.gt.holder(g.cur,q.to)][0]+" is here"),Color(c,.85),15)
 	if g.fa.near(): txt(Vector2(vs.x/2,vs.y-128),"R  Drift with the herd",Color("8fe0d4"),22)
 	if not far and menu_n==null and g.started:
 		var q=g.jb.job(); var yb=vs.y-74.0; var xb=12.0 if rail_off else 56.0 if knows() else 94.0
@@ -2840,9 +2853,17 @@ func gal_places(cam,k,r):
 	night_marks(self,func(i): return P.get(i),.8)
 	host_marks(self,func(i): return P.get(i),.8)
 	plot_marks(self,func(i): return P.get(i),.8)
+func rim_of(cam,k,p):
+	# the box on screen that the bright part of a galaxy takes up
+	var R=Rect2(p-Vector2(20,14),Vector2(40,28))
+	for n in 14:
+		var w=g.cosmos.gal_edge(k,TAU*n/14.0)
+		if not cam.is_position_behind(w): R=R.expand(cam.unproject_position(w))
+	return R
 func draw_gals(cam,vs,mp):
 	# the five galaxies, what lives in each, and how far you've got
-	var co=g.cosmos; var hv=-1; var hd=80.0; var me=Data.gal_of(g.view)
+	var co=g.cosmos; var hv=-1; var hd=80.0; var me=Data.gal_of(g.view); var names=[]
+	lused=taken(vs)
 	for k in 5:
 		var w=co.gal_centre(k); if cam.is_position_behind(w): continue
 		var p=cam.unproject_position(w); var G=Data.GAL[k]; var T_=Data.THEMES[G.theme]; var kn=g.gal_known(k)
@@ -2852,11 +2873,28 @@ func draw_gals(cam,vs,mp):
 		if kn: gal_places(cam,k,r)
 		if hv==k: draw_arc(p,r,0,TAU,64,Color(c,.35),1.2,true)
 		if k==g.sel_gal: draw_arc(p,r+6,0,TAU,64,Color(1,1,1,.7),1.6,true)
-		txt(p+Vector2(0,r+22),G.name if kn else "An unknown galaxy",c,20 if kn else 17,true,FB)
-		var sub=T_.who+(", all %d places yours"%G.areas.size() if g.gal_done(k) else ", %d of %d places yours"%[g.gal_held(k),G.areas.size()] if kn else "")
-		txt(p+Vector2(0,r+42),sub,Color(INK,.8),15)
-		if k==me: var sp=cam.unproject_position(co.gal_spot(k)); draw_arc(sp,11+2*sin(g.T*4),0,TAU,30,Color(.55,1,.8,.9),2,true); txt(sp+Vector2(0,-18),"You are here",Color(.6,1,.8),14)
-		if G.exit!=null and g.gal_state(k)==1: txt(p+Vector2(0,r+60),"%s waits at the gate"%Gates.INFO[Gates.kind(G.exit[0],G.exit[1])][0],Color("ffb08a"),14)
+		var L=[[G.name if kn else "An unknown galaxy",c,20 if kn else 17,FB]]
+		L.append([T_.who+(", all %d places yours"%G.areas.size() if g.gal_done(k) else ", %d of %d places yours"%[g.gal_held(k),G.areas.size()] if kn else ""),Color(INK,.8),15,F])
+		if G.exit!=null and g.gal_state(k)==1: L.append(["%s waits at the gate"%Gates.INFO[Gates.kind(G.exit[0],G.exit[1])][0],Color("ffb08a"),14,F])
+		if k==me: var sp=cam.unproject_position(co.gal_spot(k)); draw_arc(sp,11+2*sin(g.T*4),0,TAU,30,Color(.55,1,.8,.9),2,true); L.append(["You are here",Color(.6,1,.8),14,F])
+		names.append([p,rim_of(cam,k,p),L])
+	# each name sits against the edge of its own galaxy, however it's tilted, and gives way to its neighbours
+	names.sort_custom(func(a,b): return a[0].y>b[0].y)
+	for q in names:
+		var wd=0.0
+		for l in q[2]: wd=maxf(wd,l[3].get_string_size(l[0],0,-1,l[2]).x)
+		var ht=19.0*q[2].size()+4.0
+		var p=q[0]
+		var R=q[1]
+		var at=null
+		for o in [Vector2(-wd*.5,R.end.y-p.y+6),Vector2(-wd*.5,R.position.y-p.y-ht-6),Vector2(R.end.x-p.x+12,-ht*.5),Vector2(R.position.x-p.x-wd-12,-ht*.5),Vector2(-wd*.5,R.end.y-p.y+44)]:
+			var rc=Rect2(p+o,Vector2(wd,ht))
+			if rc.position.x>4 and rc.end.x<vs.x-4 and rc.position.y>100 and rc.end.y<vs.y-20 and fits(rc):
+				at=rc
+				break
+		if at==null: at=Rect2(p+Vector2(-wd*.5,R.end.y-p.y+6),Vector2(wd,ht))
+		lused.append(at)
+		for n in q[2].size(): txt(at.position+Vector2(wd*.5,17+19*n),q[2][n][0],q[2][n][1],q[2][n][2],true,q[2][n][3])
 	if hv>=0 and not over_ui():
 		var G=Data.GAL[hv]; var T_=Data.THEMES[G.theme]; var kn=g.gal_known(hv); var L_=[[G.name if kn else "An unknown galaxy",INK,18],[T_.who,Color(T_.col),15],[T_.quirk if kn else "Nobody has been.",DIM,14],["Click for more",ACC,14]]
 		var wd_=0.0; for q in L_: wd_=maxf(wd_,F.get_string_size(q[0],0,-1,q[2]).x)

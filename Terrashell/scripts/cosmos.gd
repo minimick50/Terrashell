@@ -369,6 +369,8 @@ func gal_spot(k):
 	return world(2,gspot[k])
 func gal_centre(k):
 	return world(2,GPOS[k])
+func gal_edge(k,a_):
+	return world(2,GPOS[k]+gal_n[k].tilt*(Vector3(cos(a_),0,sin(a_))*gal_n[k].R*.72))
 func theme_planets(k):
 	# every galaxy has its own system: the same orbits, different worlds
 	gal_k=k
