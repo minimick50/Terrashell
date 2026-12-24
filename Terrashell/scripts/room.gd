@@ -45,7 +45,7 @@ func open(c,id):
 	free=false
 	fade=1.0
 	out_n=0
-	g.hud.toasts=g.hud.toasts.filter(func(q): return not str(q.s if q.has("s") else "").begins_with("Keep going"))
+	g.hud.toasts=g.hud.toasts.filter(func(q): return not str(q.t).begins_with("Keep going"))
 	g.cosmos.visible=false
 	g.glob.visible=false
 	for i in g.wd.W:

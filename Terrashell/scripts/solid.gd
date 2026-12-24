@@ -4,10 +4,11 @@ extends RefCounted
 var g
 var sp=RID()
 var have={}
+var shut=false
 var wait_={}
 func near(c):
 	# somebody is coming down to this city. says whether its walls are known yet
-	if c==null or c.mi==null or c.mi.mesh==null or c.lod!=0:
+	if shut or c==null or c.mi==null or c.mi.mesh==null or c.lod!=0:
 		return false
 	var m=c.mi.mesh
 	var now_=Time.get_ticks_msec()*.001
@@ -44,6 +45,7 @@ func drop(m):
 	PhysicsServer3D.free_rid(have[m].s)
 	have.erase(m)
 func clear():
+	shut=true
 	for m in wait_:
 		WorkerThreadPool.wait_for_task_completion(wait_[m].id)
 		PhysicsServer3D.free_rid(wait_[m].s)

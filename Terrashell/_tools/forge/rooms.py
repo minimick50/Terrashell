@@ -2,7 +2,7 @@
 every room has: a 'walk' path (an aisle people stroll along, in order), 'cam' keyframes (position, look, position, look...)
 and 'glow' points that flicker in the game."""
 from ships2 import *
-import parts, math
+import parts, math, dress
 W=12.; Z0,Z1=-15.,15.; H=8.5
 def frame(k,floor=('plated','asphalt'),wall=('wall','walld'),trim='bronze',win='win',roof='walld',lamp='#ffd9a0',lp=9.,ribs=True,windows=True,glassroof=False):
     """the shell: a long hall with ribs, high windows and lamps"""
@@ -46,7 +46,7 @@ def workshop(k):
         for i in range(4):
             x=q*6.2; z=-10+i*5.2
             k.box(x,0,z,1.6,.95,3.4,'wood',.04); k.box(x,.95,z,1.8,.1,3.6,'bronze',.02)
-            for j in range(5): k.box(x+r.uniform(-.5,.5),1.05,z-1.3+j*.65,r.uniform(.15,.4),r.uniform(.08,.35),r.uniform(.15,.4),r.choice(['steel','brass','red','teal','dark']),.02)
+            with k.at(x,0,z,90): dress.tools(k,1.05,3.3,1.5,i*2+(q>0)+3)
             if i%2==0:
                 # a lathe: bed, head, chuck and the part turning in it
                 k.box(x-q*1.6,0,z,.8,.9,2.8,'gun',.06); k.box(x-q*1.6,.9,z-1.0,.7,.6,.6,'hulld',.05); k.cyl(x-q*1.6,1.2,z-.4,.18,1.6,'steel',12,rx=90); k.box(x-q*1.6,.9,z+1.1,.5,.4,.4,'hulld',.04)
@@ -81,7 +81,7 @@ def market(k):
     for q in (-1,1):
         for i in range(5):
             z=-11+i*5.0; x=q*6.6
-            with k.at(x,0,z,90 if q<0 else -90,sc=2.6): parts.stall(k,0,0,0,0,cl[(i*2+(q>0))%len(cl)],1.2,.9)
+            dress.stall(k,x,z,90 if q<0 else -90,cl[(i*2+(q>0))%len(cl)],i*2+(q>0)+11)
             for j in range(3):
                 if r.random()<.6:
                     with k.at(x+q*2.3,0,z-1.4+j*.9,sc=2.6): parts.barrel(k,0,0,0)
@@ -112,7 +112,7 @@ def lab(k):
             k.box(x,0,z,1.8,.95,4.6,'wwhite',.04); k.box(x,.95,z,2.0,.08,4.8,'black',.01)
             for j in range(3):
                 zz=z-1.5+j*1.5; k.box(x,1.03,zz,.8,.55,.6,'dark',.04); k.box(x-q*.41,1.1,zz,.02,.4,.5,r.choice(['cyang','blueh','tblue']),0)
-            for j in range(4): k.cyl(x+r.uniform(-.6,.6),1.03,z+r.uniform(-2,2),.09,r.uniform(.25,.5),'icel',10)
+            with k.at(x+q*.42,0,z,90 if q<0 else -90): dress.glassware(k,1.03,4.6,1.0,i*2+(q>0)+5)
             k.box(x,3.0,z,.6,.12,3.6,'lamp',.02); k.light(x,2.6,z,'#d8ecff',3.)
         # tall glass tanks with something glowing in each
         for i in range(3):
@@ -166,7 +166,8 @@ def greenhouse(k):
             x=q*6.4; z=-10.5+i*5.6
             k.box(x,0,z,3.6,.7,4.4,'stone',.06); k.box(x,.7,z,3.3,.05,4.1,'soil',0)
             if i%2==0:
-                for j in range(2): parts.tree(k,x+r.uniform(-.8,.8),.75,z-1+j*2,4.2)
+                dress.tree(k,x+q*.2,.72,z+.2,6.6 if i else 6.0,2.35,i*3+(q>0)+2,1.0,'citrus' if (i+(q>0))%4==0 else None)
+                for j in range(7): dress.bush(k,x-1.35+(j%4)*.9,.72,z-1.7 if j<4 else z+1.75,.62+.2*(j%2),i*30+j+(q>0)*9,['berry','cream','lilac'][j%3] if j%2 else None)
             else:
                 # rows of something different in every bed: tall leaves, low rosettes, or staked vines with fruit on
                 kind=(i+(q>0)*2)%3
@@ -180,7 +181,7 @@ def greenhouse(k):
     # the pond in the middle, with stepping stones
     k.lathe(0,0,-1,[(0,0),(3.3,0),(3.3,.35),(3.0,.35),(3.0,.15),(0,.15)],'stone',36); k.cyl(0,.15,-1,3.0,.1,'water',36,b=0)
     for i in range(5): k.cyl(-1.6+i*.8,.25,-1+(-.6 if i%2 else .6),.32,.12,'stone',10)
-    parts.tree(k,0,.0,-12.6,5.0); k.lathe(0,0,-12.6,[(0,0),(1.6,0),(1.6,.5),(1.4,.5),(0,.4)],'stone',24)
+    dress.tree(k,0,.3,-12.6,7.4,2.9,41,1.15); k.lathe(0,0,-12.6,[(0,0),(1.6,0),(1.6,.5),(1.4,.5),(0,.4)],'stone',24)
     for i in range(6): k.box(0,H-.5,-12+i*5,.3,.3,.3,'lamp',.02)
     walkpath(k,[(-3.6,13),(-3.6,7),(-3.8,1),(-3.8,-5),(-3.4,-10),(-1.5,-10.5),(1.5,-10.5),(3.4,-10),(3.8,-5),(3.8,1),(3.6,7),(3.6,13),(0,5.5)])
     cams(k,[[(3.8,1.7,-8),(0,3,-12.6)],[(3.8,1.6,4),(6.4,2.5,-1)],[(0,2.4,13.5),(0,1.5,-1)],[(-3.8,1.6,5),(-6.4,2.8,0.7)],[(-3.8,2.0,-7),(0,.5,-1)]])

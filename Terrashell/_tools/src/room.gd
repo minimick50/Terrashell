@@ -34,7 +34,7 @@ func open(c,id):
 	Folk.close_up(faces)
 	Folk.light(mood(mesh_name))
 	on=true; visible=true; t=0.0; cut=0; free=false; fade=1.0; out_n=0
-	g.hud.toasts=g.hud.toasts.filter(func(q): return not str(q.s if q.has("s") else "").begins_with("Keep going"))
+	g.hud.toasts=g.hud.toasts.filter(func(q): return not str(q.t).begins_with("Keep going"))
 	g.cosmos.visible=false; g.glob.visible=false
 	for i in g.wd.W: g.wd.W[i].net.visible=false
 	# indoors the lamps are close: less bloom, or anyone near the camera turns into a lightbulb
