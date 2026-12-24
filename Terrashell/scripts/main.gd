@@ -5095,11 +5095,11 @@ func leave():
 	if leaving:
 		return
 	leaving=true
+	save()
 	for q in laying:
 		WorkerThreadPool.wait_for_task_completion(q.id)
 	laying=[]
 	sld.clear()
-	save()
 	speed=0.0
 	AudioServer.set_bus_mute(0,true)
 	hud.closing()

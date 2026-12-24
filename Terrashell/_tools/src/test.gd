@@ -1414,6 +1414,24 @@ func _ready():
 		g.save(); var sf=FileAccess.get_file_as_string(g.SAVE); print("NGP saved ng ",sf.contains("\"ng\":1"))
 		for dd in 4: g.diff=dd; var m=g.gt.mark("ball",Vector3.ZERO,2.0,10.0,{}); print("DIFF %d warning %.2fs"%[dd,m.T]); g.gt.marks.erase(m); if m.n: m.n.queue_free()
 		print("DONE")
+	if "closing" in want:
+		# the game is closed just as somebody comes down to a city, forty times over. it must never wait for ever, and it must have saved
+		g.hud.menu(false); g.late_game(); run(2)
+		var L9=g.mine().filter(func(c): return c.lod==0 and c.mi.mesh!=null)
+		if L9.is_empty(): g.focus(g.mine()[0],30.0); settle(); run(1.0); L9=g.mine().filter(func(c): return c.lod==0 and c.mi.mesh!=null)
+		var n9=0
+		for i in 40:
+			g.sld.shut=false
+			var c9=L9[i%L9.size()]
+			g.sld.near(c9)
+			n9+=int(g.sld.wait_.size()>0)
+			if i%4==0: OS.delay_msec(i%7)
+			var t9=Time.get_ticks_msec()
+			g.sld.clear()
+			if i%10==0: print("CLOSING %d waited %d ms, was at work %d times"%[i,Time.get_ticks_msec()-t9,n9])
+			if i%5==0: await get_tree().process_frame
+		if n9<30: printerr("SCRIPT ERROR: CLOSING nothing was being worked on")
+		print("DONE")
 	if "quit" in want:
 		# closes the way a player does, WAIT seconds after a busy late game appears. OLDWAY=1 closes without the care g.leave() takes, to see the engine hang
 		g.hud.menu(false); g.late_game(); run(2); var w_=float(OS.get_environment("WAIT")) if OS.has_environment("WAIT") else 0.0

@@ -22,6 +22,7 @@ The enemy lives somewhere worth attacking. Every fortress in galaxies two to fiv
   with real guns, floor after floor of lit windows, and the eye on top. Their outposts are new as well, dug into the rock.
 The gun battery has a proper gun in it, and you can read the words in every room.
 Big battles run smoother: about a quarter less work for the computer in a fight between 150 ships.
+Fixed: once in a while the game froze as you closed it, before it had saved. It saves first now.
 Fixed: looking closely at the middle of a city could put the camera inside a wall.
 Big ships leave a proper blast ring when they go, in place of a flat orange band.
 

@@ -41,7 +41,13 @@ func drop(m):
 	have.erase(m)
 func clear():
 	shut=true
-	for m in wait_: WorkerThreadPool.wait_for_task_completion(wait_[m].id); PhysicsServer3D.free_rid(wait_[m].s)
+	for m in wait_:
+		# the other core may be waiting for the picture side to hand it the model, and that only happens when we let it. waiting for it outright, each waits for the other for ever
+		while not WorkerThreadPool.is_task_completed(wait_[m].id):
+			RenderingServer.force_sync()
+			OS.delay_msec(1)
+		WorkerThreadPool.wait_for_task_completion(wait_[m].id)
+		PhysicsServer3D.free_rid(wait_[m].s)
 	wait_={}
 	for m in have.keys(): drop(m)
 	if sp.is_valid(): PhysicsServer3D.free_rid(sp)

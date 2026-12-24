@@ -2052,8 +2052,8 @@ func leave():
 	# every way out comes through here: the menu, the window's own cross, the end of a test.
 	# Godot 4.4 can hang for ever if it shuts down with shaders still queued to build. So: save, stop drawing, let that queue run dry, then go
 	if leaving: return
-	leaving=true; for q in laying: WorkerThreadPool.wait_for_task_completion(q.id)
-	laying=[]; sld.clear(); save(); speed=0.0; AudioServer.set_bus_mute(0,true); hud.closing(); get_viewport().disable_3d=true; var t0=Time.get_ticks_msec()
+	leaving=true; save(); for q in laying: WorkerThreadPool.wait_for_task_completion(q.id)
+	laying=[]; sld.clear(); speed=0.0; AudioServer.set_bus_mute(0,true); hud.closing(); get_viewport().disable_3d=true; var t0=Time.get_ticks_msec()
 	for i in 2:
 		var id=WorkerThreadPool.add_task(func(): pass,false)
 		while not WorkerThreadPool.is_task_completed(id):
