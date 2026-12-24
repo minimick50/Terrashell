@@ -399,7 +399,7 @@ func set_role(i,k):
 func deg(i): return 2.0 if rank(i)>=5 else 1.0
 func out(i,k):
 	# what a place's rank and role do to what it makes, and what its neighbours' roles do
-	var hit_=g.plo.out(i)
+	var hit_=g.plo.out(i)*g.asm.spirit(Data.gal_of(i))
 	if i==0:
 		var m0=1.0
 		for q in near(0): if role(q)=="works": m0+=.08*deg(q)

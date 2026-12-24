@@ -317,6 +317,25 @@ func auto_lines():
 		elif g.eco.auto.get(k,["",0])[0]=="sell" and g.res[k]<I.room.get(k,400.0)*.5:
 			g.eco.auto.erase(k)
 	I.arrange()
+func play_assembly():
+	# backs whatever most of them want already, now and then the other thing, and buys off a strike when it can
+	var A=g.asm
+	var n=A.law.size()
+	var had=A.strike.size()
+	if A.now!="" and A.back<0:
+		var v=A.tally(A.now)
+		A.side(0 if (v[0]>=v[1])==(randf()<.8) else 1)
+		if g.res.brandy>4000.0:
+			for k in 5:
+				if A.votes(k,A.now)[1-A.back]>A.votes(k,A.now)[A.back]:
+					A.promise(k)
+	for k in A.strike.keys():
+		A.sorry(k)
+	A.tick(1.0)
+	if A.law.size()!=n:
+		print("%5.1f min  LAW %d settled, seats %d, feeling %s"%[g.T/60,A.law.size(),A.total(),str(A.P.map(func(p): return int(p)))])
+	if A.strike.size()>had:
+		print("%5.1f min  STRIKE %s"%[g.T/60,str(A.strike)])
 func play_plots():
 	# the stories of the middle galaxies, played by sums: the fleet goes to whoever it can beat, one at a time
 	var P=g.plo
@@ -1349,6 +1368,7 @@ func _ready():
 				print("%5.1f min  HOST broken %s %d with %d"%[g.T/60,h.nm,int(h.v),int(sf_)])
 				g.hs.broken(h,int(h.to))
 			play_plots()
+			play_assembly()
 			for k_ in 4:
 				if g.cw.can(k_) and not g.cw.P.has(str(k_)):
 					g.cw.begin(k_)
@@ -6424,6 +6444,95 @@ func _ready():
 			print("PLOTS   ended: ",P.fin," gives ",P.gifts())
 			if P.Q[1].a!=9 or not P.fin.has(th):
 				noP.call(th+" has no end")
+		print("DONE")
+	if "assembly" in want:
+		# seats, votes, backing a side, promises, laws that do something, a strike and a save
+		var noA=func(w):
+			printerr("SCRIPT ERROR: ASSEMBLY ",w)
+		g.start_war()
+		g.hud.menu(false)
+		run(2.0)
+		var A=g.asm
+		A.reset()
+		A.t=0.0
+		A.tick(.5)
+		print("ASSEMBLY sits: ",A.on," seats ",A.total()," yours ",A.yours()," ",A.seats().map(func(s): return s.by if s!=null else {}))
+		if not A.on or A.total()<8 or A.now=="":
+			noA.call("it never sat")
+		var one=0
+		for q in Assembly.M:
+			A.back=-1
+			A.paid={}
+			var v=A.tally(q[0])
+			var w0=A.votes(0,q[0])
+			one+=int(v[0]>v[1])
+			for s_ in [q[3],q[4]]:
+				for x in s_[2]:
+					if not Grow.WORD.has(x) and not x.begins_with("r_") and not x in ["mood","cap"]:
+						noA.call("nobody knows what %s is"%x)
+				if s_[3].size()!=2:
+					noA.call("sides of "+q[0])
+			print("ASSEMBLY   %-28s %3d to %3d   %s | %s"%[q[1],v[0],v[1],g.gr.fx_text(q[3][2]),g.gr.fx_text(q[4][2])])
+		print("ASSEMBLY of %d motions the first side leads in %d"%[Assembly.M.size(),one])
+		if one<4 or one>Assembly.M.size()-4:
+			noA.call("they're all for the same side")
+		# backing somebody counts, and a promise turns heads
+		A.now="mines"
+		A.back=-1
+		var t0=A.tally("mines")
+		A.side(1)
+		var t1=A.tally("mines")
+		for k in g.res:
+			g.res[k]=maxf(g.res[k],40000.0)
+		var br=g.res.brandy
+		A.promise(0)
+		var t2=A.tally("mines")
+		print("ASSEMBLY deeper mines: alone ",t0," backing the second ",t1," after a promise ",t2," cost ",br-g.res.brandy," brandy")
+		if t1[1]<=t0[1] or t2[1]<t1[1]:
+			noA.call("backing counts for nothing")
+		g.hud.ctab="assembly"
+		g.hud.show_panel("council")
+		run(.4)
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("assembly")
+		await get_tree().process_frame
+		g.hud.side.get_child(0).get_node("S").scroll_vertical=640
+		run(.2)
+		await shot("assembly2")
+		g.hud.show_panel("")
+		var fx0=g.gr.v("room")
+		A.settle()
+		run(.3)
+		print("ASSEMBLY settled ",A.law," feelings ",A.P," next in ",int(A.t))
+		if A.law.size()!=1 or A.now!="":
+			noA.call("nothing was settled")
+		if A.law.mines==1 and g.gr.v("room")<=fx0:
+			noA.call("the law does nothing")
+		A.P[0]=-75.0
+		A.now="bread"
+		A.back=-1
+		A.P[0]=-90.0
+		A.settle()
+		if A.P[0]<=-70.0:
+			print("ASSEMBLY strike ",A.strike," work ",A.spirit(0)," next ",A.word())
+			if A.spirit(0)>.75:
+				noA.call("a strike stops nobody")
+			A.sorry(0)
+			if A.spirit(0)<.9:
+				noA.call("they won't come back")
+		var bf=JSON.stringify(A.dump())
+		A.undump(JSON.parse_string(bf))
+		if JSON.stringify(A.dump())!=bf:
+			noA.call("a save changes it")
+		for q in Assembly.M:
+			if not A.law.has(q[0]):
+				A.now=q[0]
+				A.settle()
+		g.gr.changed()
+		A.t=0.0
+		A.tick(.5)
+		print("ASSEMBLY everything settled: ",g.gr.fx_text(A.gifts())," and they sit again on ",A.now)
 		print("DONE")
 	if "books" in want:
 		# supply lines, running costs, idle cities given other work, late research that needs goods as well, and the page that shows it all

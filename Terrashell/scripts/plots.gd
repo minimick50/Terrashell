@@ -217,7 +217,7 @@ func done(k,how):
 	g.res.cr+=cr
 	g.hud.big(e[0])
 	g.notify(e[1],"f2c46d")
-	g.notify("%s, for good. And %s credits."%[g.gr.fx_text(e[2]).capitalize(),g.hud.nice(cr)],"f2c46d")
+	g.notify("%s, for good. And %s credits."%[g.hud.up1(g.gr.fx_text(e[2])),g.hud.nice(cr)],"f2c46d")
 	g.play("victory")
 	g.gr.gain("voss",80)
 	for p in g.pe.P:
@@ -278,7 +278,7 @@ func fight(h,i):
 		h.here=false
 		h.t=maxf(h.t,60.0) if h.t<1e8 else h.t
 		if hub!=null and hub.dead:
-			g.notify("%s couldn't hold. %s is still there."%[Data.AREAS[i].name,h.nm.left(1).to_upper()+h.nm.substr(1)],"ff7a5c")
+			g.notify("%s couldn't hold. %s is still there."%[Data.AREAS[i].name,g.hud.up1(h.nm)],"ff7a5c")
 func beaten(h,i):
 	# broken by your ships, however it was done
 	V.erase(h)

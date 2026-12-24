@@ -116,6 +116,9 @@ func next():
 	for c in g.mine():
 		if c.blds.size()<Builds.SLOTS and Builds.T.keys().any(func(id): return g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id))):
 			return ["Put a building in %s"%c.title,"It has room for %d more, and you can afford one."%(Builds.SLOTS-c.blds.size()),"city_"+str(c.id),""]
+	var aw=g.asm.word()
+	if aw.size()>0:
+		return aw
 	var iw=g.ind.word()
 	if iw.size()>0:
 		return iw
@@ -212,6 +215,10 @@ func go(what):
 				g.hud.gsel=k
 				break
 		g.hud.show_panel("paths")
+		return
+	if what=="assembly":
+		g.hud.ctab="assembly"
+		g.hud.show_panel("council")
 		return
 	if what=="hosts":
 		g.hud.gsel=int(g.hs.H[0].k) if g.hs.on() else 1

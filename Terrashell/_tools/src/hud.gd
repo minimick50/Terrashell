@@ -1442,10 +1442,79 @@ func p_rival():
 	if R.log_.size(): head("What they've done"); for x in R.log_.slice(0,10): body.add_child(lab("%02d:%02d  %s"%[int(x.t)/60,int(x.t)%60,x.s],DIM,16))
 func p_council():
 	var L=[["policy","Policy"],["diplomacy","Neighbours"]]
+	if g.asm.on: L.push_front(["assembly","Assembly",int(g.asm.now!="" and g.asm.back<0)])
+	elif ctab=="assembly": ctab="policy"
 	if g.rv.stage>=2: L.append(["rival","Dominion"])
 	if g.eco.won_n()>=2: L.append(["works","Works"])
 	tabs_row(L,ctab,func(k): ctab=k)
 	call("p_"+ctab); ptitle.text="Council"
+func up1(t): return t.left(1).to_upper()+t.substr(1)
+func p_assembly():
+	# the house: who sits in it, what's on the table, which way it would go, and what's been settled so far
+	var A=g.asm
+	var S=A.seats()
+	var T_=A.total()
+	var c=Control.new()
+	c.custom_minimum_size=Vector2(396,176)
+	c.draw.connect(func():
+		var o=Vector2(198,164)
+		var L=[]
+		for k in 5: if S[k]!=null: for l in S[k].by: for n in S[k].by[l]: L.append([k,l])
+		# three rows of benches in a half circle, each galaxy sitting together
+		var rows=[clampi(L.size()/6,4,22),clampi(L.size()/3,6,30)]
+		rows.append(maxi(0,L.size()-rows[0]-rows[1]))
+		var spots=[]
+		for r in 3:
+			for n in rows[r]: spots.append([PI-PI*(n+.5)/maxf(1.0,rows[r]),74.0+34.0*r])
+		spots.sort_custom(func(a,b): return a[0]>b[0])
+		for n in mini(L.size(),spots.size()):
+			var p=o+Vector2(cos(spots[n][0])*spots[n][1]*1.18,-sin(spots[n][0])*spots[n][1])
+			var g_=Color(Data.THEMES[Data.GAL[L[n][0]].theme].col)
+			c.draw_circle(p,6.2,Color(.03,.03,.035))
+			c.draw_circle(p,5.0,Color(Assembly.LEAN[L[n][1]][2]))
+			c.draw_arc(p,6.2,0,TAU,18,g_,1.4,true)
+		c.draw_string(FB,Vector2(0,150),str(T_),HORIZONTAL_ALIGNMENT_CENTER,396,38,INK)
+		c.draw_string(F,Vector2(0,170),"seats",HORIZONTAL_ALIGNMENT_CENTER,396,15,DIM))
+	body.add_child(c)
+	body.add_child(chips(Assembly.LEAN.keys().map(func(l): return chip("crew",Assembly.LEAN[l][0],Color(Assembly.LEAN[l][2]),Assembly.LEAN[l][1]))))
+	if A.now!="":
+		var q=Assembly.motion_(A.now)
+		head(q[1],"council")
+		body.add_child(lab(q[2],INK,17))
+		var v=A.tally(A.now)
+		for s_ in 2:
+			var d=q[3+s_]
+			var p=card(d[0],d[1],"","Backing it" if A.back==s_ else "Back this",func(): A.side(s_); refresh(),false,up1(g.gr.fx_text(d[2])),["heart" if s_==0 else "star",ACC],A.back==s_)
+			var bx=p.get_meta("v")
+			bx.add_child(lab("For it: "+" and ".join(d[3].map(func(l): return Assembly.LEAN[l][0]))+".",DIM,15))
+			bx.add_child(tag("%d votes"%v[s_],slim(float(v[s_])/maxf(1.0,v[0]+v[1]),Color("8fd07a") if v[s_]>v[1-s_] else Color("ff9a7a"),8)))
+		body.add_child(lab("They'll put their hands up in %s, with or without you.%s"%[mmss(A.t)," Your backing is worth %d."%A.yours()],DIM,15))
+		row([btn("Call the vote now",func(): A.settle(); refresh())])
+		if A.back>=0:
+			var any_=false
+			for k in 5:
+				if S[k]==null or A.paid.has(k): continue
+				var w=A.votes(k,A.now)
+				if w[1-A.back]<=w[A.back]: continue
+				if not any_: body.add_child(lab("Some of them could be brought round.",INK,16))
+				any_=true
+				var k_=k
+				priced_btn("Promise %s something"%Data.GAL[k].name,A.promise_cost(k),func(): A.promise(k_); refresh())
+	else: body.add_child(lab("Nothing on the table. They sit again in %s."%mmss(A.t),DIM,16))
+	head("How they feel","heart")
+	for k in 5:
+		if S[k]==null: continue
+		var k_=k
+		var p_=A.P[k]
+		var m=card(Data.GAL[k].name,"%s, for %s. %s, mostly. %s."%[Assembly.WHO[k],"one seat" if S[k].n==1 else "%d seats"%S[k].n,Assembly.LEAN[S[k].top][0],A.feel(k)],"","",Callable(),false,"" if A.spirit(k)==1.0 else "Work there %+d%%"%roundi(A.spirit(k)*100-100),["crew",Color(Data.THEMES[Data.GAL[k].theme].col)])
+		m.get_meta("v").add_child(slim(.5+p_/200.0,Color("8fd07a") if p_>10.0 else Color("ff9a7a") if p_<-10.0 else Color("c8b890"),7))
+		if A.strike.get(k,0.0)>g.T: priced_btn("Put it right",A.sorry_cost(k),func(): A.sorry(k_); refresh())
+	if A.law.size()>0:
+		head("Settled so far  %d"%A.law.size(),"check")
+		for id in A.law:
+			var q=Assembly.motion_(id)
+			var d=q[3+A.law[id]]
+			body.add_child(lab("%s. %s."%[d[0],up1(g.gr.fx_text(d[2]))],Color("8fc8e8"),16))
 func p_policy():
 	var E=g.eco; ptitle.text="Policy"; var md=0.0; for c in g.mine(): md+=c.mood
 	body.add_child(lab("Happy worlds work harder. Average mood here: %d%%."%(md/max(1,g.mine().size())),DIM,16))
