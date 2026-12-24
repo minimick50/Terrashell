@@ -3241,6 +3241,25 @@ func _ready():
 			print("WAYS %3d s  due %d saving %s  metal %d parts %d cr %d  idle %s  lines %s  stewards %s"%[n*10,g.fr.due,g.fr.saving,int(g.res.metal),int(g.res.parts),int(g.res.cr),g.fr.idle,g.fr.L,g.sd.S.keys().map(func(k): return [k,g.sd.S[k].p,snappedf(g.sd.S[k].tt,.1),snappedf(float(g.sd.S[k].get("wy",0.0))-g.T,.1)])])
 		g.hud.ktab="books"; g.hud.show_panel("market"); run(.4); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("ways_books"); g.hud.show_panel("")
 		print("DONE")
+	if "brawl" in want:
+		# the same battle every time, to see what a battle costs: SHIPS a side, for a minute. compare it between versions
+		seed(7); g.start_war(); g.hud.menu(false); seed(7); run(2.0)
+		g.ev_t=9e9; g.fn.next=9e9; g.rv.next=9e9; g.bj.next=9e9; g.party=9e9
+		var n_=int(OS.get_environment("SHIPS")) if OS.has_environment("SHIPS") else 60
+		var cl_=["corvette","frigate","cruiser","frigate","corvette","flagship"]
+		for i in n_:
+			for sd_ in 2:
+				var s_=g.add_ship(cl_[i%6],sd_,Vector3((i%12)*7.0-40.0,(i/12)*6.0-10.0,60.0 if sd_==0 else 125.0))
+				s_.home=s_.position; s_.maxhp*=8.0; s_.hp=s_.maxhp
+				if sd_==1: s_.order="raid"; s_.guard=g.wd.hub(0); s_.goal=g.wd.hub(0).position; s_.fl=g.T+900.0
+		var acc={}
+		for w_ in 4:
+			var u=Time.get_ticks_usec()
+			for i in 150: g._process(.1)
+			var ms=(Time.get_ticks_usec()-u)/1000.0/150.0
+			print("BRAWL %2d s  %.2f ms a step  ships %d"%[(w_+1)*15,ms,g.ships.filter(func(q): return is_instance_valid(q) and q.hp>0).size()])
+			await get_tree().process_frame
+		print("DONE")
 	if "ledger" in want:
 		# an empire's books at one moment: what's made and used, at home and away, what stands idle, and where the money comes from. FROM is the save
 		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
