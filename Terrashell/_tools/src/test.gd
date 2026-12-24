@@ -9,6 +9,12 @@ func shot(nm,fr=3):
 	for i in fr: await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out_().path_join("t_"+nm+".png")); print("shot ",nm," cities ",g.cities.size()," ships ",g.ships.size()," draws ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," tris ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 func run(sec,step=.1): for i in int(sec/step): g._process(step)
+func fast(sec):
+	# the player's own fast forward, for marches and long fights
+	var was=g.speed
+	g.speed=3.0
+	run(sec/3.0)
+	g.speed=was
 const RORDER=["mark2","market_halls","turret_battery","laboratories","capital","greenhouses","salvage_rights","militia","refineries","mark3","orbital_docks","reactor_cores","flagship"]
 func auto_research():
 	if g.rp_target!="": return
@@ -2849,7 +2855,7 @@ func _ready():
 		A.order(1,"war",Data.gal_of(i1))
 		A.F[1].how="bold"
 		t0=g.T
-		while not g.areas[i1].won and g.T-t0<900.0: calm_.call(); h1.t=9e9; run(6.0,.5); await breathe()
+		while not g.areas[i1].won and g.T-t0<900.0: calm_.call(); h1.t=9e9; fast(6.0); await breathe()
 		print("RECALL taken back: ",g.areas[i1].won," after ",int(g.T-t0)," s, ",A.F[1].st)
 		if not g.areas[i1].won: no7.call("nobody took it back")
 		# saved while one is being fought
@@ -2857,7 +2863,7 @@ func _ready():
 		h1.v=30000.0
 		h1.t=400.0
 		t0=g.T
-		while not h1.here and g.T-t0<700.0: calm_.call(); run(6.0,.5); await breathe()
+		while not h1.here and g.T-t0<700.0: calm_.call(); fast(6.0); await breathe()
 		print("RECALL second fight on: ",h1.here)
 		g.save(); g.load_game(); run(1.0)
 		print("RECALL after a save: ",g.hs.H.map(func(h): return [h.nm,int(h.v),h.here,int(h.t)])," left over ",g.wd.W.keys().map(func(i): return (g.ships if i==g.cur else g.wd.W[i].ships).filter(func(s): return is_instance_valid(s) and s.side==1 and not s.has_meta("gar") and s.order=="raid").size()).reduce(func(a,b): return a+b,0)," order ",g.ad.F[2].o," ",g.ad.F[2].h)
@@ -3399,7 +3405,7 @@ func _ready():
 		var t8=g.T
 		while W_.piers(0)<1 and g.T-t8<1500.0:
 			for k in g.res: g.res[k]=maxf(g.res[k],g.ind.room.get(k,400.0)*.9)
-			calm8.call(); run(6.0,.5); await breathe()
+			calm8.call(); fast(6.0); await breathe()
 		print("LAMPS first ring took ",int(g.T-t8)," s with full shelves")
 		if W_.piers(0)!=1: no8.call("the first ring never went up")
 		var x8=W_.P["0"].need.keys()[0]
@@ -3486,7 +3492,9 @@ func _ready():
 		N.tide=9e9
 		var sh9=false
 		while g.hs.H.size()>0 and g.T-t9<900.0:
-			calm9.call(); run(6.0,.5); await breathe()
+			var u9=Time.get_ticks_usec()
+			calm9.call(); fast(6.0); await breathe()
+			if int(g.T-t9)%60<6: print("NIGHT %4d s  %.0f ms a step  there %s  host %s  ships there %d  everywhere %d  todo %d"%[g.T-t9,(Time.get_ticks_usec()-u9)/12000.0,h9.here,int(h9.v),(g.ships if int(h9.to)==g.cur else g.wd.W[int(h9.to)].ships if g.wd.W.has(int(h9.to)) else []).size(),g.all_ships().size(),g.todo.size()])
 			if h9.here and not sh9:
 				sh9=true
 				run(10.0,.25)
@@ -3550,7 +3558,7 @@ func _ready():
 		g.wd.store(); g.wd.enter(g.view)
 		A9.order(1,"take",H9)
 		t9=g.T
-		while not N.done and g.T-t9<1200.0: calm9.call(); run(6.0,.5); await breathe()
+		while not N.done and g.T-t9<1200.0: calm9.call(); fast(6.0); await breathe()
 		print("NIGHT morning ",N.done," after ",int(g.T-t9)," s, dark left ",N.D.size()," gifts ",N.gifts()," places still out ",range(g.areas.size()).filter(func(i): return g.areas[i].get("fallen",false)).size())
 		if not N.done or g.gr.v("cap")<20.0: no9.call("morning never came")
 		await shot("night_morning")
