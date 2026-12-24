@@ -69,11 +69,33 @@ var queue=[]         # being made: {p,t}
 var hands=30.0       # people who'd sign on
 var lost=[]          # ships waiting to be rebuilt (normal), or towed
 var pid=1
-func reset(): stash=[]; stock=[]; stock_t=20.0; queue=[]; hands=34.0; lost=[]; pid=1
-func dump(): return {st=stash,sk=stock,t=stock_t,q=queue,h=hands,l=lost,p=pid}
+# ---- the refit programme: what a rich empire does with plate it has no ships for. every warship you have, and every one you build after, a little better each time
+const REFIT=["Doubled frames","New rivets, all of them","Belt armour","Better glass in the gunsights","Backing plate","Quieter bearings","A second set of pumps","Hardened decks","Bigger magazines","Self-closing doors","Armoured cables","Spare everything"]
+var refit=0
+func refit_cost():
+	var k=pow(1.42,refit)*g.pace
+	var o={hull=int(1800*k),metal=int(2400*k),ammo=int(900*k),parts=int(140*k)}
+	if refit>=3: o.engine=int(3.0*k)
+	return o
+func refit_why():
+	if g.gals_reached()<2: return "The yards aren't big enough for it until you've reached a second galaxy."
+	for k in refit_cost(): if refit_cost()[k]>g.ind.room.get(k,1e9): return "It takes more %s than home has room for. More places and bigger Home Cities make more room."%Data.RNAME[k].to_lower()
+	return ""
+func refit_all():
+	if refit_why()!="" or not g.can(refit_cost()): return false
+	g.pay(refit_cost())
+	refit+=1
+	g.play("build")
+	g.gr.changed()
+	g.wd.apply_all()
+	g.notify("%s. Every warship you have has been through the yards: hulls and guns are %d%% better than they were built."%[REFIT[(refit-1)%REFIT.size()],refit*2],"f2c46d")
+	return true
+func gifts(): return {hull=.02*refit,dmg=.02*refit} if refit>0 else {}
+func reset(): refit=0; stash=[]; stock=[]; stock_t=20.0; queue=[]; hands=34.0; lost=[]; pid=1
+func dump(): return {rf=refit,st=stash,sk=stock,t=stock_t,q=queue,h=hands,l=lost,p=pid}
 func undump(d):
 	if d.is_empty(): return
-	stash=d.st.map(fix); stock=d.sk.map(fix); stock_t=d.t; hands=d.h; pid=int(d.p); lost=d.l
+	refit=int(d.get("rf",0)); stash=d.st.map(fix); stock=d.sk.map(fix); stock_t=d.t; hands=d.h; pid=int(d.p); lost=d.l
 	queue=d.q.map(func(q): return {p=fix(q.p),t=q.t})
 static func fix(p): if p==null: return null
 	;for k in ["t","q","id"]: p[k]=int(p.get(k,1))

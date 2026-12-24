@@ -378,6 +378,9 @@ func play_plots():
 	if now_!=was:
 		print("%5.1f min  PLOT %s  in your places %s"%[g.T/60,str(P.Q.keys().map(func(k): return [k+1,P.Q[k].th,P.Q[k].a,P.Q[k].n])),str(P.V.map(func(h): return h.kd))])
 func auto_ways():
+	if g.hg.refit_why()=="" and g.can(g.hg.refit_cost()) and g.hg.refit_cost().hull<g.res.hull*.6:
+		if g.hg.refit_all():
+			print("%5.1f min  REFIT %d"%[g.T/60,g.hg.refit])
 	# better supply lines where most people stand about, and a counting house wherever it pays for itself in a couple of hours
 	var F=g.fr
 	F.keep_by()
@@ -6662,6 +6665,16 @@ func _ready():
 		print("BOOKS accounts ",snappedf(sum_,.1)," top bar ",snappedf(g.rate.cr,.1)," lines ",F.bk)
 		if absf(sum_-g.rate.cr)>1.0:
 			noB.call("the accounts don't add up")
+		# the whole fleet refitted: paid for, stronger, and still so after a save
+		var ws_=g.wd.fleet().filter(func(q): return g.warship(q) and not q is Mem)[0]
+		var hp0=ws_.maxhp
+		for k in g.hg.refit_cost():
+			g.res[k]=maxf(g.res[k],g.hg.refit_cost()[k]+10.0)
+		if not g.hg.refit_all():
+			noB.call("no refit: "+g.hg.refit_why())
+		print("BOOKS a refit: hull ",int(hp0)," to ",int(ws_.maxhp),", the next costs ",g.hg.refit_cost())
+		if ws_.maxhp<=hp0:
+			noB.call("a refit changes nothing")
 		# one home city overrun costs its own share of the stores, once
 		var hc=g.mine().filter(func(c): return c.kind=="home")[0]
 		var nh=g.wd.bubbles().filter(func(c): return c.kind=="home" and g.wd.area_of(c)==0).size()

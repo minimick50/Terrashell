@@ -1562,6 +1562,10 @@ func p_shop():
 		card(H.full(p),H.lines(p),"%d credits"%H.price(p),"Buy",func(): H.buy(p); refresh(),g.res.cr<H.price(p))
 const DE_={corvette="Small, quick, cheap to crew. A good ship to grow with.",frigate="Two gun mounts. The backbone of a small fleet.",cruiser="Two gun mounts, two special slots, and opinions.",flagship="Three of everything that matters. You won't need many.",miner="Finds the nearest rock and hauls the load home on its own.",salvager="Finds wrecks, strips them, and brings home the metal. Sometimes a part.",freighter="Runs cargo between your worlds for steady credits."}
 func p_yard():
+	if g.gals_reached()>=2:
+		var rc_=g.hg.refit_cost()
+		var rw=g.hg.refit_why()
+		card("Refit the whole fleet%s"%("" if g.hg.refit==0 else "  %d"%g.hg.refit),"%s. Another 2%% on every warship's hull and guns, for good, and on every one you build from now on.%s"%[Hangar.REFIT[g.hg.refit%Hangar.REFIT.size()]," So far: %d%%."%(g.hg.refit*2) if g.hg.refit>0 else ""],{} if rw!="" else rc_,"Refit",func(): g.hg.refit_all(); refresh(),rw!="" or not g.can(rc_),rw if rw!="" else short_of(rc_),["build",ACC])
 	var hc=g.hire_cost()
 	card("Raise another crew","One more berth for the fleet, and every second crew can man one more warship. Each costs more than the last.",hc,"Hire",func(): g.hire(); refresh(),not g.can(hc),"%d hired so far"%g.hired,["crew",ACC])
 	var q=[]
