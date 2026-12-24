@@ -30,6 +30,7 @@ The view from the network out to the planets isn't empty any more: the lanes bet
 The greenhouse has real trees, with branches and thousands of leaves. There's food on the market stalls, tools on the
   workshop benches, and glass on the laboratory tables.
 Names keep off the panels and off each other, and each galaxy's name sits beside its own galaxy.
+Planet jobs have insides. Open a planet of yours and look into the smelters, the deep lab, the promenade and the rest.
 One of the men no longer has green hands.
 
 WHAT'S NEW IN 9.3

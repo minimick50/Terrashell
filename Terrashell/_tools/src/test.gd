@@ -1262,6 +1262,14 @@ func _ready():
 			await shot("rm_%s_a"%id); for i in 90: g._process(.1)
 			await shot("rm_%s_b"%id); for i in 90: g._process(.1)
 			await shot("rm_%s_c"%id); g.room.close()
+		for id in Realm.FAC:
+			if not Room.JOB.has(id): printerr("SCRIPT ERROR: ROOMS nothing behind the door of ",id); continue
+		var st_=g.rl.sites[0]
+		for id in ["farms","deep_lab","ring_mines"]:
+			g.room.open_job(st_,id); g.set_process(false)
+			for n in 12: g._process(.1)
+			if not g.room.on or g.room.hall==null or g.room.folk.is_empty(): printerr("SCRIPT ERROR: ROOMS nobody in ",id)
+			g.hud.toasts=[]; await shot("rm_job_"+id); g.set_process(true); g.room.close()
 		print("DONE")
 	if "cine" in want:
 		g.hud.menu(false); g.late_game(); g.ev_t=9e9; run(2); var c=g.cities.filter(func(x): return x.kind=="garden")[0]
@@ -3157,6 +3165,22 @@ func _ready():
 			var st=PhysicsServer3D.space_get_direct_state(sp); var q=PhysicsRayQueryParameters3D.create(o,e_); q.hit_from_inside=true; q.hit_back_faces=true
 			var u4=Time.get_ticks_usec(); var h; for i in 100: h=st.intersect_ray(q)
 			print("SOLID ",k," tris ",fc.size()/3," faces ms ",(u2-u)/1000.0," shape ms ",(u3-u2)/1000.0," ray us ",(Time.get_ticks_usec()-u4)/100.0," hit ",h.get("position","none")," box ",c.mi.mesh.get_aabb())
+		print("DONE")
+	if "onguard" in want:
+		# a galaxy with nests in it and one fleet told to guard it: is it seen to without anybody asking? played for real. TH picks another story
+		g.start_war(); g.hud.menu(false); run(2.0)
+		for i in Data.GAL[1].areas: if g.fn.wild(i) and not g.areas[i].won and g.pe.theirs(i)<=0 and g.plo.held(1).size()<7: g.areas[i].won=true; if not g.wd.has(i): g.wd.open_area(i)
+		for i in g.plo.held(1): if g.wd.hub(i)==null: g.wd.settle(i,3)
+		var W_=g.wd.fleet().filter(func(s): return g.warship(s))
+		var n_=g.ad.form(W_); g.ad.order(n_,"guard",1)
+		var P=g.plo; P.reset(); P.Q[1]={th=OS.get_environment("TH") if OS.has_environment("TH") else "swarm",a=0,n=0,t=0.0}; P.begin(1)
+		var t0=g.T; var said_=""
+		while g.T-t0<float(OS.get_environment("MIN") if OS.has_environment("MIN") else "20")*60.0 and P.Q[1].a!=9:
+			g.fn.next=9e9; g.rv.next=9e9; g.bj.next=9e9; g.party=9e9; g.ev_t=9e9
+			run(5.0,.2); await breathe()
+			var w_="%s a %d n %d  | %s | fleet: %s"%[P.Q[1].th,P.Q[1].a,P.Q[1].n,str(P.V.map(func(h): return [h.kd,Data.AREAS[int(h.to)].name,int(h.v),h.here])),g.ad.F[n_].st if g.ad.F.has(n_) else "gone"]
+			if w_.split("|")[0]+str(P.V.size())!=said_: said_=w_.split("|")[0]+str(P.V.size()); print("GUARD %4d s  %s"%[int(g.T-t0),w_.left(330)])
+		print("GUARD after %d minutes: %d dealt with, %d still about, ended %s"%[int((g.T-t0)/60),P.Q[1].n,P.V.size(),str(P.fin)])
 		print("DONE")
 	if "wheel" in want:
 		# one mouse wheel, all the way: every galaxy, down to a face in a crowd, and back out again

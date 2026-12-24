@@ -7,6 +7,15 @@ var g
 var on=false
 var city=null
 var kind=""
+var site=null
+# which room each planet job is done in, and what it's like in there. n is the light: a colour over the room's own
+const JOB={smelter=["refinery","The floor is warm through your boots. The far wall is a planet."],mirrors=["observatory","Somebody has to keep four thousand mirrors pointing the same way. This is where they argue about it."],
+	deep_lab=["lab","Nine miles down, and the coffee machine is up."],farms=["greenhouse","They grow the seedlings in here first, out of the wind."],wild=["greenhouse","The only building on the planet. There's a book to sign."],
+	harbour=["market","Everybody who lands comes through here, and nobody leaves with what they came for."],quarry=["workshop","They mend the diggers in shifts. The diggers break in shifts."],proving=["battery","You can feel the misses through the floor."],
+	old_city=["chapel","They found it like this, swept, with the lamps filled."],skimmers=["reactor","What the skimmers breathe in, this breathes out."],moon_yards=["workshop","Eleven docks, one kettle."],
+	storm_watch=["observatory","They write down what the weather says. It's on its second volume."],ring_mines=["refinery","It comes in as ice and dust and goes out as crystal."],promenade=["theatre","The second-best view in the system is of the stage."],
+	archive=["archive","It's so dry up here that the ink never fades. Nor do the arguments in the margins."],ice_works=["bathhouse","Officially it's for testing the water."],vaults=["lab","Bring a coat."],
+	listening=["observatory","Ten thousand dishes outside, and one man in here, making tea very quietly."],dock=["workshop","Whatever limps in, they send out straight."],guns=["battery","It hasn't fired in anger. It's thought about it."],trade=["market","It never closes. Somebody lost the key, on purpose."]}
 var hall=null
 var mat
 var folk=[]
@@ -34,8 +43,23 @@ func open(c,id):
 		g.leave_pilot()
 	city=c
 	kind=id
+	site=null
 	g.stats_.room_seen=1
-	build(Builds.T[id].room)
+	enter_(Builds.T[id].room)
+func open_job(s,id):
+	# inside one of a planet's jobs
+	if not JOB.has(id):
+		return
+	if g.bay.on:
+		g.bay.close()
+	if g.pilot:
+		g.leave_pilot()
+	city=null
+	kind=id
+	site=s
+	enter_(JOB[id][0])
+func enter_(rn):
+	build(rn)
 	Folk.close_up(faces)
 	Folk.light(mood(mesh_name))
 	on=true
@@ -131,7 +155,7 @@ func build(rn):
 			here[int(q.mm.mesh.get_meta("person"))]=1
 		faces=here.keys()
 	# the turrets share one room: the light changes with the gun
-	var G=Builds.T[kind].get("gun","")
+	var G=Builds.T[kind].get("gun","") if site==null else "battery"
 	var c=Builds.GUN[G][4] if G!="" and G!="battery" else Color(1,.75,.4)
 	mat.set_shader_parameter("emit_tint",Vector3(c.r,c.g,c.b)*1.3 if G!="" and G!="battery" else Vector3.ONE)
 	for e in extra:
@@ -371,7 +395,7 @@ func glow_at(p):
 func tick(dt):
 	if not on:
 		return
-	if city==null or not is_instance_valid(city):
+	if site==null and (city==null or not is_instance_valid(city)):
 		return close()
 	t+=dt
 	fade=maxf(0.0,fade-dt*.6)
@@ -485,6 +509,8 @@ func further():
 		return
 	# and out into the street again, by the same door
 	out_n=0
+	if site!=null:
+		return close()
 	var c=city
 	var at_=null
 	for n in c.ax:
@@ -529,6 +555,11 @@ func input(e):
 				step(-1)
 func step(d):
 	# the next building in the same city
+	if site!=null:
+		var J=g.rl.built(site).map(func(b): return b.id)
+		if J.size()>1:
+			open_job(site,J[posmod(J.find(kind)+d,J.size())])
+		return
 	var L=city.blds
 	if L.size()<2:
 		return
@@ -541,11 +572,17 @@ func draw(c,F,FB):
 	c.draw_rect(Rect2(0,vs.y-bar,vs.x,bar),Color(0,0,0,.92))
 	if fade>0.0:
 		c.draw_rect(Rect2(Vector2.ZERO,vs),Color(0,0,0,fade))
-	var B=Builds.T[kind]
 	var a=clampf(t*.8,0.0,1.0)*(1.0 if t<9.0 else clampf(1.0-(t-9.0)*.5,.35,1.0))
-	c.txt(Vector2(70,bar+70),B.name,Color(Color("d9a25c"),a),44,false,FB)
-	c.txt(Vector2(72,bar+104),"%s, %s"%[city.title,Data.AREAS[g.wd.area_of(city)].name],Color(Color("ece3d4"),a*.9),20,false)
-	c.txt(Vector2(72,bar+134),B.d,Color(Color("9a9288"),a*.9),17,false)
-	c.txt(Vector2(72,bar+160),g.bl.text(kind),Color(Color("8fc8e8"),a*.9),16,false)
-	c.txt(Vector2(vs.x/2,vs.y-bar*.42),"Drag to look round    wheel closer    Space lets the camera drift again    A and D the other buildings here    Esc leave",Color("9a9288"),16)
+	var L=[]
+	if site!=null:
+		var F_=Realm.FAC[kind]
+		L=[F_.name,"%s, %s"%[site.name,Data.GAL[g.cosmos.gal_k].name],JOB[kind][1],g.rl.fac_text(kind)]
+	else:
+		var B=Builds.T[kind]
+		L=[B.name,"%s, %s"%[city.title,Data.AREAS[g.wd.area_of(city)].name],B.d,g.bl.text(kind)]
+	c.txt(Vector2(70,bar+70),L[0],Color(Color("d9a25c"),a),44,false,FB)
+	c.txt(Vector2(72,bar+104),L[1],Color(Color("ece3d4"),a*.9),20,false)
+	c.txt(Vector2(72,bar+134),L[2],Color(Color("9a9288"),a*.9),17,false)
+	c.txt(Vector2(72,bar+160),L[3],Color(Color("8fc8e8"),a*.9),16,false)
+	c.txt(Vector2(vs.x/2,vs.y-bar*.42),"Drag to look round    wheel closer    Space lets the camera drift again    A and D the others here    Esc leave",Color("9a9288"),16)
 

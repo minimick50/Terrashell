@@ -2529,6 +2529,8 @@ func p_planet(s):
 		var f=B[j]; var F_=Realm.FAC[f.id]
 		if int(f.lv)<3: var u=R.up_cost(s,j); card("%s, level %d"%[F_.name,f.lv],F_.d,u,"Upgrade",func(): R.upgrade(s,j),not g.can(u),"Now: %s. Next: %s."%[R.fac_text(f.id,f.lv),R.fac_text(f.id,f.lv+1)],"f_"+f.id)
 		else: card("%s, level 3"%F_.name,F_.d,"","",Callable(),false,"Now: %s. As good as it gets."%R.fac_text(f.id,3),"f_"+f.id)
+		var id_=f.id
+		if Room.JOB.has(id_): row([btn("Look inside",func(): g.room.open_job(s,id_))])
 	if B.size()>=Realm.SLOTS: return
 	head("Give it a job")
 	for id in R.options(s):

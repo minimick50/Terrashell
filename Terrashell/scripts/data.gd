@@ -194,7 +194,7 @@ const THEMES={
 		quirk="Their dead don't stay dead. A wrecked ship of theirs can rise again at half strength.",boss="cathedral",turret="lantern",
 		planets=["Pyre","Mourning","Gravemoor","The Shroud","Bonering","Stillwater"],sky=[.01,.03,.015],
 		learn=[["grave_salt","Grave salt","Rounds packed with salt. What you shoot stays down. Ship damage +5%, salvage +8%.",{dmg=.05,salvage=.08},2600],["bone_yards","Bone yards","Their hulls make good plate once you've burned them clean. Hull plates +10%.",{r_hull=.10},3400]]},
-	machines={who="The Machines",names=["The Clockwork Deep","Iron Meridian","The Assembly"],foes=["The Engine Legion","The Rustbound","The Calculators","The Iron Choir"],col="ff7a5a",paint="8f969e",glow=[1.0,.2,.12],
+	machines={who="The Machines",names=["The Clockwork Deep","Iron Meridian","The Winding Room"],foes=["The Engine Legion","The Rustbound","The Calculators","The Iron Choir"],col="ff7a5a",paint="8f969e",glow=[1.0,.2,.12],
 		quirk="Heavy armour. Their ships take 40% more to bring down, but they're slow to turn and slow to fly.",boss="rib",turret="arc",
 		planets=["Crucible","Copse Seven","Ironfield","Dynamo","Gearwheel","Coldstore"],sky=[.03,.012,.008],
 		learn=[["servos","Captured servos","Their joints, in your machines. Everything is made 5% faster.",{out=.05},2600],["reactive_plate","Reactive plating","Plate that hits back when it's hit. Ship hulls +6%.",{hull=.06},3400]]},
