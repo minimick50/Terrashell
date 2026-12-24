@@ -1421,7 +1421,7 @@ func _ready():
 			lap.call("supply")
 			if tick%600==0:
 				await get_tree().process_frame
-				if tick%3600==0:
+				if tick%1800==0:
 					g.save(true)
 					g.saved()
 					DirAccess.copy_absolute(ProjectSettings.globalize_path(g.SAVE),out_().path_join("last.json"))
@@ -1600,8 +1600,8 @@ func _ready():
 					if g.rl.gp_t.has(k):
 						print("%5.1f min  great project %d stage %d"%[g.T/60,k,int(g.rl.gp.get(k,0))+1])
 			var H=g.hg
-			var FL=g.wd.fleet().filter(func(x): return Hangar.SLOTS.has(x.cls) and x.drone==null)
-			if H.queue.is_empty() and g.res.metal>700 and g.res.cr>3000 and g.wd.bubbles().any(func(c): return c.kind=="shipyard"):
+			var FL=g.wd.fleet().filter(func(x): return Hangar.SLOTS.has(x.cls) and x.drone==null) if tick%60==0 else []
+			if tick%10==0 and H.queue.is_empty() and g.res.metal>700 and g.res.cr>3000 and g.wd.bubbles().any(func(c): return c.kind=="shipyard"):
 				var sl=Hangar.SNAME.keys().pick_random()
 				var kk=Hangar.KIND[sl].keys().pick_random()
 				if g.can(H.cost(sl,H.top_tier())):
@@ -1611,7 +1611,7 @@ func _ready():
 					if Hangar.NEXT.has(x.cls) and H.grow_why(x,Hangar.NEXT[x.cls][0])=="" and g.can(H.grow_cost(x,Hangar.NEXT[x.cls][0])) and g.res.cr>H.grow_cost(x,Hangar.NEXT[x.cls][0]).get("cr",0)*2:
 						H.grow(x,Hangar.NEXT[x.cls][0])
 						break
-			if tick%60==0:
+			if tick%(60 if FL.size()<120 else 300)==0:
 				for x in FL:
 					for i in x.parts.size():
 						var bp=H.best_for(x,i)

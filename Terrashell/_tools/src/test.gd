@@ -602,7 +602,7 @@ func _ready():
 			lap.call("supply")
 			if tick%600==0:
 				await get_tree().process_frame
-				if tick%3600==0: g.save(true); g.saved(); DirAccess.copy_absolute(ProjectSettings.globalize_path(g.SAVE),out_().path_join("last.json"))
+				if tick%1800==0: g.save(true); g.saved(); DirAccess.copy_absolute(ProjectSettings.globalize_path(g.SAVE),out_().path_join("last.json"))
 				us.at=Time.get_ticks_usec()
 				if tick%3000==0: print("%5.1f min  SPEED %.1f game seconds a second, places %d awake %d"%[g.T/60,3000.0*1000.0/maxf(1.0,Time.get_ticks_msec()-float(g.get_meta("ms",0))),g.wd.all().size(),g.wd.W.size()]," ms each second: ",us.keys().filter(func(q): return q!="at").map(func(q): return "%s %.1f"%[q,us[q]/3000.0/1000.0])); g.set_meta("ms",Time.get_ticks_msec()); us={at=Time.get_ticks_usec()}
 			if g.ev and g.ev.done=="":
@@ -708,10 +708,10 @@ func _ready():
 					for rk in ["metal","crystal","circuits"]: if g.res.get(rk,0.0)<gc[rk]: g.trade(rk,int(gc[rk]-g.res[rk])+1)
 					if g.can(gc): g.rl.gp_build(k)
 					if g.rl.gp_t.has(k): print("%5.1f min  great project %d stage %d"%[g.T/60,k,int(g.rl.gp.get(k,0))+1])
-			var H=g.hg; var FL=g.wd.fleet().filter(func(x): return Hangar.SLOTS.has(x.cls) and x.drone==null)
-			if H.queue.is_empty() and g.res.metal>700 and g.res.cr>3000 and g.wd.bubbles().any(func(c): return c.kind=="shipyard"): var sl=Hangar.SNAME.keys().pick_random(); var kk=Hangar.KIND[sl].keys().pick_random(); if g.can(H.cost(sl,H.top_tier())): H.craft(sl,kk,H.top_tier())
+			var H=g.hg; var FL=g.wd.fleet().filter(func(x): return Hangar.SLOTS.has(x.cls) and x.drone==null) if tick%60==0 else []
+			if tick%10==0 and H.queue.is_empty() and g.res.metal>700 and g.res.cr>3000 and g.wd.bubbles().any(func(c): return c.kind=="shipyard"): var sl=Hangar.SNAME.keys().pick_random(); var kk=Hangar.KIND[sl].keys().pick_random(); if g.can(H.cost(sl,H.top_tier())): H.craft(sl,kk,H.top_tier())
 			if tick%60==0: for x in FL: if Hangar.NEXT.has(x.cls) and H.grow_why(x,Hangar.NEXT[x.cls][0])=="" and g.can(H.grow_cost(x,Hangar.NEXT[x.cls][0])) and g.res.cr>H.grow_cost(x,Hangar.NEXT[x.cls][0]).get("cr",0)*2: H.grow(x,Hangar.NEXT[x.cls][0]); break
-			if tick%60==0: for x in FL: for i in x.parts.size(): var bp=H.best_for(x,i); if bp.size()>0 and not bp[0].get("dm",false) and (x.parts[i]==null or H.score(bp[0])>H.score(x.parts[i])+.02): H.fit(x,i,bp[0])
+			if tick%(60 if FL.size()<120 else 300)==0: for x in FL: for i in x.parts.size(): var bp=H.best_for(x,i); if bp.size()>0 and not bp[0].get("dm",false) and (x.parts[i]==null or H.score(bp[0])>H.score(x.parts[i])+.02): H.fit(x,i,bp[0])
 			# ground held by a garrison is cleared once the fleet is stronger, and the fight takes a few minutes and some hulls
 			if Data.big and tick%60==0:
 				var sf=g.hud.strength(g.wd.fleet())
