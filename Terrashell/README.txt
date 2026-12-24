@@ -14,6 +14,7 @@ The Long Night is a proper last act. It used to be over in under an hour for a r
   Lanterns go up two at a time now, so you choose which galaxy to save first, and each stage takes longer than the last.
   The dark comes in proportion to the fleet you have: never a walkover, and never more than you can beat.
   When you light a lantern the night sees it, and goes for the next one you're building. Be there first.
+  You can see it coming: from the galaxies view the dark lies across the stars and puts them out, and lit lanterns shine.
 The refit programme. When you have more plate and engines than ships to put them in, send the whole navy back through the
   yards: every warship, and every one you build after, gets 2% better hulls and guns, as many times as you can pay for it.
   It's at the top of the shipyard page.
