@@ -4991,7 +4991,7 @@ func draw_gals(cam,vs,mp):
 	for k in 5:
 		if g.gal_known(k):
 			n+=1
-	txt(Vector2(vs.x/2,86),"%d of 5 galaxies reached. Hold every place in one and beat what keeps its door"%n,Color("e8d5b0"),18,true)
+	txt(Vector2(vs.x/2,86),"The Long Night. "+g.nt.line() if g.nt.on else "It's morning in all five galaxies" if g.nt.done else "%d of 5 galaxies reached. Hold every place in one and beat what keeps its door"%n if n<5 else "Five galaxies reached. The Throne is in the last of them" if not g.won else "Five galaxies, and the war is over",Color("cbb6ff") if g.nt.on else Color("e8d5b0"),18,true)
 
 func radar_face(c,R):
 	# a brass instrument: a heavy rim, a tick for every direction, faint rings to judge distance by

@@ -3264,6 +3264,23 @@ func _ready():
 			print("WAYS %3d s  due %d saving %s  metal %d parts %d cr %d  idle %s  lines %s  stewards %s"%[n*10,g.fr.due,g.fr.saving,int(g.res.metal),int(g.res.parts),int(g.res.cr),g.fr.idle,g.fr.L,g.sd.S.keys().map(func(k): return [k,g.sd.S[k].p,snappedf(g.sd.S[k].tt,.1),snappedf(float(g.sd.S[k].get("wy",0.0))-g.T,.1)])])
 		g.hud.ktab="books"; g.hud.show_panel("market"); run(.4); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("ways_books"); g.hud.show_panel("")
 		print("DONE")
+	if "darklook" in want:
+		# the Long Night from far away: as it begins, well under way, and gathered in the middle
+		g.start_war(); g.hud.menu(false); run(2.0); g.won=true; g.eco.ending="free"; g.rv.over="fallen"
+		g.nt.on=true; g.nt.tide=9e9; g.unlocked=4
+		for q in [["a",1,[]],["b",6,["1"]],["c",13,["0","1","3"]]]:
+			g.nt.D={}
+			for k in 5:
+				if str(k) in q[2]: continue
+				var A_=Data.GAL[k].areas.duplicate(); A_.reverse()
+				for j in mini(q[1],A_.size()): if A_[j]!=0: g.nt.D[str(A_[j])]=1
+			for k in q[2]: g.nt.L[k]={n=4,at=Data.GAL[int(k)].areas[0],all={},need={},on=true}
+			g.nt.heart=int(Data.GAL[4].areas[-1]) if q[0]=="c" else -1
+			g.cosmos.darks(); g.cosmos.lamps()
+			g.hud.show_panel(""); g.wd.look(0); g.cd_g=Cosmos.VIEW[3]; g.cp_g=.8; g.follow=null
+			for i in 30: g.camera(.1)
+			g.cd=g.cd_g; settle(); g.cosmos.update(g.cd,0); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("dark_"+q[0])
+		print("DONE")
 	if "sums" in want:
 		# what a big empire's sums cost, piece by piece: FROM a saved campaign
 		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
@@ -3573,6 +3590,7 @@ func _ready():
 		for j in 2: N.L[str(k9)].need={}; N.load_up(k9)
 		run(4.0); g.wd.look(int(N.L[str(k9)].at)); g.follow=null; g.ct_g=Vector3(0,90,0); g.cd_g=250.0; g.cp_g=.2; run(1.0); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("night_building")
 		for j in 2: N.L[str(k9)].need={}; N.load_up(k9)
+		N.L["0"].n=1
 		run(4.0); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("night_lantern")
 		var g8=N.dark(k9).reduce(func(a_,i): return a_+g.fn.garrison(i),0.0)
 		print("NIGHT lantern lit in ",Data.GAL[k9].name,": ",N.lit(k9)," what holds its dark places ",int(g9),"->",int(g8))

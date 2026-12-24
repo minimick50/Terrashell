@@ -29,6 +29,7 @@ var L={}             # lanterns: galaxy -> {n stages up, at, all, need, on}
 var tide=0.0         # until the next one
 var tides=0
 var heart=-1
+var owed=0           # answers still to come, for lanterns that have been lit
 var hw=-1.0
 var t=0.0
 var vt=0.0
@@ -43,11 +44,12 @@ func reset():
 	tide=0.0
 	tides=0
 	heart=-1
+	owed=0
 	hw=-1.0
 	for i in nd: if is_instance_valid(nd[i]): nd[i].queue_free()
 	nd={}
 	was_=""
-func dump(): return {on=on,done=done,w=wait,d=D.duplicate(),l=L.duplicate(true),t=tide,n=tides,h=heart,hw=hw}
+func dump(): return {on=on,done=done,w=wait,d=D.duplicate(),l=L.duplicate(true),t=tide,n=tides,h=heart,hw=hw,ow=owed}
 func undump(d):
 	reset()
 	if not d is Dictionary or d.is_empty(): return
@@ -64,6 +66,7 @@ func undump(d):
 	tides=int(d.n)
 	heart=int(d.h)
 	hw=float(d.hw)
+	owed=int(d.get("ow",0))
 func gals(): return range(5).filter(func(k): return g.gal_known(k))
 func lit(k): return L.has(str(k)) and int(L[str(k)].n)>=STAGES
 func lit_n(): return gals().filter(func(k): return lit(k)).size()
@@ -103,6 +106,7 @@ func second():
 		hw-=1.0
 		if hw<=0.0: middle()
 		return
+	if owed>0: answer()
 	tide-=1.0
 	if tide<=0.0: come()
 func rim(k):
@@ -188,7 +192,7 @@ func come():
 		# a people who like you keep their own windows lit, and it comes in thinner past them
 		var pals=Data.lanes(to).map(func(o): return g.pe.holds(o)).filter(func(p): return p>0 and g.pe.met(p) and g.pe.friend(p))
 		if pals.size()>0: g.quiet("%s have lit every window they have. It's thinner on that side."%Peoples.WHO[pals[0]].n,"8fd07a")
-		g.hs.H.append({id=1000+tides*10+n,nm=NAMES[(tides*3+n)%NAMES.size()],v=hard(to,TIDE[mini(G.size(),1 if tides<4 else 2 if tides<10 else 3)-1])*(1.0 if pals.is_empty() else .65),k=k,at=from,to=to,t=360.0,here=false,took=0,ng=true})
+		g.hs.H.append({id=1000+tides*10+n,nm=NAMES[(tides*3+n)%NAMES.size()],v=hard(to,TIDE[mini(G.size(),1 if tides<4 else 2 if tides<10 else 3)-1]+.04*lit_n())*(1.0 if pals.is_empty() else .65),k=k,at=from,to=to,t=360.0,here=false,took=0,ng=true})
 		n+=1
 	if n>0:
 		var h=g.hs.H[-1]
@@ -264,13 +268,15 @@ func raise(k):
 	for h in g.hs.H.duplicate(): if h.get("ng",false) and h.k==k and not h.here: g.hs.H.erase(h)
 	for i in dark(k): thin(i,.5)
 	if g.cosmos!=null: g.cosmos.lamps()
-	if lit_n()<gals().size(): answer()
+	owed+=1
 	if lit_n()>=gals().size(): g.notify("That's all of them. Everything that was spread along the edges is going back the way it came, and from here you can see where that is.","b79dff")
 	g.save()
 func answer():
-	# what was leaning on a galaxy that's lit now goes for the next lantern, before that one can be lit as well
-	var K=raising().filter(func(k): return g.areas[int(L[k].at)].won and not g.hs.H.any(func(h): return int(h.to)==int(L[k].at)))
+	# what was leaning on a galaxy that's lit now goes for the next lantern, as soon as there's one that's standing
+	if g.hs.H.any(func(h): return h.nm=="The Answer"): return
+	var K=raising().filter(func(k): return int(L[k].n)>0 and g.areas[int(L[k].at)].won and not g.hs.H.any(func(h): return int(h.to)==int(L[k].at)))
 	if K.is_empty(): return
+	owed-=1
 	K.sort_custom(func(a,b): return int(L[a].n)+ready(int(a))>int(L[b].n)+ready(int(b)))
 	var k=int(K[0])
 	var to=int(L[K[0]].at)

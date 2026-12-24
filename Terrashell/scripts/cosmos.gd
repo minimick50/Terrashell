@@ -221,6 +221,7 @@ func galaxies():
 	lane_n=[]
 	gspot=[]
 	mats[2]=[]
+	dark_k="?"
 	deep_field()
 	var r=RandomNumberGenerator.new()
 	r.seed=21+maxi(0,Data.gseed)
@@ -587,7 +588,7 @@ var ways_mat=null
 func ways():
 	var k=Data.gal_of(g.view)
 	var A=Data.GAL[k].areas.filter(func(i): return i<g.areas.size() and (g.wd.has(i) or g.areas[i].won))
-	var key=str(k)+str(A.map(func(i): return [i,g.areas[i].won]))+str(g.gt.beaten())
+	var key=str(k)+str(A.map(func(i): return [i,g.areas[i].won,g.nt.holds(i)]))+str(g.gt.beaten())
 	if key==ways_k:
 		return
 	ways_k=key
@@ -616,12 +617,38 @@ func ways():
 		if i==g.view:
 			continue
 		var gm=sm("sprite")
-		var c=Color(1.0,.66,.32) if g.safe(i) else tc
-		gm.set_shader_parameter("col",Vector3(c.r,c.g,c.b)*(.75 if g.areas[i].won else .45))
+		var c=Color(1.0,.66,.32) if g.safe(i) else Color(.42,.26,1.0) if g.nt.holds(i) else tc
+		gm.set_shader_parameter("col",Vector3(c.r,c.g,c.b)*(.75 if g.areas[i].won or g.nt.holds(i) else .45))
 		gm.set_shader_parameter("core",.09)
 		var n=put(1,quad(2),gm,h0[1]+Data.off_of(i)/40.0)
 		n.set_meta("glow",1)
 		ways_n.append(n)
+var dark_n=[]
+var dark_m=[]
+var dark_k=""
+func darks():
+	# the Long Night, lying across the galaxies it has got into
+	var key=str(g.nt.D.keys())+str(g.nt.heart) if g.nt.on else ""
+	if key==dark_k and dark_n.all(func(n): return is_instance_valid(n)):
+		return
+	dark_k=key
+	for n in dark_n:
+		if is_instance_valid(n):
+			n.queue_free()
+	dark_n=[]
+	dark_m=[]
+	if key=="" or gal_n.size()<5:
+		return
+	for s in g.nt.D:
+		var i=int(s)
+		var k=Data.gal_of(i)
+		var o=Data.off_of(i)
+		var m=sm("dark")
+		m.render_priority=8
+		m.set_shader_parameter("seed",float((i*37)%101)*.71)
+		m.set_shader_parameter("deep",1.0 if i==g.nt.heart else 0.0)
+		dark_m.append(m)
+		dark_n.append(put(2,quad(2),m,GPOS[k]+gal_n[k].tilt*(Vector3(o.x,o.y*.4,o.z)*(.86*gal_n[k].R/8300.0)),gal_n[k].R*(.80 if i==g.nt.heart else .50)))
 func lamps():
 	# the Lamp Road, as far as it's built
 	for n in lamp_n:
@@ -639,6 +666,7 @@ func lamps():
 		bm.set_shader_parameter("col",Vector3(1.0,.74,.38))
 		bm.set_shader_parameter("core",.07)
 		bm.set_shader_parameter("rays",1.0)
+		bm.render_priority=9
 		lamp_n.append(put(2,quad(2),bm,gspot[k]+Vector3(0,14,0),105.0))
 	for k in 4:
 		var n_=g.cw.piers(k)
@@ -705,12 +733,15 @@ func update(cd,reach):
 		n.material_override.set_shader_parameter("fade",v2*([.12,.45,1.0][st]))
 		n.material_override.set_shader_parameter("col",[Vector3(.5,.45,.4),Vector3(1.0,.45,.3),Vector3(1.0,.75,.35)][st])
 	# the Lamp Road keeps its width on the screen, near enough, however far off it is
+	for m in dark_m:
+		m.set_shader_parameter("fade",v2*(.35+.65*far_))
 	for m in way_m:
 		m.set_shader_parameter("wide",clampf(cd/1.0e7,.02,1.6)*11.0)
 		m.set_shader_parameter("fade",v2)
 	if g!=null and cd>900.0:
 		if Time.get_ticks_msec()*.001-ways_t>1.5:
 			ways_t=Time.get_ticks_msec()*.001
+			darks()
 			ways()
 		var wf=lf(1100,2600,cd)*(1.0-lf(5e4,1.6e5,cd))
 		if ways_mat!=null:

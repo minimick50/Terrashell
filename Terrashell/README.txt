@@ -1,4 +1,4 @@
-TERRASHELL - version 9.4: the middle of the campaign (Claude build)
+TERRASHELL - version 9.5: a longer last act (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,18 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 9.5
+The Long Night is a proper last act. It used to be over in under an hour for a rich empire, and a big fleet hardly noticed.
+  Lanterns go up two at a time now, so you choose which galaxy to save first, and each stage takes longer than the last.
+  The dark comes in proportion to the fleet you have: never a walkover, and never more than you can beat.
+  When you light a lantern the night sees it, and goes for the next one you're building. Be there first.
+The refit programme. When you have more plate and engines than ships to put them in, send the whole navy back through the
+  yards: every warship, and every one you build after, gets 2% better hulls and guns, as many times as you can pay for it.
+  It's at the top of the shipyard page.
+Big battles run smoother: about a quarter less work for the computer in a fight between 150 ships.
+Fixed: looking closely at the middle of a city could put the camera inside a wall.
+Big ships leave a proper blast ring when they go, in place of a flat orange band.
 
 WHAT'S NEW IN 9.4
 Every enemy is up to something. Hold four places in the second, third or fourth galaxy and whoever lives there reaches back

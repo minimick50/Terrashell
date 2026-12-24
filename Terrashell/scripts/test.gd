@@ -7027,6 +7027,46 @@ func _ready():
 		await shot("ways_books")
 		g.hud.show_panel("")
 		print("DONE")
+	if "darklook" in want:
+		# the Long Night from far away: as it begins, well under way, and gathered in the middle
+		g.start_war()
+		g.hud.menu(false)
+		run(2.0)
+		g.won=true
+		g.eco.ending="free"
+		g.rv.over="fallen"
+		g.nt.on=true
+		g.nt.tide=9e9
+		g.unlocked=4
+		for q in [["a",1,[]],["b",6,["1"]],["c",13,["0","1","3"]]]:
+			g.nt.D={}
+			for k in 5:
+				if str(k) in q[2]:
+					continue
+				var A_=Data.GAL[k].areas.duplicate()
+				A_.reverse()
+				for j in mini(q[1],A_.size()):
+					if A_[j]!=0:
+						g.nt.D[str(A_[j])]=1
+			for k in q[2]:
+				g.nt.L[k]={n=4,at=Data.GAL[int(k)].areas[0],all={},need={},on=true}
+			g.nt.heart=int(Data.GAL[4].areas[-1]) if q[0]=="c" else -1
+			g.cosmos.darks()
+			g.cosmos.lamps()
+			g.hud.show_panel("")
+			g.wd.look(0)
+			g.cd_g=Cosmos.VIEW[3]
+			g.cp_g=.8
+			g.follow=null
+			for i in 30:
+				g.camera(.1)
+			g.cd=g.cd_g
+			settle()
+			g.cosmos.update(g.cd,0)
+			g.hud.toasts=[]
+			g.hud.bigt.l=0.0
+			await shot("dark_"+q[0])
+		print("DONE")
 	if "sums" in want:
 		# what a big empire's sums cost, piece by piece: FROM a saved campaign
 		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
@@ -7532,6 +7572,7 @@ func _ready():
 		for j in 2:
 			N.L[str(k9)].need={}
 			N.load_up(k9)
+		N.L["0"].n=1
 		run(4.0)
 		settle()
 		g.hud.toasts=[]
