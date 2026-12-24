@@ -140,7 +140,7 @@ func camp(i,net):
 	match g.wr.use(i):
 		"keep":
 			L=[["nemesis" if side(i)==1 else "b_fort",Vector3.ZERO,2.6]]
-			for n in 4: L.append(["b_fort",Vector3(cos(n*TAU/4),.12*(n%2),sin(n*TAU/4))*34.0,1.0])
+			for n in 4: L.append(["b_fort",Vector3(cos(n*TAU/4+.4)*64.0,-9.0+7.0*(n%2),sin(n*TAU/4+.4)*64.0),.62])
 		"yard":
 			# slips round the fort, with ships on them
 			for n in 3:
@@ -148,18 +148,17 @@ func camp(i,net):
 				var p=Vector3(cos(b)*50,-4+n*4,sin(b)*50)
 				L.append(["scaffold",p,1.25])
 				L.append(["hulk",p+Vector3(0,1,0),.62])
-		"works": for n in 3: L.append(["b_pylon",Vector3(cos(n*TAU/3+.4)*22,3,sin(n*TAU/3+.4)*22),2.2])
-		"store": for n in 5: L.append(["b_post",Vector3(cos(n*TAU/5)*20,-6,sin(n*TAU/5)*20),.9])
+		"works": for n in 3: L.append(["b_pylon",Vector3(cos(n*TAU/3+.4)*31,-2,sin(n*TAU/3+.4)*31),2.2])
+		"store": for n in 5: L.append(["b_post",Vector3(cos(n*TAU/5)*38,-6+3*(n%2),sin(n*TAU/5)*38),.9])
 		"watch":
 			# tall masts and dishes, all turned outward
-			L.append(["b_pylon",Vector3(0,15,0),3.0])
 			for n in 4:
 				var b=n*TAU/4+.4
-				L.append(["b_pylon",Vector3(cos(b)*27,8,sin(b)*27),2.0])
-				L.append(["p_dish",Vector3(cos(b)*27,16,sin(b)*27),7.0])
+				L.append(["b_pylon",Vector3(cos(b)*32,4,sin(b)*32),2.0])
+				L.append(["p_dish",Vector3(cos(b)*32,12,sin(b)*32),7.0])
 	for n in 2+int(Data.AREAS[i].t):
 		var b=n*TAU/(2+int(Data.AREAS[i].t))+r.randf()*.5
-		var p=Vector3(cos(b),r.randf_range(-.18,.18),sin(b))*r.randf_range(44,74)
+		var p=Vector3(cos(b),r.randf_range(-.18,.18),sin(b))*(r.randf_range(50,76) if g.wr.use(i)!="keep" else r.randf_range(88,118))
 		L.append([["b_post","scaffold","b_post"][n%3] if side(i)==1 else ["b_post","hulk","scaffold"][n%3],p,r.randf_range(.8,1.15)])
 	var T=Data.THEMES[Data.GAL[Data.gal_of(i)].theme]
 	for q in L:

@@ -87,6 +87,8 @@ A test that runs a long time must let a picture through now and then (`await bre
 
 The Long Night, after the Throne, is `night.gd` (`g.nt`, test `night`): `D` holds the places that are dark, `L` the lanterns, and its tides are hosts in `recall.gd` marked `ng`. `NIGHT=1 WON=1 FROM=save tests.sh road` plays the act as sums from the end of the war. Since 9.5 two lanterns go up at a time (`CREWS`), `QUICK` is the soonest a stage can be done and `SPARE` what it may cost, `hard()` sizes a tide against the fleet you have, and `answer()` sends one at the next lantern when one is lit. `Cosmos.darks()` and `dark.gdshader` draw it across the galaxies: test `darklook`.
 
+The enemy's fortress, outpost and pylon are `_tools/blend/dominion.py` (`many()` makes hundreds of small boxes as one part). What stands where in an enemy place is `camp()` in `front.gd`: test `forts` photographs one of each. After `model.sh b_fort`, run `far.gd`.
+
 **9.5** also has the refit programme (`Hangar.refit`, `gifts()`) and a cheaper battle: `crowd()` works out once a step who is where, `foes_of(side)` and `jostle()` read it, so never loop over all ships for every ship. `CELL` is the size of its squares. Test `brawl` fights the same battle every time and prints what each part costs (`SHIPS=` a side), test `sums` does the same for the economy with `FROM=` a save. `_process` cuts every step at a tenth of a second, so `run(6.0,.5)` is only 1.2 seconds: long tests use `fast()`, which is the player's own fast forward.
 
 The Lamp Road is `causeway.gd` (`g.cw`, test `lamproad`): spans `P[k]` between galaxy k and k+1, and `K` says which place it comes out at in each galaxy. `World.tree` treats a whole span as one more way between two places, so anything that uses `route` or `send` uses it.

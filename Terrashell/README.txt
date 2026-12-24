@@ -18,6 +18,9 @@ The Long Night is a proper last act. It used to be over in under an hour for a r
 The refit programme. When you have more plate and engines than ships to put them in, send the whole navy back through the
   yards: every warship, and every one you build after, gets 2% better hulls and guns, as many times as you can pay for it.
   It's at the top of the shipyard page.
+The enemy lives somewhere worth attacking. Every fortress in galaxies two to five has been built again: armoured walls, towers
+  with real guns, floor after floor of lit windows, and the eye on top. Their outposts are new as well, dug into the rock.
+The gun battery has a proper gun in it, and you can read the words in every room.
 Big battles run smoother: about a quarter less work for the computer in a fight between 150 ships.
 Fixed: looking closely at the middle of a city could put the camera inside a wall.
 Big ships leave a proper blast ring when they go, in place of a flat orange band.

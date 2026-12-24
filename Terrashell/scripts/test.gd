@@ -7027,6 +7027,40 @@ func _ready():
 		await shot("ways_books")
 		g.hud.show_panel("")
 		print("DONE")
+	if "forts" in want:
+		# what stands in the enemy's places, close to and from further off, in two galaxies' colours
+		g.start_war()
+		g.hud.menu(false)
+		run(1.0)
+		g.ev_t=9e9
+		g.fn.next=9e9
+		g.party=9e9
+		var n_=0
+		for u_ in ["keep","watch","store","yard"]:
+			for k_ in [2,1]:
+				var A_=Data.GAL[k_].areas.filter(func(i): return g.wr.use(i)==u_ and not g.safe(i))
+				if A_.is_empty():
+					continue
+				if not g.wd.has(A_[0]):
+					g.wd.open_area(A_[0])
+				g.wd.look(A_[0])
+				run(1.0)
+				g.follow=null
+				g.ct_g=Vector3(0,2,0)
+				g.cd_g=150.0 if u_=="keep" else 95.0
+				g.cp_g=.34
+				g.cy_g=.8
+				settle()
+				g.hud.toasts=[]
+				g.hud.bigt.l=0.0
+				await shot("fort_"+u_)
+				if u_=="keep":
+					g.cd_g=60.0
+					g.cp_g=.2
+					settle()
+					await shot("fort_close")
+				break
+		print("DONE")
 	if "darklook" in want:
 		# the Long Night from far away: as it begins, well under way, and gathered in the middle
 		g.start_war()
