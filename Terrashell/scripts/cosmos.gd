@@ -547,12 +547,86 @@ func slide_tick(dt):
 	if slide.t>=1.0:
 		slide={}
 var lamp_n=[]
+var way_m=[]
+func ribbon(R):
+	# lit roads, all in one mesh: [points, colour, how many lamps along it]. the shader turns each to face you, and says how wide
+	var V=PackedVector3Array()
+	var N=PackedVector3Array()
+	var UV=PackedVector2Array()
+	var C=PackedColorArray()
+	var I=PackedInt32Array()
+	for q in R:
+		var P_=q[0]
+		for i in P_.size():
+			var d=(P_[mini(i+1,P_.size()-1)]-P_[maxi(i-1,0)]).normalized()
+			var u=q[2]*i/maxf(1.0,P_.size()-1.0)
+			V.append_array([P_[i],P_[i]])
+			N.append_array([d,d])
+			UV.append_array([Vector2(u,0),Vector2(u,1)])
+			C.append_array([q[1],q[1]])
+			if i>0:
+				var j=V.size()-4
+				I.append_array([j,j+1,j+3,j,j+3,j+2])
+	var arr=[]
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX]=V
+	arr[Mesh.ARRAY_NORMAL]=N
+	arr[Mesh.ARRAY_TEX_UV]=UV
+	arr[Mesh.ARRAY_COLOR]=C
+	arr[Mesh.ARRAY_INDEX]=I
+	var m=ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+	return m
+# ---- between one place and the next: the lanes you've opened, lit, and a glow over everywhere anybody lives
+var ways_n=[]
+var ways_k=""
+var ways_t=0.0
+var ways_mat=null
+func ways():
+	var k=Data.gal_of(g.view)
+	var A=Data.GAL[k].areas.filter(func(i): return i<g.areas.size() and (g.wd.has(i) or g.areas[i].won))
+	var key=str(k)+str(A.map(func(i): return [i,g.areas[i].won]))+str(g.gt.beaten())
+	if key==ways_k:
+		return
+	ways_k=key
+	for n in ways_n:
+		if is_instance_valid(n):
+			n.queue_free()
+	ways_n=[]
+	var R=[]
+	for i in A:
+		for o in Data.AREAS[i].to:
+			if not o in A or not g.gt.open(i,o):
+				continue
+			var a=h0[1]+Data.off_of(i)/40.0
+			var b=h0[1]+Data.off_of(o)/40.0
+			var d=a.distance_to(b)
+			var both=g.areas[i].won and g.areas[o].won
+			var P_=PackedVector3Array()
+			for n in 17:
+				P_.append(a.lerp(b,n/16.0)+Vector3(0,sin(PI*n/16.0)*d*.06,0))
+			R.append([P_,Color(1.0,.68,.32,1.0) if both else Color(1.0,.30,.18,.8) if g.areas[i].won or g.areas[o].won else Color(.5,.45,.6,.4),clampf(d/9.0,4.0,16.0)])
+	if R.size()>0:
+		ways_mat=sm("way")
+		ways_n.append(put(1,ribbon(R),ways_mat))
+	var tc=Color(Data.THEMES[Data.GAL[k].theme].col)
+	for i in A:
+		if i==g.view:
+			continue
+		var gm=sm("sprite")
+		var c=Color(1.0,.66,.32) if g.safe(i) else tc
+		gm.set_shader_parameter("col",Vector3(c.r,c.g,c.b)*(.75 if g.areas[i].won else .45))
+		gm.set_shader_parameter("core",.09)
+		var n=put(1,quad(2),gm,h0[1]+Data.off_of(i)/40.0)
+		n.set_meta("glow",1)
+		ways_n.append(n)
 func lamps():
 	# the Lamp Road, as far as it's built
 	for n in lamp_n:
 		if is_instance_valid(n):
 			n.queue_free()
 	lamp_n=[]
+	way_m=[]
 	if g==null or gspot.size()<5:
 		return
 	for k in 5:
@@ -572,40 +646,15 @@ func lamps():
 		var b=gspot[k+1]
 		var up=Vector3(0,a.distance_to(b)*.12,0)
 		var end_=1.0 if n_>=Causeway.PIERS else (n_-.5)/Causeway.PIERS
-		var V=PackedVector3Array()
-		var UV=PackedVector2Array()
-		var I=PackedInt32Array()
-		var sd_=(b-a).normalized().cross(Vector3.UP).normalized()*7.0
-		for i in 41:
-			var t_=end_*i/40.0
-			var p=a.lerp(b,t_)+up*sin(t_*PI)+Vector3(0,.4,0)
-			V.append_array([p-sd_,p+sd_])
-			UV.append_array([Vector2(t_,0),Vector2(t_,1)])
-			if i>0:
-				var j=V.size()-4
-				I.append_array([j,j+1,j+3,j,j+3,j+2])
-		var arr=[]
-		arr.resize(Mesh.ARRAY_MAX)
-		arr[Mesh.ARRAY_VERTEX]=V
-		arr[Mesh.ARRAY_TEX_UV]=UV
-		arr[Mesh.ARRAY_INDEX]=I
-		var m=ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
-		var rm=StandardMaterial3D.new()
-		rm.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-		rm.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		rm.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
-		rm.cull_mode=BaseMaterial3D.CULL_DISABLED
-		var gr=Gradient.new()
-		gr.set_color(0,Color(1,.6,.2,0))
-		gr.set_color(1,Color(1,.6,.2,0))
-		gr.add_point(.5,Color(1,.72,.34,.95 if g.cw.held(k) else .2))
-		var tx=GradientTexture2D.new()
-		tx.gradient=gr
-		tx.fill_from=Vector2(0,0)
-		tx.fill_to=Vector2(0,1)
-		rm.albedo_texture=tx
-		lamp_n.append(put(2,m,rm))
+		var T_=PackedVector3Array()
+		for i in 49:
+			var t_=end_*i/48.0
+			T_.append(a.lerp(b,t_)+up*sin(t_*PI)+Vector3(0,.4,0))
+		var rm=sm("way")
+		rm.set_shader_parameter("pace",.22)
+		var c_=Color(1.0,.70,.32,1.0 if g.cw.held(k) else .25)
+		lamp_n.append(put(2,ribbon([[T_,c_,24.0*end_]]),rm))
+		way_m.append(rm)
 		for i in n_:
 			var t_=(i+.5)/Causeway.PIERS
 			var lm_=sm("sprite")
@@ -653,6 +702,29 @@ func update(cd,reach):
 		var st=g.gal_state(k) if g!=null else 0
 		n.material_override.set_shader_parameter("fade",v2*([.12,.45,1.0][st]))
 		n.material_override.set_shader_parameter("col",[Vector3(.5,.45,.4),Vector3(1.0,.45,.3),Vector3(1.0,.75,.35)][st])
+	# the Lamp Road keeps its width on the screen, near enough, however far off it is
+	for m in way_m:
+		m.set_shader_parameter("wide",clampf(cd/1.0e7,.02,1.6)*11.0)
+		m.set_shader_parameter("fade",v2)
+	if g!=null and cd>900.0:
+		if Time.get_ticks_msec()*.001-ways_t>1.5:
+			ways_t=Time.get_ticks_msec()*.001
+			ways()
+		var wf=lf(1100,2600,cd)*(1.0-lf(5e4,1.6e5,cd))
+		if ways_mat!=null:
+			ways_mat.set_shader_parameter("wide",cd*.00012)
+			ways_mat.set_shader_parameter("fade",wf*lerpf(.8,.5,lf(9000,20000,cd)))
+		for n in ways_n:
+			if not is_instance_valid(n):
+				continue
+			n.visible=wf>.01
+			if n.has_meta("glow"):
+				n.scale=Vector3.ONE*cd*.00085
+				n.material_override.set_shader_parameter("fade",wf)
+	else:
+		for n in ways_n:
+			if is_instance_valid(n):
+				n.visible=false
 	var og=lf(2500,16000,cd)*v1
 	for n in get_tree().get_nodes_in_group("orbits"):
 		n.visible=og>.01

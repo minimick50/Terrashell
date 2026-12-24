@@ -3087,6 +3087,66 @@ func _ready():
 				g.cd_g=float(cd_); g.cd=float(cd_); g.cp_g=.36 if cd_<100 else .46 if cd_<9000 else .62; g.cy_g=.7
 				run(1.5); g.cd_g=float(cd_); settle(); await shot("zw_%09d"%int(cd_))
 		print("DONE")
+	if "solid" in want:
+		g.hud.menu(false); g.late_game(); run(1.0)
+		for k in ["home","garden","foundry","farm","research","shipyard"]:
+			var c=g.mine().filter(func(x): return x.kind==k)[0]
+			g.focus(c,20.0); run(1.0); settle()
+			var u=Time.get_ticks_usec(); var fc=c.mi.mesh.get_faces(); var u2=Time.get_ticks_usec()
+			var sh=PhysicsServer3D.concave_polygon_shape_create(); PhysicsServer3D.shape_set_data(sh,{faces=fc,backface_collision=true}); var u3=Time.get_ticks_usec()
+			var sp=PhysicsServer3D.space_create(); PhysicsServer3D.space_set_active(sp,true)
+			var bo=PhysicsServer3D.body_create(); PhysicsServer3D.body_set_mode(bo,PhysicsServer3D.BODY_MODE_STATIC); PhysicsServer3D.body_add_shape(bo,sh); PhysicsServer3D.body_set_space(bo,sp)
+			var inv=c.mi.global_transform.affine_inverse(); var o=inv*g.cam.global_position; var e_=inv*(g.cam.global_position-g.cam.global_basis.z*60.0)
+			var st=PhysicsServer3D.space_get_direct_state(sp); var q=PhysicsRayQueryParameters3D.create(o,e_); q.hit_from_inside=true; q.hit_back_faces=true
+			var u4=Time.get_ticks_usec(); var h; for i in 100: h=st.intersect_ray(q)
+			print("SOLID ",k," tris ",fc.size()/3," faces ms ",(u2-u)/1000.0," shape ms ",(u3-u2)/1000.0," ray us ",(Time.get_ticks_usec()-u4)/100.0," hit ",h.get("position","none")," box ",c.mi.mesh.get_aabb())
+		print("DONE")
+	if "wheel" in want:
+		# one mouse wheel, all the way: every galaxy, down to a face in a crowd, and back out again
+		var noW=func(w): printerr("SCRIPT ERROR: WHEEL ",w)
+		g.hud.menu(false); g.late_game(); run(3.0); g.unlocked=4
+		g.ev_t=9e9; g.fn.next=9e9; g.bj.next=9e9; g.party=9e9; g.rv.next=9e9
+		var hw_=g.mine().filter(func(x): return x.kind=="home")[0]
+		if not "market" in hw_.blds: hw_.blds=["market"]+hw_.blds.slice(0,2)
+		g.follow=null; g.ct_g=hw_.position; g.cd_g=1.05e7; g.cd=g.cd_g; run(1.0)
+		var vs_=get_viewport().get_visible_rect().size
+		var turn=func(up,at_):
+			var e=InputEventMouseButton.new()
+			e.button_index=MOUSE_BUTTON_WHEEL_UP if up else MOUSE_BUTTON_WHEEL_DOWN
+			e.pressed=true; e.position=at_; e.global_position=at_
+			g._unhandled_input(e)
+		var n1=0; var met=[]; var mark=[9e5,1e5,9000,700,34,8,2.7]
+		while n1<130 and not (g.room.on and g.room.dist<=Room.FACE*1.02):
+			n1+=1
+			var at_=vs_*.5
+			if g.room.on:
+				# at whoever is nearest the middle
+				var H_=g.room.heads().map(func(h): return h+Room.AT_).filter(func(h): return not g.cam.is_position_behind(h))
+				if H_.size()>0:
+					H_.sort_custom(func(a_,b_): return g.cam.unproject_position(a_).distance_to(vs_*.5)<g.cam.unproject_position(b_).distance_to(vs_*.5))
+					at_=g.cam.unproject_position(H_[0])
+			elif g.cd<3000.0 and g.cd>14.0 and not g.cam.is_position_behind(hw_.position): at_=g.cam.unproject_position(hw_.position+Vector3(0,-1.5,2.0)).clamp(Vector2.ZERO,vs_)
+			turn.call(true,at_)
+			for i in 8: g._process(.04)
+			if not g.room.on and g.cd<60.0: await get_tree().process_frame
+			if not g.room.on and mark.size()>0 and g.cd<=mark[0]:
+				met.append([n1,int(g.cd)]); mark.pop_front()
+				if g.cd<9.0: g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("wheel_street%d"%mark.size())
+			if g.room.on and met[-1][1]>=0: met.append([n1,-1]); print("WHEEL indoors at turn ",n1,": ",g.room.kind); await shot("wheel_door")
+		print("WHEEL from every galaxy to a face in ",n1," turns, by way of ",met)
+		await shot("wheel_face")
+		if not g.room.on or g.room.dist>Room.FACE*1.02: noW.call("never got to a face: room %s cd %.1f"%[g.room.on,g.cd])
+		var n2=0
+		while n2<130 and (g.room.on or g.cd_g<1.04e7):
+			n2+=1
+			var was_on=g.room.on
+			turn.call(false,vs_*.5)
+			for i in 6: g._process(.04)
+			if g.room.on and n2==9: await shot("wheel_back")
+			if was_on and not g.room.on: print("WHEEL out of the door at turn ",n2," at distance ",snappedf(g.cd,.1)); run(.6); await shot("wheel_out")
+		print("WHEEL and all the way out again in ",n2)
+		if g.room.on or g.cd_g<1.04e7: noW.call("never got out again")
+		print("DONE")
 	if "ways" in want:
 		# do the stewards see to the supply lines by themselves? FROM is a late save
 		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))

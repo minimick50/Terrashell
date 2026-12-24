@@ -10,12 +10,12 @@ var res={}; var rate={}; var cities=[]; var ships=[]; var signals=[]; var links=
 var T=0.0; var speed=1.0; var started=false; var nid=1; var rp_target=""; var known_nem=false; var nem={power=0.0,next=240.0,raid=600.0,res=0.0}; var won=false; var stats_={kills=0,lost=0,built=0,found=0}
 var cam:Camera3D; var ct=Vector3.ZERO; var cd=34.0; var cyaw=0.0; var cpitch=.44; var ct_g=Vector3.ZERO; var cd_g=34.0; var cy_g=0.0; var cp_g=.5; var pilot=null; var pv=Vector2.ZERO; var throttle=0.0; var pcam=Basis.IDENTITY; var pfire=0.0; var shake=0.0; var follow=null
 var sel_city=null; var sel=[]; var drag0=null; var orbit=false; var rmb0=Vector2.ZERO; var rmbm=0.0; var hud; var env:Environment; var skym
-var sg=Saga.new(); var bj=Feats.new(); var nb=Neigh.new(); var ph=Photo.new(); var vy=Vey.new(); var tr=Trade.new(); var fn=Front.new(); var ind=Industry.new(); var wr=War.new(); var ad=Admiral.new(); var pe=Peoples.new(); var sd=Steward.new(); var hs=Recall.new(); var cw=Causeway.new(); var nt=Night.new(); var fr=Freight.new(); var plo=Plots.new(); var hushed=false; var ax_t=0.0; var ng=0; var routes={}; var gd=Guide.new(); var hired=0; var cine={}; var bl=Builds.new(); var sel_gal=-1; var room; var risen_q=[]; var gal_said={}; var goods_h=1.0; var ws=7; var sel_star=-1; var tram_mi; var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var goods={}; var tram_data=[]; var booms=[]; var snd={}; var link_mat; var dyn=0; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
+var sg=Saga.new(); var bj=Feats.new(); var nb=Neigh.new(); var ph=Photo.new(); var vy=Vey.new(); var tr=Trade.new(); var fn=Front.new(); var ind=Industry.new(); var wr=War.new(); var ad=Admiral.new(); var pe=Peoples.new(); var sd=Steward.new(); var hs=Recall.new(); var cw=Causeway.new(); var nt=Night.new(); var fr=Freight.new(); var plo=Plots.new(); var sld=Solid.new(); var hushed=false; var ax_t=0.0; var ng=0; var routes={}; var gd=Guide.new(); var hired=0; var cine={}; var bl=Builds.new(); var sel_gal=-1; var room; var risen_q=[]; var gal_said={}; var goods_h=1.0; var ws=7; var sel_star=-1; var tram_mi; var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var goods={}; var tram_data=[]; var booms=[]; var snd={}; var link_mat; var dyn=0; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
 func _ready():
 	get_tree().auto_accept_quit=false; cam=Camera3D.new(); cam.fov=38; cam.near=.15; cam.far=600000; add_child(cam)
 	env=Environment.new(); var sky=Sky.new(); skym=ShaderMaterial.new(); skym.shader=load("res://shaders/sky.gdshader"); sky.sky_material=skym; sky.radiance_size=Sky.RADIANCE_SIZE_32; sky.process_mode=Sky.PROCESS_MODE_QUALITY; env.background_mode=Environment.BG_SKY; env.sky=sky; env.ambient_light_source=Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED; env.tonemap_mode=Environment.TONE_MAPPER_ACES; env.tonemap_exposure=1.05; env.glow_enabled=true; env.glow_intensity=.5; env.glow_bloom=.03; env.glow_hdr_threshold=1.0; env.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
 	var we=WorldEnvironment.new(); we.environment=env; add_child(we)
-	sg.g=self; bj.g=self; nb.g=self; vy.g=self; tr.g=self; fn.g=self; ind.g=self; wr.g=self; ad.g=self; pe.g=self; sd.g=self; hs.g=self; cw.g=self; nt.g=self; fr.g=self; plo.g=self; op.g=self; op.load_(); eco.g=self; rv.g=self; gt.g=self; hg.g=self; sv.g=self; rd2.g=self; yd.g=self; fa.g=self; jb.g=self; gr.g=self; bd.g=self; rad.g=self; au=Sound.new(); au.g=self; add_child(au)
+	sg.g=self; bj.g=self; nb.g=self; vy.g=self; tr.g=self; fn.g=self; ind.g=self; wr.g=self; ad.g=self; pe.g=self; sd.g=self; hs.g=self; cw.g=self; nt.g=self; fr.g=self; plo.g=self; sld.g=self; op.g=self; op.load_(); eco.g=self; rv.g=self; gt.g=self; hg.g=self; sv.g=self; rd2.g=self; yd.g=self; fa.g=self; jb.g=self; gr.g=self; bd.g=self; rad.g=self; au=Sound.new(); au.g=self; add_child(au)
 	glob=Node3D.new(); add_child(glob); net=glob; wd.g=self; rl.g=self; fl.g=self; st.g=self; bl.g=self; gd.g=self; build_space(); link_mat_ready(); cosmos=Cosmos.new(); cosmos.g=self; add_child(cosmos); rl.make_sites()
 	bay.g=self; add_child(bay); bay.visible=false; room=Room.new(); room.g=self; add_child(room); room.visible=false; wd.reset(); hud=load("res://scripts/hud.gd").new(); hud.g=self; var cl=CanvasLayer.new(); add_child(cl); cl.add_child(hud); ph.g=self; add_child(ph)
 	City.statics(); var home=add_city("home",Vector3.ZERO,0); home.title="Emberhold"; ct_g=Vector3(0,-.4,0)
@@ -1564,6 +1564,14 @@ func camera(dt):
 		 cyaw=lerp_angle(cyaw,cy_g,k); cpitch=lerpf(cpitch,cp_g,k); cam.fov=lerpf(cam.fov,ph.fov() if ph.on else 38.0,k)
 		if not started: cy_g+=dt*.045
 		var dir=Vector3(sin(cyaw)*cos(cpitch),sin(cpitch),cos(cyaw)*cos(cpitch)); var pl=cosmos.place(cd,ct); cam.position=cosmos.F+dir*pl; cam.look_at(cosmos.F)
+		if started and cd<60.0:
+			# close in, the walls are real: never stand inside one
+			var cw_=city_here()
+			if cw_!=null and sld.near(cw_) and cd<16.0:
+				var room_=sld.clear_from(cw_,cosmos.F,dir,pl)
+				push=lerpf(push,clampf(room_/pl,.12,1.0),1.0-exp(-dt*(14.0 if room_/pl<push else 3.0)))
+				if push<.995: cam.position=cosmos.F+dir*pl*push
+			else: push=1.0
 		if not started and hud.founder_ui==null: cam.translate(Vector3(-5.2,0,0))
 		if started and not hud.typing():
 			var m=Vector2(Input.get_axis("ui_left","ui_right"),Input.get_axis("ui_up","ui_down")); if Input.is_key_pressed(KEY_A): m.x-=1
@@ -1597,8 +1605,8 @@ func dust_tick(dt):
 func near_wreck(): var b=null; var bd=24.0; for w in sv.wrecks: var d=w.pos.distance_to(pilot.position) if pilot else 1e9; if d<bd+(12.0 if w.big else 0.0): bd=d; b=w
 	;return b
 # ------------------------------------------------------------ orders & picking
-func ground(mp):
-	var o=cam.project_ray_origin(mp); var d=cam.project_ray_normal(mp); var y=0.0; if sel.size()>0: y=sel[0].position.y
+func ground(mp,y=0.0):
+	var o=cam.project_ray_origin(mp); var d=cam.project_ray_normal(mp); if sel.size()>0: y=sel[0].position.y
 	if absf(d.y)<.02: return null
 	var t=(y-o.y)/d.y; return o+d*t if t>0 and t<4000 else null
 func pick(mp):
@@ -1673,10 +1681,95 @@ func command(mp):
 	var dir=(g-list[0].position); dir.y=0; var bs=Basis.looking_at(-dir.normalized(),Vector3.UP) if dir.length()>1 else Basis.IDENTITY
 	for s in list: s.goal=g+bs*formation(i,list.size(),s); s.order="move"; s.tgt=null; s.home=s.goal; i+=1
 	hud.ping(g,Color(.5,.8,1)); play("order")
+var push=1.0
+const NEAREST=2.6       # as close as you get to the street before the next turn of the wheel takes you indoors
+var in_n=0
+var in_t=0.0
+func city_here():
+	# the city you're right on top of, if there is one
+	var b=null
+	var bd=1.35
+	for c in cities:
+		if c.owner_id!=0 or c.dead: continue
+		var d=c.position.distance_to(ct)/c.radius()
+		if d<bd:
+			bd=d
+			b=c
+	return b
+func beside(mp,px):
+	# the bubble nearest to where you're pointing, if it's within so many pixels
+	var b=null
+	for c in cities:
+		if cam.is_position_behind(c.position): continue
+		var d=cam.unproject_position(c.position).distance_to(mp)
+		if d<px:
+			px=d
+			b=c
+	return b
+func street_at(mp):
+	# this close, the wheel goes to whoever or whatever you're pointing at: somebody on the pavement, a lorry, a front door
+	var c=city_here()
+	if c==null:
+		c=beside(mp,9e9)
+		if c!=null: ct_g=ct_g.lerp(c.position,.4)
+		return
+	var L=[]
+	for q in c.movers: if is_instance_valid(q.node) and q.node.visible: L.append([q.node.global_position+Vector3.UP*c.scale.x*(.34 if q.who else .2),70.0])
+	for n in c.statues: if is_instance_valid(n) and n.has_meta("who"): L.append([n.global_position+Vector3.UP*c.scale.x*.34,70.0])
+	for n in c.ax: if is_instance_valid(n): L.append([n.global_transform*Vector3(6.0,-5.0,0),150.0])
+	var b=null
+	var bd=1.0
+	for q in L:
+		if cam.is_position_behind(q[0]): continue
+		var d=cam.unproject_position(q[0]).distance_to(mp)/q[1]
+		if d<bd:
+			bd=d
+			b=q[0]
+	if sld.near(c):
+		# whatever is really under the cursor, a little out from the wall. somebody's face is better still, if they're out in the open
+		var o=cam.project_ray_origin(mp)
+		var h=sld.hit(c,o,o+cam.project_ray_normal(mp)*90.0)
+		if b!=null and sld.hit(c,o,o.lerp(b,.985))!=null: b=null
+		if b==null and h!=null: b=h.position+h.normal*.22+Vector3.UP*.12
+		if b==null: return
+		ct_g=ct_g.lerp(b,.42 if cd_g>8.0 else .3)
+		var v=sld.best(c,ct_g,cyaw,cpitch,cd_g)
+		if sld.clear_from(c,ct_g,Vector3(sin(cyaw)*cos(cpitch),sin(cpitch),cos(cyaw)*cos(cpitch)),cd_g)<cd_g*.9:
+			cy_g=v[0]
+			cp_g=v[1]
+	elif b!=null: ct_g=ct_g.lerp(b,.34)
+func door(mp):
+	# whichever of the city's buildings you're nearest to pointing at
+	var c=city_here()
+	if c==null or c.blds.is_empty(): return []
+	var b=c.blds[0]
+	var bd=1e9
+	for n in c.ax:
+		if not is_instance_valid(n) or not n.get_meta("b","") in c.blds: continue
+		var p=n.global_transform*Vector3(6.0,-5.0,0)
+		var d=ct.distance_to(p)*30.0+(2000.0 if cam.is_position_behind(p) else cam.unproject_position(p).distance_to(mp))
+		if d<bd:
+			bd=d
+			b=n.get_meta("b")
+	return [c,b]
+func step_in(mp):
+	# as near as the street goes. twice more and you're through a door
+	var D=door(mp)
+	if D.is_empty() or pilot: return
+	var now_=Time.get_ticks_msec()*.001
+	in_n=in_n+1 if now_-in_t<2.5 else 1
+	in_t=now_
+	if in_n==1: return hud.toast("Keep going to step inside the %s."%Builds.T[D[1]].name.to_lower(),"f2c46d")
+	in_n=0
+	room.open(D[0],D[1])
 func zoom_at(mp):
 	# wheel towards whatever the cursor is over
+	if cd_g<46 and follow==null: return street_at(mp)
 	if cd_g<46 or cd_g>4000*Data.SP or follow!=null: return
-	var x=pick(mp); var q=x.position if x else ground(mp)
+	var x=pick(mp)
+	# a near miss still counts, or you'd come down in the dark beside the city you were aiming for
+	if x==null and cd_g<1500: x=beside(mp,150.0)
+	var q=x.position if x else ground(mp,ct_g.y)
 	if q!=null and q.distance_to(ct_g)<cd_g*1.6: ct_g=ct_g.lerp(q,.20 if x else .12)
 func to_alert():
 	if alert_p==null or T-alert_t>60: return hud.toast("All quiet.","9fd8ff")
@@ -1744,7 +1837,8 @@ func _unhandled_input(e):
 			MOUSE_BUTTON_WHEEL_UP: if not trip_free(): return
 				;var dv=pick_place(e.position) if cd>9500 else -1
 				;if dv>=0 and not wd.near(dv,view): wd.go_look(dv); return
-				;cinematic=0; zoom_at(e.position); cd_g=max(7.0,cd_g*(.88 if cd_g<1200 else .74))
+				;cinematic=0; if cd_g<=NEAREST*1.01: return step_in(e.position)
+				zoom_at(e.position); cd_g=max(NEAREST,cd_g*(.85 if cd_g<1200 else .74))
 			MOUSE_BUTTON_WHEEL_DOWN: zoom_out()
 			MOUSE_BUTTON_LEFT:
 				if cd>700 and e.pressed and e.double_click and pick_place(e.position)>=0: wd.go_look(pick_place(e.position)); return
@@ -1897,7 +1991,7 @@ func leave():
 	# Godot 4.4 can hang for ever if it shuts down with shaders still queued to build. So: save, stop drawing, let that queue run dry, then go
 	if leaving: return
 	leaving=true; for q in laying: WorkerThreadPool.wait_for_task_completion(q.id)
-	laying=[]; save(); speed=0.0; AudioServer.set_bus_mute(0,true); hud.closing(); get_viewport().disable_3d=true; var t0=Time.get_ticks_msec()
+	laying=[]; sld.clear(); save(); speed=0.0; AudioServer.set_bus_mute(0,true); hud.closing(); get_viewport().disable_3d=true; var t0=Time.get_ticks_msec()
 	for i in 2:
 		var id=WorkerThreadPool.add_task(func(): pass,false)
 		while not WorkerThreadPool.is_task_completed(id):
@@ -2147,7 +2241,7 @@ func jump(t): if t>unlocked: return
 	else: follow=null; cd_g=view_d(t)
 func zoom_out():
 	if not trip_free(): wd.trip={}
-	cinematic=0; var lim=2.2e7; var n=cd_g*(1.14 if cd_g<1200 else 1.36)
+	cinematic=0; var lim=1.05e7; var n=cd_g*(1.18 if cd_g<1200 else 1.36)
 	cd_g=min(lim,n)
 var said_lock=0.0
 func pick_place(mp):

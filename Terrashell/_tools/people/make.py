@@ -110,7 +110,7 @@ def person(idx,name,ops):
             for q in ops:
                 if q[0]!=pt: first=first and q[0]!='body'; continue
                 k=q[1]
-                if isinstance(k,tuple): lo,hi=k[:2]; H=hsv[...,0]; m=((H>=lo)&(H<=hi) if lo<hi else (H>=lo)|(H<=hi))&(hsv[...,1]>(k[2] if len(k)>2 else .28 if lo>100 and lo<300 else .42))&(hsv[...,2]>.06)
+                if isinstance(k,tuple): lo,hi=k[:2]; H=hsv[...,0]; m=((H>=lo)&(H<=hi) if lo<hi else (H>=lo)|(H<=hi))&(hsv[...,1]>(k[2] if len(k)>2 else .28 if lo>100 and lo<300 else .42))&(hsv[...,2]>.06)&(~hand if pt=='body' else True)
                 elif k=='all': m=np.ones((h,w),bool)
                 elif k=='dark': m=(Lu<.24)&(py<1.52)&~hand&(py>.085)
                 elif k=='light': m=(Lu>.45)&(hsv[...,1]<.2)&(py<1.52)&~hand

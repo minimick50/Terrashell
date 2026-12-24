@@ -365,7 +365,7 @@ func mother(k,q):
 	var i=rim(k)
 	if i<0:
 		i=held(k)[0] if held(k).size()>0 else 0
-	add(k,"mother","The Mother of All of It",i,weigh(i)*.85,420.0)
+	add(k,"mother","The Mother of All of It",i,weigh(i)*.72,420.0)
 	g.hud.big("The Mother of All of It")
 	g.notify("With her broods gone, she has come to look for them herself. She'll be in %s in seven minutes, and she'll leave a nest everywhere she stops. Meet her."%Data.AREAS[i].name,"ff7a5c")
 	g.play("alert")

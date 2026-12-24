@@ -71,6 +71,7 @@ var cw=Causeway.new()
 var nt=Night.new()
 var fr=Freight.new()
 var plo=Plots.new()
+var sld=Solid.new()
 var hushed=false
 var ax_t=0.0
 var ng=0
@@ -209,6 +210,7 @@ func _ready():
 	nt.g=self
 	fr.g=self
 	plo.g=self
+	sld.g=self
 	op.g=self
 	op.load_()
 	eco.g=self
@@ -4087,6 +4089,16 @@ func camera(dt):
 		var pl=cosmos.place(cd,ct)
 		cam.position=cosmos.F+dir*pl
 		cam.look_at(cosmos.F)
+		if started and cd<60.0:
+			# close in, the walls are real: never stand inside one
+			var cw_=city_here()
+			if cw_!=null and sld.near(cw_) and cd<16.0:
+				var room_=sld.clear_from(cw_,cosmos.F,dir,pl)
+				push=lerpf(push,clampf(room_/pl,.12,1.0),1.0-exp(-dt*(14.0 if room_/pl<push else 3.0)))
+				if push<.995:
+					cam.position=cosmos.F+dir*pl*push
+			else:
+				push=1.0
 		if not started and hud.founder_ui==null:
 			cam.translate(Vector3(-5.2,0,0))
 		if started and not hud.typing():
@@ -4184,10 +4196,9 @@ func near_wreck():
 			b=w
 	return b
 # ------------------------------------------------------------ orders & picking
-func ground(mp):
+func ground(mp,y=0.0):
 	var o=cam.project_ray_origin(mp)
 	var d=cam.project_ray_normal(mp)
-	var y=0.0
 	if sel.size()>0:
 		y=sel[0].position.y
 	if absf(d.y)<.02:
@@ -4376,12 +4387,116 @@ func command(mp):
 		i+=1
 	hud.ping(g,Color(.5,.8,1))
 	play("order")
+var push=1.0
+const NEAREST=2.6
+var in_n=0
+var in_t=0.0
+func city_here():
+	# the city you're right on top of, if there is one
+	var b=null
+	var bd=1.35
+	for c in cities:
+		if c.owner_id!=0 or c.dead:
+			continue
+		var d=c.position.distance_to(ct)/c.radius()
+		if d<bd:
+			bd=d
+			b=c
+	return b
+func beside(mp,px):
+	# the bubble nearest to where you're pointing, if it's within so many pixels
+	var b=null
+	for c in cities:
+		if cam.is_position_behind(c.position):
+			continue
+		var d=cam.unproject_position(c.position).distance_to(mp)
+		if d<px:
+			px=d
+			b=c
+	return b
+func street_at(mp):
+	# this close, the wheel goes to whoever or whatever you're pointing at: somebody on the pavement, a lorry, a front door
+	var c=city_here()
+	if c==null:
+		c=beside(mp,9e9)
+		if c!=null:
+			ct_g=ct_g.lerp(c.position,.4)
+		return
+	var L=[]
+	for q in c.movers:
+		if is_instance_valid(q.node) and q.node.visible:
+			L.append([q.node.global_position+Vector3.UP*c.scale.x*(.34 if q.who else .2),70.0])
+	for n in c.statues:
+		if is_instance_valid(n) and n.has_meta("who"):
+			L.append([n.global_position+Vector3.UP*c.scale.x*.34,70.0])
+	for n in c.ax:
+		if is_instance_valid(n):
+			L.append([n.global_transform*Vector3(6.0,-5.0,0),150.0])
+	var b=null
+	var bd=1.0
+	for q in L:
+		if cam.is_position_behind(q[0]):
+			continue
+		var d=cam.unproject_position(q[0]).distance_to(mp)/q[1]
+		if d<bd:
+			bd=d
+			b=q[0]
+	if sld.near(c):
+		# whatever is really under the cursor, a little out from the wall. somebody's face is better still, if they're out in the open
+		var o=cam.project_ray_origin(mp)
+		var h=sld.hit(c,o,o+cam.project_ray_normal(mp)*90.0)
+		if b!=null and sld.hit(c,o,o.lerp(b,.985))!=null:
+			b=null
+		if b==null and h!=null:
+			b=h.position+h.normal*.22+Vector3.UP*.12
+		if b==null:
+			return
+		ct_g=ct_g.lerp(b,.42 if cd_g>8.0 else .3)
+		var v=sld.best(c,ct_g,cyaw,cpitch,cd_g)
+		if sld.clear_from(c,ct_g,Vector3(sin(cyaw)*cos(cpitch),sin(cpitch),cos(cyaw)*cos(cpitch)),cd_g)<cd_g*.9:
+			cy_g=v[0]
+			cp_g=v[1]
+	elif b!=null:
+		ct_g=ct_g.lerp(b,.34)
+func door(mp):
+	# whichever of the city's buildings you're nearest to pointing at
+	var c=city_here()
+	if c==null or c.blds.is_empty():
+		return []
+	var b=c.blds[0]
+	var bd=1e9
+	for n in c.ax:
+		if not is_instance_valid(n) or not n.get_meta("b","") in c.blds:
+			continue
+		var p=n.global_transform*Vector3(6.0,-5.0,0)
+		var d=ct.distance_to(p)*30.0+(2000.0 if cam.is_position_behind(p) else cam.unproject_position(p).distance_to(mp))
+		if d<bd:
+			bd=d
+			b=n.get_meta("b")
+	return [c,b]
+func step_in(mp):
+	# as near as the street goes. twice more and you're through a door
+	var D=door(mp)
+	if D.is_empty() or pilot:
+		return
+	var now_=Time.get_ticks_msec()*.001
+	in_n=in_n+1 if now_-in_t<2.5 else 1
+	in_t=now_
+	if in_n==1:
+		return hud.toast("Keep going to step inside the %s."%Builds.T[D[1]].name.to_lower(),"f2c46d")
+	in_n=0
+	room.open(D[0],D[1])
 func zoom_at(mp):
 	# wheel towards whatever the cursor is over
+	if cd_g<46 and follow==null:
+		return street_at(mp)
 	if cd_g<46 or cd_g>4000*Data.SP or follow!=null:
 		return
 	var x=pick(mp)
-	var q=x.position if x else ground(mp)
+	# a near miss still counts, or you'd come down in the dark beside the city you were aiming for
+	if x==null and cd_g<1500:
+		x=beside(mp,150.0)
+	var q=x.position if x else ground(mp,ct_g.y)
 	if q!=null and q.distance_to(ct_g)<cd_g*1.6:
 		ct_g=ct_g.lerp(q,.20 if x else .12)
 func to_alert():
@@ -4532,8 +4647,10 @@ func _unhandled_input(e):
 					wd.go_look(dv)
 					return
 				cinematic=0
+				if cd_g<=NEAREST*1.01:
+					return step_in(e.position)
 				zoom_at(e.position)
-				cd_g=max(7.0,cd_g*(.88 if cd_g<1200 else .74))
+				cd_g=max(NEAREST,cd_g*(.85 if cd_g<1200 else .74))
 			MOUSE_BUTTON_WHEEL_DOWN:
 				zoom_out()
 			MOUSE_BUTTON_LEFT:
@@ -4920,6 +5037,7 @@ func leave():
 	for q in laying:
 		WorkerThreadPool.wait_for_task_completion(q.id)
 	laying=[]
+	sld.clear()
 	save()
 	speed=0.0
 	AudioServer.set_bus_mute(0,true)
@@ -5450,8 +5568,8 @@ func zoom_out():
 	if not trip_free():
 		wd.trip={}
 	cinematic=0
-	var lim=2.2e7
-	var n=cd_g*(1.14 if cd_g<1200 else 1.36)
+	var lim=1.05e7
+	var n=cd_g*(1.18 if cd_g<1200 else 1.36)
 	cd_g=min(lim,n)
 var said_lock=0.0
 func pick_place(mp):

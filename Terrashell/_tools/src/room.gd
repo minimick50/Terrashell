@@ -33,7 +33,8 @@ func open(c,id):
 	build(Builds.T[id].room)
 	Folk.close_up(faces)
 	Folk.light(mood(mesh_name))
-	on=true; visible=true; t=0.0; cut=0; free=false; fade=1.0
+	on=true; visible=true; t=0.0; cut=0; free=false; fade=1.0; out_n=0
+	g.hud.toasts=g.hud.toasts.filter(func(q): return not str(q.s if q.has("s") else "").begins_with("Keep going"))
 	g.cosmos.visible=false; g.glob.visible=false
 	for i in g.wd.W: g.wd.W[i].net.visible=false
 	# indoors the lamps are close: less bloom, or anyone near the camera turns into a lightbulb
@@ -276,6 +277,12 @@ func tick(dt):
 		var d=cpos-look; dist=d.length(); yaw=atan2(d.x,d.z); pitch=asin(clampf(d.y/maxf(.01,dist),-1,1)); foc=look
 	else:
 		var d=Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)); cpos=foc+d*dist; look=foc
+		if hall!=null and hall.mesh!=null:
+			# never through a wall, or up into the roof
+			var bx=hall.mesh.get_aabb()
+			var m_=Vector3(.7,.5,.7)
+			cpos=cpos.clamp(bx.position*hall.scale+m_,bx.end*hall.scale-m_)
+			if cpos.distance_to(look)<.4: cpos=look+d*.4
 	g.cam.h_offset=0.0; g.cam.v_offset=0.0; g.cam.fov=46.0
 	g.cam.position=AT_+cpos; g.cam.look_at(AT_+look)
 	Folk.arrive()
@@ -301,11 +308,61 @@ func tick(dt):
 		f.n.position+=to.normalized()*dt*f.v*(.35+.65*maxf(0.0,cos(turn)))*f.z
 	mill(dt)
 	for e in extra: e.m.set_shader_parameter("fade",.35+.2*sin(t*2.2+e.ph)+.1*sin(t*7.1+e.ph*2.0))
+const FACE=.62          # as close as you can get to anybody
+const OUT=17.0          # any further back than this and you're out of the door
+var out_n=0
+func heads():
+	# where everybody's face is
+	var L=[]
+	for f in folk: L.append(f.n.position+Vector3(0,1.52,0))
+	for q in crowd:
+		for i in q.mm.instance_count:
+			var x=q.mm.get_instance_transform(i)
+			L.append(x.origin+Vector3(0,1.36 if Folk.sits(int(q.P[i].b)) else 1.52,0)*x.basis.get_scale().y/Folk.SIZE)
+	return L
+func nearer(mp):
+	free=true
+	out_n=0
+	dist=maxf(FACE,dist*.86)
+	# towards whoever you're pointing at
+	var b=null
+	var bd=170.0
+	for h in heads():
+		var w=AT_+h
+		if g.cam.is_position_behind(w): continue
+		var d=g.cam.unproject_position(w).distance_to(mp)
+		if d<bd:
+			bd=d
+			b=h
+	if b!=null: foc=foc.lerp(b,.30 if dist<9.0 else .15); pitch=lerpf(pitch,.04,.12)
+func further():
+	free=true
+	dist*=1.16
+	foc=foc.lerp(Vector3(0,1.2,0),.10)
+	pitch=lerpf(pitch,.30,.08)
+	if dist<OUT:
+		out_n=0
+		return
+	dist=OUT
+	out_n+=1
+	if out_n<3: return
+	# and out into the street again, by the same door
+	out_n=0
+	var c=city
+	var at_=null
+	for n in c.ax: if is_instance_valid(n) and n.get_meta("b","")==kind: at_=n.global_transform*Vector3(6.0,-5.0,0)
+	close()
+	g.follow=null
+	g.cinematic=0
+	g.ct_g=at_ if at_!=null else c.position+Vector3(0,-1.6,0)
+	g.ct=g.ct_g
+	g.cd=2.8
+	g.cd_g=5.0
 func input(e):
 	if e is InputEventMouseButton:
 		match e.button_index:
-			MOUSE_BUTTON_WHEEL_UP: if e.pressed: free=true; dist=maxf(3.0,dist*.88)
-			MOUSE_BUTTON_WHEEL_DOWN: if e.pressed: free=true; dist=minf(30.0,dist*1.13)
+			MOUSE_BUTTON_WHEEL_UP: if e.pressed: nearer(e.position)
+			MOUSE_BUTTON_WHEEL_DOWN: if e.pressed: further()
 			MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_MIDDLE:
 				drag=e.pressed
 				if e.pressed: moved=0.0
