@@ -3258,6 +3258,37 @@ func _ready():
 			for i in 150: g._process(.1)
 			var ms=(Time.get_ticks_usec()-u)/1000.0/150.0
 			print("BRAWL %2d s  %.2f ms a step  ships %d"%[(w_+1)*15,ms,g.ships.filter(func(q): return is_instance_valid(q) and q.hp>0).size()])
+			if w_==0:
+				# what each part of it costs, for everybody at once
+				var L=g.ships.filter(func(q): return is_instance_valid(q) and q.hp>0)
+				var tm=func(nm,f): var u1=Time.get_ticks_usec(); f.call(); print("BRAWL   %-26s %.2f ms for %d"%[nm,(Time.get_ticks_usec()-u1)/1000.0,L.size()])
+				tm.call("choosing a target",func(): for q in L: g.targets(q))
+				tm.call("keeping apart",func():
+					for q in L:
+						var sp_=Vector3.ZERO
+						for o in L: if o!=q: var d=q.position-o.position; var m=(q.size()+o.size())*.62+1.0; if d.length_squared()<m*m: sp_+=d)
+				tm.call("steering",func(): for q in L: q.steer(.0001))
+				tm.call("the look of them",func(): for q in L: q.view(g.cam.global_position))
+				tm.call("shots and sparks",func(): g.fx_tick(.0001))
+				tm.call("all of it, once",func(): g.area_step(.0001))
+				tm.call("cities",func(): for c in g.cities: g.city_fire(c,.0001))
+				tm.call("the screen",func(): g.hud._process(.0001))
+				tm.call("the screen again",func(): g.hud._process(.0001))
+				var P_={}
+				var q_=func(k,f): var u2=Time.get_ticks_usec(); f.call(); P_[k]=P_.get(k,0.0)+(Time.get_ticks_usec()-u2)/1000.0
+				for i in 60:
+					g.T+=.1
+					q_.call("who's where",func(): g.crowd())
+					q_.call("everybody's turn",func(): g.area_step(.1))
+					q_.call("shots",func(): g.sim_bolts(.1))
+					q_.call("sparks",func(): g.fx_tick(.1))
+					q_.call("twice a second",func(): g.beat(.1))
+					q_.call("elsewhere",func(): g.wd.others(.1))
+					q_.call("the sky",func(): g.cosmos.update(34.0,0))
+					q_.call("cities",func(): for c in g.cities: c.update_view(g.cam.global_position,.1,0))
+					q_.call("ships' looks",func(): for q in g.ships: q.view(g.cam.global_position))
+				for k in P_: print("BRAWL   of each step, %-18s %.2f ms"%[k,P_[k]/60.0])
+				print("BRAWL   shots in the air %d"%g.bolts.size())
 			await get_tree().process_frame
 		print("DONE")
 	if "ledger" in want:

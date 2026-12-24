@@ -2960,6 +2960,63 @@ func band(i):
 	return "corvette" if Data.SHIP[c].cap>=2 and T<600 else c
 func hostile(a,b):
 	return a!=b and not (a==3 or b==3)
+# ---- who's where, worked out once a step for everybody, so that a ship need only look at its neighbours and at whoever it might shoot
+const CELL=24.0
+var crowd_=[]
+var crowd_p=PackedVector3Array()
+var crowd_z=PackedFloat32Array()
+var crowd_g={}
+var crowd_f={}
+var crowd_at=-1
+var crowd_t=-1.0
+func crowd():
+	crowd_=ships.filter(func(s): return is_instance_valid(s))
+	crowd_at=cur
+	crowd_t=T
+	crowd_g={}
+	crowd_f={}
+	var n=crowd_.size()
+	crowd_p.resize(n)
+	crowd_z.resize(n)
+	for i in n:
+		var s=crowd_[i]
+		var p=s.position
+		crowd_p[i]=p
+		crowd_z[i]=s.size()
+		var k=Vector2i(floori(p.x/CELL),floori(p.z/CELL))
+		if crowd_g.has(k):
+			crowd_g[k].append(i)
+		else:
+			crowd_g[k]=[i]
+func foes_of(side):
+	if not crowd_f.has(side):
+		var o=[]
+		for i in crowd_.size():
+			if hostile(side,crowd_[i].side) and crowd_[i].hp>0:
+				o.append(i)
+		crowd_f[side]=o
+	return crowd_f[side]
+func jostle(s,by):
+	# which way to lean so as not to touch anybody. bigger ships have right of way
+	var o=Vector3.ZERO
+	var p=s.position
+	var z=s.size()
+	var c=Vector2i(floori(p.x/CELL),floori(p.z/CELL))
+	var r=1 if z<30.0 else ceili(z/CELL)+1
+	for x in range(c.x-r,c.x+r+1):
+		for y in range(c.y-r,c.y+r+1):
+			var G=crowd_g.get(Vector2i(x,y))
+			if G==null:
+				continue
+			for j in G:
+				var m=(z+crowd_z[j])*by+1.0
+				var d=p-crowd_p[j]
+				var L=d.length_squared()
+				if L>=m*m or crowd_[j]==s:
+					continue
+				L=sqrt(L)
+				o+=(d/L if L>.1 else Vector3(randf()-.5,randf()-.5,randf()-.5))*(1.0-L/m)*clampf(crowd_z[j]/z,.2,2.0)
+	return o
 func targets(s):
 	var rng=s.rng()
 	var see=rng*1.7
@@ -2968,12 +3025,19 @@ func targets(s):
 	var thief=s.side==2
 	if thief:
 		see*=1.25
-	for o in ships:
-		if not hostile(s.side,o.side) or o.hp<=0 or o.cloak:
+	if crowd_at!=cur or crowd_t!=T:
+		crowd()
+	var me=s.position
+	var far2=see*see
+	for j in foes_of(s.side):
+		if me.distance_squared_to(crowd_p[j])>=far2:
+			continue
+		var o=crowd_[j]
+		if not is_instance_valid(o) or o.hp<=0 or o.cloak or o.ar!=s.ar:
 			continue
 		if o.boss!=null and (s.side!=0 or not o.boss.on or o.res<=0.0):
 			continue
-		var d=s.position.distance_to(o.position)
+		var d=me.distance_to(o.position)
 		if d<see:
 			var w=d*(1.0+abs(log(max(.2,o.size()/s.size())))*.25)*(.45 if thief and o.cls in Data.CIV else 1.0)*(.25 if o.boss!=null and o.role in ["copy","add","loose"] else 1.0)
 			if w<bd:
@@ -3114,14 +3178,9 @@ func ship_ai(s,dt):
 		s.think=.35+randf()*.2
 		var D=Data.SHIP[s.cls]
 		s.sep=Vector3.ZERO
-		for o in ships:
-			if o!=s:
-				var d=s.position-o.position
-				var m=(s.size()+o.size())*.62+1.0
-				var L=d.length_squared()
-				if L<m*m:
-					L=sqrt(L)
-					s.sep+=(d/max(.1,L) if L>.1 else Vector3(randf()-.5,randf()-.5,randf()-.5))*(1.0-L/m)*clampf(o.size()/s.size(),.2,2.0)
+		if crowd_at!=cur or crowd_t!=T:
+			crowd()
+		s.sep+=jostle(s,.62)
 		if cur==view or s.size()>6.0:
 			var pr=rx.push(s.position,s.size()*.5+2.5)
 			if pr.length()>.01 and s.rk_==null:
@@ -3844,7 +3903,8 @@ func sim_bolts(dt):
 # ------------------------------------------------------------ frame
 func area_step(sd):
 	# one tick of whatever area is current
-	for s in ships.duplicate():
+	crowd()
+	for s in crowd_:
 		if is_instance_valid(s) and s.hp>0 and s!=pilot and s.ar==cur:
 			ship_ai(s,sd)
 	if pilot and valid(pilot) and cur==view:
