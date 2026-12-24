@@ -173,7 +173,7 @@ func unlit(s):
 	if not s.title.begins_with("The "):
 		s.title="Unlit "+Data.SHIP[s.cls].name.to_lower()
 func come():
-	# a tide: one galaxy at first, two after a while, and three by the end. never one with a lantern
+	# a tide: one galaxy at first, two before long, and four by the end. never one with a lantern
 	tides+=1
 	tide=maxf(330.0,540.0-12.0*tides)*lerpf(1.0,g.pace,.5)
 	var G=gals().filter(func(k): return not lit(k))
@@ -188,7 +188,7 @@ func come():
 		tide*=1.8
 	var n=0
 	for k in G:
-		if n>=(1 if tides<5 else 2 if tides<13 else 3):
+		if n>=(1 if tides<3 else 2 if tides<7 else 3 if tides<14 else 4):
 			break
 		var T=g.hs.targets(k)
 		# it keeps clear of a lantern, even one that isn't lit yet, while there's anywhere else to go
@@ -221,7 +221,7 @@ func come():
 		n+=1
 	if n>0:
 		var h=g.hs.H[-1]
-		g.notify("The night is moving: %s for %s%s. They'll be there in six minutes."%[h.nm,Data.AREAS[int(h.to)].name,"" if n==1 else ", and %s more"%["one","two"][n-2]],"b79dff")
+		g.notify("The night is moving: %s for %s%s. They'll be there in six minutes."%[h.nm,Data.AREAS[int(h.to)].name,"" if n==1 else ", and %s more"%["one","two","three"][n-2]],"b79dff")
 		g.play("alert")
 func took(h,i):
 	put_out(i,float(h.v)*.85)

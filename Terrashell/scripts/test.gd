@@ -6817,40 +6817,6 @@ func _ready():
 				settle()
 				await shot("zw_%09d"%int(cd_))
 		print("DONE")
-	if "solid" in want:
-		g.hud.menu(false)
-		g.late_game()
-		run(1.0)
-		for k in ["home","garden","foundry","farm","research","shipyard"]:
-			var c=g.mine().filter(func(x): return x.kind==k)[0]
-			g.focus(c,20.0)
-			run(1.0)
-			settle()
-			var u=Time.get_ticks_usec()
-			var fc=c.mi.mesh.get_faces()
-			var u2=Time.get_ticks_usec()
-			var sh=PhysicsServer3D.concave_polygon_shape_create()
-			PhysicsServer3D.shape_set_data(sh,{faces=fc,backface_collision=true})
-			var u3=Time.get_ticks_usec()
-			var sp=PhysicsServer3D.space_create()
-			PhysicsServer3D.space_set_active(sp,true)
-			var bo=PhysicsServer3D.body_create()
-			PhysicsServer3D.body_set_mode(bo,PhysicsServer3D.BODY_MODE_STATIC)
-			PhysicsServer3D.body_add_shape(bo,sh)
-			PhysicsServer3D.body_set_space(bo,sp)
-			var inv=c.mi.global_transform.affine_inverse()
-			var o=inv*g.cam.global_position
-			var e_=inv*(g.cam.global_position-g.cam.global_basis.z*60.0)
-			var st=PhysicsServer3D.space_get_direct_state(sp)
-			var q=PhysicsRayQueryParameters3D.create(o,e_)
-			q.hit_from_inside=true
-			q.hit_back_faces=true
-			var u4=Time.get_ticks_usec()
-			var h
-			for i in 100:
-				h=st.intersect_ray(q)
-			print("SOLID ",k," tris ",fc.size()/3," faces ms ",(u2-u)/1000.0," shape ms ",(u3-u2)/1000.0," ray us ",(Time.get_ticks_usec()-u4)/100.0," hit ",h.get("position","none")," box ",c.mi.mesh.get_aabb())
-		print("DONE")
 	if "onguard" in want:
 		# a galaxy with nests in it and one fleet told to guard it: is it seen to without anybody asking? played for real. TH picks another story
 		g.start_war()
