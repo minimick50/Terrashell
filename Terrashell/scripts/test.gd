@@ -7027,6 +7027,49 @@ func _ready():
 		await shot("ways_books")
 		g.hud.show_panel("")
 		print("DONE")
+	if "sums" in want:
+		# what a big empire's sums cost, piece by piece: FROM a saved campaign
+		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
+		g.hud.menu(false)
+		g.load_game()
+		run(1.0)
+		var tot_={}
+		var cl=func(k,f):
+			var u3=Time.get_ticks_usec()
+			f.call()
+			tot_[k]=tot_.get(k,0.0)+(Time.get_ticks_usec()-u3)/1000.0
+		var u4=Time.get_ticks_usec()
+		for i in 5:
+			g.economy(5.0)
+		print("SUMS the whole economy, once: %.1f ms"%((Time.get_ticks_usec()-u4)/5000.0))
+		var n_=0
+		for a_ in g.wd.W.keys():
+			g.wd.enter(a_)
+			cl.call("one place, all of it",func(): g.area_econ(.001))
+			cl.call("one place's other work",func(): g.area_work(.001))
+			g.sort_kin()
+			for c in g.mine():
+				n_+=1
+				cl.call("keep",func(): g.gr.keep(c))
+				cl.call("outs",func(): g.ind.outs(c,g.cur))
+				cl.call("uses",func(): g.ind.uses(c))
+				cl.call("idle",func(): g.ind.idle(c,g.cur))
+				cl.call("mult",func(): g.mult(c))
+				cl.call("serve",func(): g.ind.serve(c,{},g.tr.store(g.cur),.001))
+				cl.call("city_fx",func(): g.gr.city_fx(c))
+				cl.call("governor",func(): g.gr.gov_tick(c,.001))
+				cl.call("mood",func(): g.eco.mood()+g.fn.mood(g.cur)+g.gr.v("mood")+g.gr.cv(c,"mood"))
+				cl.call("one v",func(): g.gr.v("use"))
+				cl.call("one cv",func(): g.gr.cv(c,"use"))
+				cl.call("nothing",func(): pass)
+			g.gr.keep(null)
+			g.kin=null
+		for q in [["empire",func(): g.empire_econ(.001,{"cr":0.0}.merged(g.rate))],["trade",func(): g.tr.tick(.001,null)],["books",func(): g.fr.settle({})]]:
+			cl.call(q[0],q[1])
+		for k in tot_:
+			print("SUMS %-24s %.1f ms"%[k,tot_[k]])
+		print("SUMS cities %d places %d"%[n_,g.wd.W.size()])
+		print("DONE")
 	if "brawl" in want:
 		# the same battle every time, to see what a battle costs: SHIPS a side, for a minute. compare it between versions
 		seed(7)
