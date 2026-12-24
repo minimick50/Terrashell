@@ -1418,6 +1418,10 @@ func _ready():
 			lap.call("supply")
 			if tick%600==0:
 				await get_tree().process_frame
+				if tick%3600==0:
+					g.save(true)
+					g.saved()
+					DirAccess.copy_absolute(ProjectSettings.globalize_path(g.SAVE),out_().path_join("last.json"))
 				us.at=Time.get_ticks_usec()
 				if tick%3000==0:
 					print("%5.1f min  SPEED %.1f game seconds a second, places %d awake %d"%[g.T/60,3000.0*1000.0/maxf(1.0,Time.get_ticks_msec()-float(g.get_meta("ms",0))),g.wd.all().size(),g.wd.W.size()]," ms each second: ",us.keys().filter(func(q): return q!="at").map(func(q): return "%s %.1f"%[q,us[q]/3000.0/1000.0]))
@@ -6896,6 +6900,8 @@ func _ready():
 					at_=g.cam.unproject_position(H_[0])
 			elif g.cd<3000.0 and g.cd>14.0 and not g.cam.is_position_behind(hw_.position):
 				at_=g.cam.unproject_position(hw_.position+Vector3(0,-1.5,2.0)).clamp(Vector2.ZERO,vs_)
+			if g.in_n>0:
+				g.in_t=Time.get_ticks_msec()*.001
 			turn.call(true,at_)
 			for i in 8:
 				g._process(.04)

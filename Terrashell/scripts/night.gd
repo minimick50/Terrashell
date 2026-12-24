@@ -173,7 +173,7 @@ func unlit(s):
 	if not s.title.begins_with("The "):
 		s.title="Unlit "+Data.SHIP[s.cls].name.to_lower()
 func come():
-	# a tide: one galaxy at first, two before long, and four by the end. never one with a lantern
+	# a tide: one galaxy at first, two before long, and three by the end. never one with a lantern
 	tides+=1
 	tide=maxf(330.0,540.0-12.0*tides)*lerpf(1.0,g.pace,.5)
 	var G=gals().filter(func(k): return not lit(k))
@@ -188,7 +188,7 @@ func come():
 		tide*=1.8
 	var n=0
 	for k in G:
-		if n>=(1 if tides<3 else 2 if tides<7 else 3 if tides<14 else 4):
+		if n>=(1 if tides<4 else 2 if tides<10 else 3):
 			break
 		var T=g.hs.targets(k)
 		# it keeps clear of a lantern, even one that isn't lit yet, while there's anywhere else to go
@@ -357,7 +357,7 @@ func middle():
 	heart=int(T[0])
 	# a little more than what you have left, within reason: worth getting everybody together for, and not an hour's wait
 	var F=g.fn.force(heart)/maxf(.2,g.wr.mult(heart))
-	var v=clampf(g.hud.strength(g.wd.fleet())*1.15,F*.3,F*.75)
+	var v=clampf(g.hud.strength(g.wd.fleet())*1.15,F*.12,F*.75)
 	if g.areas[heart].won:
 		put_out(heart,v)
 	else:
