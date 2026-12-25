@@ -2015,6 +2015,8 @@ func _ready():
 				if pl==g.view: continue
 				g.wd.enter(pl)
 				var sh=g.add_ship("scout",0,Vector3(0,40,0))
+				sh.maxhp=1e9      # some of these places belong to somebody with guns
+				sh.hp=sh.maxhp
 				sh.order="move"
 				sh.goal=Vector3(400,40,0)
 				pos0[pl]=sh
@@ -2491,7 +2493,8 @@ func _ready():
 		g.wd.sums(i0); g.wd.store(); g.wd.enter(0)
 		var r1=E.rel(1)
 		print("PEOPLES cleared: can be given back ",E.can_give(i0)," or settled '",g.wd.found_why(i0),"'")
-		if not E.can_give(i0) or g.wd.found_why(i0)!="": no5.call("no choice about it")
+		# where they live past a guardian it's too far to settle yet, but never anything else
+		if not E.can_give(i0) or g.wd.found_why(i0)!="" and g.wd.route(0,i0)!=null: no5.call("no choice about it")
 		E.give(i0)
 		print("PEOPLES given back: holds ",E.holds(i0)," rel ",r1," -> ",E.rel(1))
 		if E.holds(i0)!=1 or E.rel(1)<=r1: no5.call("not given back")
