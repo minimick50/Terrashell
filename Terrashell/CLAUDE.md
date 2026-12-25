@@ -122,6 +122,9 @@ To try out a later galaxy without playing up to it, `road` leaves a save at each
 - Commit with a plain message saying what changed for the player. Builds and .glb files stay out of git (100 MB limit); see `.gitignore`.
 - Only use art, sound and code that's made here or that the owner supplied.
 
+## Picking up where somebody left off
+`_tools/WORKLOG.md` says how the last session ended, how every session goes and what needs the most work. Read it first, and keep its state line true.
+
 ## Working with the owner
 - Answer first, in plain words, then any detail. Explain changes in the message, not as comments in the code.
 - Finish what was agreed before reporting back, and say plainly what wasn't tested. Stop at once when told to.
