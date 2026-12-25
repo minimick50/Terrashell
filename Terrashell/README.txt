@@ -10,11 +10,14 @@ Late-game sandbox   Your whole first galaxy settled, the way into the second ope
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
 
 WHAT'S NEW IN 9.7
-Four rooms built again, and all twelve made better. Look inside a city's buildings, or wheel all the way in.
+Seven rooms built again, and all twelve made better. Look inside a city's buildings, or wheel all the way in.
   The bathhouse has a real pool: a tiled floor you can see through the water, lanterns mirrored in it, rings round everybody
   standing in it, and a waterfall down a rock face.
   The chapel has real stained glass, with a round window over the altar, an organ, and the bell in a frame of its own.
   The refinery has a ladle that pours, a bed of bars cooling from yellow to black, a rolling mill, furnaces and a steam hammer.
+  The reactor core is a small sun you can look into, with turbines along the walls and desks to watch it from.
+  The laboratory has a globe full of lightning, tanks with things living in them, and a board nobody is allowed to rub out.
+  The workshop has a ship's engine on the stand with its cowl off, and a mech in for repairs.
   The market has a fountain that runs, and the greenhouse a pond with lilies you can look down into.
   Every room has a pair of proper doors. They used to open straight on to space.
 The Next card knows what's wrong. If something runs out or a city goes dark it says so at once, even in the middle of a lesson.

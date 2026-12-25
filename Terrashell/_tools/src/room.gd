@@ -255,7 +255,9 @@ func sit_down(mn):
 			for i in 3: for s in [-1,1]: for e in [-1.5,0.0,1.5]: if r.randf()<.58: L.append([Vector3(s*4.42,0,-8.0+i*6.4+e),s*PI*.5+r.randf_range(-.3,.3),["think","look","talk","listen","wait"]])
 			gather(L,[25,12,16,11,26,24,10])
 		"room_workshop_0":
-			for i in [1,3]: for s in [-1,1]: for e in [-1.0,.5]: L.append([Vector3(s*4.98,0,-10.0+i*5.2+e),s*PI*.5+r.randf_range(-.4,.4),["think","look","talk","listen","chat"]])
+			L.append([Vector3(6.05,0,-3.95),PI-.1,["note","look"]])
+			for q in [[-.1,1.9,2.2],[.2,-2.4,1.3],[4.6,-.4,-1.6],[-1.6,-9.6,-2.2]]: L.append([Vector3(q[0],0,q[1]),q[2],["look","think","talk","listen"]])
+			for i in [1,3]: for s in [-1,1]: for e in [-1.0,.5]: if s<0 or i==3: L.append([Vector3(s*5.72,0,-10.0+i*5.2+e),s*PI*.5+r.randf_range(-.4,.4),["think","look","talk","listen","chat"]])
 			gather(L,[1,14,3,2,4,21,5])
 		"room_greenhouse_0":
 			for i in 4: for s in [-1,1]: if r.randf()<.8: L.append([Vector3(s*4.22,0,-10.5+i*5.6+r.randf_range(-1.2,1.2)),s*PI*.5+r.randf_range(-.4,.4),["think","look","talk","wait"]])
@@ -278,8 +280,8 @@ const SHOTS={
 	room_chapel_0=[[Vector3(8.6,2.2,7.0),Vector3(0,1.2,1.0),Vector3(8.2,2.2,4.6),Vector3(0,1.2,-1.2)],[Vector3(0,2.3,12.8),Vector3(0,3.4,-13),Vector3(0,2.1,10.6),Vector3(0,3.4,-13)],[Vector3(-1.4,1.9,-8.6),Vector3(-4.6,1.0,-1.5),Vector3(1.2,1.9,-8.6),Vector3(4.0,1.0,-1.5)]],
 	room_market_0=[[Vector3(3.5,2.3,-9.2),Vector3(-1.0,1.3,0),Vector3(2.4,2.3,-8.8),Vector3(.4,1.3,1.0)],[Vector3(1.2,1.9,9.6),Vector3(6.2,1.2,2.0),Vector3(1.8,1.9,8.0),Vector3(6.4,1.2,.4)],[Vector3(-3.4,1.8,7.2),Vector3(.2,1.0,-1.0),Vector3(-3.9,1.8,5.2),Vector3(.2,1.0,-1.0)]],
 	room_bathhouse_0=[[Vector3(1.6,3.0,11.6),Vector3(-.6,1.7,-6),Vector3(.4,2.8,11.0),Vector3(-.3,1.7,-6)],[Vector3(3.3,1.5,6.4),Vector3(-1.0,.6,-2.5),Vector3(3.1,1.5,4.6),Vector3(-1.2,.6,-4.0)]],
-	room_lab_0=[[Vector3(-1.2,2.3,11.0),Vector3(4.2,1.2,1.0),Vector3(.8,2.2,9.6),Vector3(4.6,1.2,-.5)],[Vector3(2.2,2.0,-8.6),Vector3(-4.6,1.2,-1.0),Vector3(1.6,2.0,-7.0),Vector3(-4.8,1.2,.6)]],
-	room_workshop_0=[[Vector3(2.2,2.3,11.2),Vector3(-4.6,1.1,3.6),Vector3(1.2,2.3,9.8),Vector3(-4.8,1.1,2.4)],[Vector3(-1.2,2.1,-8.2),Vector3(4.6,1.1,-3.2),Vector3(-.2,2.1,-8.4),Vector3(5.0,1.1,-2.0)]],
+	room_lab_0=[[Vector3(2.9,2.3,9.4),Vector3(-1.2,2.5,-5.0),Vector3(1.7,2.4,7.6),Vector3(-1.0,2.5,-6.0)],[Vector3(-3.2,2.0,-5.6),Vector3(-9.8,2.2,.6),Vector3(-3.0,2.0,-4.6),Vector3(-9.8,2.2,2.0)],[Vector3(2.6,2.5,-6.6),Vector3(-.6,2.7,-14.0),Vector3(1.6,2.6,-7.4),Vector3(.4,2.8,-14.0)]],
+	room_workshop_0=[[Vector3(-2.8,2.5,8.0),Vector3(1.9,2.0,-2.6),Vector3(-3.0,2.4,6.4),Vector3(1.7,2.0,-3.0)],[Vector3(-1.4,2.3,-4.9),Vector3(-3.8,2.3,-11.2),Vector3(-2.2,2.3,-4.6),Vector3(-3.4,2.4,-11.2)],[Vector3(4.2,2.4,-9.6),Vector3(3.9,1.7,-2.4),Vector3(5.2,2.3,-9.0),Vector3(4.2,1.7,-2.4)]],
 	room_archive_0=[[Vector3(-2.3,2.3,12.0),Vector3(.4,1.2,.5),Vector3(-2.1,2.2,10.2),Vector3(.4,1.2,-1.5)],[Vector3(2.4,2.1,-11.4),Vector3(-.2,1.2,-2.0),Vector3(2.3,2.0,-9.6),Vector3(-.2,1.2,0)]],
 	room_greenhouse_0=[[Vector3(1.4,2.3,12.0),Vector3(-3.6,1.4,1.0),Vector3(.4,2.2,10.6),Vector3(-3.8,1.4,-.5)],[Vector3(-1.6,2.1,-11.0),Vector3(4.0,1.4,-2.0),Vector3(-.8,2.0,-9.8),Vector3(4.2,1.4,0)]]}
 var cut=0
@@ -392,6 +394,26 @@ func pour(L):
 				pm.subdivide_width=18
 				pm.subdivide_depth=24
 				wet_(pm,m,V.call(e.pts[i])).custom_aabb=AABB(Vector3(-1,-h.y,-1),Vector3(2,h.y+.5,2))
+		if e.name in ["tank","scope"]:
+			# "tank": the middle, how wide, how tall and what's in it. "scope": the middle, how big (and a number of its own), and which way it faces
+			for i in range(0,e.pts.size()-2,3):
+				var c=V.call(e.pts[i])
+				var h=V.call(e.pts[i+1])
+				var m=ShaderMaterial.new()
+				m.shader=load("res://shaders/tank.gdshader")
+				m.set_shader_parameter("size",h)
+				m.set_shader_parameter("scope",e.name=="scope")
+				m.set_shader_parameter("seed",float(i/3)+c.z*.1 if e.name=="tank" else float(i/3))
+				if e.name=="scope":
+					var qm=QuadMesh.new()
+					qm.size=Vector2(h.x,h.y)*2.0
+					wet_(qm,m,c).rotation.y=atan2(e.pts[i+2][0],e.pts[i+2][2])
+				else:
+					var cm=CylinderMesh.new()
+					cm.top_radius=h.x
+					cm.bottom_radius=h.x
+					cm.height=h.y
+					wet_(cm,m,c)
 		if e.name=="plasma":
 			# the middle, how wide and how tall (nothing for tall means a globe), and which colours
 			for i in range(0,e.pts.size()-2,3):
