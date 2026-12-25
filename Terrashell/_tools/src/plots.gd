@@ -925,12 +925,11 @@ func put(id,i,kd,k):
 	match kd:
 		"toll":
 			# a barge with a hut on it, moored where the road comes in, lamps either side, and a few of his friends
-			L=[["b_post_0",R*1.7,Vector3(R*1.75,-R*.25,R*.75),.35,Vector3.UP]]
-			for n in 2: L.append(["p_lantern_0",R*.26,Vector3(R*(1.05+.12*n),R*(.12-.3*n),R*(1.25-1.05*n)),.9,Vector3.UP])
+			L=[["b_toll_0",R*2.1,Vector3(R*2.15,-R*.18,R*1.05),1.0,Vector3.UP]]
 			for n in 5: L.append([["n_corvette_0","n_frigate_0","n_corvette_0","n_corvette_0","n_frigate_0"][n],R*[.34,.5,.32,.34,.46][n],Vector3(R*1.75,R*(.25+.1*(n%3)),R*.75)+around(r,R*.9,R*1.5),.3,null])
 		"moot":
 			# the hut with the chair in it, and everybody's ships round it, all facing the middle so as not to turn their backs
-			L=[["b_post_0",R*1.35,Vector3(R*1.7,R*.1,R*.9),.45,Vector3.UP]]
+			L=[["b_toll_0",R*1.6,Vector3(R*1.9,R*.1,R*1.0),1.0,Vector3.UP]]
 			for n in 3: L.append(["p_lantern_0",R*.24,Vector3(R*1.7,R*(.75+.02*n),R*.9)+Vector3(cos(n*2.1),0,sin(n*2.1))*R*.55,.9,Vector3.UP])
 			for n in 11:
 				var a=TAU*n/11.0

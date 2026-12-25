@@ -197,21 +197,186 @@ def post():
     many(slabs, 'dark', .02); many(grey, 'iron', .02); many(ribs, 'dark', .03); many(plate, 'hull', .03, .6); many(win, 'lamp')
     export('b_post'); look('look_b_post.png', views=((-70, 24), (-40, 55), (150, 12)), size=(700, 600))
 
+def short(own):
+    """call a colour by its second name: 'rust' for 'hull_rust'. own is what was there before, which keeps its names"""
+    for n in list(M):
+        if '_' in n: M.setdefault(n.split('_', 1)[1], M[n])
+    M.update(own)
+
 def pylon():
-    reset(); dmats()
-    cyl((0, 0, .4), 2.0, .8, 'dark', verts=6)
-    for i in range(3):
-        a = i * 2 * math.pi / 3
-        wedge([(0, 0), (2.4, 0), (1.0, 3.2), (0, 3.6)], .25, 'hull2', loc=(0, 0, 0), rot=(math.pi / 2, 0, a), uv=.5)
+    """what holds a shield up: a mast of coils and insulators in a cage, with a crown of prongs round the light"""
+    import random
+    reset(); dmats(); own = dict(M); rn = random.Random(3)
+    mat('hull_china', (.34, .30, .25), .35, .05); mat('trim_wound', (.36, .15, .07), .4, .85); mat('iron_plate', (.085, .078, .074), .62, .55); short(own)
+    P = 2 * math.pi; ribs, win, plate, haz, bolts = [], [], [], [], []
+    # the foot: a hexagon in three steps, bolted down, with somebody's window in it and a stair up
+    cyl((0, 0, .22), 2.15, .44, 'dark', verts=6, uv=.5); cyl((0, 0, .56), 1.95, .28, 'hull', verts=6, uv=.5); cyl((0, 0, .98), 1.62, .62, 'iron', verts=6, r2=1.45, uv=.5); cyl((0, 0, 1.36), 1.50, .16, 'hull2', verts=6, uv=.5)
+    for k in range(6):
+        a = k * P / 6 + P / 12; b = k * P / 6
+        for q in (-.62, 0, .62):
+            ribs.append((at(a, 1.86, .24, q), (.10, .13, .40), a)); bolts.append((at(a, 1.72, .73, q), (.10, .10, .07), a))
+        win.append((at(a, 1.345, .98, -.26), (.05, .20, .22), a)); win.append((at(a, 1.345, .98, .26), (.05, .20, .22), a)) if k % 2 else None
+        box(at(b, 2.02, .30), (.44, .40, .62), 'hull', bevel=.04, rot=(0, 0, b), uv=.6); cyl(at(b, 2.02, .66), .12, .12, 'iron', verts=10); box(at(b, 2.25, .34), (.03, .16, .14), 'lamp', bevel=0, rot=(0, 0, b))
+    for k in range(5): ribs.append(((1.75 + .0 * k + k * -.09, .0, .50 + k * .19), (.16, .62, .05), P / 12))
+    # three legs, leaning in, each a girder with its own bracing, and a red fin down the back of it
+    legs = []
+    for n in range(3):
+        a = n * P / 3 + P / 6; d = Vector((math.cos(a), math.sin(a), 0)); s_ = Vector((-d.y, d.x, 0)); legs.append((d, s_, a))
+        f = lambda t: d * (1.62 - .98 * t ** .72) + Vector((0, 0, 1.2 + 5.55 * t))
+        for q in (-1, 1): tube([f(t / 10) + s_ * q * (.20 - .008 * t) for t in range(11)], .065, 'hull', seg=8)
+        tube([f(t / 10) + d * (.24 - .012 * t) for t in range(11)], .055, 'iron', seg=8)
+        for t in range(10):
+            u, v = f(t / 10), f((t + 1) / 10); w_ = .20 - .008 * t
+            tube([u + s_ * w_, v - s_ * w_], .028, 'dark', seg=6); tube([u - s_ * w_, v + d * (.24 - .012 * t)], .024, 'dark', seg=6); tube([u - s_ * w_, u + s_ * w_], .034, 'iron', seg=6)
+        for t in (.12, .36, .60, .84): c = f(t) + d * .30; box(c, (.10, .20, .34), 'hull2', bevel=.02, rot=(0, -.16, a)); box(c + d * .055, (.02, .09, .16), 'lamp', bevel=0, rot=(0, -.16, a))
+    # up the middle: china insulators, wound coils between them, and a thread of light you can only just see
+    cyl((0, 0, 4.1), .13, 5.6, 'glow', verts=14, bevel=0)
+    z = 1.5
     for k in range(5):
-        z = 1.2 + k * 1.3; r = 1.25 - k * .12
-        cyl((0, 0, z), r, 1.1, 'hull', verts=6, uv=.5)
-        cyl((0, 0, z + .62), r * 1.08, .16, 'lamp', verts=6, bevel=0)
-    cyl((0, 0, 7.4), .55, 1.1, 'dark', verts=8)
-    o = cyl((0, 0, 8.1), 1.5, .5, 'hull2', verts=20, r2=.4)
-    ball((0, 0, 8.35), .45, 'glow', seg=14)
-    ring((0, 0, 7.95), 1.2, .08, 'lamp')
+        R = .74 - .075 * k
+        for q in range(4): cyl((0, 0, z + q * .115), R - .05 * (q % 2), .062, 'china', verts=30, bevel=.012, r2=(R - .05 * (q % 2)) * .86)
+        z += .50
+        cyl((0, 0, z + .22), R * .74, .44, 'dark', verts=26, uv=.5)
+        for q in range(7): ring((0, 0, z + .045 + q * .058), R * .78, .032, 'wound', seg=36)
+        for q in range(3):
+            d, s_, a = legs[q]; cyl(d * R * .80 + Vector((0, 0, z + .22)), .085, .50, 'hull2', verts=12)
+            tube([d * R * .84 + Vector((0, 0, z + .34)), d * (R * 1.1 + .10) + Vector((0, 0, z + .46))], .024, 'wound', seg=8)
+        z += .52
+    # hoops round the cage, with a pod on each where the shield is thrown from
+    for k, (h, R) in enumerate(((2.55, 1.56), (3.95, 1.34), (5.30, 1.14))):
+        ring((0, 0, h), R, .055, 'hull', seg=60); ring((0, 0, h + .13), R * .985, .024, 'wound', seg=60); ring((0, 0, h - .11), R * .985, .020, 'iron', seg=60)
+        for n in range(6):
+            a = n * P / 6 + (P / 12 if k % 2 else 0) + P / 6; c = Vector(at(a, R + .10, h)); q = Vector((math.cos(a), math.sin(a), 0)).to_track_quat('Z', 'Y').to_euler()
+            cyl(c, .15, .30, 'hull', verts=16, rot=q, uv=.6); cyl(Vector(at(a, R + .28, h)), .185, .07, 'hull2', verts=18, rot=q, r2=.12); cyl(Vector(at(a, R + .315, h)), .085, .03, 'glow', verts=14, rot=q, bevel=0); tube([Vector(at(a, R + .02, h + .10)), Vector(at(a + .2, R * .72, h + .34))], .02, 'dark', seg=6)
+        for n in range(3): d, s_, a = legs[n]; box(d * (R - .10) + Vector((0, 0, h)), (.34, .15, .12), 'iron', bevel=.02, rot=(0, 0, a))
+    # a gallery for whoever has to go up there, and the ladder they wish were shorter
+    cyl((0, 0, 6.62), 1.02, .10, 'dark', verts=30, uv=.5); ring((0, 0, 6.95), 1.0, .018, 'iron', seg=48)
+    for n in range(18): a = n * P / 18; ribs.append((at(a, 1.0, 6.80), (.022, .022, .30), a))
+    d, s_, a = legs[0]
+    for t in range(26): bolts.append((d * (1.98 - 1.02 * (t / 26) ** .72) + Vector((0, 0, 1.45 + t * .20)), (.03, .26, .03), a))
+    # the crown
+    cyl((0, 0, 6.95), .62, .58, 'hull', verts=12, r2=.52, uv=.5); cyl((0, 0, 7.30), .74, .16, 'hull2', verts=24, uv=.5); cyl((0, 0, 7.44), .50, .16, 'iron', verts=24)
+    for q in range(5): ring((0, 0, 6.76 + q * .085), .60 - q * .016, .026, 'wound', seg=40)
+    for n in range(8):
+        a = n * P / 8; pr = [at(a, r_, z_) for r_, z_ in ((.62, 7.30), (.90, 7.62), (.98, 8.05), (.86, 8.48), (.56, 8.86), (.24, 9.06))]
+        tube(pr, .062, 'hull', r_end=.022, seg=8); ribs.append((at(a, .80, 7.44), (.34, .07, .14), a)); ball(at(a, .985, 8.05), .05, 'beacon', seg=8) if n % 2 else None
+    ball((0, 0, 8.12), .36, 'glow', seg=22); ring((0, 0, 8.12), .55, .026, 'wound', seg=40); ring((0, 0, 8.12), .55, .018, 'wound', axis='X', seg=40)
+    many(ribs, 'dark', .012); many(win, 'lamp'); many(bolts, 'iron', .008)
     export('b_pylon'); look('look_b_pylon.png')
+
+FONT = {'T': ['111', '010', '010', '010', '010'], 'O': ['111', '101', '101', '101', '111'], 'L': ['100', '100', '100', '100', '111'], '1': ['010', '110', '010', '010', '111'], '3': ['111', '001', '011', '001', '111'], 'I': ['111', '010', '010', '010', '111'], 'N': ['10001', '11001', '10101', '10011', '10001'], ' ': ['0'] * 5}
+def toll():
+    """the raiders' toll gate: two dead ships lashed together, planked over, with a hut on top, a boom across the road and other people's crates"""
+    import random
+    reset(); dmats(); own = dict(M); rn = random.Random(21); P = 2 * math.pi
+    mat('hull_rust', (.20, .085, .045), .8, .35); mat('hull_rust2', (.13, .062, .04), .85, .3); mat('hull_teal', (.05, .125, .125), .7, .25); mat('hull_cream', (.33, .27, .18), .8, .05); mat('hull_red', (.27, .05, .032), .75, .15)
+    mat('hull_wood', (.19, .105, .052), .9, 0); mat('hull_wood2', (.125, .068, .036), .9, 0); mat('trim_brass', (.46, .30, .12), .4, .85); mat('hull_yellow', (.50, .29, .05), .7, .1); mat('iron_plate', (.085, .078, .074), .62, .55); mat('hull_canvas', (.36, .30, .20), .95, 0)
+    mat('win_warm', (1, .62, .28), .4, 0, em=(1, .55, .2), ems=1.7); mat('lamp_paper', (1, .6, .25), .5, 0, em=(1, .5, .16), ems=2.0); short(own)
+    L = {k: [] for k in ('wood', 'wood2', 'rust', 'rust2', 'teal', 'cream', 'red', 'yellow', 'dark', 'iron', 'win', 'canvas', 'hull')}
+    # two hulls that used to be somebody's: banded, patched, and not the same length
+    for y, r, x0, x1, m, m2 in ((-3.7, 2.05, -13.0, 12.6, 'rust', 'teal'), (3.6, 1.85, -11.6, 13.4, 'teal', 'rust2')):
+        c = (x0 + x1) / 2; cyl((c, y, -2.0), r, x1 - x0, m, axis='X', verts=20, uv=.6); cyl((x1 + 1.5, y, -2.0), r * .98, 3.0, m2, axis='X', verts=20, r2=r * .22, uv=.6); cyl((x0 - .45, y, -2.0), r * .9, .9, 'dark', axis='X', verts=20)
+        for k in range(9): ring((x0 + .8 + k * (x1 - x0 - 1.6) / 8, y, -2.0), r * 1.01, .10, 'iron' if k % 3 else 'hull', axis='X', seg=28)
+        for k in range(34):
+            # patches, riveted on wherever it leaked
+            a = rn.uniform(-2.7, -.45) if rn.random() < .8 else rn.uniform(-.4, .5); xx = rn.uniform(x0 + .6, x1 - .6); a = a if y < 0 else math.pi - a
+            o = box((xx, y + math.cos(a) * r * 1.0, -2.0 + math.sin(a) * r * 1.0), (rn.uniform(.7, 1.9), rn.uniform(.6, 1.2), .09), rn.choice(['rust2', 'cream', 'teal', 'rust', 'red']), bevel=.015, rot=(a - math.pi / 2, 0, rn.uniform(-.15, .15)), uv=.7)
+        for k in range(7):
+            q = -1 if y < 0 else 1; xx = x0 + 2.2 + k * 3.3; cyl((xx, y + q * r * .97, -1.75), .34, .16, 'brass', axis='Y', verts=18); cyl((xx, y + q * (r * .97 + .05), -1.75), .24, .14, 'warm' if k % 3 != 1 else 'dark', axis='Y', verts=16, bevel=0)
+    for k in range(6): xx = -10.5 + k * 4.4; box((xx, 0, -1.15), (.5, 9.2, .5), 'iron', bevel=.04, uv=.6); tube([(xx, -3.7, .1), (xx, -5.95, -1.2), (xx, -5.4, -3.2), (xx, -3.7, -4.2)], .06, 'dark', seg=6); tube([(xx, 3.6, .1), (xx, 5.6, -1.2), (xx, 5.2, -3.0), (xx, 3.6, -4.0)], .06, 'dark', seg=6)
+    # the deck: planks nobody measured
+    x = -13.0
+    while x < 13.0:
+        w = rn.uniform(.42, .74); a0, a1 = -5.6 - rn.uniform(0, .7), 5.5 + rn.uniform(0, .7)
+        L[rn.choice(['wood', 'wood', 'wood2', 'wood2', 'rust2'])].append(((x + w / 2, (a0 + a1) / 2, .02 + rn.uniform(-.03, .03)), (w - .05, a1 - a0, .16), rn.uniform(-.012, .012))); x += w
+    # the hut: walls out of doors, hatches and floorboards, two floors that disagree about where the middle is
+    def walls(cx, cy, z, lx, ly, h, seed):
+        r2 = random.Random(seed)
+        box((cx, cy, z + h / 2), (lx - .12, ly - .12, h), 'wood2', bevel=.02, uv=.6)
+        for q in (-1, 1):
+            t = -lx / 2
+            while t < lx / 2 - .1:
+                w = min(r2.uniform(.28, .62), lx / 2 - t); hh = h + r2.uniform(-.10, .06); L[r2.choice(['wood', 'wood2', 'rust', 'teal', 'cream', 'wood', 'rust2'])].append(((cx + t + w / 2, cy + q * ly / 2, z + hh / 2), (w - .03, .09, hh), 0, r2.uniform(-.012, .012))); t += w
+            t = -ly / 2
+            while t < ly / 2 - .1:
+                w = min(r2.uniform(.28, .62), ly / 2 - t); hh = h + r2.uniform(-.10, .06); L[r2.choice(['wood', 'wood2', 'rust', 'teal', 'red', 'wood', 'rust2'])].append(((cx + q * lx / 2, cy + t + w / 2, z + hh / 2), (.09, w - .03, hh), 0)); t += w
+            for e in (-1, 1): box((cx + q * lx / 2, cy + e * ly / 2, z + h / 2), (.20, .20, h + .12), 'wood', bevel=.02)
+    def window(x, y, z, w, h, ax):
+        s_ = (w, .10, h) if ax == 'y' else (.10, w, h); f = (w + .16, .12, .08) if ax == 'y' else (.12, w + .16, .08); L['win'].append(((x, y, z), s_, 0))
+        for e in (-1, 1): L['wood'].append(((x, y, z + e * h / 2), f, 0)); L['wood'].append(((x + (e * w / 2 if ax == 'y' else 0), y + (0 if ax == 'y' else e * w / 2), z), (.08, .13, h) if ax == 'y' else (.13, .08, h), 0))
+        L['wood'].append(((x, y, z), (.05, .13, h) if ax == 'y' else (.13, .05, h), 0))
+    def roof(cx, cy, z, lx, ly, tilt, m, ax):
+        n = int((lx if ax == 'x' else ly) / .34)
+        for k in range(n):
+            t = -(lx if ax == 'x' else ly) / 2 + (k + .5) * .34; off = rn.uniform(-.08, .08)
+            if ax == 'x': L[m if k % 5 else 'cream'].append(((cx + t, cy + off, z + .05 * (k % 2)), (.33, ly, .07), 0, tilt))
+            else: o = box((cx + off, cy + t, z + .05 * (k % 2)), (lx, .33, .07), m if k % 5 else 'cream', bevel=.01, rot=(0, tilt, 0))
+    walls(-3.2, 1.0, .10, 8.0, 5.6, 2.9, 5); roof(-3.2, .8, 3.28, 8.9, 6.7, .09, 'rust', 'x')
+    walls(-4.3, 1.5, 3.35, 4.6, 3.8, 2.2, 8); roof(-4.3, 1.5, 5.85, 5.4, 4.8, -.13, 'rust2', 'x')
+    for x_, z_ in ((-6.0, 1.75), (-4.3, 1.75), (-.6, 1.75)): window(x_, -1.86, z_, .85, .95, 'y')
+    window(.86, 1.4, 1.8, 1.1, .9, 'x'); window(-7.25, .4, 1.8, .9, .9, 'x'); window(-5.3, -.46, 4.5, .8, .8, 'y'); window(-3.4, -.46, 4.5, .8, .8, 'y'); window(-1.95, 1.6, 4.5, 1.0, .8, 'x'); window(-3.6, 3.86, 1.8, 1.4, .8, 'y')
+    box((-2.45, -1.88, 1.15), (1.05, .12, 2.1), 'red', bevel=.02); box((-2.45, -1.95, 2.28), (1.35, .16, .14), 'wood', bevel=.02); ball((-2.08, -1.98, 1.1), .07, 'brass', seg=10); box((-2.45, -1.96, 1.72), (.42, .05, .42), 'warm', bevel=0)
+    # a porch, a striped awning, and the chair he sits in
+    for k in range(12): (L['red'] if k % 2 else L['canvas']).append(((-6.6 + k * .56, -2.62, 2.72), (.56, 1.7, .05), 0, .24))
+    for x_ in (-6.75, -3.6, -.2): cyl((x_, -3.40, 1.30), .07, 2.5, 'wood', verts=8, bevel=0)
+    box((-5.0, -2.75, .40), (.72, .66, .10), 'red', bevel=.03); box((-5.0, -2.43, .95), (.80, .12, 1.25), 'wood', bevel=.03); [box((-5.0 + e * .38, -2.75, .55), (.10, .70, .62), 'wood', bevel=.02) for e in (-1, 1)]; [ball((-5.0 + e * .38, -2.43, 1.66), .10, 'brass', seg=12) for e in (-1, 1)]
+    # a balcony upstairs, steps to it, and a chimney put up by somebody in a hurry
+    for k in range(9): L['wood'].append(((-1.55 + k * .30, 1.55, 3.44), (.28, 3.4, .10), 0))
+    for e in (0, 1): tube([(-1.6, -.1 + e * 3.3, 4.25), (1.0, -.1 + e * 3.3, 4.25)], .04, 'brass', seg=6)
+    tube([(1.0, -.1, 4.25), (1.0, 3.2, 4.25)], .04, 'brass', seg=6)
+    for k in range(9): cyl((1.0, -.1 + k * .41, 3.86), .025, .78, 'brass', verts=6, bevel=0)
+    for k in range(11): L['wood'].append(((3.15 - k * .20, 3.5, .35 + k * .29), (.26, .95, .07), 0))
+    tube([(-6.1, 2.6, 5.4), (-6.1, 2.6, 7.2), (-5.75, 2.75, 7.9), (-5.75, 2.75, 8.8)], .24, 'iron', seg=14); cyl((-5.75, 2.75, 9.05), .40, .30, 'rust', verts=16, r2=.05); [ring((-6.1, 2.6, 5.9 + k * .6), .26, .04, 'rust', seg=20) for k in range(3)]
+    # the gate itself: a post with a weight on it, a striped boom out over the road, and a lamp at the end
+    box((9.6, -4.4, .55), (2.1, 2.1, .9), 'iron', bevel=.06, uv=.6); box((9.6, -4.4, 2.0), (1.0, 1.0, 2.2), 'hull', bevel=.06, uv=.6); cyl((9.6, -4.4, 3.2), .42, 1.3, 'brass', axis='X', verts=20)
+    d = Vector((0, -1, .16)).normalized(); o_ = Vector((9.6, -4.4, 3.2)); q = d.to_track_quat('Z', 'Y').to_euler()
+    for k in range(15): cyl(o_ + d * (.9 + k * .92 + .46), .24 - .007 * k, .92, 'yellow' if k % 2 else 'dark', verts=10, rot=q, bevel=0)
+    cyl(o_ - d * 1.6, .22, 3.0, 'iron', verts=10, rot=q); box(o_ - d * 3.0, (1.5, 1.2, 1.5), 'rust', bevel=.08, uv=.6); [box(o_ - d * 3.0 + Vector((0, 0, .95 + e * .22)), (1.2, 1.0, .18), 'rust2', bevel=.03) for e in (0, 1)]
+    e_ = o_ + d * 14.9; tube([e_, e_ - Vector((0, 0, 1.0))], .03, 'dark', seg=6); box(e_ - Vector((0, 0, 1.45)), (.62, .62, .85), 'beacon', bevel=.05); [cyl(e_ - Vector((0, 0, 1.45 + k_ * .5)), .40, .10, 'iron', verts=12) for k_ in (-1, 1)]
+    tube([Vector((9.6, -4.4, 6.4)), o_ + d * 5, ], .035, 'dark', seg=6); tube([Vector((9.6, -4.4, 6.4)), o_ + d * 10.5], .035, 'dark', seg=6); cyl((9.6, -4.4, 4.9), .12, 3.2, 'iron', verts=10); ball((9.6, -4.4, 6.55), .22, 'beacon', seg=12)
+    # the sign, hung under the boom and up on the roof, so that nobody can say they weren't told
+    def sign(text, c, u, h, m):
+        x_ = 0
+        for ch in text:
+            for row, bits in enumerate(FONT[ch]):
+                for col, bit in enumerate(bits):
+                    if bit == '1': v = Vector(c) + Vector(u) * ((x_ + col) * h) + Vector((0, 0, (4 - row) * h)); L[m].append(((v.x, v.y, v.z), (h * .98 if abs(u[0]) > .5 else .12, .12 if abs(u[0]) > .5 else h * .98, h * .98), 0))
+            x_ += len(FONT[ch][0]) + 1
+    box((9.6, -9.4, 2.55), (.12, 4.3, 1.75), 'wood', bevel=.02); [tube([(9.6, -9.4 + e * 1.8, 3.35), (9.6, -9.4 + e * 1.8, 4.05 - e * .28)], .03, 'dark', seg=6) for e in (-1, 1)]
+    sign('TOLL', (9.69, -11.15, 1.95), (0, 1, 0), .232, 'cream')
+    box((-3.0, -1.35, 7.35), (6.6, .16, 1.9), 'wood', bevel=.03); [cyl((-3.0 + e * 2.6, -1.25, 6.5), .08, 2.6, 'iron', verts=8, bevel=0) for e in (-1, 1)]; sign('1 IN 3', (-5.70, -1.45, 6.82), (1, 0, 0), .27, 'win'); L['wood'].append(((-3.0, -1.35, 8.36), (6.9, .22, .12), 0))
+    # a booth by the boom with its hatch up
+    walls(6.6, -4.3, .10, 1.9, 1.7, 2.4, 14); roof(6.6, -4.3, 2.72, 2.5, 2.4, .16, 'teal', 'x'); L['win'].append(((6.6, -5.16, 1.55), (1.1, .10, .75), 0)); box((6.6, -5.45, 1.15), (1.4, .5, .07), 'wood', bevel=.01); box((6.6, -5.55, 2.05), (1.25, .62, .05), 'red', bevel=.01, rot=(-.5, 0, 0))
+    # what he has taken so far: crates in stacks under a net, barrels, sacks
+    for x_, y_, n_ in ((4.2, 1.2, 4), (5.4, 1.3, 3), (4.3, 2.5, 3), (5.5, 2.6, 4), (6.7, 1.9, 2), (6.8, 3.2, 3), (8.0, 2.6, 2), (4.4, 3.8, 2), (5.7, 4.0, 2), (8.1, 4.0, 1), (3.0, -2.7, 1), (4.1, -3.0, 2), (-9.0, 3.8, 3), (-9.0, 2.5, 2), (-10.2, 3.6, 1), (10.4, 2.2, 1), (10.6, 3.7, 2)):
+        for k in range(n_):
+            s_ = 1.05 - .03 * k; t = rn.uniform(-.16, .16); c_ = rn.choice(['wood', 'wood', 'wood2', 'teal', 'cream', 'rust']); p = Vector((x_ + rn.uniform(-.08, .08), y_ + rn.uniform(-.08, .08), .10 + s_ * (k + .5)))
+            L[c_].append((p, (s_, s_, s_ * .98), t))
+            for e in (-1, 1):
+                for f in (-1, 1): v = Vector((math.cos(t) * e * s_ * .5 - math.sin(t) * f * s_ * .5, math.sin(t) * e * s_ * .5 + math.cos(t) * f * s_ * .5, 0)); L['dark'].append((p + v, (.11, .11, s_), t))
+            L['dark'].append((p + Vector((0, 0, s_ * .47)), (s_ * 1.04, s_ * 1.04, .06), t))
+    for x_, y_ in ((-9.6, -3.2), (-8.8, -3.9), (-9.9, -4.2), (1.9, -3.9), (2.5, 4.4), (9.7, .6), (10.6, .4)): cyl((x_, y_, .62), .42, 1.05, rn.choice(['rust', 'teal', 'wood']), verts=16); [ring((x_, y_, .3 + e * .62), .43, .03, 'iron', seg=20) for e in (0, 1)]
+    # guns off three different ships, an engine off a fourth
+    for x_, y_, a, r_, n_ in ((11.6, -2.2, -.5, .75, 2), (-11.4, -4.0, -2.4, .85, 1), (11.4, 5.0, .7, .7, 3)): cyl((x_, y_, .45), r_ * 1.3, .75, 'iron', verts=10, uv=.6); cannon((x_, y_, 1.0), a, r_, n_, r_ * 3.0, .3)
+    cyl((-14.6, .2, .3), 1.55, 4.2, 'hull', axis='X', verts=24, uv=.6); cyl((-17.0, .2, .3), 1.75, 1.1, 'dark', axis='X', verts=24, r2=1.35); cyl((-17.45, .2, .3), 1.15, .12, 'glow', axis='X', verts=24, bevel=0); [ring((-16.4 + k * 1.1, .2, .3), 1.6, .10, 'rust', axis='X', seg=30) for k in range(4)]
+    for e in (-1, 1): tube([(-13.0, e * 1.6 + .2, 1.0), (-12.0, e * 2.6, .4), (-11.0, e * 3.4, .1)], .16, 'brass', seg=10); tube([(-14.6, e * 1.7 + .2, .2), (-13.4, e * 4.6, -1.4)], .07, 'dark', seg=6)
+    # poles that lean, and lanterns strung between them
+    pole = [(-12.2, 5.2, 7.6), (-7.9, -4.9, 6.4), (2.4, -5.0, 5.8), (3.0, 5.2, 7.2), (12.2, 4.6, 6.2), (-3.0, -1.35, 8.5)]
+    for x_, y_, h in pole[:5]: tube([(x_, y_, 0), (x_ + rn.uniform(-.3, .3), y_ + rn.uniform(-.2, .2), h)], .10, 'wood', r_end=.06, seg=8); ball((x_, y_, h + .05), .12, 'brass', seg=8)
+    for a, b in ((0, 1), (1, 5), (5, 2), (2, 4), (0, 3), (3, 4), (5, 3)):
+        A, B = Vector(pole[a]), Vector(pole[b]); n_ = max(5, int((B - A).length / .95)); pts = [A.lerp(B, t / n_) - Vector((0, 0, 1.15 * math.sin(math.pi * t / n_))) for t in range(n_ + 1)]
+        tube(pts, .022, 'dark', seg=5)
+        for t in range(1, n_): c_ = pts[t] - Vector((0, 0, .24)); m_ = ('paper', 'paper', 'beacon', 'warm')[(t + a) % 4]; ball(c_, .15, m_, scale=(1, 1, 1.2), seg=10) if t % 2 else box(c_, (.17, .17, .26), m_, bevel=.02); cyl(c_ + Vector((0, 0, .18)), .06, .05, 'iron', verts=6, bevel=0)
+    # washing, because people live here
+    tube([(-7.9, -4.9, 4.2), (-12.2, 5.2, 4.6)], .02, 'dark', seg=5)
+    for k, m_ in enumerate(('cream', 'red', 'teal', 'canvas', 'red', 'cream')): p = Vector((-7.9, -4.9, 4.2)).lerp(Vector((-12.2, 5.2, 4.6)), .16 + k * .13); box(p - Vector((0, 0, .52)), (.05, rn.uniform(.5, .85), rn.uniform(.75, 1.1)), m_, bevel=.01, rot=(0, rn.uniform(-.1, .1), .40))
+    # and what's hanging off the bottom: chains, an anchor, a net of something
+    for x_, y_ in ((-9, -3.7), (8, 3.6)): tube([(x_, y_, -3.8), (x_ + .3, y_, -6.0), (x_ - .1, y_, -8.4)], .09, 'iron', seg=8)
+    tube([(-10.2, -3.7, -8.2), (-9.1, -3.7, -9.2), (-8.0, -3.7, -8.2)], .22, 'iron', seg=10); cyl((-9.1, -3.7, -8.5), .15, 1.6, 'iron', verts=10); ball((7.9, 3.6, -9.2), 1.05, 'rust2', scale=(1, 1, 1.15), seg=16); [ring((7.9, 3.6, -9.2 + k * .5), 1.08 * math.cos(k * .48), .035, 'canvas', seg=26) for k in (-1, 0, 1)]
+    names = {'win': 'warm'}
+    for k_ in L:
+        if L[k_]: many(L[k_], names.get(k_, k_), .012 if k_ not in ('win',) else 0, .8)
+    export('b_toll'); look('look_b_toll.png')
 
 w = sys.argv[1:] or ['fort', 'post', 'pylon']
 for f in w: globals()[f]()

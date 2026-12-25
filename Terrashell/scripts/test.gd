@@ -7657,6 +7657,38 @@ func _ready():
 			noG.call("somebody didn't wait when told to")
 		g.op.v.gov_t=6.0
 		print("DONE")
+	if "portrait" in want:
+		# one model by itself in open space, from the front, from above and close to. MODEL= its names, with commas between them. LEN= how long to make it
+		g.hud.menu(false)
+		g.new_game()
+		run(1.0)
+		g.hud.show_panel("")
+		g.hud.visible=false
+		g.follow=null
+		g.set_process(false)
+		for nm_ in OS.get_environment("MODEL").split(","):
+			var n=MeshInstance3D.new()
+			n.mesh=City.mesh(nm_+"_0")
+			n.position=Vector3(1500,600,1500)
+			var m_=City.city_mat()
+			m_.set_shader_parameter("tscale",.1)
+			City.skin(n,m_)
+			var bb=n.mesh.get_aabb()
+			var big_=bb.size.length()
+			n.position-=bb.get_center()
+			g.net.add_child(n)
+			var i_=0
+			for v in [[.75,.28,1.25],[2.4,.75,1.2],[-.5,.12,.62]]:
+				g.cam.global_position=Vector3(1500,600,1500)+Vector3(cos(v[0])*cos(v[1]),sin(v[1]),sin(v[0])*cos(v[1]))*big_*v[2]
+				g.cam.look_at(Vector3(1500,600,1500),Vector3.UP)
+				i_+=1
+				await shot("po_%s_%d"%[nm_,i_])
+			var tr_=0
+			for i in n.mesh.get_surface_count():
+				tr_+=n.mesh.surface_get_array_index_len(i)/3
+			print("PORTRAIT %s %d triangles in %d pieces, %s"%[nm_,tr_,n.mesh.get_surface_count(),bb.size])
+			n.queue_free()
+		print("DONE")
 	if "chase" in want:
 		# the button a player presses: a fleet at home, "Go after" or "Guard the galaxy", and everybody the stories send moving at their own pace. does it ever catch them?
 		# (not the Thing Below: it comes up five minutes after it's baited, where you chose, and you're told to have your ships there first)

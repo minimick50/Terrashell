@@ -9,7 +9,7 @@ bake(){ "$MPY" "$F/glbx.py" "$1" "$F/xout" "$2" "$3"; "$GODOT" --headless --path
 for n in "$@"; do
   case $n in
     h_fighter|h_frigate|h_cruiser) s="hush $n";;  b_riba) s="rib head";;  b_ribt) s="rib tail";;
-    b_manta|b_brood|b_lamp|b_prism) s="bosses2 ${n#b_}";;  b_fort|b_post|b_pylon) s="dominion ${n#b_}";;
+    b_manta|b_brood|b_lamp|b_prism) s="bosses2 ${n#b_}";;  b_fort|b_post|b_pylon|b_toll) s="dominion ${n#b_}";;
     o_skim) s="props skim";;  p_lantern|p_cart|p_dish|p_drone|p_wheel|p_ring2) s="props ${n#p_}";;  ax_*) s="annex2 ${n#ax_}";;  y_*) s="neighbours ${n#y_}";;  *) s="";;
   esac
   src=$n; [ "$n" = b_cbell ] && src=b_bell; [ "$n" = b_cvoice ] && src=b_voice
