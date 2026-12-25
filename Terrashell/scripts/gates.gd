@@ -319,6 +319,60 @@ func shut(b):
 			b.s.res=1.25 if o else 1.0
 # what has to go first, so the fleet isn't left shooting at something it can't hurt
 const KEY={post="lamp",fort="lamp",lock="lamp",throne="lamp",mirror="copy",cathedral="heart",choir="voice",cantor="voice",rib="rib"}
+func sense(s):
+	# what a captain who's had no orders ought to be shooting at
+	var b=f
+	if b.get("hid",false):
+		look_for(b,s)
+		return null
+	match b.kind:
+		"lock":
+			# all the lamps have to go out together, so the fleet shares itself out between them, the big ships first
+			var L=alive(b,"lamp").filter(func(q): return not q.get_meta("out",false))
+			if b.ph<2 and b.get("open",0.0)<=0.0 and L.size()>1:
+				if s.tgt in L:
+					return s.tgt
+				return L[maxi(0,rank(s))%L.size()]
+		"cantor":
+			# the Bell can't be finished while the Cantor sings, so it's silenced when the Bell is nearly done, and then everybody turns on the Bell
+			var V=alive(b,"voice")
+			if V.is_empty():
+				return b.s
+			if sing(b,"guard") or hpf(b)<.24:
+				return V[0]
+	if s.order=="attack" and g.valid(s.tgt) and s.tgt.res>0.0 and not s.tgt.cloak:
+		return s.tgt
+	var best=null
+	var bd=1e9
+	for q in b.parts:
+		if not g.valid(q) or q.res<=0.0 or q.cloak:
+			continue
+		var d=q.position.distance_to(s.position)
+		if d<bd:
+			bd=d
+			best=q
+	return best
+func ours():
+	return g.ships.filter(func(x): return x.side==0 and x.drone==null and x.hp>0 and x!=g.pilot and Data.SHIP[x.cls].dmg>0 and x.position.distance_to(f.c)<190.0 and not x.order in ["repair","flee"])
+func rank(s):
+	var W=ours()
+	W.sort_custom(func(a,c): return a.size()>c.size() if a.size()!=c.size() else a.get_instance_id()<c.get_instance_id())
+	return W.find(s)
+func look_for(b,s):
+	# somebody has to go and see which of the shapes is real. the sturdiest ships, one to each, because the others go off
+	if not b.has("fake") or s.order!="idle":
+		return
+	var W=ours()
+	W.sort_custom(func(a,c): return a.hp+a.sh>c.hp+c.sh)
+	var i=W.find(s)
+	var P=[b.s.position]+b.fake
+	P.sort_custom(func(a,c): return a.x+a.z*.37<c.x+c.z*.37)
+	if i<0 or i>=P.size():
+		return
+	s.order="move"
+	s.goal=P[i]
+	s.home=P[i]
+	s.tgt=null
 func key_parts(b):
 	var l=alive(b,"duel" if b.get("duel",false) else KEY.get(b.kind,"")).filter(func(q): return not q.get_meta("out",false))
 	if b.kind in ["choir","cantor"]:
@@ -462,7 +516,7 @@ func wake(b):
 		g.play("hush")
 		g.rad.call_("hush",null)
 	if b.kind=="rib":
-		g.notify("%s is coming for %s."%[INFO.rib[0],g.mine()[0].title],"ff7a5c")
+		g.notify("%s is coming for %s."%[INFO.rib[0],g.mine()[0].title if g.mine().size()>0 else "you"],"ff7a5c")
 		g.alert_p=b.c
 		g.alert_t=g.T
 func rest(b):
@@ -1053,14 +1107,17 @@ func do_cantor(b,dt,N):
 # ---------------------------------------------------------------- the Long Rib: a spine that winds round your city
 func do_rib(b,dt,N):
 	var s=b.s
-	var H=g.seat()
+	# it winds round the city, or round nothing at all if nobody lives here yet
+	var H=g.mine()[0] if g.mine().size()>0 else null
+	var hp_=H.position if H!=null else Vector3.ZERO
+	var hr_=H.radius() if H!=null else 14.0
 	var chain=b.parts.filter(func(x): return g.valid(x) and x.role in ["rib","tail"])
 	var broke=8-chain.size()
 	var sp=(6.4+.3*b.n)*(1.0-.07*broke)
 	if hpf(b)<.35 or broke>=7:
 		phase(b,2,"It has let go of the city. It wants you now.")
-	var d=s.position.distance_to(H.position)
-	var R=H.radius()+13.0
+	var d=s.position.distance_to(hp_)
+	var R=hr_+13.0
 	var to
 	if b.ph>=2 and N.size()>0:
 		var x=N[0]
@@ -1070,16 +1127,17 @@ func do_rib(b,dt,N):
 		to=x.position
 		sp*=1.9
 	elif d>R+14.0:
-		to=H.position
+		to=hp_
 	else:
 		# coil
-		phase(b,1,"It's winding round %s. Break the ribs."%H.title)
+		phase(b,1,"It's winding round %s. Break the ribs."%(H.title if H!=null else "where a city ought to be"))
 		b.ang+=dt*sp/R
-		to=H.position+Vector3(cos(b.ang)*R,sin(b.ang*1.7)*9.0,sin(b.ang)*R)
-		H.hp-=H.maxhp*.0058*dt*(chain.size()+2)/10.0
-		H.mute=g.T+3.0
-		H.hit_at=g.T
-		H.hit_t=1.0
+		to=hp_+Vector3(cos(b.ang)*R,sin(b.ang*1.7)*9.0,sin(b.ang)*R)
+		if H!=null:
+			H.hp-=H.maxhp*.0058*dt*(chain.size()+2)/10.0
+			H.mute=g.T+3.0
+			H.hit_at=g.T
+			H.hit_t=1.0
 	go(s,to,dt,sp*1.6,1.5 if b.ph>=1 else .7)
 	for q in alive(b,"loose"):
 		var t=N[0] if N.size()>0 else null
@@ -1109,7 +1167,7 @@ func do_rib(b,dt,N):
 			mark("cone",s.position+s.basis.z*9.0,1.5,b.dps*4.2,{d=x.position-s.position,r=58.0,w=17.0,c=Color(1.0,.5,.15)})
 			if g.cur==g.view:
 				g.play("hush")
-	if H.hp<=H.maxhp*.12:
+	if H!=null and H.hp<=H.maxhp*.12:
 		H.hp=H.maxhp*.12
 		g.notify("It has broken %s, and it's going home."%H.title,"ff7a5c")
 		rest(b)

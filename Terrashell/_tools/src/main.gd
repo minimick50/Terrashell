@@ -1213,10 +1213,10 @@ func ship_ai(s,dt):
 		if D.dmg>0 and not s.order in ["move","repair","survey","flee","scout"]:
 			if not (s.order=="attack" and valid(s.tgt)):
 				var t=targets(s); s.tgt=t; if t==null and s.cls in ["fighter","dart"] and s.order=="idle": s.goal=s.home if s.position.distance_to(s.home)>10 else null
-		if s.side==0 and s.drone==null and gt.f!=null and s.order=="idle" and not valid(s.tgt) and D.dmg>0 and s.position.distance_to(gt.f.s.position if valid(gt.f.s) else gt.f.c)<150.0:
-			# nobody stands about while a gate's keeper is awake
-			var bt=null; var bd=1e9; for q in gt.f.parts: if valid(q) and q.res>0 and not q.cloak: var dd=q.position.distance_to(s.position); if dd<bd: bd=dd; bt=q
-			if bt!=null: s.tgt=bt; s.order="attack"
+		if s.side==0 and s.drone==null and gt.f!=null and D.dmg>0 and (s.order=="idle" and not valid(s.tgt) or s.order=="attack" and s.has_meta("gt")) and s.position.distance_to(gt.f.s.position if valid(gt.f.s) else gt.f.c)<150.0:
+			# nobody stands about while a gate's keeper is awake. a captain with no orders goes for whatever makes sense, and thinks again as it changes
+			var bt=gt.sense(s)
+			if bt!=null and bt!=s.tgt: s.tgt=bt; s.order="attack"; s.goal=null; s.set_meta("gt",1)
 		if s.tgt and s.order in ["idle"] and s.position.distance_to(s.home)>s.rng()*3.0+40: s.tgt=null; s.goal=s.home
 		if s.tgt==null:
 			if s.order=="attack": s.order="idle"; s.home=s.position; s.goal=null
@@ -1699,7 +1699,10 @@ func command(mp):
 	sel=sel.filter(func(x): return is_instance_valid(x) and x.hp>0)
 	if sel.is_empty(): return
 	var t=pick(mp); var i=0; var list=sel.filter(func(x): return x.ar==view); var away=sel.filter(func(x): return x.ar!=view)
-	for x in sel: x.way=[]; x.fin=null
+	for x in sel:
+		x.way=[]
+		x.fin=null
+		if x.has_meta("gt"): x.remove_meta("gt")
 	if away.size()>0:
 		var gp=t.position if t!=null else ground(mp)
 		if wd.send(away,view,gp)>0: hud.ping(gp if gp!=null else ct,Color(.5,.8,1)); play("order")

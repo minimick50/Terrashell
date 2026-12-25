@@ -6684,6 +6684,288 @@ func _ready():
 			if w*2<score[k].size():
 				noK.call("%s can hardly be won: %d of %d"%[k,w,score[k].size()])
 		print("DONE")
+	if "guardians" in want:
+		# is the number on the card honest? every guardian, with a fleet a tenth stronger than it says you need, sent to the gate and given no other orders.
+		# level 1 only: past that a real player's ships have years of research in them, which these don't. takes and gatesreal ask it of real campaigns
+		var noG=func(w):
+			printerr("SCRIPT ERROR: GUARDIANS ",w)
+		g.hud.menu(false)
+		g.late_game()
+		run(2.0)
+		g.hud.show_panel("")
+		var calmG=func():
+			g.ev=null
+			g.ev_t=9e9
+			g.sg.sky_t=9e9
+			g.sg.fest_t=9e9
+			g.party=9e9
+			g.nest_t=9e9
+			g.rv.next=9e9
+			g.res_t=9e9
+			g.fn.next=9e9
+			g.bj.next=9e9
+			g.fn.on=null
+		for x in g.ships.duplicate():
+			if g.warship(x) or x.side!=0:
+				g.gone(x)
+				g.sel.erase(x)
+				x.queue_free()
+		var MIX={1:["frigate","corvette","corvette"],3:["cruiser","frigate","frigate","corvette"],5:["flagship","cruiser","cruiser","frigate"]}
+		var tiers=[1] if not OS.has_environment("TIER") else [int(OS.get_environment("TIER"))]
+		for ti in tiers:
+			var out_=[]
+			for k in (OS.get_environment("BOSSES").split(",") if OS.has_environment("BOSSES") else ["lock","mirror","choir","reed","unheard","cantor","rib","cathedral"]):
+				var won=0
+				var left_=0.0
+				var tm=0.0
+				var why_=[]
+				var N_=3
+				for z in N_:
+					calmG.call()
+					g.gt.wipe()
+					g.gt.clear()
+					for x in g.ships.duplicate():
+						if g.warship(x) or x.side!=0 or x.boss!=null:
+							g.gone(x)
+							g.sel.erase(x)
+							x.queue_free()
+					var b=g.gt.wake_body(k,"0-1",ti,Vector3(-260,20,-120),g.portals[0])
+					var need=float(Gates.REC[ti])*1.1
+					var F=[]
+					var have=0.0
+					while have<need:
+						var s=g.add_ship(MIX[ti][F.size()%MIX[ti].size()],0,b.c+Vector3(randf_range(-20,20),randf_range(-6,6),110+randf_range(-8,8)))
+						s.home=s.position
+						F.append(s)
+						have+=s.maxhp+s.maxsh
+					g.gt.wake(b)
+					for i in F.size():
+						F[i].order="move"
+						F[i].tgt=null
+						F[i].goal=b.c-b.c.normalized()*36.0+g.formation(i,F.size(),F[i])
+						F[i].home=F[i].goal
+					var t0=g.T
+					while g.gt.f!=null and g.T-t0<900.0 and F.any(func(s): return is_instance_valid(s) and s.hp>0):
+						calmG.call()
+						fast(4.0)
+						await breathe()
+						if OS.has_environment("WATCH") and g.gt.f!=null:
+							var A_=F.filter(func(s): return is_instance_valid(s) and s.hp>0)
+							print("WATCH %4d s  core %3d%% res %.2f open %4.1f hid %s lit %d | %d ships, strength %d, guns %d | %s"%[int(g.T-t0),int(100.0*b.s.hp/maxf(1.0,b.full if b.has("full") else b.s.maxhp)),b.s.res,b.get("open",0.0),b.get("hid",false),b.parts.filter(func(x): return is_instance_valid(x) and x.role=="lamp" and not x.get_meta("out",false)).size(),A_.size(),int(A_.reduce(func(x,s): return x+s.hp+s.sh,0.0)),int(A_.reduce(func(x,s): return x+Data.SHIP[s.cls].dmg*s.dmgk/Data.SHIP[s.cls].cd,0.0)),A_.map(func(s): return "%s:%s:%s:%d"%[Data.SHIP[s.cls].name.left(3),s.order,(s.tgt.role if s.tgt is Ship and s.tgt.boss!=null else "x") if g.valid(s.tgt) else "-",int(s.position.distance_to(b.s.position))])])
+					var alive_=F.filter(func(s): return is_instance_valid(s) and s.hp>0)
+					var me=alive_.reduce(func(x,s): return x+s.hp+s.sh,0.0)
+					if g.gt.f==null and alive_.size()>0:
+						won+=1
+						left_+=me/have
+					else:
+						why_.append("all lost" if alive_.is_empty() else "still going after %d s, %d%% of it left"%[int(g.T-t0),int(100.0*b.s.hp/maxf(1.0,b.full)) if g.valid(b.s) else 0])
+					tm+=g.T-t0
+				print("GUARDIANS level %d %-9s won %d of %d, %3d s each, %2d%% of the fleet left  %s"%[ti,k,won,N_,int(tm/N_),int(100.0*left_/maxf(1,won)),why_])
+				if won==0:
+					out_.append(k)
+			if out_.size()>0:
+				noG.call("level %d can't be beaten at the strength it says: %s"%[ti,out_])
+		print("DONE")
+	if "takes" in want:
+		# how much it really takes to beat each guardian, as a multiple of what the card says, for a player as far on as the save in FROM=. LV= the level
+		g.hud.menu(false)
+		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
+		g.load_game()
+		run(1.0)
+		g.hud.show_panel("")
+		var calmN=func():
+			g.ev=null
+			g.ev_t=9e9
+			g.sg.sky_t=9e9
+			g.sg.fest_t=9e9
+			g.party=9e9
+			g.nest_t=9e9
+			g.rv.next=9e9
+			g.res_t=9e9
+			g.fn.next=9e9
+			g.bj.next=9e9
+			g.hs.next=9e9
+			g.fn.on=null
+		calmN.call()
+		var by={}
+		for s in g.wd.fleet():
+			if g.warship(s) and s.title!="Wayfarer":
+				by[s.cls]=by.get(s.cls,0)+1
+		var all_=[]
+		for c in by:
+			for n in by[c]:
+				all_.append(c)
+		seed(4)
+		all_.shuffle()
+		var lv_=int(OS.get_environment("LV"))
+		g.wd.look(0)
+		run(.5)
+		var p_=g.portals[0]
+		for kd_ in (OS.get_environment("BOSSES").split(",") if OS.has_environment("BOSSES") else ["lock","mirror","choir","reed","unheard","cantor","rib","cathedral"]):
+			var line_=[]
+			for ratio in [.7,1.0,1.4,1.9,2.6]:
+				var wins=0
+				var left_=0.0
+				for z in 2:
+					calmN.call()
+					g.gt.wipe()
+					g.gt.clear()
+					for x in g.ships.duplicate():
+						if g.warship(x) or x.side!=0 or x.boss!=null:
+							g.gone(x)
+							g.sel.erase(x)
+							x.queue_free()
+					var b=g.gt.wake_body(kd_,"99-98",lv_,Vector3(-260,20,-120),p_)
+					b.pk=g.fn.press()
+					b.H*=b.pk
+					b.dps*=sqrt(b.pk)
+					if b.has("full"):
+						b.full*=b.pk
+					for q in b.parts:
+						if is_instance_valid(q):
+							q.maxhp*=b.pk
+							q.hp*=b.pk
+							q.maxsh*=b.pk
+							q.sh*=b.pk
+					var rec=float(Gates.REC[lv_])*b.pk
+					var F=[]
+					var have=0.0
+					while have<rec*ratio and F.size()<110:
+						var s=g.add_ship(all_[F.size()%all_.size()],0,b.c-b.c.normalized()*110.0+Vector3(randf_range(-24,24),randf_range(-8,8),randf_range(-24,24)))
+						s.home=s.position
+						F.append(s)
+						have+=s.maxhp+s.maxsh
+					g.gt.wake(b)
+					for i in F.size():
+						F[i].order="move"
+						F[i].tgt=null
+						F[i].goal=b.c-b.c.normalized()*36.0+g.formation(i,F.size(),F[i])
+						F[i].home=F[i].goal
+					var t0=g.T
+					while g.gt.f!=null and g.T-t0<800.0 and F.any(func(s): return is_instance_valid(s) and s.hp>0):
+						calmN.call()
+						fast(4.0)
+						await breathe()
+					var A_=F.filter(func(s): return is_instance_valid(s) and s.hp>0)
+					if g.gt.f==null and A_.size()>0:
+						wins+=1
+						left_+=A_.reduce(func(x,s): return x+s.hp+s.sh,0.0)/have
+				line_.append("x%.1f won %d%s"%[ratio,wins," (%d%% left)"%int(50.0*left_*2.0/maxf(1,wins)) if wins>0 else ""])
+				if wins==2:
+					break
+			print("TAKES level %d %-9s %s"%[lv_,kd_,"  ".join(line_)])
+		print("DONE")
+	if "gatesreal" in want:
+		# the same question asked of a real campaign: FROM= a save, and every gate that's still shut near the front, at the strength the card says, with ships built the way that player's yards build them
+		var noH=func(w):
+			printerr("SCRIPT ERROR: GATESREAL ",w)
+		g.hud.menu(false)
+		DirAccess.copy_absolute(OS.get_environment("FROM") if OS.has_environment("FROM") else OS.get_environment("TS_SAVES")+"front.json",ProjectSettings.globalize_path(g.SAVE))
+		g.load_game()
+		run(1.0)
+		g.hud.show_panel("")
+		var calmH=func():
+			g.ev=null
+			g.ev_t=9e9
+			g.sg.sky_t=9e9
+			g.sg.fest_t=9e9
+			g.party=9e9
+			g.nest_t=9e9
+			g.rv.next=9e9
+			g.res_t=9e9
+			g.fn.next=9e9
+			g.bj.next=9e9
+			g.hs.next=9e9
+			g.fn.on=null
+		calmH.call()
+		var by={}
+		for s in g.wd.fleet():
+			if g.warship(s) and s.title!="Wayfarer":
+				by[s.cls]=by.get(s.cls,0)+1
+		var all_=[]
+		for c in by:
+			for n in by[c]:
+				all_.append(c)
+		all_.shuffle()
+		print("GATESREAL galaxies %d, fleet %s, strength %d, press x%.2f"%[g.gals_reached(),by,int(g.hud.strength(g.wd.fleet().filter(func(s): return g.warship(s)))),g.fn.press()])
+		var seen_={}
+		for a in range(0,14):
+			if Data.gal_of(a)>=g.gals_reached():
+				continue
+			for to in Gates.beside(a):
+				var kd_=Gates.kind(a,to)
+				if kd_=="lane" or g.gt.open(a,to) or seen_.has(Gates.key(a,to)) or a==13 or to==13:
+					continue
+				if mini(Data.gal_of(a),Data.gal_of(to))>=g.gals_reached():
+					continue
+				seen_[Gates.key(a,to)]=1
+				if not g.areas[a].won:
+					g.areas[a].won=true
+				if not g.wd.has(a):
+					g.wd.open_area(a)
+				if g.wd.hub(a)==null:
+					g.wd.settle(a,3)
+				g.wd.look(a)
+				run(.5)
+				for x in g.ships.duplicate():
+					if x.side in [1,2]:
+						g.gone(x)
+						x.queue_free()
+				g.gt.wipe()
+				g.gt.clear()
+				var p_=null
+				for q in g.portals:
+					if q.to==to:
+						p_=q
+				if p_==null:
+					continue
+				var rec=float(g.gt.rec(a,to))
+				var wins=0
+				var res_=[]
+				for z in 2:
+					calmH.call()
+					g.gt.wipe()
+					g.gt.clear()
+					for x in g.ships.duplicate():
+						if g.warship(x) or x.side!=0 or x.boss!=null:
+							g.gone(x)
+							g.sel.erase(x)
+							x.queue_free()
+					g.gt.wake_body(kd_,Gates.key(a,to),Gates.step(a,to),p_.pos-p_.pos.normalized()*30.0,p_)
+					var b=g.gt.sleepers[-1] if g.gt.sleepers.size()>0 else null
+					if b==null:
+						noH.call("no guardian at "+Data.AREAS[to].name)
+						break
+					var F=[]
+					var have=0.0
+					while have<rec*1.1 and F.size()<70:
+						var s=g.add_ship(all_[F.size()%all_.size()],0,b.c-b.c.normalized()*110.0+Vector3(randf_range(-24,24),randf_range(-8,8),randf_range(-24,24)))
+						s.home=s.position
+						F.append(s)
+						have+=s.maxhp+s.maxsh
+					var gun_=F.reduce(func(x,s): return x+Data.SHIP[s.cls].dmg*s.dmgk/maxf(.05,Data.SHIP[s.cls].cd),0.0)
+					g.gt.wake(b)
+					for i in F.size():
+						F[i].order="move"
+						F[i].tgt=null
+						F[i].goal=b.c-b.c.normalized()*36.0+g.formation(i,F.size(),F[i])
+						F[i].home=F[i].goal
+					var t0=g.T
+					while g.gt.f!=null and g.T-t0<900.0 and F.any(func(s): return is_instance_valid(s) and s.hp>0):
+						calmH.call()
+						fast(4.0)
+						await breathe()
+					var A_=F.filter(func(s): return is_instance_valid(s) and s.hp>0)
+					var me=A_.reduce(func(x,s): return x+s.hp+s.sh,0.0)
+					if g.gt.f==null and A_.size()>0:
+						wins+=1
+					res_.append("%s in %d s, %d%% left"%["won" if g.gt.f==null and A_.size()>0 else "LOST" if A_.is_empty() else "NO END",int(g.T-t0),int(100.0*me/have)])
+					if z==0:
+						res_.append("(%d ships, guns %d, body %d)"%[F.size(),int(gun_),int(b.H)])
+				print("GATESREAL level %d %-9s to %-18s says %6d: %s"%[Gates.step(a,to),kd_,Data.AREAS[to].name,int(rec),"  ".join(res_)])
+				if wins==0:
+					noH.call("the %s at level %d can't be beaten with what the card says"%[kd_,Gates.step(a,to)])
+		print("DONE")
 	if "chase" in want:
 		# the button a player presses: a fleet at home, "Go after" or "Guard the galaxy", and everybody the stories send moving at their own pace. does it ever catch them?
 		# (not the Thing Below: it comes up five minutes after it's baited, where you chose, and you're told to have your ships there first)
