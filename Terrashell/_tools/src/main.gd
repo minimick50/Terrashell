@@ -663,6 +663,13 @@ func build(k,par=null):
 	if par==null or par.owner_id!=0: par=mine().filter(func(c): return c.kind=="home")[0]
 	if cur!=0 and k!="home" and not k in Data.place(cur).kinds: notify("%s is no place for %s."%[A_().name,Data.an(Data.CITY[k].name)],"ff9a7a"); return null
 	if cur!=0 and not wd.supplied(cur): notify("Nothing can be built here until supplies get through.","ff9a7a"); return null
+	if k!="home" and slots(par)>=slot_max(par):
+		# another Home City may have room: the nearest that does takes it
+		var others=mine().filter(func(c): return c.kind=="home" and not c.dead and c!=par and slots(c)<slot_max(c))
+		others.sort_custom(func(a,b): return a.position.distance_to(par.position)<b.position.distance_to(par.position))
+		if others.size()>0:
+			quiet("%s is full, so it's going up beside %s."%[par.title,others[0].title],"9fd8ff")
+			par=others[0]
 	if k!="home" and slots(par)>=slot_max(par): notify("%s already anchors %d specialists."%[par.title,slot_max(par)]+(" Found another Home City." if cur==0 else " Raise its level for more room."),"ff9a7a"); return null
 	var cost=build_cost(k); if not can_here(cost): notify("Not enough resources for "+Data.CITY[k].name+".","ff9a7a"); return null
 	var p=spot(par,72.0 if k=="home" else 33.0)
@@ -1536,6 +1543,7 @@ func city_down(c,by):
 		else:
 			c.dead=true; c.queue=[]; gr.recount()
 			notify("%s has gone dark. It can be rebuilt."%c.title,"ff7a5c")
+			if c.owner_id==0: gd.fallen()
 		play("alert")
 		for s in ships: if s.tgt==c: s.tgt=null; if s.order=="raid": s.order="idle"; s.goal=s.home
 func relight_cost(c): var o=build_cost(c.kind); for k in o: o[k]=int(o[k]*.5)

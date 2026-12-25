@@ -3413,11 +3413,11 @@ func _ready():
 					return "chooses a district for "+c.title
 			var have=g.specialists(h).map(func(c): return c.kind)
 			for k in ["mining","foundry","farm","ice","energy","garden","research","shipyard","military"]:
-				if not k in have and g.slots(h)<g.slot_max(h) and g.can(g.build_cost(k)):
+				if not k in have and not g.mine().any(func(c): return c.kind==k) and not g.gd.full() and g.can(g.build_cost(k)):
 					g.build(k,h)
 					return "builds a "+k
 			for k in ["foundry","mining","energy","farm","garden"]:
-				if g.slots(h)<g.slot_max(h) and g.can(g.build_cost(k)) and g.res.cr>g.build_cost(k).cr*1.5:
+				if not g.gd.full() and g.can(g.build_cost(k)) and g.res.cr>g.build_cost(k).cr*1.5:
 					g.build(k,h)
 					return "builds another "+k
 			var L=g.mine().filter(func(c): return c.level<g.level_max() and c.level<4 and g.can(g.up_cost(c)))
@@ -3538,9 +3538,31 @@ func _ready():
 						return "buys "+p_
 			if t.begins_with("Running short of ") or t.begins_with("Out of "):
 				var k={food="farm",water="ice",energy="energy",ore="mining",metal="foundry"}.get(t.trim_prefix("Running short of ").trim_prefix("Out of "),"")
-				if k!="" and g.slots(h)<g.slot_max(h) and g.can(g.build_cost(k)):
+				if k!="" and not g.gd.full() and g.can(g.build_cost(k)):
 					g.build(k,h)
 					return "builds a "+k
+				if "raise" in str(q[1]):
+					for c in g.mine():
+						if ("raise %s to"%c.title) in str(q[1]) and g.can(g.up_cost(c)):
+							g.upgrade(c)
+							return "raises %s to level %d"%[c.title,c.level]
+				if "sells 100" in str(q[1]) and g.res.cr>600.0:
+					var r_=t.trim_prefix("Running short of ").trim_prefix("Out of ")
+					g.trade(r_,100)
+					return "buys 100 "+r_
+			if t in ["Build a second Home City","Build another Home City"]:
+				if g.can(g.build_cost("home")):
+					g.build("home")
+					return "builds a Home City"
+			if t=="Build a Citadel":
+				if g.can(g.build_cost("military")):
+					g.build("military",h)
+					return "builds a Citadel"
+			if t=="Make room for more warships":
+				for c in g.mine():
+					if c.kind=="military" and c.level<g.level_max() and g.can(g.up_cost(c)):
+						g.upgrade(c)
+						return "raises %s to level %d"%[c.title,c.level]
 			if t.begins_with("Shut the toll gate"):
 				for x in g.plo.V:
 					if x.kd=="toll" and not x.here and g.can(g.plo.pay_cost(x)):
@@ -6820,7 +6842,7 @@ func _ready():
 							g.gone(x)
 							g.sel.erase(x)
 							x.queue_free()
-					var b=g.gt.wake_body(kd_,"99-98",lv_,Vector3(-260,20,-120),p_)
+					var b=g.gt.wake_body(kd_,"" if kd_=="throne" else "99-98",lv_,Vector3(-260,20,-120),null if kd_=="throne" else p_)
 					b.pk=g.fn.press()
 					b.H*=b.pk
 					b.dps*=sqrt(b.pk)

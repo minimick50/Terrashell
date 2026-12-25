@@ -18,15 +18,24 @@ const STEPS=[
 	["Build a Shipyard and a warship","Raiders will come. A Shipyard builds warships, under Fleet.","build"],
 	["Beat a gate guardian","Something old holds each gate. Open Empire to see what it is and how strong your fleet needs to be.","paths"],
 	["Settle the place behind it","Once a gate is open, open Empire, pick the place behind it and send a colony ship.","paths"]]
+var fell=[]
 func reset():
 	step=0
 	off=false
 	hide_t=0.0
+	fell=[]
 func dump():
-	return {s=step,o=off}
+	return {s=step,o=off,f=fell}
 func undump(d):
 	step=int(d.get("s",99))
 	off=d.get("o",false)
+	fell=d.get("f",[])
+func fallen():
+	fell.append({t=g.T,s=warships()})
+	if fell.size()>8:
+		fell.pop_front()
+func warships():
+	return int(g.hud.strength(g.all_ships().filter(func(s): return not s.cls in Data.CIV and s.drone==null and s.cls!="scout")))
 func done(i)->bool:
 	var m=g.mine()
 	var h=g.seat()
@@ -92,6 +101,10 @@ func next():
 				u=short_word()
 		if u.size()>0:
 			return [u[0],u[1],u[2],"Before step %d"%(step+1)]
+		# a lesson that wants another bubble, when there's nowhere left to put one
+		if step in [0,1,2,8] and full() and not (step==8 and g.mine().any(func(c): return c.kind=="shipyard")):
+			var what={0:"a Mining World",1:"a Foundry",2:"an Agri World and an Ice World",8:"a Shipyard"}[step]
+			return ["Build a second Home City","%s holds %d bubbles and has no room for more. Build another Home City, then %s beside it."%[g.seat().title,g.slots(g.seat()),what]+lacks(g.build_cost("home")),"build","Before step %d"%(step+1)]
 		var w=guardian() if step==9 else settle() if step==10 else ""
 		return [STEPS[step][0],w if w!="" else STEPS[step][1]+still(),STEPS[step][2],"Step %d of %d"%[step+1,STEPS.size()]]
 	if g.gt.f!=null and g.valid(g.gt.f.s):
@@ -116,6 +129,9 @@ func next():
 	var sw=short_word()
 	if sw.size()>0:
 		return sw
+	var uw=guard_word()
+	if uw.size()>0:
+		return uw
 	var gw=g.ind.glass_word()
 	if gw.size()>0:
 		return gw
@@ -124,6 +140,8 @@ func next():
 	for c in g.mine():
 		if c.blds.size()<Builds.SLOTS and Builds.T.keys().any(func(id): return g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id)) and (c.kind=="home" or g.res.cr>g.bl.cost(c,id).get("cr",0)*2.2)):
 			return ["Put a building in %s"%c.title,"It has room for %d more, and you can afford one."%(Builds.SLOTS-c.blds.size()),"city_"+str(c.id),""]
+	if full() and g.can(g.build_cost("home")):
+		return ["Build another Home City","The ones you have hold all the bubbles they've room for. Another gives you nine more places.","build",""]
 	var aw=g.asm.word()
 	if aw.size()>0:
 		return aw
@@ -159,6 +177,9 @@ func next():
 	if g.gr.waiting()>0:
 		return ["Choose what your people learned","Somebody has earned a new skill. Open People or a city to choose.","crew",""]
 	return ["Grow","Upgrade your cities, claim a planet, or hire another crew under Fleet.","build",""]
+func full():
+	# every Home City here has all the bubbles round it that it can hold
+	return g.cur==0 and not g.mine().any(func(c): return c.kind=="home" and not c.dead and g.slots(c)<g.slot_max(c))
 func dark_word():
 	for c in g.mine():
 		if c.dead and c.fix<=0:
@@ -178,14 +199,55 @@ func short_word():
 	var L=short_of()
 	if L.is_empty():
 		return []
-	var nm=Data.RNAME[L[0]].to_lower()
-	var kind={food="farm",water="ice",energy="energy",ore="mining",metal="foundry"}[L[0]]
-	return [("Out of %s" if g.res.get(L[0],0.0)<4.0 else "Running short of %s")%nm,"Build %s, or buy some at the Market."%FIX[L[0]]+lacks(g.build_cost(kind)),"build",""]
+	var k=L[0]
+	var nm=Data.RNAME[k].to_lower()
+	var kind={food="farm",water="ice",energy="energy",ore="mining",metal="foundry"}[k]
+	var t=("Out of %s" if g.res.get(k,0.0)<4.0 else "Running short of %s")%nm
+	var room_=not full()
+	var N=g.mine().filter(func(c): return c.kind==kind and not c.dead)
+	var low=N.filter(func(c): return c.level<g.level_max())
+	low.sort_custom(func(a,b): return a.level<b.level)
+	var one=int(ceilf(g.eco.quote(k,true)*100.0))
+	var buy=" The Market sells 100 for %d credits."%one if g.res.cr>one else ""
+	if N.is_empty() or room_ and low.is_empty():
+		return [t,"Build %s."%FIX[k]+buy+lacks(g.build_cost(kind)),"build",""]
+	if room_:
+		return [t,"Build another %s, or raise the one you have."%Data.CITY[kind].name+buy+lacks(g.build_cost(kind)),"build",""]
+	if low.size()>0:
+		return [t,"There's no room for another bubble here, so raise %s to level %d, or build another Home City."%[low[0].title,low[0].level+1]+buy+lacks(g.up_cost(low[0])),"city_"+str(low[0].id),""]
+	return [t,"There's no room for another bubble here."+buy,"market",""]
+func guard_word():
+	# cities that keep going dark want something standing in the way
+	var L=fell.filter(func(q): return g.T-float(q.t)<1500.0)
+	if L.size()<2:
+		return []
+	var have=warships()
+	if have>int(L[-1].s)*1.4+250:
+		return []
+	var say="%d of your cities have gone dark in the last %d minutes. "%[L.size(),maxi(5,int(ceilf((g.T-float(L[0].t))/60.0)))]
+	if not full() and not g.mine().any(func(c): return c.kind=="military"):
+		return ["Build a Citadel",say+"A Citadel fires on raiders and makes room for more warships."+lacks(g.build_cost("military")),"build",""]
+	if g.cap_used()>=g.cap_max():
+		var t="Your fleet comes to %d and there's no room for more. "%have
+		var C=g.mine().filter(func(c): return c.kind=="military" and not c.dead and c.level<g.level_max())
+		C.sort_custom(func(a,b): return a.level<b.level)
+		if C.size()>0:
+			return ["Make room for more warships",say+t+"Raise %s to level %d."%[C[0].title,C[0].level+1]+lacks(g.up_cost(C[0])),"city_"+str(C[0].id),""]
+		if full():
+			return ["Build another Home City",say+t+"A Citadel would make some, but there's nowhere to put it until you have another Home City."+lacks(g.build_cost("home")),"build",""]
+		return ["Build a Citadel",say+t+"Each Citadel makes room for more."+lacks(g.build_cost("military")),"build",""]
+	return ["Build more warships",say+"Your fleet comes to %d. Keep some of it at home, because raiders go for whatever stands alone."%have+lacks(Data.SHIP.corvette.cost),"fleet",""]
 func still():
 	# what a lesson about building something is still waiting for
 	var k={0:"mining",1:"foundry",2:"farm",8:"shipyard"}.get(step,"")
 	if k=="farm" and g.mine().any(func(c): return c.kind=="farm"):
 		k="ice"
+	if k=="shipyard" and g.mine().any(func(c): return c.kind==k):
+		# the yard is up. what the first ship is waiting for
+		if g.mine().any(func(c): return c.kind==k and not c.queue.is_empty()):
+			return " Your first ship is on the slip."
+		var why=g.why_ship("corvette")
+		return " The yard is ready."+(" "+why if why!="" else " Open Fleet and order a Corvette.")+lacks(Data.SHIP.corvette.cost)
 	if k=="" or g.mine().any(func(c): return c.kind==k):
 		return ""
 	return lacks(g.build_cost(k))

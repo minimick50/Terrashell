@@ -7,6 +7,9 @@ instance uniform float gain = 1.0;
 instance uniform vec3 tint = vec3(1.0);
 varying vec4 bk; varying vec4 em; varying vec3 wn; varying vec3 wp;
 #ifdef BROKEN
+// not used here. a wreck's glass is drawn by broken.gdshader, and the two must list what they share in the same order or the engine mixes them up
+instance uniform vec4 limb = vec4(0.0);
+instance uniform float phase = 0.0;
 #include "res://shaders/breakup.gdshaderinc"
 #endif
 void vertex() {

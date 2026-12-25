@@ -1975,6 +1975,13 @@ func build(k,par=null):
 		notify("Nothing can be built here until supplies get through.","ff9a7a")
 		return null
 	if k!="home" and slots(par)>=slot_max(par):
+		# another Home City may have room: the nearest that does takes it
+		var others=mine().filter(func(c): return c.kind=="home" and not c.dead and c!=par and slots(c)<slot_max(c))
+		others.sort_custom(func(a,b): return a.position.distance_to(par.position)<b.position.distance_to(par.position))
+		if others.size()>0:
+			quiet("%s is full, so it's going up beside %s."%[par.title,others[0].title],"9fd8ff")
+			par=others[0]
+	if k!="home" and slots(par)>=slot_max(par):
 		notify("%s already anchors %d specialists."%[par.title,slot_max(par)]+(" Found another Home City." if cur==0 else " Raise its level for more room."),"ff9a7a")
 		return null
 	var cost=build_cost(k)
@@ -3931,6 +3938,8 @@ func city_down(c,by):
 			c.queue=[]
 			gr.recount()
 			notify("%s has gone dark. It can be rebuilt."%c.title,"ff7a5c")
+			if c.owner_id==0:
+				gd.fallen()
 		play("alert")
 		for s in ships:
 			if s.tgt==c:

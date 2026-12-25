@@ -22,7 +22,7 @@ The owner's words: "quality is mandatory", the whole time. Nothing may ever look
 Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no new galaxies, the settled looks stay as they are, no portraits painted, nothing personal in the repository.
 
 ## What needs the most work (worst first, as things look now)
-- [x] The first hour, as a new player sees it (9.7: test `newcomer`). Left to look at: raids that darken a city every six or seven minutes once the newcomer has a dozen bubbles.
+- [x] The first hour, as a new player sees it (9.7: test `newcomer`). In 9.8 it was played for 80 minutes on six maps (`NEWMIN=80 SEED= GSEED=`), which found lessons that could never end and a card that never said to build warships. A newcomer now ends with about twice the bubbles and fleet. Left: 10,000 credits still pile up by then with little to spend them on, because glass and circuits are what everything waits for.
 - [x] The middle of the first galaxy: The Empty Chair fills it from about 1 h 40 to 3 h 15 (9.7). From there to the second galaxy, at 4 h or so, is still mostly captains.
 - [ ] Rooms: all but the theatre (plain stage scenery) and the gun battery (9.5) were rebuilt or refurnished in 9.7 and set the standard.
 - [ ] The enemy's shield pylon and the Dominion's own strongholds (`nemesis`) beside the new fortresses. Raider toll gates use the Dominion's outpost in black: they could be the raiders' own.

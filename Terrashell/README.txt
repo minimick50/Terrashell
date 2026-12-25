@@ -21,6 +21,11 @@ Ships with no orders know how to fight a guardian. They share out the Keeper's l
   the Cantor's bell while it's quiet. Anything you tell them yourself still comes first.
 The hidden yard job can be won early in the game. It used to count the Wayfarer when it decided how many ships to send against
   you, and raiders who had run away from a job still had to be hunted down before it would end.
+Fixed: a new game could get stuck. If you'd filled all nine places round Emberhold before you were told to build a Shipyard, the
+  lesson waited for ever without saying why. It tells you to build a second Home City now, and then what your first ship needs.
+  If one Home City is full, whatever you build next goes up beside another that has room.
+The Next card notices when your cities keep going dark and says what to do about it: more warships, a Citadel, or room for them.
+  If something runs short and there's no space left to build, it says which city to raise, and what the Market would charge.
 In a big battle only ships that are hurt, that you're after or that you point at show their bars.
 Two large fleets are about a quarter less work to draw from far off, and gun barrels and domes no longer break up at a distance.
 
