@@ -3046,11 +3046,11 @@ func _ready():
 		if g.hs.turned!=1 or g.gr.v("cap")<=0.0: no7.call("no thanks for it")
 		print("MEMORY %d MB, objects %d"%[Performance.get_monitor(Performance.MEMORY_STATIC)/1048576,Performance.get_monitor(Performance.OBJECT_COUNT)])
 		print("DONE")
-	if "jobs" in want:
-		# the big jobs, taken on by somebody who only does what a player can: escort the convoy, stand round the city, go for the yard. EARLY=1 with the fleet you have in the first hour
+	if "bigjobs" in want or "bigjobsearly" in want:
+		# the big jobs, taken on by somebody who only does what a player can: escort the convoy, stand round the city, go for the yard. bigjobsearly is the same, with the fleet you have in the first hour
 		var noK=func(w): printerr("SCRIPT ERROR: JOBS ",w)
 		g.hud.menu(false)
-		if OS.has_environment("EARLY"):
+		if "bigjobsearly" in want:
 			g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"},4242); g.gd.step=99; run(1.0)
 			for k in g.res: g.res[k]=maxf(g.res[k],20000.0)
 			for k in ["mining","foundry","farm","ice","shipyard","energy"]: g.build(k,g.seat()); run(1.0)
@@ -3065,7 +3065,7 @@ func _ready():
 				for x in g.wd.fleet(): if g.warship(x) and not x is Mem and is_instance_valid(x) and x!=g.pilot: var o=g.cur; g.wd.enter(x.ar); g.gone(x); g.sel.erase(x); x.queue_free(); g.wd.store(); g.wd.enter(o)
 				g.wd.enter(0); g.wd.look(0)
 				for x in g.ships.duplicate(): if x.side in [1,2]: g.gone(x); x.queue_free()
-				for c in (["frigate","corvette","corvette"] if OS.has_environment("EARLY") else ["cruiser","cruiser","frigate","frigate","frigate","corvette","corvette","corvette"]): var s=g.add_ship(c,0,g.seat().position+Vector3(randf_range(-30,30),8,50)); s.home=s.position
+				for c in (["frigate","corvette","corvette"] if "bigjobsearly" in want else ["cruiser","cruiser","frigate","frigate","frigate","corvette","corvette","corvette"]): var s=g.add_ship(c,0,g.seat().position+Vector3(randf_range(-30,30),8,50)); s.home=s.position
 				run(1.0)
 				B.offer=null; B.on=null; B.make(k)
 				if B.offer==null: noK.call("no place for "+k); continue

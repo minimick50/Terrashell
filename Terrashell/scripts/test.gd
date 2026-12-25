@@ -6560,12 +6560,12 @@ func _ready():
 			no7.call("no thanks for it")
 		print("MEMORY %d MB, objects %d"%[Performance.get_monitor(Performance.MEMORY_STATIC)/1048576,Performance.get_monitor(Performance.OBJECT_COUNT)])
 		print("DONE")
-	if "jobs" in want:
-		# the big jobs, taken on by somebody who only does what a player can: escort the convoy, stand round the city, go for the yard. EARLY=1 with the fleet you have in the first hour
+	if "bigjobs" in want or "bigjobsearly" in want:
+		# the big jobs, taken on by somebody who only does what a player can: escort the convoy, stand round the city, go for the yard. bigjobsearly is the same, with the fleet you have in the first hour
 		var noK=func(w):
 			printerr("SCRIPT ERROR: JOBS ",w)
 		g.hud.menu(false)
-		if OS.has_environment("EARLY"):
+		if "bigjobsearly" in want:
 			g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"},4242)
 			g.gd.step=99
 			run(1.0)
@@ -6610,7 +6610,7 @@ func _ready():
 					if x.side in [1,2]:
 						g.gone(x)
 						x.queue_free()
-				for c in (["frigate","corvette","corvette"] if OS.has_environment("EARLY") else ["cruiser","cruiser","frigate","frigate","frigate","corvette","corvette","corvette"]):
+				for c in (["frigate","corvette","corvette"] if "bigjobsearly" in want else ["cruiser","cruiser","frigate","frigate","frigate","corvette","corvette","corvette"]):
 					var s=g.add_ship(c,0,g.seat().position+Vector3(randf_range(-30,30),8,50))
 					s.home=s.position
 				run(1.0)
