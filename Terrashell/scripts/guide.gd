@@ -17,7 +17,7 @@ const STEPS=[
 	["Explore a signal","Signals are marked in the dark round your bubbles. Send the Wayfarer: select her, then right click a signal.","missions"],
 	["Build a Shipyard and a warship","Raiders will come. A Shipyard builds warships, under Fleet.","build"],
 	["Beat a gate guardian","Something old holds each gate. Open Empire to see what it is and how strong your fleet needs to be.","paths"],
-	["Settle the place behind it","Once a gate is open, open Empire, pick the place behind it and send a colony ship."]]
+	["Settle the place behind it","Once a gate is open, open Empire, pick the place behind it and send a colony ship.","paths"]]
 func reset():
 	step=0
 	off=false
@@ -92,7 +92,7 @@ func next():
 				u=short_word()
 		if u.size()>0:
 			return [u[0],u[1],u[2],"Before step %d"%(step+1)]
-		var w=guardian() if step==9 else ""
+		var w=guardian() if step==9 else settle() if step==10 else ""
 		return [STEPS[step][0],w if w!="" else STEPS[step][1]+still(),STEPS[step][2],"Step %d of %d"%[step+1,STEPS.size()]]
 	if g.gt.f!=null and g.valid(g.gt.f.s):
 		var b=g.gt.f
@@ -122,7 +122,7 @@ func next():
 	if g.rp_target=="" and Data.TECH.keys().any(func(k): return not g.tech.has(k) and g.why_locked(k)==""):
 		return ["Pick a research project","The laboratories have nothing to save up for.","research",""]
 	for c in g.mine():
-		if c.blds.size()<Builds.SLOTS and Builds.T.keys().any(func(id): return g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id))):
+		if c.blds.size()<Builds.SLOTS and Builds.T.keys().any(func(id): return g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id)) and (c.kind=="home" or g.res.cr>g.bl.cost(c,id).get("cr",0)*2.2)):
 			return ["Put a building in %s"%c.title,"It has room for %d more, and you can afford one."%(Builds.SLOTS-c.blds.size()),"city_"+str(c.id),""]
 	var aw=g.asm.word()
 	if aw.size()>0:
@@ -201,7 +201,18 @@ func lacks(c):
 			buy.append(q)
 	if L.is_empty():
 		return ""
-	return " Still needed: %s.%s%s"%[", ".join(L),"" if buy.is_empty() else " The Market sells %s."%("it" if L.size()==1 else "goods of every kind")," A second Foundry can make glass." if "glass" in buy else ""]
+	return " Still needed: %s.%s%s"%[", ".join(L),"" if buy.is_empty() else " The Market sells %s."%(Data.RNAME[buy[0]].to_lower() if buy.size()==1 else "both" if buy.size()==2 else "all of it")," A second Foundry can make it too." if buy.size()==1 and "glass" in buy else ""]
+func settle():
+	# the first place behind an open gate, and what still stands between you and it
+	for i in [1,2,3]:
+		if g.cur!=0 or g.areas[i].won or not g.gt.open(0,i):
+			continue
+		var nm=Data.AREAS[i].name
+		var n=int(g.fn.garrison(i))
+		if n>0:
+			return "The way to %s is open, but %s hold it with %d. You have %d. Clear them out first: open Empire and send the fleet."%[nm,g.fn.who(i),n,int(g.hud.strength(g.fleet_for("all")))]
+		return "The way to %s is open. Open Empire, choose it and send a colony ship."%nm+lacks(g.wd.found_cost(i))
+	return ""
 func guardian():
 	# the weakest thing awake at a gate, how strong it is, and what the fleet comes to beside it
 	var best=-1

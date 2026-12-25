@@ -3483,6 +3483,21 @@ func _ready():
 						if g.why_ship(k)=="" and g.can(Data.SHIP[k].cost):
 							g.order_ship(k)
 							return "orders a %s, having %d and wanting %d"%[k,me,g.gt.rec(0,to[0])]
+			if t.begins_with("Settle the place") and "send the fleet" in str(q[1]):
+				for i in [1,2,3]:
+					if g.fn.garrison(i)>0.0 and g.gt.open(0,i) and not g.areas[i].won:
+						var F_=g.wd.fleet().filter(func(x): return g.warship(x) and x.title!="Wayfarer")
+						if g.hud.strength(g.fleet_for("all"))<g.fn.garrison(i)*1.2:
+							for k in ["frigate","corvette"]:
+								if g.why_ship(k)=="" and g.can(Data.SHIP[k].cost):
+									g.order_ship(k)
+									return "orders a "+k
+							return ""
+						if g.ad.F.is_empty() and F_.size()>0:
+							g.ad.form(F_)
+						for n in g.ad.F:
+							g.ad.order(n,"take",i)
+							return "sends the fleet to "+Data.AREAS[i].name
 			if t.begins_with("Settle"):
 				for i in g.wd.all():
 					if g.wd.found_why(i)=="" and g.can(g.wd.found_cost(i)):

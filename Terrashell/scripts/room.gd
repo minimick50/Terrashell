@@ -450,6 +450,32 @@ func pour(L):
 			var pm=PlaneMesh.new()
 			pm.size=Vector2(h.x*2.0,(h.z if rd<=0.0 else rd)*2.0)
 			wet_(pm,m,c)
+	# "melt": metal that has been poured. where, how far each way (and whether it's round), and which way it runs. "pour": the stream itself. "spark": what flies off
+	for e in L:
+		if e.name=="melt":
+			for i in range(0,e.pts.size()-2,3):
+				var h=V.call(e.pts[i+1])
+				var d=V.call(e.pts[i+2])
+				var m=melt_(V.call(e.pts[i]))
+				m.set_shader_parameter("reach",Vector2(h.x,h.z))
+				m.set_shader_parameter("disc",h.y>.5)
+				m.set_shader_parameter("dir",Vector2(d.x,d.z))
+				var pm=PlaneMesh.new()
+				pm.size=Vector2(h.x,h.z)*2.0
+				wet_(pm,m,V.call(e.pts[i]))
+		if e.name=="pour":
+			for i in range(0,e.pts.size()-1,2):
+				var h=V.call(e.pts[i+1])
+				var m=melt_(V.call(e.pts[i]))
+				m.set_shader_parameter("pour",h)
+				var pm=PlaneMesh.new()
+				pm.size=Vector2(1,1)
+				pm.subdivide_width=18
+				pm.subdivide_depth=24
+				wet_(pm,m,V.call(e.pts[i])).custom_aabb=AABB(Vector3(-1,-h.y,-1),Vector3(2,h.y+.5,2))
+		if e.name=="spark":
+			for q in e.pts:
+				wet.append(sparks_(V.call(q)))
 	for f in falls:
 		for k in 2 if f[2] else 3:
 			var m=ShaderMaterial.new()
@@ -470,6 +496,42 @@ func pour(L):
 				var qm=QuadMesh.new()
 				qm.size=Vector2(f[1].x*1.7,1.7)
 				wet_(qm,m,f[0]+Vector3(0,.62-f[1].y,f[1].z+.35))
+func melt_(c):
+	var m=ShaderMaterial.new()
+	m.shader=load("res://shaders/melt.gdshader")
+	m.set_shader_parameter("at",c)
+	return m
+func sparks_(p):
+	var n=CPUParticles3D.new()
+	var q=QuadMesh.new()
+	q.size=Vector2(.015,.015)
+	var m=StandardMaterial3D.new()
+	m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo=true
+	q.material=m
+	n.mesh=q
+	n.amount=34
+	n.lifetime=1.1
+	n.preprocess=2.0
+	n.randomness=.6
+	n.emission_shape=CPUParticles3D.EMISSION_SHAPE_SPHERE
+	n.emission_sphere_radius=.10
+	n.direction=Vector3.UP
+	n.spread=62.0
+	n.initial_velocity_min=1.0
+	n.initial_velocity_max=3.4
+	n.gravity=Vector3(0,-6.5,0)
+	n.scale_amount_min=.5
+	n.scale_amount_max=1.5
+	var g_=Gradient.new()
+	g_.set_color(0,Color(1.0,.86,.45))
+	g_.set_color(1,Color(.45,.07,.02,0.0))
+	g_.add_point(.55,Color(1.0,.42,.10))
+	n.color_ramp=g_
+	n.position=p
+	add_child(n)
+	return n
 func wet_(me,m,p):
 	var n=MeshInstance3D.new()
 	n.mesh=me
