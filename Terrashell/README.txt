@@ -1,4 +1,4 @@
-TERRASHELL - version 9.7: come inside (Claude build)
+TERRASHELL - version 9.8: come inside (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
