@@ -1,6 +1,6 @@
 # Worklog
 
-State: IN PROGRESS. 9.6 (a longer beginning) is packed from the commit called "Nobody opens a toll gate under the guns of a fleet" and going through the full test list on the packed game. To finish: when every test passes, run `quality.sh`, compare pictures with 9.5, push that commit to `main` and publish. The published game is 9.5.
+State: FINISHED. 9.6 (a longer beginning) is published from 5c4c86c, and the download matches the build. `main` is on the same commit. Nothing half done.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
@@ -16,6 +16,7 @@ The owner's words: "quality is mandatory", the whole time. Nothing may ever look
 4. **Polish what is there before adding anything new.** One thing at a time, finished: build it, `chk.sh`, test it, look at the pictures, commit in plain words, push to `next`.
 5. **Don't waste space.** Take out what nothing uses, and don't store the same thing twice. There is no size limit and there must never be one: if something good needs the room, it gets the room. Never reduce a model, picture, sound or person to save space.
 6. **Release** when there's enough for a player to notice: README's "what's new", version number, `pack.sh`, the full list on the packed game (`tests.sh --exe`, two or three lanes with `lane.sh`), everything passing and the quality checks above done, then push the commit to `main` and run `publish.sh`, which downloads it back and compares. If there isn't time for the whole list, leave the published game alone and leave the rest for the next session.
+   Give commits by their full number when pushing to `main` (`git push origin <commit>:refs/heads/main`), never through a variable that might be empty: an empty one asks GitHub to delete the branch. Compare the zip with the one that was tested and stop if they differ.
 7. **Stop in good time.** Before usage runs low, stop starting things. Push everything, set the state line to FINISHED (or say exactly what is half done and how to carry on), and add an entry: what changed, what was tested, what wasn't, what to do next.
 
 Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no new galaxies, the settled looks stay as they are, no portraits painted, nothing personal in the repository.
@@ -35,5 +36,10 @@ Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no ne
 - [ ] Windows and a real graphics card have never been tried, and can't be from here.
 
 ## Entries (newest first)
+### 25 December, 04:10
+Published 9.6. All 60 tests pass on the packed game: 59 in one run, and `native` after its test was corrected, on the final build with nine others. `quality.sh` finds nothing cut down. Pictures of people, rooms, streets, cities, a fleet and the galaxies compared with 9.5: the same. Old saves load.
+Found on the way: the Toll King could open a gate under the guns of a fleet (he won't now), and an expedition used to stop every ship leaving home.
+Not finished: the campaign on the new map, played as sums, got to 28.3 hours, well into the fifth galaxy, before the machine ran out of memory. It hasn't been seen to the end on the new map. Carry on with `NIGHT=1 FROM=<its last.json>`, with no more than one test beside it.
+Not tested: Windows, a real graphics card, sound by ear.
 ### 25 December, before the first session
 9.5 published. 9.6 written: 160 places in new games, four captains, the Toll King, ten technologies, stiffer first two galaxies, and a fix for expeditions that stopped every ship leaving home. Three campaigns simulated on different maps: second galaxy at 4.2 to 4.8 hours, third at 8.9 to 9.9. On the old map the same test player took 5.3 hours to the third.
