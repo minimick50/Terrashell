@@ -389,6 +389,13 @@ func play_plots():
 					P.read_out(k)
 			if q.a==4 and randf()<.02:
 				P.done(k,"toll_kept" if randf()<.5 else "toll_broken")
+		if q.th=="chair":
+			if q.a==1 and randf()<.002:
+				for h in P.mine_(k,"run"):
+					P.let_by(h)
+					break
+			if q.a==2 and randf()<.004 and P.captains(k).size()>0 and g.can(P.crown_cost(k)):
+				P.crown(k,P.captains(k)[-1])
 		if q.th=="abyss" and q.a==1:
 			for j in g.gals_reached():
 				P.post(k,j)
@@ -6552,6 +6559,276 @@ func _ready():
 		if g.hs.turned!=1 or g.gr.v("cap")<=0.0:
 			no7.call("no thanks for it")
 		print("MEMORY %d MB, objects %d"%[Performance.get_monitor(Performance.MEMORY_STATIC)/1048576,Performance.get_monitor(Performance.OBJECT_COUNT)])
+		print("DONE")
+	if "meet" in want:
+		# everybody the stories send down the road, met by a fleet that got there first. each has to stop, fight, be beaten, and have it count
+		var noE=func(w):
+			printerr("SCRIPT ERROR: MEET ",w)
+		g.start_war()
+		g.hud.menu(false)
+		run(2.0)
+		var P=g.plo
+		var calmE=func():
+			g.ev=null
+			g.ev_t=9e9
+			g.fn.next=9e9
+			g.rv.next=9e9
+			g.bj.next=9e9
+			g.party=9e9
+			g.hs.next=9e9
+			g.fn.on=null
+		calmE.call()
+		for i in Data.GAL[1].areas:
+			if g.fn.wild(i) and not g.areas[i].won and g.pe.theirs(i)<=0 and P.held(1).size()<4:
+				g.areas[i].won=true
+				if not g.wd.has(i):
+					g.wd.open_area(i)
+		for i in P.held(1):
+			if g.wd.hub(i)==null:
+				g.wd.settle(i,2)
+		var at_=int(P.held(1)[0])
+		g.wd.look(at_)
+		g.follow=null
+		run(1.0)
+		for q in [["raiders","king",3,"a"],["chair","run",5,"b"],["chair","moot",2,"a"],["swarm","mother",2,"a"],["undead","walk",1,"b"],["machines","audit",2,"a"],["abyss","beast",2,"a"]]:
+			P.reset()
+			for c in 6:
+				var s=g.add_ship(["cruiser","flagship"][c%2],0,Vector3(0,0,0))
+				s.home=s.position
+			var hb=g.wd.hub(at_)
+			var F_=g.wd.fleet().filter(func(s): return g.warship(s))
+			for s in F_:
+				if s.ar!=at_:
+					s.way=[]
+					g.wd.cross(s,at_)
+				s.hp=s.maxhp
+				s.position=hb.position+Vector3(randf_range(-30,30),6,hb.radius()+34.0)
+				s.goal=null
+				s.order="idle"
+			P.Q[1]={th=q[0],a=q[2],n=1,t=9e9,f=0,b=0,sent=1,asked=9,low={},up={},kind=false,posts={},at=at_}
+			var h=P.add(1,q[1],"somebody",at_,g.hud.strength(F_)*.3,4.0)
+			h.r=0
+			h.dst=int(P.held(1)[-1])
+			h.left=3
+			var was=int(P.Q[1][q[3]])
+			var t0=g.T
+			var met=false
+			while P.V.has(h) and g.T-t0<700.0:
+				calmE.call()
+				fast(3.0)
+				met=met or h.here
+				if int(h.to)!=at_:
+					break
+				await breathe()
+			print("MEET %-9s %-7s met %s, gone after %d s, %s %d -> %d"%[q[0],q[1],met,int(g.T-t0),q[3],was,int(P.Q[1][q[3]])])
+			if not met:
+				noE.call("nobody can stop %s"%q[1])
+			elif P.V.has(h) or int(P.Q[1][q[3]])==was:
+				noE.call("beating %s counts for nothing"%q[1])
+		print("DONE")
+	if "chair" in want:
+		# what comes after the Toll King: convoys let by, stopped and missed, a favour done, and the Moot ended each of the three ways
+		var noC=func(w):
+			printerr("SCRIPT ERROR: CHAIR ",w)
+		g.hud.menu(false)
+		g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"},4242)
+		g.gd.step=99
+		run(1.0)
+		var P=g.plo
+		var calmC=func():
+			g.ev=null
+			g.ev_t=9e9
+			g.fn.next=9e9
+			g.rv.next=9e9
+			g.bj.next=9e9
+			g.party=9e9
+			g.hs.next=9e9
+			g.fn.on=null
+			for k in g.res:
+				g.res[k]=maxf(g.res[k],60000.0)
+		calmC.call()
+		var L_=Data.GAL[0].areas.filter(func(i): return g.fn.wild(i))
+		L_.sort_custom(func(a,b): return int(Data.AREAS[a].dep)<int(Data.AREAS[b].dep))
+		for i in L_.slice(0,7):
+			g.areas[i].won=true
+			if not g.wd.has(i):
+				g.wd.open_area(i)
+		for i in L_.slice(0,7):
+			if g.wd.hub(i)==null:
+				g.wd.settle(i,3)
+		for c in ["cruiser","cruiser","cruiser","frigate","frigate","frigate","flagship","flagship"]:
+			var s=g.add_ship(c,0,Vector3(randf_range(-40,40),8,randf_range(40,80)))
+			s.home=s.position
+		run(2.0)
+		var fresh_=func():
+			P.reset()
+			P.Q[0]={th="raiders",a=9,n=5,t=0.0,f=0,b=5}
+			P.fin.raiders="toll_broken"
+			P.second()
+		fresh_.call()
+		if P.Q[0].th!="chair":
+			noC.call("nobody wants the job")
+		P.Q[0].t=0.0
+		P.second()
+		print("CHAIR captains ",P.captains(0).map(func(r): return g.wr.lord(r))," | ",P.state(0))
+		var next_=func():
+			P.Q[0].t=0.0
+			P.second()
+			return P.mine_(0,"run")[-1] if P.mine_(0,"run").size()>0 else null
+		var h=next_.call()
+		if h==null:
+			noC.call("no convoy")
+		print("CHAIR first: ",P.line(h)," next ",P.word())
+		var c0=g.res.cr
+		var kp=int(Data.REG[h.r].keep)
+		var m0=g.wr.mult(kp)
+		g.hud.gsel=0
+		g.hud.show_panel("paths")
+		run(.3)
+		await get_tree().process_frame
+		g.hud.side.get_child(0).get_node("S").scroll_vertical=420
+		run(.1)
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("chair_page")
+		g.hud.show_panel("")
+		P.let_by(h)
+		print("CHAIR let by: +%d credits, his keep %.2f -> %.2f"%[g.res.cr-c0,m0,g.wr.mult(kp)])
+		if g.res.cr<=c0 or g.wr.mult(kp)<=m0 or P.Q[0].n!=1:
+			noC.call("taking his money does nothing")
+		if not P.Q[0].has("job"):
+			P.offer(0,P.Q[0],P.captains(0))
+		if not P.Q[0].has("job"):
+			noC.call("nobody asks a favour")
+		else:
+			var jb=P.Q[0].job
+			var kr=int(Data.REG[jb.r].keep)
+			var m1=g.wr.mult(kr)
+			print("CHAIR a favour: ",P.state(0)," next ",P.word())
+			g.areas[jb.i].won=true
+			P.second()
+			print("CHAIR done: his keep %.2f -> %.2f"%[m1,g.wr.mult(kr)])
+			if P.Q[0].has("job") or g.wr.mult(kr)>=m1:
+				noC.call("the favour was for nothing")
+			g.areas[jb.i].won=false
+		# the second is really fought for
+		h=next_.call()
+		var at_=int(h.to)
+		var F_=g.wd.fleet().filter(func(s): return g.warship(s))
+		h.v=minf(h.v,g.hud.strength(F_)*.35)
+		var hb=g.wd.hub(at_)
+		if hb==null:
+			g.wd.enter(at_)
+			hb=g.wd.hub(at_)
+		g.wd.look(at_)
+		g.follow=null
+		run(1.0)
+		hb=g.wd.hub(at_)
+		for s in F_:
+			if s.ar!=at_:
+				s.way=[]
+				g.wd.cross(s,at_)
+			s.position=hb.position+Vector3(randf_range(-30,30),6,hb.radius()+34.0)
+			s.goal=null
+			s.order="idle"
+		h.t=2.0
+		var t0=g.T
+		var glass_=g.res.glass
+		while P.V.has(h) and g.T-t0<900.0:
+			calmC.call()
+			fast(5.0)
+			await breathe()
+		print("CHAIR stopped one after ",int(g.T-t0)," s: glass %+d, low "%int(g.res.glass-glass_),P.Q[0].low)
+		if P.Q[0].b!=1 or P.Q[0].low.is_empty():
+			noC.call("the fleet never stopped it. here %s v %d"%[h.here,int(h.v)])
+		# the third nobody meets
+		h=next_.call()
+		var n9=0
+		while P.V.has(h) and n9<9:
+			P.at_run(h,int(h.to),false)
+			n9+=1
+		print("CHAIR missed one: through in ",n9," stops, up ",P.Q[0].up)
+		if n9>=9 or P.Q[0].n!=3:
+			noC.call("it never gets there")
+		h=next_.call()
+		P.beaten(h,int(h.to))
+		P.Q[0].erase("job")
+		P.second()
+		var M_=P.mine_(0,"moot")
+		if P.Q[0].a!=2 or M_.size()!=1:
+			noC.call("they never meet")
+		print("CHAIR ",P.state(0)," | ",P.line(M_[0])," against a place's ",int(P.weigh(int(M_[0].to)))," next ",P.word())
+		g.save()
+		g.load_game()
+		run(1.0)
+		calmC.call()
+		M_=P.mine_(0,"moot")
+		if P.Q[0].a!=2 or M_.size()!=1 or not P.Q[0].low.keys().all(func(x): return x is int):
+			noC.call("the save lost it")
+		P.at_moot(M_[0],int(M_[0].to),false)
+		var i=int(M_[0].to)
+		g.wd.look(i)
+		g.follow=null
+		run(1.0)
+		P.was_=""
+		P.see()
+		hb=g.wd.hub(i)
+		g.ct_g=hb.position+Vector3(hb.radius()*.9,0,0)
+		g.cd_g=hb.radius()*6.5
+		g.cp_g=.3
+		g.cy_g=.5
+		g.hud.show_panel("")
+		settle()
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("chair_moot")
+		g.hud.gsel=0
+		g.hud.sel_area=i
+		g.hud.show_panel("paths")
+		run(.3)
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("chair_map")
+		await get_tree().process_frame
+		g.hud.side.get_child(0).get_node("S").scroll_vertical=420
+		run(.1)
+		await shot("chair_choice")
+		g.hud.show_panel("")
+		if P.mine_(0,"moot").size()!=1:
+			noC.call("they've gone home")
+		# broken up
+		var r1=int(P.captains(0)[-1])
+		var k1=int(Data.REG[r1].keep)
+		var m2=g.wr.mult(k1)
+		P.beaten(P.mine_(0,"moot")[0],i)
+		print("CHAIR broken up: %.2f -> %.2f, "%[m2,g.wr.mult(k1)],g.gr.fx_text(P.gifts()))
+		if P.fin.get("chair","")!="chair_empty" or g.wr.mult(k1)>m2*.85:
+			noC.call("breaking it up does nothing")
+		# one of them backed
+		fresh_.call()
+		P.Q[0].t=0.0
+		P.second()
+		P.Q[0].n=4
+		P.second()
+		P.crown(0,r1)
+		print("CHAIR backed: %.2f, sends anybody out %s, "%[g.wr.mult(k1),g.wr.sends(k1)],g.gr.fx_text(P.gifts()))
+		if P.fin.get("chair","")!="chair_yours" or g.wr.sends(k1):
+			noC.call("he owes you nothing")
+		# left to it
+		fresh_.call()
+		P.Q[0].t=0.0
+		P.second()
+		P.Q[0].n=4
+		P.second()
+		var q9=P.mine_(0,"moot")[0]
+		P.at_moot(q9,int(q9.to),false)
+		P.at_moot(q9,int(q9.to),false)
+		print("CHAIR left to it: %.2f %s"%[g.wr.mult(k1),P.fin])
+		if P.fin.get("chair","")!="chair_theirs":
+			noC.call("they never settle it")
+		P.second()
+		if P.Q[0].a!=9:
+			noC.call("it starts again")
 		print("DONE")
 	if "toll" in want:
 		# the Toll King, from the first barrier to what becomes of him, each way it can go. a gate is really fought for, and it's saved and loaded half way

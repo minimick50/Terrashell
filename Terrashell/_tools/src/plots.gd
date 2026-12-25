@@ -3,6 +3,7 @@ extends RefCounted
 # what the enemy in each galaxy but the last is up to, besides holding it. each has a way of its own of reaching into the places you already have,
 # and an end you have to find. it begins once you hold a few places in the galaxy, while that galaxy is still the newest you've reached.
 #   raiders  (galaxy one, on maps from 9.6 on) toll gates across your roads. fight them or pay them, read the ledgers, choose what to do with them, and the man himself comes
+#   chair    what comes after the Toll King, while there are captains left to want his job: their convoys cross your roads, each offers you something against another, and they all meet to settle it
 #   swarm    broods settle on your farms and spread to whoever is next door. burn enough of them out and their mother comes looking
 #   undead   a procession walks through your places towards home, and everything stops while it passes. walk with it, or stop it
 #   machines counting engines sit in your best places and take a share. drive them out, or cook the books, and the auditor comes
@@ -14,6 +15,9 @@ const T={
 	raiders={n="The Toll King",ic="road",
 		start="A man in a very good coat has put a barrier across the road in %s. He says it's one crate in three. He says it always has been.",
 		how="A toll gate takes a third of what a place makes, and before long there's another next door. A fleet can shut one. Or you can pay him to go away, and he'll spend the money on guns. He won't open anywhere you keep a fleet. Either way he leaves his ledger behind. Five of those and you'll know who he works for."},
+	chair={n="The Empty Chair",ic="star",
+		start="Somebody has to be the Toll King, and there's only one chair. It's in %s, in a hut with the door off. Every captain who's left has written to you about it, on very good paper, and none of them has mentioned the others.",
+		how="They're moving guns and glass about for the fight to come, and some of it comes through your places. Stop a convoy and you keep what's in it, and whoever sent it goes short. Or take his money and see nothing. Now and then one of them will offer to stand half his men down, if you'll take something off another. After four convoys they'll all sit down in one room to settle it."},
 	swarm={n="The Migration",ic="warn",
 		start="Something has come through the lanes in the night and settled in %s. It has eaten a terrace and a half. It doesn't seem angry. It seems hungry.",
 		how="A nest halves what a place makes, and before long it sends a brood next door. A fleet can burn one out, or your people can smoke it out for a price, though smoke only moves some of them along."},
@@ -32,6 +36,10 @@ const T={
 const END={
 	toll_kept=["The Keeper of the Roads","He starts on Monday. The roads have never been so well kept. The barriers go up for anybody with a lamp, and he still can't walk past one without giving it a pat.",{haul=.15,calm=.12,r_cr=.03}],
 	toll_broken=["Firewood","The barriers burned for a week. The captains sent you a ham, with no card. Nobody has paid to cross a road in the Ember Reach since, and there are four songs about it, one of them clean.",{dmg=.05,hull=.03,mood=2}],
+	chair_empty=["Nobody sits in it","They went out of the windows. The chair is in your front hall now, with a plant on it. What's left of the captains aren't speaking, and nobody in the Ember Reach has said the word 'king' since, not even at cards.",{dmg=.04,calm=.08,mood=2}],
+	chair_yours=["Yours, in all but name","There was a speech. It was short, and you wrote it. A tenth comes every month in a box with a ribbon, with a note asking after your health in a way that suggests somebody is worried about their own.",{r_cr=.04,haul=.08,calm=.06}],
+	chair_theirs=["Somebody sat in it","They argued until it got light, and then one of them simply sat down and the others found they were tired. Every garrison that's left in the Ember Reach is a tenth stronger. He has kept the coat. It doesn't fit.",{}],
+	chair_none=["There's nobody left to want it","The hut in the road is empty, and the last of them says he never cared for it. The chair turned out to be somebody's kitchen chair. They'd like it back.",{mood=2,calm=.04}],
 	swarm=["The Mother of All of It is dead","It turns out they weren't invading. They were being chased, by winter, and nobody had ever shown them a granary. The last of the broods have been given one. They're very good at weeding.",{r_food=.08,out=.03}],
 	undead_kind=["The Long Grave","They've stopped. They went in one at a time, and the last of them turned round and did something with his hand that might have been a wave. Whatever your guns put down now stays down. It has somewhere to be.",{mood=4,calm=.12}],
 	undead_hard=["The Procession is broken","That's the last of them. Nobody cheered. There's a great deal of good plate in it, and your gunners have asked not to be put on that watch again.",{dmg=.05,r_hull=.08}],
@@ -77,9 +85,17 @@ func undump(d):
 			var o={}
 			for x in q.posts: o[int(x)]=float(q.posts[x])
 			q.posts=o
+		for y in ["low","up"]:
+			if not q.has(y): continue
+			var o={}
+			for x in q[y]: o[int(x)]=int(q[y][x])
+			q[y]=o
+		for y in ["sent","asked","crown"]: if q.has(y): q[y]=int(q[y])
+		if q.has("job"): for y in ["r","i"]: q.job[y]=int(q.job[y])
 		Q[int(k)]=q
 	for h in d.v:
 		for x in ["id","k","at","to","took","pl"]: h[x]=int(h[x])
+		for x in ["r","dst","left"]: if h.has(x): h[x]=int(h[x])
 		V.append(h)
 	sums()
 func theme(k): return Data.GAL[k].theme
@@ -95,7 +111,17 @@ func gifts():
 func pay_k(k): return Data.PAY[Data.GAL[k].t]*Data.COST[Data.GAL[k].t]**.5
 # ---- what it does to you
 func out(i): return hit.get(i,1.0)
+static func looks(th): return "raiders" if th=="chair" else th      # whose paint and colours a story's people wear
+func kept(r):
+	# a captain who has stopped sending anybody anywhere: you hold his debt, or you put him where he is
+	if not Q.has(0) or r<0: return false
+	return Q[0].th=="raiders" and on(0) and int(Q[0].get("who",-1))==r or Q[0].th=="chair" and int(Q[0].get("crown",-1))==r
 func grip(k,r=-1):
+	if Q.has(k) and Q[k].th=="chair" and Q[k].a>0:
+		# every convoy he lost, and every one he got through, and how it came out in the end
+		var q=Q[k]
+		var m=clampf(1.0-.07*int(q.low.get(r,0))+.04*int(q.up.get(r,0)),.7,1.2)*float(q.get("lift",1.0))
+		return m*(.7 if r>=0 and int(q.get("crown",-1))==r else 1.0)
 	if on(k) and Q[k].th=="raiders":
 		# a captain who owes you nothing any more, or all of them, once they've heard what the others pay
 		return (.72 if int(Q[k].get("who",-1))==r and r>=0 else 1.0)*(.88 if int(Q[k].get("read",0))>0 else 1.0)
@@ -111,7 +137,7 @@ func sums():
 	for h in V:
 		if not sat(h): continue
 		hit[h.to]=minf(hit.get(h.to,1.0),{toll=.66,nest=.5,count=.66,mirror=.6,walk=.0}.get(h.kd,1.0))
-func sat(h): return h.kd in ["toll","nest","count","mirror","walk"] and h.took>0      # it has got there, and stopped
+func sat(h): return h.kd in ["toll","nest","count","mirror","walk","moot"] and h.took>0      # it has got there, and stopped
 # ---- how it goes
 func tick(dt):
 	if not Data.war or g.won: return
@@ -126,7 +152,10 @@ func second():
 			if g.gal_known(k) and T.has(theme(k)) and held(k).size()>=(LATE if k>0 else 6) and (g.gals_reached()<=k+1 or g.gals_reached()==k+2 and held(k+1).size()<LATE): Q[k]={th=theme(k),a=0,n=0,t=420.0*lerpf(1.0,g.pace,.5)}
 			continue
 		var q=Q[k]
-		if q.a==9: continue
+		if q.a==9:
+			# he's gone, and there are still people who'd like to be him
+			if k==0 and q.th=="raiders" and not fin.has("chair") and captains(0).size()>1: Q[0]={th="chair",a=0,n=0,b=0,sent=0,asked=0,low={},up={},t=300.0*lerpf(1.0,g.pace,.5)}
+			continue
 		q.t-=1.0
 		if q.a==0:
 			if q.t<=0.0: begin(k)
@@ -161,6 +190,7 @@ func begin(k):
 			q.b=0
 			sit(add(k,"toll","a toll gate",i,weigh(i)*.18,600.0))
 			q.t=780.0
+		"chair": q.t=90.0
 		"swarm": sit(add(k,"nest","a nest",i,weigh(i)*.15,600.0)); q.t=420.0
 		"undead":
 			q.kind=true
@@ -185,12 +215,12 @@ func done(k,how):
 	for h in V.duplicate(): if h.pl==k: clear_(h)
 	sums()
 	var e=END[how]
-	var cr=int(snappedf(9000.0*pay_k(k),100))
+	var cr=int(snappedf(9000.0*pay_k(k),100)) if e[2].size()>0 else 0
 	g.res.cr+=cr
 	g.hud.big(e[0])
 	g.notify(e[1],"f2c46d")
-	g.notify("%s, for good. And %s credits."%[g.hud.up1(g.gr.fx_text(e[2])),g.hud.nice(cr)],"f2c46d")
-	g.play("victory")
+	if cr>0: g.notify("%s, for good. And %s credits."%[g.hud.up1(g.gr.fx_text(e[2])),g.hud.nice(cr)],"f2c46d")
+	g.play("victory" if cr>0 else "alert")
 	g.gr.gain("voss",80)
 	for p in g.pe.P: g.pe.warm(p,6.0)
 	g.gr.changed()
@@ -213,12 +243,13 @@ func visit(h):
 		h.t=maxf(h.t,120.0)
 		return
 	var near=g.wd.W.has(i) and g.wr.there(i)
+	h.t-=1.0
+	# whoever is waiting for them meets them as they come in, before they've done anything or gone on
 	if near and (h.took>0 or h.t<=0.0) and not (h.kd=="walk" and Q[h.pl].kind):
 		h.here=true
 		h.ft=600.0
 		g.hs.land(h,i)
 		return
-	h.t-=1.0
 	if h.t<=0.0: call("at_"+h.kd,h,i,near)
 func fight(h,i):
 	var L=g.hs.crew(h,i)
@@ -259,8 +290,8 @@ func onward(h):
 	var L=free_(held(h.pl))
 	return L.pick_random() if L.size()>0 else 0
 func dress(s,h):
-	var th=Data.THEMES[Q[h.pl].th]
-	s.title="%s %s"%[{raiders="Toll",swarm="Brood",undead="Silent",machines="Counting",shard="Mirrored",abyss="Drowned"}[Q[h.pl].th],Data.SHIP[s.cls].name.to_lower()]
+	var th=Data.THEMES[looks(Q[h.pl].th)]
+	s.title="%s %s"%[{raiders="Toll",chair="Escort",swarm="Brood",undead="Silent",machines="Counting",shard="Mirrored",abyss="Drowned"}[Q[h.pl].th],Data.SHIP[s.cls].name.to_lower()]
 	if h.kd=="mirror": s.set_meta("trim","b48cff"); s.repaint("d8d2ee")
 	elif th.paint!="": s.repaint(th.paint)
 	if h.kd in ["mother","audit","beast","king"] and not h.has("lead"):
@@ -377,6 +408,142 @@ func won_king(h,_i,q):
 	g.play("victory")
 	was_=""
 	g.save()
+# ---- the captains, when he's gone
+func do_chair(k,q):
+	var C=captains(k)
+	if C.size()<2 and q.a==1: return done(k,"chair_none")
+	if q.a!=1: return
+	if q.has("job"):
+		q.job.t-=1.0
+		if g.areas[q.job.i].won or not g.wr.stands(q.job.i): favour(k,q)
+		elif q.job.t<=0.0 or not q.job.r in C:
+			g.notify(g.wr.say(q.job.r,"%s has stopped waiting for %s. He says he'd half expected it."%[g.wr.lord(q.job.r),Data.AREAS[q.job.i].name]),"ffb08a")
+			q.erase("job")
+	if q.n>=4 and mine_(k).is_empty(): return moot(k,q)
+	if q.t>0.0: return
+	q.t=510.0*lerpf(1.0,g.pace,.5)
+	if q.n<4 and mine_(k,"run").size()<2: run_(k,q,C)
+	if not q.has("job") and q.asked<3 and q.sent>=1+q.asked: offer(k,q,C)
+func run_(k,q,C):
+	# somebody's guns, on their way to somebody else, by way of your places
+	var F=free_(held(k))
+	if F.is_empty(): return
+	var r=C[q.sent%C.size()]
+	q.sent+=1
+	var N=F.filter(func(i): return Data.lanes(i).any(func(o): return g.wr.reg(o)==r and not g.areas[o].won))
+	var i=N.pick_random() if N.size()>0 else F.pick_random()
+	var far_=F.filter(func(o): return o!=i)
+	far_.sort_custom(func(a,b): return way_(i,a).size()>way_(i,b).size())
+	var h=add(k,"run","%s's convoy"%g.wr.lord(r),i,weigh(i)*(.30+.05*int(q.up.get(r,0))),240.0)
+	h.r=r
+	h.dst=far_[0] if far_.size()>0 else i
+	h.left=3
+	g.notify("%s is sending something through %s to a friend, with more guns round it than a friend would need."%[g.wr.lord(r),Data.AREAS[i].name],"ffb08a")
+	g.play("alert")
+func way_(a,b):
+	var r=g.wd.route(int(a),int(b))
+	return r if r!=null else []
+func at_run(h,i,_near):
+	h.at=i
+	h.left-=1
+	var L=way_(i,h.dst)
+	if h.left<=0 or L.is_empty():
+		# it has got where it was going
+		V.erase(h)
+		was_=""
+		var q=Q[h.pl]
+		q.n+=1
+		q.up[int(h.r)]=int(q.up.get(int(h.r),0))+1
+		g.notify(g.wr.say(int(h.r),"%s got through. He's sent you a bottle, to say thank you for not looking."%g.hud.up1(h.nm)),"ff9a7a")
+		return g.wr.steady()
+	h.to=int(L[0])
+	h.t=180.0
+func won_run(h,i,q):
+	q.n+=1
+	q.b+=1
+	q.low[int(h.r)]=int(q.low.get(int(h.r),0))+1
+	var o=loot(h.pl)
+	for x in o: g.res[x]=g.res.get(x,0.0)+o[x]
+	g.notify(g.wr.say(int(h.r),"%s is yours, at %s: %s. Every garrison he has is weaker for it."%[g.hud.up1(h.nm),Data.AREAS[i].name,", ".join(o.keys().map(func(x): return "%s %s"%[g.hud.nice(o[x]),Data.RNAME[x].to_lower()]))]),"8fd07a")
+	g.wr.steady()
+	g.save()
+func loot(k):
+	var x=pay_k(k)*(1.0+.05*g.fn.ground())
+	return {glass=int(190*x),circuits=int(110*x),hull=int(160*x),parts=int(45*x)}
+func hush_cost(h): return int(snappedf(900.0*pay_k(h.pl)*(1.0+.05*g.fn.ground()),50))
+func let_by(h):
+	# take his money, and see nothing
+	if not V.has(h) or h.here: return
+	var q=Q[h.pl]
+	g.res.cr+=hush_cost(h)
+	V.erase(h)
+	was_=""
+	q.n+=1
+	q.up[int(h.r)]=int(q.up.get(int(h.r),0))+1
+	g.play("good")
+	g.notify(g.wr.say(int(h.r),"%s went by in the night, with its lamps off. There was a box on the step in the morning. %s credits. His garrisons are a little better armed."%[g.hud.up1(h.nm),g.hud.nice(hush_cost(h))]),"f2c46d")
+	g.wr.steady()
+func offer(k,q,C):
+	# one of them would like you to take something off another
+	var L=Data.GAL[k].areas.filter(func(i): return g.wd.has(i) and g.wr.reg(i) in C and g.wr.stands(i) and g.fn.garrison(i)>0.0 and g.wr.use(i) in ["yard","works","store","watch"])
+	if L.is_empty(): return
+	L.sort_custom(func(a,b): return g.fn.garrison(a)<g.fn.garrison(b))
+	var i=L[randi()%mini(3,L.size())]
+	var O=C.filter(func(r): return r!=g.wr.reg(i))
+	if O.is_empty(): return
+	q.asked+=1
+	q.job={r=O.pick_random(),i=i,t=1500.0*lerpf(1.0,g.pace,.5)}
+	g.notify(g.wr.say(q.job.r,"%s would take it as a kindness if %s stopped belonging to %s. Do it in the next %s and he'll send half his men home."%[g.wr.lord(q.job.r),Data.AREAS[i].name,g.wr.lord(g.wr.reg(i)),g.hud.mmss(q.job.t)]),"f2c46d")
+	g.play("research")
+func favour(k,q):
+	var r=int(q.job.r)
+	q.erase("job")
+	q.low[r]=int(q.low.get(r,0))+3
+	var cr=int(snappedf(2600.0*pay_k(k)*(1.0+.05*g.fn.ground()),50))
+	g.res.cr+=cr
+	g.play("good")
+	g.notify(g.wr.say(r,"%s is as good as his word, which surprised everybody. His garrisons are a fifth weaker, and there's %s credits with a note that just says 'neighbours'."%[g.wr.lord(r),g.hud.nice(cr)]),"8fd07a")
+	g.wr.steady()
+	g.save()
+func moot(k,q):
+	var i=rim(k)
+	if i<0: return
+	q.a=2
+	q.at=i
+	q.erase("job")
+	add(k,"moot","The Moot",i,weigh(i)*clampf(.5+.13*captains(k).size()-.04*int(q.b),.45,1.05),600.0)
+	g.hud.big("The Moot")
+	g.notify("They've agreed on a room, at least. It's in %s. They know it's yours. They say it's neutral, because that's where the chair is. They'll all be there in ten minutes, with everybody they trust, which means everybody they don't."%Data.AREAS[i].name,"ff9a7a")
+	g.notify("Have a fleet waiting and you could break it up. Or back one of them, with enough brandy, and he'll owe you for it. It's under Empire. Do neither and they'll settle it themselves.","f2c46d")
+	g.play("alert")
+	g.save()
+func at_moot(h,i,_near):
+	if h.took==0:
+		sit(h)
+		h.t=420.0
+		was_=""
+		return g.notify("They're all in the hut in %s. You can hear it from the road. They'll have settled it in seven minutes."%Data.AREAS[i].name,"ff7a5c")
+	Q[h.pl].lift=1.1
+	V.erase(h)
+	was_=""
+	done(h.pl,"chair_theirs")
+	g.wr.steady()
+func won_moot(h,_i,q):
+	q.lift=.8
+	done(h.pl,"chair_empty")
+	g.notify("Every garrison the captains have left is a fifth weaker.","8fd07a")
+	g.wr.steady()
+func crown_cost(k):
+	var x=pay_k(k)*(1.0+.05*g.fn.ground())*g.pace
+	return {cr=int(snappedf(3800.0*x,50)),glass=int(260*x),circuits=int(150*x)}
+func crown(k,r):
+	var q=Q[k]
+	if q.a!=2 or not r in captains(k) or not g.can(crown_cost(k)) or mine_(k,"moot").any(func(h): return h.here): return
+	g.pay(crown_cost(k))
+	q.crown=r
+	done(k,"chair_yours")
+	g.notify(g.wr.say(r,"%s sat down, and the others looked at the crates, and then at each other. His garrisons are nearly a third weaker, and nobody sets out from his ground again."%g.wr.lord(r)),"8fd07a")
+	g.wr.steady()
 # ---- the Swarm
 func do_swarm(k,q):
 	if q.a==1:
@@ -686,6 +853,8 @@ func line(h):
 		"count": return "In %s, keeping a third of everything. Strength %s."%[nm,v]
 		"mirror": return "In %s, where nobody can get past it. Strength %s."%[nm,v]
 		"walk": return ("Passing through %s. They'll move on in %s."%[nm,g.hud.mmss(h.t)] if h.took>0 else "Bound for %s, there in %s."%[nm,g.hud.mmss(h.t)])+" %s of them."%v
+		"run": return "%s %s, there in %s. Strength %s."%["Bound for" if h.at<0 else "Passing through, bound for",nm,g.hud.mmss(h.t),v]
+		"moot": return ("In %s, arguing. They'll have settled it in %s."%[nm,g.hud.mmss(h.t)] if h.took>0 else "They'll all be in %s in %s."%[nm,g.hud.mmss(h.t)])+" Strength %s."%v
 		"beast": return "Coming up under %s in %s. Strength %s."%[nm,g.hud.mmss(h.t),v]
 	return "Bound for %s, there in %s. Strength %s."%[nm,g.hud.mmss(h.t),v]
 func state(k):
@@ -693,6 +862,9 @@ func state(k):
 	if q.a==9: return "Over."
 	match q.th:
 		"raiders": return ["","%d ledgers of five."%q.n,"The ledgers are on the table. He'll come for them in %s."%g.hud.mmss(q.t),"He's on the road, with everybody who still owes him. Stop him before he gets to Emberhold.","He's beaten, and waiting to hear what happens to him."][int(q.a)]
+		"chair":
+			if q.a==2: return "They're meeting to settle it. Break it up, back one of them, or leave them to it."
+			return "Convoys dealt with: %d of 4. After the fourth they'll meet to settle it."%mini(4,int(q.n))+(" %s wants %s taken off %s, within %s."%[g.wr.lord(q.job.r),Data.AREAS[q.job.i].name,g.wr.lord(g.wr.reg(q.job.i)),g.hud.mmss(q.job.t)] if q.has("job") else "")
 		"swarm": return "%d nests burned out. Six should be enough to find where they come from."%q.n if q.a==1 else "She's here. Break her and it's over."
 		"undead": return ("Walked with them %d times. Five, and they might say where they're going."%q.n if q.kind else "Broken %d times. A third would end it."%q.b) if q.a==1 else "The Long Grave is being dug at %s."%Data.AREAS[q.at].name
 		"machines": return "%d engines sent away. After six they'll send somebody important."%q.n if q.a==1 else "The Auditor is on the road. Stop it before it gets to Emberhold."
@@ -709,6 +881,9 @@ func word():
 			if h.kd in ["mother","audit","beast","king"] and free.call(h): return ["Meet %s"%h.nm,"%s Send a fleet."%line(h),show,""]
 		if q.th=="raiders" and q.a==2 and not q.has("who"): return ["Decide what to do with the ledgers","Buy one captain's debt, or read them out to everybody.",show,""]
 		if q.th=="raiders" and q.a==4: return ["Decide what becomes of the Toll King","He's waiting to hear.",show,""]
+		if q.th=="chair":
+			for h in mine_(k): if free.call(h): return ["Break up the Moot, or back somebody",line(h),show,""] if h.kd=="moot" else ["Stop %s"%h.nm,g.wr.say(int(h.r),"%s Send a fleet, or take his money and let it by."%line(h)),show,""]
+			if q.has("job") and not g.ad.F.values().any(func(f): return f.o=="take" and int(f.at)==int(q.job.i)): return ["Take %s for %s"%[Data.AREAS[q.job.i].name,g.wr.lord(q.job.r)],g.wr.say(q.job.r,"He'll stand half his men down if it's done in %s."%g.hud.mmss(q.job.t)),"place_"+str(q.job.i),""]
 		if q.th=="abyss" and q.a==1:
 			if not range(0,g.gals_reached()).all(func(j): return q.posts.has(j)) and q.posts.size()<4: return ["Put out listening posts","Something is eating the convoys. A post in each galaxy would hear where it is.",show,""]
 		if q.th=="abyss" and q.a==2 and mine_(k,"beast").is_empty(): return ["Bait the Thing Below","Choose where, and have your fleets waiting there.",show,""]
@@ -746,6 +921,13 @@ func put(id,i,kd,k):
 			L=[["b_post_0",R*1.7,Vector3(R*1.75,-R*.25,R*.75),.35,Vector3.UP]]
 			for n in 2: L.append(["p_lantern_0",R*.26,Vector3(R*(1.05+.12*n),R*(.12-.3*n),R*(1.25-1.05*n)),.9,Vector3.UP])
 			for n in 5: L.append([["n_corvette_0","n_frigate_0","n_corvette_0","n_corvette_0","n_frigate_0"][n],R*[.34,.5,.32,.34,.46][n],Vector3(R*1.75,R*(.25+.1*(n%3)),R*.75)+around(r,R*.9,R*1.5),.3,null])
+		"moot":
+			# the hut with the chair in it, and everybody's ships round it, all facing the middle so as not to turn their backs
+			L=[["b_post_0",R*1.35,Vector3(R*1.7,R*.1,R*.9),.45,Vector3.UP]]
+			for n in 3: L.append(["p_lantern_0",R*.24,Vector3(R*1.7,R*(.75+.02*n),R*.9)+Vector3(cos(n*2.1),0,sin(n*2.1))*R*.55,.9,Vector3.UP])
+			for n in 11:
+				var a=TAU*n/11.0
+				L.append([["n_cruiser_0","n_frigate_0","n_corvette_0"][n%3],R*[.78,.5,.34][n%3],Vector3(R*1.7,R*(.1+.16*(n%3)),R*.9)+Vector3(cos(a),0,sin(a))*R*(1.25+.18*(n%2)),.35,null])
 		"nest":
 			# they crawl over the glass, thickest round the top
 			for n in 46:

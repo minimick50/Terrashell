@@ -63,6 +63,17 @@ func left(r,u):
 	var n=0
 	for i in Data.REG[r].areas: if use(i)==u and stands(i): n+=1
 	return n
+const SHE={he="she",his="her",him="her",He="She",His="Her",Him="Her","he'll":"she'll","he'd":"she'd","he's":"she's","He'll":"She'll","He'd":"She'd","He's":"She's"}
+func say(r,t):
+	# what's said about a captain, with the right word for whoever it is
+	if not "Nan " in lord(r): return t
+	var W=t.split(" ")
+	for i in W.size():
+		var end=""
+		var w=W[i]
+		while w!="" and w[-1] in ".,;:!?": end=w[-1]+end; w=w.left(-1)
+		if SHE.has(w): W[i]=SHE[w]+end
+	return " ".join(W)
 func lord(r):
 	var R=Data.REG[r]
 	var L=LORD.get(Data.GAL[R.k].theme,LORD.dominion)
@@ -91,7 +102,7 @@ func mult(i):
 func sends(i):
 	# whether anybody can still attack this place: somebody in its region has to have a yard, and a lord to give the order
 	var r=reg(i)
-	return r<0 or (not broken(r) and left(r,"yard")>0 and way(r)!="wall" and not (g.plo.on(0) and int(g.plo.Q[0].get("who",-1))==r))
+	return r<0 or (not broken(r) and left(r,"yard")>0 and way(r)!="wall" and not g.plo.kept(r))
 func push(i):
 	var r=reg(i)
 	if r<0: return 1.0

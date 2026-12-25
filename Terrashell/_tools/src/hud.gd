@@ -772,7 +772,7 @@ func p_one_fleet(n):
 		body.add_child(slim(L.reduce(func(x,s): return x+s.hp,0.0)/maxf(1.0,L.reduce(func(x,s): return x+s.maxhp,0.0)),Color(Admiral.COL[n]),8))
 	head("Orders","fleet")
 	for h in g.hs.H: fl_order(n,"hunt",h.id,"Meet %s"%h.nm,g.hs.line(h),"warn")
-	for h in g.plo.V: fl_order(n,"hunt",h.id,"%s %s"%["Walk with" if h.kd=="walk" and g.plo.Q[h.pl].kind else "Stop" if h.kd in ["walk","audit","mother","beast","king"] else "Go after",h.nm],g.plo.line(h),"warn")
+	for h in g.plo.V: fl_order(n,"hunt",h.id,"%s %s"%["Walk with" if h.kd=="walk" and g.plo.Q[h.pl].kind else "Stop" if h.kd in ["walk","audit","mother","beast","king"] else "Break up" if h.kd=="moot" else "Go after",h.nm],g.plo.line(h),"warn")
 	for r in Data.REG.size():
 		var R=Data.REG[r]
 		if not g.gal_known(R.k) or not R.areas.any(func(i): return g.wd.has(i)) or not R.areas.any(func(i): return g.fn.wild(i) and not g.areas[i].won): continue
@@ -2341,11 +2341,19 @@ func the_plot(k):
 		if q.th=="raiders" and q.a==2 and not q.has("who"):
 			var dc=P.debt_cost(x)
 			for r in P.captains(x):
-				card("Buy %s's debt"%g.wr.lord(r),"His garrisons are over a quarter weaker, and nobody sets out from %s to attack you again."%Data.AREAS[Data.REG[r].keep].name,dc,"Buy it",func(): P.buy_debt(x,r); refresh(),not g.can(dc),short_of(dc),["star",ACC])
+				card("Buy %s's debt"%g.wr.lord(r),g.wr.say(r,"His garrisons are over a quarter weaker, and nobody sets out from %s to attack you again."%Data.AREAS[Data.REG[r].keep].name),dc,"Buy it",func(): P.buy_debt(x,r); refresh(),not g.can(dc),short_of(dc),["star",ACC])
 			card("Read them out","Every captain in the galaxy hears what the others pay. Every garrison is an eighth weaker, and the Toll King comes at once.","","Read them",func(): P.read_out(x); refresh(),false,"",["warn",ACC])
 		if q.th=="raiders" and q.a==4:
 			card("Give him the roads","He knows every one of them. %s, for good."%up1(g.gr.fx_text(Plots.END.toll_kept[2])),"","He can start Monday",func(): P.done(x,"toll_kept"); refresh(),false,"",["road",ACC])
 			card("Burn the barriers","And send him home without the coat. %s, for good."%up1(g.gr.fx_text(Plots.END.toll_broken[2])),"","Burn them",func(): P.done(x,"toll_broken"); refresh(),false,"",["warn",ACC])
+		if q.th=="chair" and q.has("job"):
+			var ji=int(q.job.i)
+			card("Take %s for %s"%[Data.AREAS[ji].name,g.wr.lord(q.job.r)],g.wr.say(q.job.r,"It belongs to %s, and it's held with %s. Do it in %s and %s sends half his men home, and some money."%[g.wr.lord(g.wr.reg(ji)),nice(int(g.fn.garrison(ji))),mmss(q.job.t),g.wr.lord(q.job.r)]),"","Show it",func(): gsel=x; sel_area=ji; refresh(),false,"",["star",ACC])
+		if q.th=="chair" and q.a==2:
+			var kc=P.crown_cost(x)
+			var busy_=P.mine_(x,"moot").any(func(h): return h.here)
+			for r in P.captains(x):
+				card("Back %s"%g.wr.lord(r),g.wr.say(r,"He'd owe you for it. His garrisons are nearly a third weaker, and nobody sets out from his ground again. %s, for good."%up1(g.gr.fx_text(Plots.END.chair_yours[2]))),kc,g.wr.say(r,"Back him"),func(): P.crown(x,r); refresh(),busy_ or not g.can(kc),short_of(kc),["star",ACC])
 		if q.th=="undead" and q.a==1:
 			row([btn("Walk with them",func(): q.kind=true; refresh(),q.kind),btn("Stop them",func(): q.kind=false; refresh(),not q.kind)])
 			body.add_child(lab("Your ships will fall in beside them." if q.kind else "Your ships will open fire.",Color("8fc8e8") if q.kind else Color("ff9a7a"),15))
@@ -2363,7 +2371,8 @@ func the_plot(k):
 			var why_=P.bait_why(x,sel_area)
 			card("Bait it at %s"%Data.AREAS[sel_area].name,"It comes up five minutes later. Have every ship you can spare there first.",bc,"Send the convoy",func(): P.bait(x,sel_area); refresh(),why_!="" or not g.can(bc),why_ if why_!="" else short_of(bc),["eye",ACC])
 		for h in (P.mine_(x) if x==k else here):
-			card(h.nm.left(1).to_upper()+h.nm.substr(1),P.line(h),"","Show it",func(): gsel=int(h.k); sel_area=int(h.to); refresh(),false,"",["sword",Color(Data.THEMES[q.th].col)])
+			card(h.nm.left(1).to_upper()+h.nm.substr(1),P.line(h),"","Show it",func(): gsel=int(h.k); sel_area=int(h.to); refresh(),false,"",["sword",Color(Data.THEMES[Plots.looks(q.th)].col)])
+			if h.kd=="run": body.add_child(btn(g.wr.say(int(h.r),"Take his money and let it by: %s credits"%nice(P.hush_cost(h))),func(): P.let_by(h); refresh(),h.here))
 			if h.kd=="toll": priced_btn("Pay him to go away",P.pay_cost(h),func(): P.pay_off(h); refresh(),h.here)
 			if h.kd=="nest": priced_btn("Smoke it out",P.smoke_cost(h),func(): P.smoke(h); refresh(),h.here)
 			if h.kd=="count": priced_btn("Give it the wrong answers",P.lie_cost(h),func(): P.lie(h); refresh(),h.here)
@@ -2382,7 +2391,7 @@ func plot_marks(c,at,sc=1.0):
 	for h in g.plo.V:
 		var q=at.call(int(h.to))
 		if q==null: continue
-		var col=Color(Data.THEMES[g.plo.Q[h.pl].th].col)
+		var col=Color(Data.THEMES[Plots.looks(g.plo.Q[h.pl].th)].col)
 		if h.took==0 and h.at>=0:
 			var p=at.call(int(h.at))
 			if p!=null:
@@ -2401,7 +2410,7 @@ func plot_marks(c,at,sc=1.0):
 		var q=g.plo.Q[x]
 		if q.a in [2,3] and q.has("at") and q.th!="abyss":
 			var p=at.call(int(q.at))
-			if p!=null: c.draw_arc(p,14.0*sc,0,TAU,26,Color(Data.THEMES[q.th].col),2.4*sc,true)
+			if p!=null: c.draw_arc(p,14.0*sc,0,TAU,26,Color(Data.THEMES[Plots.looks(q.th)].col),2.4*sc,true)
 func host_marks(c,at,sc=1.0):
 	# a red banner for each host, and the road it's on
 	for h in g.hs.H:
