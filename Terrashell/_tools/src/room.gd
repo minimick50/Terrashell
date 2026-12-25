@@ -245,8 +245,11 @@ func sit_down(mn):
 			gather(L,[27,16,29,22,13])
 		"room_archive_0":
 			# at the ends of the reading tables, with something open in front of them
-			for i in 4: for s in [-1,1]: for e in [-.55,.55]: if r.randf()<.62: L.append([Vector3(e,0,-9.0+i*5.4+s*2.08),PI if s>0 else 0.0,["think","wait","look","talk","listen"]])
+			for i in 4: for s in [-1,1]: for e in [-.85,.85]: if r.randf()<.72: L.append(seat(s*1.52,.50,-9.0+i*5.4+e,-s*PI*.5))
 			gather(L,[19,16,26,12,22,11,10])
+			L=[]
+			for q in [[-3.1,-3.4,-1.5],[3.15,2.0,1.4],[-3.15,9.4,-1.7],[-1.7,-11.0,2.9],[3.1,-6.0,1.7]]: L.append([Vector3(q[0],0,q[1]),q[2],["look","think","note"]])
+			gather(L,[24,25,16,11])
 		"room_reactor_0":
 			for a in [52,72,108,128]: L.append([Vector3(cos(deg_to_rad(a))*8.45,0,-4.2+sin(deg_to_rad(a))*8.45),PI*.5-deg_to_rad(a)+PI+r.randf_range(-.2,.2),["think","look","talk","listen","wait"]])
 			for q in [[-6.6,-4.6,-PI*.5],[6.6,3.2,PI*.5],[-4.75,-9.4,.4],[1.6,-9.0,.1]]: L.append([Vector3(q[0],3.55 if absf(q[1]+9.2)<.5 else 0.0,q[1]),q[2],["look","think","talk"]])
@@ -414,6 +417,17 @@ func pour(L):
 					cm.bottom_radius=h.x
 					cm.height=h.y
 					wet_(cm,m,c)
+		if e.name=="chart":
+			for i in range(0,e.pts.size()-2,3):
+				var h=V.call(e.pts[i+1])
+				var m=ShaderMaterial.new()
+				m.shader=load("res://shaders/chart.gdshader")
+				m.set_shader_parameter("half_",Vector2(h.x,h.y))
+				m.set_shader_parameter("sky",h.z>.5)
+				m.set_shader_parameter("seed",float(e.pts[i+2][1]))
+				var qm=QuadMesh.new()
+				qm.size=Vector2(h.x,h.y)*2.0
+				wet_(qm,m,V.call(e.pts[i])).rotation.y=atan2(e.pts[i+2][0],e.pts[i+2][2])
 		if e.name=="plasma":
 			# the middle, how wide and how tall (nothing for tall means a globe), and which colours
 			for i in range(0,e.pts.size()-2,3):

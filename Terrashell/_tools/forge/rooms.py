@@ -3,11 +3,13 @@ every room has: a 'walk' path (an aisle people stroll along, in order), 'cam' ke
 and 'glow' points that flicker in the game."""
 from ships2 import *
 import parts, math, dress
-mat('board','#1c2824',0,.9,0,0); mat('oil','#120e0c',.0,.62,0,0); mat('plank','#8f683d',0,.8,0,3); mat('tin','#b9b2a2',.75,.32,0,3); mat('hotm','#ff5a18',0,.5,1.15,0); mat('ember','#c23a10',0,.7,.62,0); mat('emberd','#6e1d0c',0,.8,.30,0); mat('brick','#6b3a28',0,.9,0,3); mat('brickd','#4a2a20',0,.9,0,3)
+mat('greenl','#2f7a4a',0,.3,.16,0); mat('glow','#ffc56e',0,.6,1.7,0); mat('board','#1c2824',0,.9,0,0); mat('oil','#120e0c',.0,.62,0,0); mat('plank','#8f683d',0,.8,0,3); mat('tin','#b9b2a2',.75,.32,0,3); mat('hotm','#ff5a18',0,.5,1.15,0); mat('ember','#c23a10',0,.7,.62,0); mat('emberd','#6e1d0c',0,.8,.30,0); mat('brick','#6b3a28',0,.9,0,3); mat('brickd','#4a2a20',0,.9,0,3)
 W=12.; Z0,Z1=-15.,15.; H=8.5
 def frame(k,floor=('plated','asphalt'),wall=('wall','walld'),trim='bronze',win='win',roof='walld',lamp='#ffd9a0',lp=9.,ribs=True,windows=True,glassroof=False,hole=None,door=None):
     """the shell: a long hall with ribs, high windows and lamps"""
     r=k.rng; k.cell=[1.2,3,8][k.lod]
+    # something under the floor, or the cracks between the tiles let the stars in
+    for x0,x1,z0,z1 in ([(-12,12,-15,15)] if hole is None else [(-12,12,-15,hole[2]),(-12,12,hole[3],15),(-12,hole[0],hole[2],hole[3]),(hole[1],12,hole[2],hole[3])]): k.box((x0+x1)/2,-.13,(z0+z1)/2,x1-x0,.05,z1-z0,'dark',0)
     for i in range(-5,5):
         for j in range(-6,6):
             x0,x1,z0,z1=i*2.4+.02,i*2.4+2.38,j*2.5+.02,j*2.5+2.48; m=floor[(i*3+j)%len(floor)]
@@ -659,34 +661,115 @@ def chapel(k):
     glows(k,[(0,2.45,-12.6),(-3.55,1.5,-11.7),(3.55,1.5,-11.7),(-1.2,2.1,-12.6),(1.2,2.1,-12.6)])
     hard(k,'window',win); hard(k,'water',[(q*2.6 if a==0 else .43,.955 if a==0 else 0,11.6 if a==0 else 0) for q in (-1,1) for a in (0,1)])
 # ---------------------------------------------------------------- archive: stacks of books, ladders, a globe
+def openbook(k,x,y,z,ry,s=1.,m='wred'):
+    """a book left open: covers, and pages that rise to the spine"""
+    with k.at(x,y,z,ry,sc=s):
+        k.box(0,0,0,.50,.012,.36,m,.004)
+        for q in (-1,1):
+            P=[];n=7
+            for i in range(n):
+                u=i/(n-1.); xx=q*u*.235; yy=.016+.040*math.sin(min(1,u*2.2)*math.pi*.5)*(1-u*.55)
+                for zz in (-.165,.165): P.append((xx,yy,zz))
+            f=[]
+            for i in range(n-1): b=i*2; f+=[(b,b+1,b+3),(b,b+3,b+2)] if q<0 else [(b,b+3,b+1),(b,b+2,b+3)]
+            P=np.array(P); f=np.array(f); nn=np.tile([q*.08,1.,0],(len(P),1)); 
+            if np.cross(P[f[0][1]]-P[f[0][0]],P[f[0][2]]-P[f[0][0]])[1]<0: f=f[:,::-1]
+            k.add(P,nn,f,'cream'); [k.box(q*.125,.046-.0012*t,-.13+t*.030,.17*(1 if t%4 else .6),.002,.006,'slate',0) for t in range(9)]
+def book(k,x,y,z,f,d,w,h,m,gilt):
+    """a book on a shelf, seen from the front: a rounded spine, its top, and as much of its sides as can show past a shorter neighbour"""
+    X=x+f*d; c=.012+w*.10; P=[];N=[];I=[]; A=(-1.,-.5,0,.5,1.)
+    for a in A:
+        px=X-f*c*a*a; pz=z+w/2+a*w/2; n=np.array([f*1.,0,a*1.1]); n/=np.linalg.norm(n)
+        for yy in (y,y+h): P.append((px,yy,pz)); N.append(n)
+    I+=[(q*2,q*2+1,q*2+3) for q in range(4)]+[(q*2,q*2+3,q*2+2) for q in range(4)]
+    b=len(P); P+=[(X-f*c,y+h,z),(X,y+h,z+w/2),(X-f*c,y+h,z+w),(X-f*.20,y+h,z+w),(X-f*.20,y+h,z)]; N+=[(0,1.,0)]*5; I+=[(b,b+1,b+2),(b,b+2,b+3),(b,b+3,b+4)]
+    for zz,s_ in ((z,-1.),(z+w,1.)): b=len(P); P+=[(X-f*c,y,zz),(X-f*c,y+h,zz),(X-f*.20,y+h,zz),(X-f*.20,y,zz)]; N+=[(0,0,s_)]*4; I+=[(b,b+1,b+2),(b,b+2,b+3)]
+    P=np.array(P); N=np.array(N,float); I=np.array(I); g=np.cross(P[I[:,1]]-P[I[:,0]],P[I[:,2]]-P[I[:,0]]); bad=(g*N[I[:,0]]).sum(1)<0; I[bad]=I[bad][:,::-1]; k.add(P,N,I,m)
+    if gilt:
+        for yy,hh in ((.72,.045),(.18,.016),(.90,.010)):
+            q=[(X-f*(c*a*a-.0015),y+h*yy+e,z+w/2+a*w*.5) for a in (-.8,0,.8) for e in (0,hh)]; q=np.array(q); t=np.array([(0,1,3),(0,3,2),(2,3,5),(2,5,4)]); g=np.cross(q[t[:,1]]-q[t[:,0]],q[t[:,2]]-q[t[:,0]]); t=np.where((g[:,0]*f<0)[:,None],t[:,::-1],t); k.add(q,np.tile([f*1.,0,0],(6,1)),t,'brass' if m not in('tan','cream') else 'wred')
+def chair(k,x,z,ry,seatc='clothr'):
+    """a wooden chair with a slatted back and a cushion. whoever sits in it faces +z before it's turned"""
+    with k.at(x,0,z,ry):
+        k.box(0,.42,0,.50,.05,.48,'wood',.015); k.box(0,.465,.01,.44,.035,.42,seatc,.015)
+        for q in (-1,1): k.box(q*.21,0,.20,.05,.42,.05,'wood',.008); rod(k,[(q*.21,0,-.23),(q*.21,.45,-.20),(q*.20,1.05,-.29)],.026,'wood'); k.box(q*.21,.17,0,.03,.03,.40,'wood',0)
+        for y in (.66,.98): k.box(0,y,-.235-(y-.45)*.12,.42,.07,.03,'wood',.008,rx=-8)
+        [k.box(e*.10,.70,-.26,.035,.30,.018,'wood',0,rx=-8) for e in (-1,0,1)]
+def reading(k,x,y,z):
+    """a brass lamp with a green glass shade"""
+    k.lathe(x,y,z,[(0,0),(.11,0),(.10,.02),(.03,.035),(.016,.06),(.016,.34),(.03,.36),(0,.37)],'brass',26,smooth=True)
+    with k.at(x,y+.37,z,0,rz=90): k.lathe(0,-.21,0,[(0,0),(.075,.0),(.085,.02),(.085,.40),(.075,.42),(0,.42)],'greenl',24)
+    k.box(x,y+.285,z,.34,.012,.11,'lamp',0); k.light(x,y+.18,z,'#ffd590',1.7); k.beam((x+.06,y+.33,z+.05),(x+.06,y+.24,z+.05),.006,'brass')
 def archive(k):
-    frame(k,('wood','plated','wood'),('wood','wall'),'brass','winh',roof='wood',lamp='#ffd090',lp=7.)
-    r=k.rng; bc=['clothr','clothc','green','tblue','wred','tan','orange','wolive','navy']
+    frame(k,('plank','wood','plank','plank'),('wood','wall'),'brass','winh',roof='wood',lamp='#ffd8a0',lp=10.)
+    r=k.rng; r2=random.Random(57); bc=['clothr','clothc','green','tblue','wred','tan','orange','wolive','navy','plum','cream']
+    k.box(0,.0,-.5,3.9,.018,23.5,'clothr',.004); [k.box(q*1.78,.016,-.5,.10,.008,23.5,'brass',0) for q in (-1,1)]; [k.box(q*1.58,.016,-.5,.04,.008,23.5,'brass',0) for q in (-1,1)]
     for q in (-1,1):
+        rod(k,[(q*3.72,5.15,-13.6),(q*3.72,5.15,12.4)],.030,'brass')
         for i in range(5):
-            x=q*(3.2+i*1.85) if False else q*7.6; z=-11.5+i*5.4
-            for s in (-1,1):
-                xx=q*(4.4+ (s+1)*2.0)
-                k.box(xx,0,z,.9,5.6,4.0,'wood',.03)
-                for b in range(6):
-                    y=.25+b*.9; zz=z-1.85
-                    while zz<z+1.8:
-                        w=r.uniform(.07,.16); hh=r.uniform(.45,.75)
-                        k.box(xx+.3*(1 if xx<0 else -1)*0+(.46 if xx<0 else -.46),y,zz+w/2,.08,hh,w,r.choice(bc),0); zz+=w+.01
-                    k.box(xx,y-.06,z,.95,.06,4.0,'brass',0)
-            parts.ladder(k,q*5.3,0,z+1.0,5.2,90 if q>0 else -90,'brass')
-    # reading tables with green lamps
+            z=-11.5+i*5.4
+            for s_ in (-1,1):
+                xx=q*(4.4+(s_+1)*2.0); k.box(xx,0,z,.86,.16,4.05,'wood',.02); k.box(xx,.1,z,.10,5.5,4.0,'wood',.01); k.box(xx,5.55,z,1.10,.10,4.22,'wood',.02); k.box(xx,5.65,z,1.02,.12,4.14,'tan',.03); k.box(xx,5.77,z,1.14,.06,4.26,'wood',.02)
+                for e in (-1,1): k.box(xx,.1,z+e*1.98,.98,5.5,.13,'wood',.02); k.box(xx-q*.50,1.45,z+e*1.98,.02,.12,.09,'brass',.004); [k.box(xx+f*.38,.2,z+e*2.055,.05,5.2,.02,'tan',.005) for f in (-1,1)]; k.box(xx,2.3,z+e*2.06,.34,.44,.02,'brass',.006); k.box(xx,2.34,z+e*2.072,.27,.35,.01,'cream',0)
+                for f in (-1,1):
+                    for b in range(6):
+                        y=.20+b*.88; k.box(xx+f*.24,y-.05,z,.42,.05,3.9,'plank',.004); zz=z-1.88
+                        while zz<z+1.78:
+                            w=r2.uniform(.045,.115); hh=r2.uniform(.42,.70); lean=0
+                            if r2.random()<.045: zz+=r2.uniform(.12,.3); continue
+                            c=r2.choice(bc); dd=r2.uniform(.24,.31); book(k,xx+f*.10,y,zz,f,dd,w,hh,c,r2.random()<.42)
+                            zz+=w+.006
+                # a little lamp to see the backs by
+                if s_<0:
+                    for e in (-1,1): rod(k,[(xx-q*.48,5.70,z+e*1.0),(xx-q*.78,5.86,z+e*1.0),(xx-q*.98,5.74,z+e*1.0)],.018,'brass'); k.lathe(xx-q*1.0,5.60,z+e*1.0,[(.15,0),(.13,.05),(.06,.12),(0,.14)],'brass',22); k.lathe(xx-q*1.0,5.60,z+e*1.0,[(0,0),(.09,0),(.09,.02),(0,.02)],'lamp',14); k.light(xx-q*1.15,5.15,z+e*1.0,'#ffd79a',1.7)
+        # ladders that run on the rail
+        for z,l in ((-8.8,0),(-.2,1),(7.4,0)):
+            for e in (-.24,.24): rod(k,[(q*3.02,.10,z+e),(q*3.74,5.22,z+e)],.032,'tan')
+            for t in range(14): u=(t+.7)/14.6; k.box(q*(3.02+.72*u),.10+5.1*u,z,.055,.028,.50,'tan',.004)
+            for e in (-.24,.24): k.lathe(q*3.02,.07,z+e,[(0,-.02),(.07,-.02),(.07,.02),(0,.02)],'brass',18,rx=90); k.box(q*3.75,5.12,z+e,.07,.13,.05,'brass',.01)
+    # long tables with leather tops, chairs down both sides, lamps, and whatever people have got out
     for i in range(4):
         z=-9+i*5.4
-        k.box(0,0,z,2.2,.85,3.2,'wood',.05); k.box(0,.85,z,2.4,.08,3.4,'wolive',.01)
-        for s in (-1,1): k.box(s*.6,.93,z+s*.6,.02,.35,.02,'brass',0); k.box(s*.6,1.25,z+s*.6,.35,.15,.2,'green',.02); k.box(s*.6,1.22,z+s*.6,.25,.04,.14,'lamp',0); k.light(s*.6,1.1,z+s*.6,'#ffd590',1.2)
-        for s in (-1,1): k.box(s*1.6,0,z,.6,1.0,.6,'wood',.04)
-        for j in range(3): k.box(r.uniform(-.8,.8),.93,z+r.uniform(-1.2,1.2),r.uniform(.3,.5),r.uniform(.06,.15),r.uniform(.4,.6),r.choice(bc),.01)
-    # the globe at the end of the room
-    k.cyl(0,0,-13,.9,.3,'brass',20); k.cyl(0,.3,-13,.12,1.4,'brass',8); k.ball(0,2.6,-13,1.2,'wblue',20); k.lathe(0,2.6,-13,[(1.25,-.06),(1.35,-.06),(1.35,.06),(1.25,.06)],'brass',28,rx=60)
-    walkpath(k,[(0,13),(-1.6,10),(-2.0,5.5),(-2.0,.5),(-2.0,-4.5),(-1.6,-10.5),(0,-11.4),(1.6,-10.5),(2.0,-4.5),(2.0,.5),(2.0,5.5),(1.6,10)])
+        k.box(0,.76,z,2.2,.07,3.2,'wood',.02); k.box(0,.828,z,1.86,.006,2.86,'leafd',0); k.box(0,.66,z,1.9,.11,2.9,'wood',.01)
+        for a in (-1,1):
+            for b in (-1,1): k.lathe(a*.88,0,z+b*1.38,[(0,0),(.07,0),(.085,.05),(.05,.12),(.075,.30),(.05,.52),(.08,.60),(.08,.68),(0,.68)],'wood',18,smooth=True)
+        for e in (-1,1): reading(k,0,.83,z+e*.82)
+        for a in (-1,1):
+            for b in (-.85,.85): chair(k,a*1.52,z+b,-90*a)
+        for t in range(3): openbook(k,r2.choice((-1,1))*r2.uniform(.48,.72),.835,z+(-1.1,.05,1.15)[t]+r2.uniform(-.12,.12),90+r2.uniform(-24,24),1.,r2.choice(['wred','navy','leafd','bronze']))
+        for t in range(3):
+            x=r2.uniform(-.55,.55); zz=z+(-.4,.35,1.38)[t]; y=.834
+            for u in range(r2.randint(2,5)): h=r2.uniform(.035,.075); k.box(x+r2.uniform(-.02,.02),y,zz,.26,h,.36,r2.choice(bc),.006,ry=r2.uniform(-14,14)); y+=h
+        k.lathe(.22,.83,z-.1,[(0,0),(.045,0),(.05,.05),(.022,.07),(.022,.09),(0,.09)],'gun',16); k.beam((.22,.90,z-.1),(.30,1.10,z-.16),.010,'cream')
+    # brass lamps down the middle
+    for z in (-6.3,-.9,4.5,9.9):
+        k.box(0,6.0,z,.035,H-6.1,.035,'brass',0); k.lathe(0,5.62,z,[(0,0),(.10,.04),(.06,.14),(.12,.24),(.04,.40),(0,.42)],'brass',24,smooth=True)
+        for a in range(5): t=a*1.2566+z; rod(k,[(0,5.80,z),(math.cos(t)*.45,5.62,z+math.sin(t)*.45),(math.cos(t)*.80,5.74,z+math.sin(t)*.80)],.024,'brass'); k.lathe(math.cos(t)*.80,5.76,z+math.sin(t)*.80,[(0,0),(.08,.02),(.155,.12),(.165,.22),(.12,.32),(.07,.36),(0,.36)],'glow',20,smooth=True)
+        k.light(0,5.2,z,'#ffcf90',6.5)
+    # the globe at the end of the room, land and sea, in a brass ring you can turn
+    gy,gz,R_=2.55,-12.6,1.28; k.lathe(0,0,gz,[(0,0),(1.25,0),(1.25,.10),(1.10,.16),(1.10,.24),(0,.24)],'wood',56)
+    for i in range(4): a=i*math.pi/2+.785; c,s_=math.cos(a),math.sin(a); rod(k,[(c*.98,.24,gz+s_*.98),(c*.62,.75,gz+s_*.62),(c*.95,1.55,gz+s_*.95),(c*1.52,2.45,gz+s_*1.52)],.065,'wood',t1=.05)
+    k.lathe(0,gy-.06,gz,[(1.42,0),(1.66,0),(1.66,.07),(1.42,.07),(1.42,0)],'wood',72); k.lathe(0,gy+.012,gz,[(1.44,0),(1.62,0),(1.62,.006),(1.44,.006)],'brass',72); tor(k,0,0,0,.001,.0005,'dark',6,4)
+    t=np.linspace(0,math.pi,49); a=np.linspace(0,2*math.pi,97); T_,A_=np.meshgrid(t,a,indexing='ij'); d=np.stack([np.sin(T_)*np.cos(A_),np.cos(T_),np.sin(T_)*np.sin(A_)],-1).reshape(-1,3); rg=np.random.default_rng(5); h=np.zeros(len(d))
+    for f in (1.6,3.1,6.,11.): b=rg.standard_normal((7,3)); h+=1./f*sum(np.sin(d@q*f+i*1.7) for i,q in enumerate(b))/2.2
+    I=[]
+    for i in range(48):
+        for j in range(96): b=i*97+j; I+=[(b,b+1,b+98),(b,b+98,b+97)]
+    with k.at(0,gy,gz,20,rz=23): k.add(d*R_,d,np.array(I),'cream')
+    land=np.clip((h-.10)*9,0,1)[:,None]; col=np.array(M['tblue'][0])*(.55+.30*np.clip(-h,0,1))[:,None]*(1-land)+(np.array(M['tan'][0])*(.75+.5*np.clip(h,0,1))[:,None]*(1-np.clip(h-.5,0,1)[:,None])+np.array(M['leafd'][0])*np.clip(.5-np.abs(h-.35),0,1)[:,None]*.9)*land
+    grid_=np.minimum(np.abs((T_.ravel()/math.pi*12+.5)%1-.5)/12*math.pi,np.abs((A_.ravel()/2/math.pi*24+.5)%1-.5)/24*2*math.pi*np.sin(T_.ravel())); k.C[-1]=np.clip(col*np.where(grid_<.004,.55,1.)[:,None],0,1)
+    with k.at(0,gy,gz,20,rz=23): tor(k,0,0,0,R_+.075,.030,'brass',72,8,rx=90); k.lathe(0,R_+.02,0,[(0,0),(.05,0),(.05,.10),(.02,.14),(0,.14)],'brass',14)
+    k.light(-1.8,3.9,-10.6,'#ffdcaa',4.); k.light(1.9,2.2,-10.4,'#ffdcaa',3.)
+    # the five galaxies on the end wall, painted by somebody who took their time
+    k.box(0,3.9,-14.50,8.6,4.2,.08,'wood',.03); k.box(0,4.05,-14.44,8.3,3.9,.04,'navy',0)
+    for gi,(gx,gy_,gs,m) in enumerate(((-2.75,6.7,.95,'winh'),(.1,7.0,.74,'tblue'),(2.75,6.4,.86,'tan'),(-1.5,5.0,.80,'orange'),(1.75,4.9,.92,'red'))):
+        k.lathe(gx,gy_,-14.40,[(0,0),(gs*.10,0),(gs*.10,.012),(0,.012)],'brass',18,rx=90)
+        for arm in range(2):
+            for i in range(46): u=i/45.; a_=arm*math.pi+u*7.0+gi; q=gs*(.10+.86*u); sz=r2.uniform(.018,.05)*(1.15-u*.6); k.box(gx+math.cos(a_)*q+r2.uniform(-.03,.03),gy_+math.sin(a_)*q*.62+r2.uniform(-.03,.03),-14.405,sz,sz,.008,m if i%3 else 'cream',0,rz=45)
+    for i in range(5): a_,b_=((-2.75,6.7),(.1,7.0),(2.75,6.4),(1.75,4.9),(-1.5,5.0))[i:i+2] if i<4 else ((-1.5,5.0),(-2.75,6.7)); [k.box(a_[0]+(b_[0]-a_[0])*t_,a_[1]+(b_[1]-a_[1])*t_,-14.405,.05,.012,.006,'brass',0,rz=math.degrees(math.atan2(b_[1]-a_[1],b_[0]-a_[0]))) for t_ in np.linspace(.30,.70,7)]
+    walkpath(k,[(-2.55,12.8),(-2.55,8.6),(-2.55,5.5),(-2.55,.5),(-2.55,-4.5),(-2.3,-10.6),(0,-11.0),(2.3,-10.6),(2.55,-4.5),(2.55,.5),(2.55,5.5),(2.55,10),(0,11.6)])
     cams(k,[[(2.6,1.8,-9),(0,2.6,-13)],[(2.6,1.7,4),(4.4,2.5,0)],[(0,2.4,13),(0,2,-8)],[(-2.6,1.6,5),(-4.4,2.4,1)],[(-6.4,2.0,-3),(-6.4,2.5,-11)]])
-    glows(k,[(-.6,1.15,-9.6),(.6,1.15,-8.4),(-.6,1.15,-4.2),(.6,1.15,-3.0),(-.6,1.15,1.2),(.6,1.15,2.4)])
+    glows(k,[(0,1.15,-9+i*5.4+e*.82) for i in range(4) for e in (-1,1)])
 # ---------------------------------------------------------------- the gun battery: one enormous breech, shells and a crew
 def battery(k):
     frame(k,('hulld','plated','hulld','asphalt'),('walld','gun'),'gun','wind',roof='hulld',lamp='#ffd0a0',lp=7.)
@@ -760,17 +843,15 @@ def battery(k):
     glows(k,[(0,1.5,-1.1),(-11.4,6.35,-12),(11.4,6.35,-12),(-11.4,6.35,-5),(11.4,6.35,-5),(-11.4,6.35,2),(11.4,6.35,2)])
 # ---------------------------------------------------------------- observatory: a brass telescope on a gear, an orrery over it, charts on every table
 def observatory(k):
-    frame(k,('plated','wood','plated','slate'),('wblue','slate'),'brass','wblue',roof='wblue',lamp='#c8d8ff',lp=4.5,windows=False,door='wblue')
-    r=k.rng
+    frame(k,('plated','wood','plated','slate'),('wblue','slate'),'brass','wblue',roof='wblue',lamp='#d6deee',lp=8.5,windows=False,door='wblue')
+    r=k.rng; ch_=[(0,4.7,Z0+.58),(1.68,3.68,1),(0,2,1)]
     # star maps in the walls where the windows would be
     for q in (-1,1):
         for i in range(8):
-            zc=Z0+3.25+i*3.5; k.box(q*(W-.36),3.6,zc,.08,3.6,2.7,'navy',.01)
-            for e in (-1.4,1.4): k.box(q*(W-.42),3.5,zc+e,.14,3.8,.12,'brass',.01)
-            for e in (3.5,7.25): k.box(q*(W-.42),e,zc,.14,.12,2.9,'brass',.01)
-            for j in range(16):
-                sz=r.choice([.05,.05,.08,.12]); k.box(q*(W-.43),3.8+r.uniform(0,3.2),zc+r.uniform(-1.2,1.2),.03,sz,sz,r.choice(['winh','blueh','winh','lamp']),0)
-            for j in range(4): k.box(q*(W-.42),4.1+r.uniform(0,2.4),zc+r.uniform(-.7,.7),.02,.025,r.uniform(.5,1.1),'brass',0,rx=r.uniform(-60,60))
+            zc=Z0+3.25+i*3.5; ch_+=[(q*(W-.36),5.4,zc),(1.32,1.80,0),(-q,i*1.7+(q>0)*4.3+1,0)]
+            for e in (-1.4,1.4): k.box(q*(W-.42),3.5,zc+e,.14,3.8,.12,'brass',.02)
+            for e in (3.5,7.25): k.box(q*(W-.42),e,zc,.14,.12,2.9,'brass',.02)
+            rod(k,[(q*(W-.45),7.42,zc),(q*(W-.85),7.62,zc),(q*(W-1.25),7.46,zc)],.022,'brass'); k.lathe(q*(W-1.27),7.30,zc,[(.17,0),(.15,.05),(.06,.13),(0,.15)],'brass',22); k.lathe(q*(W-1.27),7.30,zc,[(0,0),(.10,0),(.10,.02),(0,.02)],'lamp',14); k.light(q*(W-1.6),6.7,zc,'#ffd9a0',2.0)
     # the round floor it turns on, with a toothed ring and degrees marked on it
     k.lathe(0,0,-5.5,[(0,.0),(5.6,.0),(5.6,.35),(5.2,.5),(0,.5)],'hulld',56); k.lathe(0,.5,-5.5,[(4.5,0),(5.0,0),(5.0,.08),(4.5,.08)],'brass',56)
     for i in range(72):
@@ -813,10 +894,10 @@ def observatory(k):
             for b in range(5): k.box(x,.2+b*.62,z,.9,.06,1.9,'wood',.01); [k.cyl(x-.4,.34+b*.62,z-.8+c*.2,.08,.8,r.choice(['clothc','cream','tan']),8,rz=-90) for c in range(9) if r.random()<.8]
             for e in (-.97,.97): k.box(x,0,z+e,.95,3.3,.07,'wood',.01)
     # the slit in the end wall it looks through
-    k.box(0,1.0,Z0+.5,3.4,7.4,.12,'navy',.01)
     for q in (-1,1): k.box(q*1.85,.6,Z0+.55,.35,8.1,.5,'brass',.04)
-    for j in range(60): s_=r.choice([.03,.04,.05,.09]); k.box(r.uniform(-1.5,1.5),1.2+r.uniform(0,7.0),Z0+.58,s_,s_,.02,r.choice(['winh','blueh','lamp']),0)
-    k.light(0,5,Z0+2.5,'#90b0ff',7.)
+    for y in (2.6,4.6,6.6): k.box(0,y,Z0+.66,3.5,.07,.08,'brass',.01)
+    k.box(0,.75,Z0+.62,4.4,.22,.5,'brass',.03)
+    k.light(0,5,Z0+2.5,'#90b0ff',7.); [k.light(q*3.2,2.6,-5.5+e*3.0,'#ffd8a0',3.2) for q in (-1,1) for e in (-1,1)]; [pendant(k,q*8.0,3.4,-9+i*5.8,H-.4,3.6,'#ffd9a6') for q in (-1,1) for i in range(4)]; hard(k,'chart',ch_)
     walkpath(k,[(-5.9,13),(-5.9,8),(-5.9,3),(-6.3,-3),(-6.3,-9),(-4.6,-12.2),(0,-12.8),(4.6,-12.2),(6.3,-9),(6.3,-3),(5.9,3),(5.9,8),(5.9,13),(2.5,11.5),(-2.5,11.5)])
     cams(k,[[(5.6,2.0,6.5),(-.4,3.6,-5.5)],[(5.6,2.4,1.5),(0,4.6,-6.5)],[(0,2.2,13.6),(0,4.4,2)],[(-5.8,1.8,9),(0,5.8,7)],[(-5.8,2.6,0),(0,4.5,-6)]])
     glows(k,[(0,6.1,7.5)])
