@@ -1,6 +1,6 @@
 # Worklog
 
-State: IN PROGRESS. 9.7 (rooms rebuilt, a first hour that explains itself, The Empty Chair, and visitors who can be met) is packed and going through the full test list. To finish: every test passes, pictures compared with 9.6, push the commit to `main`, publish. The published game is 9.6, in which the middle galaxies' stories can't be finished, so this one matters.
+State: FINISHED. 9.7 is published from 8cec042, and the download matches the build that was tested. `next` is a little ahead of it: captains you've beaten want the chair too (built and tested, for 9.8). Nothing half done.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
@@ -36,6 +36,16 @@ Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no ne
 - [ ] Windows and a real graphics card have never been tried, and can't be from here.
 
 ## Entries (newest first)
+### 25 December, session 1 (04:10 to 07:05)
+Published 9.7. All 63 tests pass on the packed game, `quality.sh` finds nothing cut down, and pictures of people, streets, cities, a fleet, the galaxies and rooms were compared with 9.6: the same or better.
+- **The worst fault yet, there since 9.4: nobody could stop the Toll King, the Mother, the Auditor or the Thing Below,** because they moved on in the same moment they arrived. The simulation settles fights by arithmetic and the tests called them beaten without meeting them. Test `meet` sends a real fleet at every sort of visitor.
+- The first hour, played by a test player who only does what the Next card says (`newcomer`). Before, it was stuck in one place at 70 minutes for want of glass nobody had mentioned. Now it has beaten the first guardian by about 23 minutes and holds three to five places at 70.
+- The Empty Chair, the raiders' second act, for the empty stretch after the Toll King (100 to 210 minutes).
+- The bathhouse, chapel, refinery, reactor, laboratory, workshop and archive rebuilt, the observatory refurnished, a fountain, a pond, and doors on every room.
+- A campaign on the 9.6 map was played to the end as sums: won, Long Night and all, at 32.3 hours. That is still well short of the 60 the owner wants.
+Next, in this order: 9.8 with the beaten captains; look for more faults of the same kind, where the simulation and the tests skip what a player really does (big jobs, duels, the Recall, the Moot from the player's side); the toll gate's own model; the galaxies' length.
+Watch out: stop test lanes before starting others, never remove files with a pattern as loose as `fin*`, and don't build models while tests run (four cores: it triples the time).
+Not tested: Windows, a real graphics card, sound by ear.
 ### 25 December, 04:10
 Published 9.6. All 60 tests pass on the packed game: 59 in one run, and `native` after its test was corrected, on the final build with nine others. `quality.sh` finds nothing cut down. Pictures of people, rooms, streets, cities, a fleet and the galaxies compared with 9.5: the same. Old saves load.
 Found on the way: the Toll King could open a gate under the guns of a fleet (he won't now), and an expedition used to stop every ship leaving home.
