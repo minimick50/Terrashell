@@ -9404,7 +9404,7 @@ func _ready():
 		for h in g.hs.H.slice(1):
 			g.hs.H.erase(h)
 		h9.v=24000.0
-		h9.t=330.0
+		h9.t=520.0
 		# somewhere the fleet can get to without fighting through the dark first
 		var way9=func(i):
 			var r=g.wd.route(g.ad.where(1),i)

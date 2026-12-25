@@ -4550,7 +4550,7 @@ func _ready():
 		var h9=g.hs.H[0]
 		for h in g.hs.H.slice(1): g.hs.H.erase(h)
 		h9.v=24000.0
-		h9.t=330.0
+		h9.t=520.0      # long enough for the fleet to be there first, whichever place it is
 		# somewhere the fleet can get to without fighting through the dark first
 		var way9=func(i): var r=g.wd.route(g.ad.where(1),i); return r!=null and not r.any(func(j): return N.holds(j))
 		if not way9.call(int(h9.to)):

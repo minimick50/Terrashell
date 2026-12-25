@@ -1,6 +1,6 @@
 # Worklog
 
-State: IN PROGRESS. Session 2: looking for faults of the kind found in session 1, where the tests skip what a player really does. 9.8 is packed and being tested. The published game is 9.7.
+State: IN PROGRESS. Sessions 2 and 3 ran together: 9.8 is tested and about to be published. Next: pick from the list below.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
@@ -30,12 +30,22 @@ Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no ne
 - [ ] The fifth galaxy is ten hours, and its last places are fought at even odds half an hour apart.
 - [ ] Half the cities in a late empire stand idle because their sheds are full (`BOOKS` lines in a `road` log).
 - [ ] Words: every text has been checked by rule for grammar and spelling (9.7), and the first hour's messages read. The rest still want reading for sense and repeats.
+- [ ] Lines and letters that come round too often in a long campaign. Radio calls and survey finds are done (9.8). Look at the small pools next: the distress call has one ending, and raids, markets and the frontier say the same few sentences for sixty hours.
 - [ ] Sound: never checked by ear, but levels, clipping and silences can be measured.
 - [ ] Speed late in the game, with everything settled (`perf`, `sums`, `brawl`).
 - [ ] Dead code, and models or sounds that nothing uses.
 - [ ] Windows and a real graphics card have never been tried, and can't be from here.
 
 ## Entries (newest first)
+### 25 December, sessions 2 and 3 (09:15 to 16:10)
+Published 9.8. How it was found and what was done:
+- **Guardians.** Fighting each with a fleet of the strength on its card (tests `guardians`, `takes`, `gatesreal`) showed the Mirror and the Unheard couldn't be beaten like that. Fixed, and idle ships now know how to fight them. The Throne takes about 1.9 times its base strength; the game gives no number for it, and a real campaign's fleet is about three times it.
+- **How ships die.** See 9.8 in `CLAUDE.md`. Fire and debris have to be filmed with every step drawn (`film()`), or the pictures lie.
+- **Fleets from afar** are about a quarter less work (test `armada`). The first way of doing it broke gun barrels and domes; only putting the ships under one another at the size they're used (test `midlook`) showed that.
+- **The first eighty minutes** on six maps found a lesson that could never end.
+- **Words.** 30 radio lines became 264, and 3 survey reports became 38.
+Tested: 71 tests on the packed game. `night` failed once: the fleet lost a fight it loses about one time in four in the published game too. The test now sends it in time, and it passed on the packed game when run again. `quality.sh` lists 39: 36 crude far-off ships replaced by the `mid_` ones, and three shaders whose text moved into shared files.
+A test that finds a loser by luck should give the fleet time to arrive, or try more than once. The scratch clock only runs while commands do, so writing words costs nothing while tests wait.
 ### 25 December, session 1 (04:10 to 07:05)
 Published 9.7. All 63 tests pass on the packed game, `quality.sh` finds nothing cut down, and pictures of people, streets, cities, a fleet, the galaxies and rooms were compared with 9.6: the same or better.
 - **The worst fault yet, there since 9.4: nobody could stop the Toll King, the Mother, the Auditor or the Thing Below,** because they moved on in the same moment they arrived. The simulation settles fights by arithmetic and the tests called them beaten without meeting them. Test `meet` sends a real fleet at every sort of visitor.
