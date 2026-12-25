@@ -74,7 +74,7 @@ func left(r,u):
 		if use(i)==u and stands(i):
 			n+=1
 	return n
-const SHE={he="she",his="her",him="her",He="She",His="Her",Him="Her","he'll":"she'll","he'd":"she'd","he's":"she's","He'll":"She'll","He'd":"She'd","He's":"She's"}
+const SHE={"he":"she","his":"her","him":"her","He":"She","His":"Her","Him":"Her","he'll":"she'll","he'd":"she'd","he's":"she's","He'll":"She'll","He'd":"She'd","He's":"She's"}
 func say(r,t):
 	# what's said about a captain, with the right word for whoever it is
 	if not "Nan " in lord(r):
