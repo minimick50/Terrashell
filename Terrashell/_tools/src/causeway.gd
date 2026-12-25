@@ -145,7 +145,7 @@ func take(x,of,left,dt,part=.34,slow=3000.0,quick=300.0):
 	if float(g.res.get(x,0.0))<=1.0 and g.rate.get(x,0.0)<=.01: return minf(left,of/(slow*1.5)*dt)      # it has run out for good. they make do without
 	# what is used up as fast as it is made shows as nothing coming in. they still get a trickle, so nothing takes for ever
 	return clampf(clampf(r,of/slow,of/quick)*dt,0.0,minf(left,maxf(0.0,float(g.res.get(x,0.0)))*.5))
-func least(x): return minf(g.ind.room.get(x,400.0)*.02,800.0)      # what always stays on the shelf
+func least(x): return maxf(minf(g.ind.room.get(x,400.0)*.02,800.0),g.ind.shelf(x))      # what always stays on the shelf
 func raise(k):
 	var q=P[str(k)]
 	q.n=int(q.n)+1

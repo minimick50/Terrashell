@@ -27,7 +27,7 @@ func throne_(kind_,no2):
 	var door=side_.filter(func(i): return 13 in Data.AREAS[i].to or i in Data.AREAS[13].to)
 	print("THRONE map ",kind_," last galaxy ",G4.size()," places, this side ",side_.size()," beyond it ",G4.filter(func(i): return i!=13 and not i in side_)," gate from ",door)
 	if door.is_empty(): no2.call("nothing leads to it")
-	var last=side_.filter(func(i): return not i in door)
+	var last=side_.filter(func(i): return not i in door and g.pe.holds(i)<0)
 	var hold_=last[-1] if last.size()>0 else door[-1]
 	for i in side_:
 		g.areas[i].won=true
@@ -533,6 +533,7 @@ func _ready():
 		if full: print("dark ",g.mine().filter(func(c): return c.dead).size()," of ",g.mine().size()," stats ",g.stats_," nem bubbles ",g.nem_cities().size()," ships ",g.ships.filter(func(s): return s.side==1).size()); for j in g.journal: if "Dominion" in j.s or "dark" in j.s or "sacked" in j.s: print("  R %d:%02d %s"%[int(j.t)/60,int(j.t)%60,j.s])
 		print("events ",evs," actions ",act," at ",int(g.T/60)," res ",g.res)
 	if "road" in want or "long" in want:
+		if OS.has_environment("MAPK"): g.map_=int(OS.get_environment("MAPK"))      # an older kind of map, to compare
 		# the whole campaign as an economy: build, research, claim planets, settle every place, beat each gate once the fleet is strong enough.
 		# PACE and DIFF set the game up, SEED its luck, GSEED its map, MINS how long to play
 		g.hud.menu(false); seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 3); g.diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1; g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"},int(OS.get_environment("GSEED")) if OS.has_environment("GSEED") else 31); g.pace=float(OS.get_environment("PACE")) if OS.has_environment("PACE") else 1.0
@@ -3940,7 +3941,7 @@ func _ready():
 			print("WAR the inner gate before: ready ",g.exit_ready(m1,kid[0])," '",W_.why_gate(m1,kid[0]),"'")
 			if g.exit_ready(m1,kid[0]): no3.call("the guardian didn't wait")
 		# every lord's way of going about it
-		var pl_=R.areas.filter(func(i): return i!=K)[0]
+		var pl_=R.areas.filter(func(i): return i!=K and W_.use(i)!="watch")[0]
 		var wm={}
 		for q in War.WAY:
 			W_.way_=q

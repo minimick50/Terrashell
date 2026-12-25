@@ -458,13 +458,19 @@ func waiting(k):
 	if g.res.get(k,0.0)<room.get(k,400.0)*.05: return true
 	for q in cx.values(): if q.need.has(k): return true
 	return false
+func shelf(k):
+	# what big jobs at home always leave: a little, and over what no ship may touch, enough for every building site that's waiting for some.
+	# without that an expedition takes the stock below the ships' own limit, and nothing leaves home for anybody until it has sailed
+	var n=0.0
+	for a in g.areas: n+=float(a.get("nd",{}).get(k,0.0))
+	return maxf(minf(80.0,room.get(k,400.0)*.1),g.fr.reserve(k)*1.1+minf(n,room.get(k,400.0)*.1))
 func load_up(dt):
 	for k in cx.keys():
 		var q=cx[k]
 		if not q.on: continue
 		for x in q.need.keys():
 			# they never strip the shelves bare
-			var n=minf(q.need[x],minf(q.all[x]/200.0*dt,maxf(0.0,g.res.get(x,0.0)-minf(80.0,room.get(x,400.0)*.1))))
+			var n=minf(q.need[x],minf(q.all[x]/200.0*dt,maxf(0.0,g.res.get(x,0.0)-shelf(x))))
 			if n<=0.0: continue
 			g.res[x]-=n
 			q.need[x]-=n

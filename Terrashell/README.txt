@@ -1,4 +1,4 @@
-TERRASHELL - version 9.5: a longer last act (Claude build)
+TERRASHELL - version 9.6: a longer beginning (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,21 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 9.6
+The first two galaxies are half as large again, in new games. The Ember Reach has 24 places in place of 14, and the second
+  galaxy 36 in place of 24. Games you've already started keep the map they began with.
+Four captains in the Ember Reach, where there was one. Each holds his own corner in his own way: one comes looking for you,
+  one builds in stone, one runs when it goes badly. Beat them and the guardians of the inner gates wake one after another,
+  each more of a fight than the last. The second galaxy has four to six lords, up from three.
+The Toll King. The raiders have a story now, like everybody else. He puts barriers across your roads and takes one crate in
+  three. Fight them or pay them, and either way he leaves his ledgers behind. Read all five and you'll have something on
+  every captain in the galaxy. Then he comes himself, and what becomes of him is up to you.
+Ten new technologies, learned from the captains and lords you beat, so the laboratories don't run out of things to do in the
+  first galaxy. Studies begin there too, once two captains have fallen.
+The expedition to the second galaxy is a real one, and garrisons in the first two put up more of a fight once you've found
+  your feet. The first hour is as gentle as it was.
+You're told you're running out of glass before you're told anything else, since nothing can be built without it.
 
 WHAT'S NEW IN 9.5
 The Long Night is a proper last act. It used to be over in under an hour for a rich empire, and a big fleet hardly noticed.
