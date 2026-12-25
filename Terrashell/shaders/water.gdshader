@@ -10,7 +10,7 @@ uniform int lamps = 0;
 uniform vec3 lampc = vec3(1.5, 0.85, 0.38);
 uniform vec4 who[16];                     // x, z of whoever stands in it, how wide they are, and when they last moved
 uniform int whos = 0;
-uniform vec4 fall = vec4(0.0);            // x, z, half as wide as it is, how hard it lands
+uniform vec4 fall = vec4(0.0);            // x, z, half as wide as it is, how hard it lands. below nothing: a ring that wide
 uniform vec3 deep = vec3(0.025, 0.15, 0.155);
 uniform float murk = 0.85;
 uniform vec3 above = vec3(0.085, 0.068, 0.058);
@@ -36,6 +36,11 @@ vec2 slope(vec2 p) {
 		vec2 cc = c + vec2(float(k & 1), float(k >> 1)) - step(fract(p / 2.3), vec2(0.5)); float h = hash(cc + 3.7);
 		float a = fract(t * 0.21 + h); vec2 o = p - (cc + 0.25 + 0.5 * vec2(hash(cc + 1.1), hash(cc + 7.9))) * 2.3; float l = max(length(o), 0.001); float s = l - a * 1.9;
 		g += o / l * cos(s * 26.0) * exp(-s * s * 45.0) * (1.0 - a) * (1.0 - a) * 0.16;
+	}
+	if (fall.w < 0.0) {
+		vec2 o = p - fall.xy; float l = max(length(o), 0.05); float s = abs(l - fall.z); float w = -fall.w * exp(-s * 1.7);
+		g += o / l * sign(l - fall.z) * cos(s * 21.0 - t * 6.5 + sin(atan(o.y, o.x) * 9.0) * 0.8) * 0.085 * w;
+		g += (vec2(vn(p * 9.0 + vec2(0.0, -t * 2.6)), vn(p * 9.0 + vec2(17.0, -t * 2.3))) - 0.5) * 0.30 * w * w;
 	}
 	if (fall.w > 0.0) {
 		vec2 o = p - fall.xy; o.x = sign(o.x) * max(abs(o.x) - fall.z, 0.0); float l = max(length(o), 0.05);
@@ -93,9 +98,9 @@ void fragment() {
 	vec3 c = mix(bed, mir, f);
 	// a bright line where it meets something, and foam under the fall
 	c += (above * 1.2 + lampc * 0.05) * smoothstep(0.05, 0.0, th) * 0.8;
-	if (fall.w > 0.0) {
-		vec2 o = rp.xz - fall.xy; float l = length(vec2(max(abs(o.x) - fall.z, 0.0) * 1.5, o.y * 0.8)); vec2 fp = rp.xz * 3.2 + vec2(0.0, -TIME * 1.1);
-		float fo = vn(fp) * 0.5 + vn(fp * 2.3 + 5.0) * 0.32 + vn(fp * 5.1 - TIME * 0.8) * 0.22; fo = smoothstep(0.34, 0.78, fo + (1.05 - l * 0.62) * fall.w - 0.30);
+	if (abs(fall.w) > 0.0) {
+		vec2 o = rp.xz - fall.xy; float l = fall.w > 0.0 ? length(vec2(max(abs(o.x) - fall.z, 0.0) * 1.5, o.y * 0.8)) : abs(length(o) - fall.z) * 4.5 + 0.55; vec2 fp = rp.xz * (fall.w > 0.0 ? 3.2 : 6.5) + vec2(0.0, -TIME * 1.1);
+		float fo = vn(fp) * 0.5 + vn(fp * 2.3 + 5.0) * 0.32 + vn(fp * 5.1 - TIME * 0.8) * 0.22; fo = smoothstep(0.34, 0.78, fo + (1.05 - l * 0.62) * abs(fall.w) - 0.30);
 		c = mix(c, vec3(0.52, 0.58, 0.58) * (0.75 + 0.4 * vn(fp * 3.0)), clamp(fo * smoothstep(3.4, 0.4, l), 0.0, 0.88));
 	}
 	ALBEDO = any(isnan(c)) || any(isinf(c)) ? deep : c;

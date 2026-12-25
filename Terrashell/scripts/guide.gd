@@ -92,7 +92,8 @@ func next():
 				u=short_word()
 		if u.size()>0:
 			return [u[0],u[1],u[2],"Before step %d"%(step+1)]
-		return [STEPS[step][0],STEPS[step][1]+still(),STEPS[step][2],"Step %d of %d"%[step+1,STEPS.size()]]
+		var w=guardian() if step==9 else ""
+		return [STEPS[step][0],w if w!="" else STEPS[step][1]+still(),STEPS[step][2],"Step %d of %d"%[step+1,STEPS.size()]]
 	if g.gt.f!=null and g.valid(g.gt.f.s):
 		var b=g.gt.f
 		var h=g.gt.hint(b)
@@ -161,7 +162,7 @@ func next():
 func dark_word():
 	for c in g.mine():
 		if c.dead and c.fix<=0:
-			return ["Rebuild %s"%c.title,"It has gone dark. Open it and choose Rebuild.","city_"+str(c.id),""]
+			return ["Rebuild %s"%c.title,"It has gone dark. Open it and choose Rebuild."+lacks(g.relight_cost(c)),"city_"+str(c.id),""]
 	return []
 const FIX={food="an Agri World",water="an Ice World",energy="a Reactor World",ore="a Mining World",metal="a Foundry"}
 func short_of(ahead=180.0):
@@ -179,7 +180,7 @@ func short_word():
 		return []
 	var nm=Data.RNAME[L[0]].to_lower()
 	var kind={food="farm",water="ice",energy="energy",ore="mining",metal="foundry"}[L[0]]
-	return [("Out of %s" if g.res.get(L[0],0.0)<4.0 else "Running short of %s")%nm,"Build %s, or buy some at the Market."%FIX[L[0]]+lacks(kind),"build",""]
+	return [("Out of %s" if g.res.get(L[0],0.0)<4.0 else "Running short of %s")%nm,"Build %s, or buy some at the Market."%FIX[L[0]]+lacks(g.build_cost(kind)),"build",""]
 func still():
 	# what a lesson about building something is still waiting for
 	var k={0:"mining",1:"foundry",2:"farm",8:"shipyard"}.get(step,"")
@@ -187,17 +188,38 @@ func still():
 		k="ice"
 	if k=="" or g.mine().any(func(c): return c.kind==k):
 		return ""
-	return lacks(k)
-func lacks(k):
-	# what can't be paid for yet, and where glass comes from, since every bubble is made of it
-	var c=g.build_cost(k)
+	return lacks(g.build_cost(k))
+func lacks(c):
+	# what can't be paid for yet, and where to get it
 	var L=[]
+	var buy=[]
 	for q in c:
-		if g.res.get(q,0.0)<c[q]:
-			L.append("%d %s"%[ceili(c[q]-g.res.get(q,0.0)),Data.RNAME[q].to_lower()])
+		if g.res.get(q,0.0)>=c[q]:
+			continue
+		L.append("%d %s"%[ceili(c[q]-g.res.get(q,0.0)),Data.RNAME[q].to_lower()])
+		if q!="cr":
+			buy.append(q)
 	if L.is_empty():
 		return ""
-	return " Still needed: %s.%s"%[", ".join(L)," The Market sells glass, and a second Foundry can make it." if g.res.get("glass",0.0)<c.get("glass",0) else ""]
+	return " Still needed: %s.%s%s"%[", ".join(L),"" if buy.is_empty() else " The Market sells %s."%("it" if L.size()==1 else "goods of every kind")," A second Foundry can make glass." if "glass" in buy else ""]
+func guardian():
+	# the weakest thing awake at a gate, how strong it is, and what the fleet comes to beside it
+	var best=-1
+	for i in [1,2,3]:
+		if g.gt.open(0,i) or not g.exit_ready(0,i):
+			continue
+		if best<0 or g.gt.rec(0,i)<g.gt.rec(0,best):
+			best=i
+	if best<0 or g.cur!=0:
+		return ""
+	var need=int(g.gt.rec(0,best))
+	var have=int(g.hud.strength(g.fleet_for("all")))
+	var t="%s keeps the way to %s: strength about %d. You have %d."%[Gates.INFO[Gates.kind(0,best)][0],Data.AREAS[best].name,need,have]
+	if have>=need:
+		return t+" Open Empire and send the fleet."
+	if g.cap_used()>=g.cap_max():
+		return t+" Your fleet is as large as it can be. A Citadel makes room for more."
+	return t+" Order another warship under Fleet."+lacks(Data.SHIP.corvette.cost)
 func host_word():
 	# the Recall comes before anything else
 	if not g.hs.on():

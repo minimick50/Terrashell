@@ -1418,7 +1418,12 @@ func _ready():
 						if g.ad.F.is_empty() and F_.size()>0: g.ad.form(F_)
 						for n in g.ad.F: g.ad.order(n,"take",i); return "sends the fleet to "+Data.AREAS[i].name
 			if t.begins_with("You're nearly out of glass"): if g.res.cr>90.0: g.trade("glass",60); return "buys glass"
-			if "The Market sells glass" in str(q[1]) and g.res.cr>400.0: g.trade("glass",20); return "buys glass"
+			if "The Market sells" in str(q[1]) and g.res.cr>300.0:
+				# buys what the card says is missing
+				var w_=str(q[1]).get_slice("Still needed: ",1).get_slice(".",0)
+				for p_ in w_.split(", "):
+					var k_=Data.RNAME.keys().filter(func(z): return Data.RNAME[z].to_lower()==p_.get_slice(" ",1))
+					if k_.size()>0 and k_[0]!="cr" and g.eco.quote(k_[0],true)*int(p_)<g.res.cr: g.trade(k_[0],int(p_)); return "buys "+p_
 			if t.begins_with("Running short of ") or t.begins_with("Out of "):
 				var k={food="farm",water="ice",energy="energy",ore="mining",metal="foundry"}.get(t.trim_prefix("Running short of ").trim_prefix("Out of "),"")
 				if k!="" and g.slots(h)<g.slot_max(h) and g.can(g.build_cost(k)): g.build(k,h); return "builds a "+k
@@ -1426,7 +1431,7 @@ func _ready():
 			if t.begins_with("Give your warships"):
 				var F_=g.ad.loose()
 				if F_.size()>0: var n=g.ad.form(F_); g.ad.order(n,"guard",0); return "forms a fleet"
-			for c in g.mine(): if c.dead and t.begins_with("Rebuild") and g.can(g.rebuild_cost()): g.relight(c); return "rebuilds "+c.title
+			for c in g.mine(): if c.dead and t.begins_with("Rebuild") and g.can(g.relight_cost(c)): g.relight(c); return "rebuilds "+c.title
 			return ""
 		while g.T<until:
 			for i in 25:

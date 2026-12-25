@@ -191,7 +191,24 @@ func walker(k,W_=null):
 		f.wk=W_
 	return f
 # ---- people who stay where they are. each is [place, which way they face, what they might be doing], and copies of one person share a drawing
+func in_shot(p):
+	# would somebody here have their head in the camera as it goes by?
+	var T_=[]
+	if SHOTS.has(mesh_name):
+		for q in SHOTS[mesh_name]:
+			T_.append([q[0],q[2]])
+	else:
+		for i in range(0,cam_pts.size()-3,2):
+			T_.append([cam_pts[i],cam_pts[i+2]])
+	for q in T_:
+		var c=Geometry3D.get_closest_point_to_segment(Vector3(p.x,q[0].y,p.z),q[0],q[1])
+		if Vector2(c.x-p.x,c.z-p.z).length()<1.35 and absf(p.y+1.5-c.y)<1.0:
+			return true
+	return false
 func gather(L,kinds,k_=1.0):
+	L=L.filter(func(q): return not in_shot(q[0]))
+	if L.is_empty():
+		return
 	var by={}
 	for i in L.size():
 		var k=kinds[(i+(i/kinds.size())*2)%kinds.size()]
@@ -393,9 +410,9 @@ func pour(L):
 		if e.name=="shine":
 			for p in e.pts:
 				shine.append(Vector4(p[0],p[1],p[2],.26))
-		if e.name=="fall":
+		if e.name in ["fall","veil"]:
 			for i in range(0,e.pts.size()-1,2):
-				falls.append([V.call(e.pts[i]),V.call(e.pts[i+1])])
+				falls.append([V.call(e.pts[i]),V.call(e.pts[i+1]),e.name=="veil"])
 	for e in L:
 		if e.name!="water":
 			continue
@@ -427,26 +444,28 @@ func pour(L):
 				in_.append(Vector4.ZERO)
 			m.set_shader_parameter("who",PackedVector4Array(in_))
 			for f in falls:
-				if absf(f[0].x-c.x)<h.x and rd<=0.0:
-					m.set_shader_parameter("fall",Vector4(f[0].x,f[0].z+f[1].z,f[1].x*.5,1.0))
+				if absf(f[0].x-c.x)>h.x or absf(f[0].y-f[1].y-c.y)>.3:
+					continue
+				m.set_shader_parameter("fall",Vector4(f[0].x,f[0].z,f[1].x+f[1].z,-1.0) if f[2] else Vector4(f[0].x,f[0].z+f[1].z,f[1].x*.5,1.0))
 			var pm=PlaneMesh.new()
 			pm.size=Vector2(h.x*2.0,(h.z if rd<=0.0 else rd)*2.0)
 			wet_(pm,m,c)
 	for f in falls:
-		for k in 3:
+		for k in 2 if f[2] else 3:
 			var m=ShaderMaterial.new()
 			m.shader=load("res://shaders/fall.gdshader")
 			m.render_priority=0 if k<2 else 1
 			m.set_shader_parameter("seed",k*2.7+1.0)
 			m.set_shader_parameter("mist",k==2)
 			if k<2:
-				m.set_shader_parameter("size",Vector3(f[1].x,f[1].y,f[1].z*(.72+k*.28)))
+				m.set_shader_parameter("size",Vector3(f[1].x*(TAU if f[2] else 1.0),f[1].y,f[1].z*(.72+k*.28)))
+				m.set_shader_parameter("ring",f[1].x if f[2] else 0.0)
 				var pm=PlaneMesh.new()
 				pm.size=Vector2(1,1)
-				pm.subdivide_width=40
+				pm.subdivide_width=72 if f[2] else 40
 				pm.subdivide_depth=26
 				var n=wet_(pm,m,f[0])
-				n.custom_aabb=AABB(Vector3(-f[1].x*.6,-f[1].y,-.3),Vector3(f[1].x*1.2,f[1].y+.2,f[1].z+.8))
+				n.custom_aabb=AABB(Vector3(-2,-f[1].y,-2),Vector3(4,f[1].y+.2,4)) if f[2] else AABB(Vector3(-f[1].x*.6,-f[1].y,-.3),Vector3(f[1].x*1.2,f[1].y+.2,f[1].z+.8))
 			else:
 				var qm=QuadMesh.new()
 				qm.size=Vector2(f[1].x*1.7,1.7)
@@ -524,6 +543,17 @@ func tick(dt):
 	for f in folk:
 		Folk.shift(f,dt)
 		f.w-=dt
+		# nobody walks into the camera: they see it coming and go the other way
+		var off_=f.n.position-cpos
+		off_.y=0.0
+		if not free and off_.length()<2.0 and t-f.get("tn",-9.0)>3.0:
+			f.w=0.0
+			if (f.b_-f.n.position).dot(off_)<0.0:
+				var wk_=f.get("wk",walk)
+				f.d=-f.d
+				f.i=posmod(f.i+f.d,wk_.size())
+				f.b_=wk_[f.i]
+			f.tn=t
 		if f.w>0:
 			continue
 		var to=f.b_-f.n.position

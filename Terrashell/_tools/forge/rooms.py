@@ -99,8 +99,14 @@ def market(k):
         k.beam((-W+1,6.8,z),(0,5.4,z),.02,'dark'); k.beam((0,5.4,z),(W-1,6.8,z),.02,'dark')
         k.light(0,5.0,z,'#ffb060',3.5)
     # the fountain where everybody meets
-    k.lathe(0,0,0,[(0,0),(3.0,0),(3.0,.6),(2.7,.6),(2.7,.3),(0,.3)],'stone',36)
-    k.cyl(0,.3,0,2.7,.22,'water',36,b=0); k.cyl(0,.3,0,.4,2.2,'stone',14); k.lathe(0,2.4,0,[(0,0),(1.2,0),(1.3,.3),(1.1,.35),(0,.25)],'brass',24); k.cyl(0,2.5,0,1.05,.08,'water',20,b=0)
+    k.lathe(0,0,0,[(0,0),(3.12,0),(3.12,.10),(3.0,.16),(3.0,.46),(3.06,.50),(3.06,.585),(2.68,.585),(2.68,.08),(0,.08)],'stone',64); k.lathe(0,.58,0,[(2.70,0),(3.04,0),(3.04,.02),(2.70,.02)],'brass',64)
+    ring_tiles(k,0,.095,0,2.62); r9=random.Random(12)
+    for i in range(70): a=r9.uniform(0,6.28); q=2.45*math.sqrt(r9.random()); k.lathe(math.cos(a)*q,.115,math.sin(a)*q,[(0,0),(.035,0),(.035,.008),(0,.008)],r9.choice(['brass','copper','brass','steel']),10,rx=r9.uniform(-14,14))
+    k.lathe(0,.08,0,[(.62,0),(.62,.16),(.44,.26),(.33,.42),(.27,.9),(.25,1.5),(.30,1.75),(.46,1.95),(.40,2.10),(.20,2.2)],'stone',32,smooth=True)
+    for i in range(6): a=i*math.pi/3; rod(k,[(math.cos(a)*.30,1.62,math.sin(a)*.30),(math.cos(a)*.62,1.86,math.sin(a)*.62),(math.cos(a)*.92,2.26,math.sin(a)*.92)],.045,'copper',t1=.03)
+    k.lathe(0,2.22,0,[(0,0),(.5,.02),(.95,.14),(1.24,.34),(1.30,.44),(1.22,.44),(1.14,.34),(.85,.18),(0,.12)],'brass',56,smooth=True)
+    k.lathe(0,2.3,0,[(0,0),(.16,.05),(.10,.30),(.07,.62),(.13,.70),(.05,.78),(0,.80)],'copper',20,smooth=True)
+    hard(k,'water',[(0,.46,0),(2.67,0,0),(0,2.60,0),(1.17,0,0)]); hard(k,'veil',[(0,2.665,0),(1.27,2.20,.42)])
     k.box(0,4.2,-14,6,1.6,.3,'clothr',.02); k.box(0,4.1,-14,6.4,.15,.4,'brass',.01)
     for q in (-1,1):
         for i in range(4): k.box(q*(W-.8),5.2,-10+i*6.5,.1,2.6,1.4,cl[i%len(cl)],0)
@@ -164,7 +170,7 @@ def vine(k,x,z,top,l,q):
         for j in range(2): leaf_(k,x-q*.05,y,zz,(-90 if q>0 else 90)+r.uniform(-75,75),r.uniform(95,150),r.uniform(.2,.36),.15,r.choice(['leaf','leafd','leafl']))
 # ---------------------------------------------------------------- greenhouse: trees, beds, a pond, a glass roof
 def greenhouse(k):
-    frame(k,('soil','stone','grass','stone'),('wwhite','glassp'),'steel','winh',lamp='#fff0c8',lp=11.,windows=False,glassroof=True)
+    frame(k,('soil','stone','grass','stone'),('wwhite','glassp'),'steel','winh',lamp='#fff0c8',lp=11.,windows=False,glassroof=True,hole=(-3.36,3.36,-4.36,2.36))
     r=k.rng
     for q in (-1,1):
         for i in range(4):
@@ -184,8 +190,18 @@ def greenhouse(k):
             vine(k,q*(W-.45),z+r.uniform(-.5,.5),7.4,r.uniform(3.2,5.4),q)
         for i in range(3): parts.tank(k,q*(W-1.8),0,-13+i*1.2+12*(i==2),.8,3.4,'copper',False)
     # the pond in the middle, with stepping stones
-    k.lathe(0,0,-1,[(0,0),(3.3,0),(3.3,.35),(3.0,.35),(3.0,.15),(0,.15)],'stone',36); k.cyl(0,.15,-1,3.0,.1,'water',36,b=0)
-    for i in range(5): k.cyl(-1.6+i*.8,.25,-1+(-.6 if i%2 else .6),.32,.12,'stone',10)
+    k.lathe(0,0,-1,[(3.0,-.72),(3.34,-.72),(3.34,.30),(3.40,.34),(3.40,.44),(2.96,.44),(2.96,-.72),(0,-.72)],'stone',64)
+    r9=random.Random(21)
+    # the corners between the round pond and the square it was cut from
+    for i in range(96):
+        a,b=i*math.pi/48,(i+1)*math.pi/48; e=lambda t:3.38/max(abs(math.cos(t)),abs(math.sin(t)))
+        if i%24 in (11,12) or e((a+b)/2)>3.42: k.add(np.array([(math.cos(a)*3.32,-.004,-1+math.sin(a)*3.32),(math.cos(a)*e(a),-.004,-1+math.sin(a)*e(a)),(math.cos(b)*e(b),-.004,-1+math.sin(b)*e(b)),(math.cos(b)*3.32,-.004,-1+math.sin(b)*3.32)]),np.tile([0,1.,0],(4,1)),np.array([(0,2,1),(0,3,2)]),'stone')
+    for i in range(330):
+        a=r9.uniform(0,6.28); q=2.9*math.sqrt(r9.random()); w=r9.uniform(.05,.15); k.lathe(math.cos(a)*q,-.735,-1+math.sin(a)*q,[(w*math.cos(t),w*.62*(1+math.sin(t))) for t in (-1.57,-.8,-.2,.35,.9,1.57)],r9.choice(['rock','stone','cream','rockd','tan']),9,smooth=True)
+    for i in range(5):
+        x,z=-1.6+i*.8,-1+(-.6 if i%2 else .6); k.lathe(x,-.72,z,[(.22,0),(.27,.5),(.30,.98),(.36,1.02),(.37,1.10),(.33,1.14),(0,1.14)],'stone',22,smooth=False)
+    for x,z,q in ((-2.1,.55,.30),(-1.72,.85,.22),(-2.45,.2,.20),(2.2,-2.1,.32),(1.75,-2.45,.24),(2.5,-1.6,.22),(.2,1.0,.24),(1.9,.75,.27),(-1.7,-2.5,.28),(-2.15,-2.2,.21),(-.4,-3.1,.24)): lily(k,x,.285,z,q,r9)
+    hard(k,'water',[(0,.28,-1),(2.955,0,0)])
     dress.tree(k,0,.3,-12.6,7.4,2.9,41,1.15); k.lathe(0,0,-12.6,[(0,0),(1.6,0),(1.6,.5),(1.4,.5),(0,.4)],'stone',24)
     for i in range(6): k.box(0,H-.5,-12+i*5,.3,.3,.3,'lamp',.02)
     walkpath(k,[(-3.6,13),(-3.6,7),(-3.8,1),(-3.8,-5),(-3.4,-10),(-1.5,-10.5),(1.5,-10.5),(3.4,-10),(3.8,-5),(3.8,1),(3.6,7),(3.6,13),(0,5.5)])
@@ -503,6 +519,29 @@ def basin(k,x0,x1,z0,z1,top,deep,cols=('teal','tblue','teal','cream')):
         for i in range(nz):
             m='cream' if j==ny-1 else 'copper' if j==ny-2 and i%2 else 'tblue' if j==ny-2 else cols[(i+j*2)%2]
             for x,q in ((x0,1),(x1,-1)): tile(x+q*.006,deep+(j+.5)*sy,z0+(i+.5)*sz,0,sy/2-.011,0,sz/2-.011,(q,0,0),m)
+def ring_tiles(k,x,y,z,R):
+    """little tiles laid in rings"""
+    r=random.Random(3); n=int(R/.16)
+    for i in range(n):
+        q0=R*i/n; q1=R*(i+1)/n-.012; c=max(6,int(2*math.pi*(q0+q1)/2/.19)); m=['teal','tblue','cream','copper'][0 if i%5 in (0,2) else 1 if i%5 in (1,3) else 2]
+        for j in range(c):
+            a0=2*math.pi*j/c; a1=2*math.pi*(j+1)/c-.012/max(q1,.05); p=[(x+math.cos(a)*q,y,z+math.sin(a)*q) for q,a in ((q0,a0),(q1,a0),(q1,a1),(q0,a1))]
+            k.add(np.array(p),np.tile([0,1.,0],(4,1)),np.array([(0,2,1),(0,3,2)]),m if r.random()<.92 else 'cream')
+def lily(k,x,y,z,R,r):
+    """a lily pad with its notch, turned up a little at the edge, and now and then a flower"""
+    n=26; a0=r.uniform(0,6.28); A=np.linspace(.16,2*math.pi-.16,n); P=[(x,y+.004,z)]; N=[(0,1,0)]
+    for q,h in ((.55,.004),(.93,.006),(1.,.03)):
+        for a in A: w=1+.03*math.sin(a*7+a0); P.append((x+math.cos(a+a0)*R*q*w,y+h,z+math.sin(a+a0)*R*q*w)); N.append((-math.cos(a+a0)*.3*(q==1),1,-math.sin(a+a0)*.3*(q==1)))
+    I=[(0,i+2,i+1) for i in range(n-1)]
+    for b in (1,1+n):
+        for i in range(n-1): I+=[(b+i,b+i+1,b+n+i+1),(b+i,b+n+i+1,b+n+i)]
+    N=np.array(N,float); N/=np.linalg.norm(N,axis=1)[:,None]; k.add(np.array(P),N,np.array(I),r.choice(['leaf','leafl','leaf'])); k.C[-1]=k.C[-1]*np.concatenate([[1.25],np.full(n,1.1),np.full(n,.95),np.full(n,.75)])[:,None]
+    if R>.26:
+        for ring,(m,l,up) in enumerate((('cream',.15,.35),('lilac',.13,.9),('cream',.10,1.6))):
+            for i in range(8):
+                a=i*.785+ring*.39; d=np.array([math.cos(a),0,math.sin(a)]); s=np.array([-d[2],0,d[0]]); c=np.array([x,y+.02,z]); t=c+d*l*math.cos(up*.8)+np.array([0,l*math.sin(up*.8),0]); mid=(c+t)/2+np.array([0,.012,0])
+                p=np.array([c,mid-s*l*.26,t,mid+s*l*.26]); nn=np.cross(p[3]-p[1],p[2]-p[0]); nn=nn/max(np.linalg.norm(nn),1e-9); nn=nn if nn[1]>0 else -nn; k.add(np.concatenate([p,p]),np.concatenate([np.tile(nn,(4,1)),np.tile(nn*.6+[0,.4,0],(4,1))]),np.array([(0,1,2),(0,2,3),(4,6,5),(4,7,6)]),m)
+        k.ball(x,y+.055,z,.028,'yellow',8)
 def tray(k,x,y,z,ry,v):
     """a wooden tray left floating: tea, or a candle, or somebody's flowers"""
     with k.at(x,y,z,ry):
