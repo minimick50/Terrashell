@@ -14,6 +14,11 @@ Big ships die properly. Fire runs along a crack, the hull breaks across it in a 
   still glowing. Those halves are the wreck you send a salvage ship to. The guardians of the gates go the same way.
   A dying ship used to be drawn twice, with its wreck already lying across it, and its explosion was a few soft dots.
 Debris is torn hull plate in the ship's own colours, hot at the edges, and an asteroid breaks into rock.
+Thirty-eight things to find out there, where there were three. Send a ship to a derelict, an oddity or a drifting freighter and it
+  comes back with something you haven't heard before: a door with no wall, nineteen cats, a sun about four feet across. Each has
+  its own choices, and none of them comes round again until you've had the rest.
+Your ships have far more to say for themselves, and it fits: who's talking, who they're facing, how badly they're hurt, whether
+  they've just come home. Nothing is said twice until everything else has been.
 Every guardian can be beaten by a fleet of the strength its card gives. Some couldn't. The Mirror made new copies the moment the
   last ones broke, so a small fleet could never finish it: now it's left facing you alone for a while. The Unheard could hold
   a ship and never let go. The very first guardians hit a fifth less hard.

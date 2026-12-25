@@ -2724,7 +2724,7 @@ func _draw():
 				txt(Vector2(xb+48,yb+15),q[1] if q[1].length()<52 else q[1].left(49)+"...",INK,15,false)
 				draw_rect(Rect2(xb+48,yb+22,312,5),Color(.03,.027,.027))
 				draw_rect(Rect2(xb+49,yb+23,310*f,3),ACC)
-		var R=g.rad.now; if not R.is_empty(): var t=(R.w+":  " if R.w!="" else "")+R.t; var a=clampf(min(R.l,3.2-R.l)*5.0,0,1); var w=F.get_string_size(t,0,-1,18).x; var ry=134.0 if g.gt.f!=null else 0.0; plq(Rect2(vs.x/2-w/2-14,62+ry,w+28,29),null,a); txt(Vector2(vs.x/2,82+ry),t,Color(.78,.9,1,a),18)
+		var R=g.rad.now; if not R.is_empty(): var t=(R.w+":  " if R.w!="" else "")+R.t; var a=clampf(min(R.l,R.get("of",3.2)-R.l)*5.0,0,1); var w=F.get_string_size(t,0,-1,18).x; var ry=134.0 if g.gt.f!=null else 0.0; plq(Rect2(vs.x/2-w/2-14,62+ry,w+28,29),null,a); txt(Vector2(vs.x/2,82+ry),t,Color(.78,.9,1,a),18)
 	if menu_n==null and g.started and g.pilot==null and not far and not g.orbit and g.drag0==null and not over_ui():
 		g.hov_t-=get_process_delta_time(); var mp=get_local_mouse_position(); if g.hov_t<=0: g.hov_t=.06; g.hov=g.what(mp)
 		var W=g.hov

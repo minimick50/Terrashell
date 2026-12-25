@@ -1497,7 +1497,7 @@ func hurt(t,d,by):
 		else: boom(t.position,t.size()*.9); wreckage(t.position,t.size(),t.vel,t.side)
 		if t.boss!=null: gone(t); sel.erase(t); gt.part_down(t); t.queue_free(); return
 		if t.side!=0 and (by==null or (is_instance_valid(by) and by.side==0)): stats_.kills+=1; yd.credit(by,t); gr.gain("voss",.5+t.size()*.35); if by!=null and by==pilot: gr.gain("iona",3)
-			;rad.call_("kill",by); if t.side==1: rv.P=max(0.0,rv.P-.02*Data.SHIP[t.cls].cap); if t.title=="Dominion scout": rv.rel-=3
+			;rad.call_("kill",by,t); if t.side==1: rv.P=max(0.0,rv.P-.02*Data.SHIP[t.cls].cap); if t.title=="Dominion scout": rv.rel-=3
 		sv.died(t,by)
 		if t.has_meta("capt"): sg.fell(t)
 		if str(t.get_meta("sig",""))=="swarm":
@@ -1840,7 +1840,7 @@ func command(mp):
 	if list.is_empty(): return
 	 list.sort_custom(func(a,b): return a.size()>b.size())
 	var foe=t!=null and ((t is Ship and hostile(0,t.side)) or (t is City and t.owner_id in [1,2]))
-	rad.call_("attack" if foe else "move",list[0])
+	rad.call_("attack" if foe else "move",list[0],t if foe else null)
 	if foe: for s in list: s.tgt=t; s.order="attack"; s.goal=null
 		;hud.ping(t.position,Color(1,.35,.2)); return play("attack")
 	if t!=null and (t is Ship and t.side==0 and not t in sel or t is City and t.owner_id in [0,3]): for s in list: s.order="guard"; s.guard=t; s.tgt=null; s.off=formation(i,list.size(),s)+(Vector3(0,3,0) if t is Ship else Vector3(0,2,t.radius()+8)); i+=1

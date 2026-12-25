@@ -4464,7 +4464,7 @@ func _draw():
 		var R=g.rad.now
 		if not R.is_empty():
 			var t=(R.w+":  " if R.w!="" else "")+R.t
-			var a=clampf(min(R.l,3.2-R.l)*5.0,0,1)
+			var a=clampf(min(R.l,R.get("of",3.2)-R.l)*5.0,0,1)
 			var w=F.get_string_size(t,0,-1,18).x
 			var ry=134.0 if g.gt.f!=null else 0.0
 			plq(Rect2(vs.x/2-w/2-14,62+ry,w+28,29),null,a)

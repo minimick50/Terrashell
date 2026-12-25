@@ -659,6 +659,8 @@ func cross(s,to):
 			s.goal=g.cw.spot(to)
 	if to==g.view:
 		g.ring(s.position,s.size()*1.4+3.0)
+		if g.warship(s):
+			g.rad.call_("home" if to==0 else "arrive",s)
 # ---- the part of every area's clock that always runs
 func others(dt):
 	var o=g.cur

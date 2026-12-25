@@ -7326,6 +7326,165 @@ func _ready():
 				n.queue_free()
 			await get_tree().process_frame
 		print("DONE")
+	if "radio" in want:
+		# what ships say: the right sort of line for who's speaking and what they're facing, and nothing twice until the rest of its kind has been heard
+		var noR=func(w):
+			printerr("SCRIPT ERROR: RADIO ",w)
+		g.hud.menu(false)
+		g.late_game()
+		run(1.0)
+		var Q=g.rad
+		for k in Radio.L:
+			if not Radio.WAIT.has(k) and not k.contains("_"):
+				noR.call("no wait for "+k)
+			if k.contains("_") and not Radio.WAIT.has(k.get_slice("_",0)):
+				noR.call("nothing leads to "+k)
+			var seen_={}
+			for n in Radio.L[k].size():
+				seen_[Q.draw(k)]=1
+			if seen_.size()!=Radio.L[k].size():
+				noR.call("%s repeats itself: %d of %d"%[k,seen_.size(),Radio.L[k].size()])
+			for w in Radio.L[k]:
+				if w.length()>54:
+					noR.call("too long: "+w)
+		var heard={}
+		var mk=func(c,sd):
+			var s=g.add_ship(c,sd,Vector3(300,20,300))
+			s.tgt=null
+			return s
+		for c in ["corvette","flagship","miner","freighter","frigate"]:
+			var s=mk.call(c,0)
+			for n in 40:
+				heard[Q.fits("select",s,null)]=1
+			s.hp=s.maxhp*.2
+			if Q.fits("select",s,null)!="select_hurt":
+				noR.call("a hurt ship isn't saying so")
+		for n in 60:
+			heard[Q.fits("select",g.wayfarer(),null)]=1
+		for q in [["corvette",1],["flagship",1],["frigate",2]]:
+			var s=mk.call(q[0],q[1])
+			for n in 40:
+				heard[Q.fits("attack",null,s)]=1
+				heard[Q.fits("kill",null,s)]=1
+		heard[Q.fits("attack",null,g.cities[0])]=1
+		print("RADIO sorts heard ",heard.keys())
+		for w in ["select_big","select_small","select_civil","select_miner","select_way","attack_dominion","attack_big","kill_big","attack_city"]:
+			if not heard.has(w):
+				noR.call("never heard "+w)
+		for x in g.ships.duplicate():
+			if x.side in [1,2]:
+				g.gone(x)
+				x.queue_free()
+		# a quiet hour
+		g.ev_t=9e9
+		g.party=9e9
+		g.nest_t=9e9
+		g.rv.next=9e9
+		g.fn.next=9e9
+		g.bj.next=9e9
+		g.sg.sky_t=9e9
+		var said={}
+		var was=""
+		for n in 7200:
+			Q.tick(.5)
+			if not Q.now.is_empty() and Q.now.t!=was:
+				was=Q.now.t
+				said[was]=said.get(was,0)+1
+		print("RADIO an hour with nothing happening: ",said.size()," remarks, most often ",said.values().max() if said.size()>0 else 0)
+		if said.size()<6 or said.size()>16 or said.values().max()>1:
+			noR.call("small talk is off")
+		print("DONE")
+	if "finds" in want:
+		# every report a survey ship can send: nothing twice until all of its kind have been, every choice taken both ways, and the longest of them on the card to be looked at
+		var noF=func(w):
+			printerr("SCRIPT ERROR: FINDS ",w)
+		g.hud.menu(false)
+		g.late_game()
+		g.ev_t=9e9
+		g.sig_t=9e9
+		g.party=9e9
+		run(1.0)
+		g.hud.show_panel("")
+		for k in g.crew:
+			g.crew[k]=maxi(1,int(g.crew[k]))
+		for q in g.bd.items.duplicate():
+			g.bd.items.erase(q)
+		var worth={}
+		var long_=["",0,0]
+		for ty in Finds.ALL:
+			g.stats_.erase("finds")
+			var L=Finds.ALL[ty]
+			var seen_={}
+			for n in L.size():
+				seen_[Finds.pick(g,ty,1,1.0).t]=1
+			if seen_.size()!=L.size():
+				noF.call("%s: %d of %d before one came twice"%[ty,seen_.size(),L.size()])
+			# and through a save
+			var F_=JSON.parse_string(JSON.stringify(g.stats_.finds))
+			g.stats_.finds=F_
+			Finds.pick(g,ty,1,1.0)
+			worth[ty]=[]
+			for n in L.size():
+				if L[n].t.length()+L[n].h.length()>long_[1]:
+					long_=[ty,L[n].t.length()+L[n].h.length(),n]
+				if L[n].o.size()!=3:
+					noF.call(L[n].h+" hasn't three choices")
+				for i in 3:
+					var o=L[n].o[i]
+					if o.has("p")!=o.has("bad") or o.has("p")!=o.has("rb"):
+						noF.call(L[n].h+": half a gamble")
+					if o.has("crew") and not Data.CREW.has(o.crew):
+						noF.call("nobody called "+o.crew)
+					for w in [o.get("fx",{}),o.get("bad",{}),o.get("c",{})]:
+						for x in w:
+							if not x in Finds.RAW+["strip","sale"] and not Data.RNAME.has(x) and x!="rp" and x!="cr":
+								noF.call("%s: what's %s?"%[L[n].h,x])
+					for way in ([0.0,1.0] if o.has("p") else [1.0]):
+						g.stats_.finds={ty:range(L.size()).filter(func(z): return z!=n)}
+						g.add_signal({type=ty,pos=Vector3(260,10,200),seen=true,done=false,sub="mining",v=1})
+						var sg=g.signals[-1]
+						g.bd.report(sg,g.wayfarer())
+						var it=null
+						for q in g.bd.items:
+							if is_same(q.get("sig"),sg):
+								it=q
+						if it==null:
+							noF.call(L[n].h+" never arrived")
+							continue
+						if it.e.t!=L[n].t.replace("{cl}",Data.SHIP[g.wreck_class(1)].name.to_lower()):
+							noF.call("got %s, not %s"%[it.e.t.left(30),L[n].t.left(30)])
+						if o.has("p"):
+							it.e.o[i].p=way*2.0-.5
+						for k in Data.RNAME:
+							g.res[k]=maxf(g.res.get(k,0.0),4000.0)
+						var before=0.0
+						for k in g.res:
+							before+=g.res[k]*Data.PRICE.get(k,1.0)
+						g.bd.open(it.id)
+						g.choose(i)
+						var said=g.ev.done if g.ev!=null else ""
+						if not (o.get("rb","") if way==0.0 else o.r).left(16) in said:
+							noF.call("%s, choice %d: said '%s'"%[L[n].h,i,said.left(60)])
+						var after=0.0
+						for k in g.res:
+							after+=g.res[k]*Data.PRICE.get(k,1.0)
+						if i==0 or not o.has("crew"):
+							worth[ty].append(int(after-before))
+						g.close_event()
+						for q in g.bd.items.duplicate():
+							g.bd.items.erase(q)
+						g.boosts=[]
+			print("FINDS %-9s %d of them, a choice is worth from %d to %d, %d on average"%[ty,L.size(),worth[ty].min(),worth[ty].max(),worth[ty].reduce(func(a,b): return a+b,0)/worth[ty].size()])
+		for sh in [[long_[0],long_[2]],["derelict",11],["anomaly",4]]:
+			g.stats_.finds={sh[0]:range(Finds.ALL[sh[0]].size()).filter(func(z): return z!=sh[1])}
+			g.add_signal({type=sh[0],pos=Vector3(260,10,200),seen=true,done=false,sub="mining",v=1})
+			g.bd.report(g.signals[-1],g.wayfarer())
+			g.hud.toasts=[]
+			g.bd.open(g.bd.items[-1].id)
+			run(.3)
+			await shot("find_%s_%d"%sh)
+			g.close_event()
+		print("DONE")
 	if "chase" in want:
 		# the button a player presses: a fleet at home, "Go after" or "Guard the galaxy", and everybody the stories send moving at their own pace. does it ever catch them?
 		# (not the Thing Below: it comes up five minutes after it's baited, where you chose, and you're told to have your ships there first)

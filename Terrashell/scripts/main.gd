@@ -3829,7 +3829,7 @@ func hurt(t,d,by):
 			gr.gain("voss",.5+t.size()*.35)
 			if by!=null and by==pilot:
 				gr.gain("iona",3)
-			rad.call_("kill",by)
+			rad.call_("kill",by,t)
 			if t.side==1:
 				rv.P=max(0.0,rv.P-.02*Data.SHIP[t.cls].cap)
 				if t.title=="Dominion scout":
@@ -4557,7 +4557,7 @@ func command(mp):
 		return
 	list.sort_custom(func(a,b): return a.size()>b.size())
 	var foe=t!=null and ((t is Ship and hostile(0,t.side)) or (t is City and t.owner_id in [1,2]))
-	rad.call_("attack" if foe else "move",list[0])
+	rad.call_("attack" if foe else "move",list[0],t if foe else null)
 	if foe:
 		for s in list:
 			s.tgt=t
