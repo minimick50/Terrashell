@@ -575,7 +575,7 @@ func sunk(s):
 	var cg=note(s,"cg")
 	if cg==null: return
 	lost+=float(cg.n)*Data.PRICE[cg.k]
-	g.notify("A %s has been lost, with %d %s aboard."%[Data.SHIP[s.cls].name.to_lower(),cg.n,Data.RNAME[cg.k].to_lower()],"ff9a7a")
+	g.notify("%s has been lost, with %d %s aboard."%[Data.An(Data.SHIP[s.cls].name.to_lower()),cg.n,Data.RNAME[cg.k].to_lower()],"ff9a7a")
 func doing(s):
 	# one line for the list
 	if s is Mem: return "On the way to %s"%Data.AREAS[s.ar].name if far.any(func(e): return int(e.q.get("uid",0))==s.uid) else "Asleep in %s"%Data.AREAS[s.ar].name

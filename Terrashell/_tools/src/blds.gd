@@ -58,7 +58,7 @@ func build(c,id):
 	if why(c,id)!="" or not g.can(k): return
 	g.pay(k); var L=list(c).duplicate(); L.append(id); set_list(c,L)
 	g.play("build"); g.gr.gain("mara",5); g.gr.changed()
-	g.notify("%s: a %s is open."%[c.title,T[id].name.to_lower()],"f2c46d")
+	g.notify("%s: %s is open."%[c.title,Data.an(T[id].name.to_lower())],"f2c46d")
 	if g.hud: g.hud.refresh()
 func pull(c,i):
 	var L=list(c).duplicate()

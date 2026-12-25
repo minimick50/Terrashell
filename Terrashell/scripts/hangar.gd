@@ -632,7 +632,7 @@ func grow(h,n):
 	s2.sel=true
 	g.hud.hship=s2
 	g.play("good")
-	g.notify("The %s has a new hull. She's a %s now."%[s2.nm.trim_prefix("The "),Data.SHIP[n].name.to_lower()],"f2c46d")
+	g.notify("The %s has a new hull. She's %s now."%[s2.nm.trim_prefix("The "),Data.an(Data.SHIP[n].name.to_lower())],"f2c46d")
 # ---- the Wayfarer is rebuilt, never replaced
 func way_cost(h):
 	var o={}
@@ -678,7 +678,7 @@ func dome_cost(h):
 	return o
 func dome_why(h,k):
 	if not g.wd.bubbles().any(func(c): return c.owner_id==0 and c.kind==k):
-		return "You need a %s of your own first."%Data.CITY[k].name
+		return "You need %s of your own first."%Data.an(Data.CITY[k].name)
 	if k in domes(h):
 		return "She already carries one."
 	if not g.docked_near(h):
@@ -694,7 +694,7 @@ func plant(h,i,k):
 	h.kit=""
 	h.dress(slots(h))
 	g.play("build")
-	g.notify("A %s is growing aboard the Wayfarer."%Data.WDOME[k].n.to_lower(),"9fe0a8")
+	g.notify("%s is growing aboard the Wayfarer."%Data.An(Data.WDOME[k].n.to_lower()),"9fe0a8")
 func wfx(h,k):
 	var v=0.0
 	if h.cls!="scout" or h.side!=0:

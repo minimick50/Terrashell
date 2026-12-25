@@ -1040,7 +1040,7 @@ func city_grow(c):
 			var mc=g.mech_cost(c)
 			card("Build a %s"%M[0],"A working mech for this bubble. "+M[1]+" Each one adds the same again.",mc,"Build",func(): g.add_mech(c); refresh(),not g.can(mc),"",["mech",ACC])
 		elif mr==0:
-			body.add_child(lab("A %s can work here from level 3. %s"%[M[0],M[1]],DIM,16))
+			body.add_child(lab("%s can work here from level 3. %s"%[Data.An(M[0]),M[1]],DIM,16))
 		else:
 			body.add_child(lab("%d %s%s at work. %s"%[c.mechs,M[0],"s" if c.mechs>1 else "",M[1]],Color("8fc8e8"),16))
 	if c.kind=="shipyard":

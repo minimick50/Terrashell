@@ -75,7 +75,7 @@ func build(c,id):
 	g.play("build")
 	g.gr.gain("mara",5)
 	g.gr.changed()
-	g.notify("%s: a %s is open."%[c.title,T[id].name.to_lower()],"f2c46d")
+	g.notify("%s: %s is open."%[c.title,Data.an(T[id].name.to_lower())],"f2c46d")
 	if g.hud:
 		g.hud.refresh()
 func pull(c,i):

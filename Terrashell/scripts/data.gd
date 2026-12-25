@@ -4,6 +4,8 @@ const FINE=["glass","parts","cloth","brandy","instr","engine"]
 const NATIVE={undead="oil",machines="cogs",swarm="chitin",shard="chime",abyss="pearl",dominion="black"}      # each galaxy has something no other does
 static var RES=BAR+FINE
 static var K=[]          # everything that takes up room: all but credits and research
+static func an(s): return ("an " if s.substr(0,1).to_lower() in "aeiou" else "a ")+s      # an archive, a workshop
+static func An(s): return ("An " if s.substr(0,1).to_lower() in "aeiou" else "A ")+s
 static func sort_goods():
 	RES=[]      # a new list each time: adding two fixed lists gives back the same one, and things pile up in it
 	RES.append_array(BAR)

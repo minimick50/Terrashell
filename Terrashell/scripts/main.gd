@@ -1300,7 +1300,7 @@ func spawn_sig(p,tg,road=null):
 	quiet("%s: %s"%[S.n,S.d],"ffb08a")
 	if not gal_said.has("sig_"+th):
 		gal_said["sig_"+th]=1
-		notify("A %s is with them. %s"%[S.n.to_lower(),S.d],"ffb08a")
+		notify("%s is with them. %s"%[Data.An(S.n.to_lower()),S.d],"ffb08a")
 	return s
 func sig_ai(s,dt):
 	# the signature ships each do one thing nothing else does
@@ -1799,7 +1799,7 @@ func build(k,par=null):
 	if par==null or par.owner_id!=0:
 		par=mine().filter(func(c): return c.kind=="home")[0]
 	if cur!=0 and k!="home" and not k in Data.place(cur).kinds:
-		notify("%s is no place for a %s."%[A_().name,Data.CITY[k].name],"ff9a7a")
+		notify("%s is no place for %s."%[A_().name,Data.an(Data.CITY[k].name)],"ff9a7a")
 		return null
 	if cur!=0 and not wd.supplied(cur):
 		notify("Nothing can be built here until supplies get through.","ff9a7a")
@@ -2457,7 +2457,7 @@ func add_mech(c):
 	if c.near:
 		c.set_near(false)
 		c.set_near(true)
-	notify("A %s walks out of the workshop in %s."%[Data.MECHS[c.kind][0],c.title],"f2c46d")
+	notify("%s walks out of the workshop in %s."%[Data.An(Data.MECHS[c.kind][0]),c.title],"f2c46d")
 func near_home(h):
 	return mine().any(func(c): return not c.dead and c.position.distance_to(h.position)<c.radius()+55.0)
 func docked_near(h):
@@ -2939,7 +2939,7 @@ func raiders_ai(dt):
 			s.loot=hg.roll(hg.drop_tier(),.22)
 	var what_="your %s"%tg.title.to_lower() if tg is Ship else tg.title if tg!=null else "the road to %s"%road.b.title
 	if boss_:
-		notify("A %s is leading a raid on %s. They carry good parts."%[A_().foe.trim_prefix("The ").split(" ")[0]+" captain",what_],"ffb08a")
+		notify("%s is leading a raid on %s. They carry good parts."%[Data.An(A_().foe.trim_prefix("The ").split(" ")[0]+" captain"),what_],"ffb08a")
 		play("alert")
 	else:
 		quiet("%s are after %s."%[A_().foe,what_],"ffb08a")

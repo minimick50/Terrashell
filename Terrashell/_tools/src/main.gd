@@ -338,7 +338,7 @@ func spawn_sig(p,tg,road=null):
 		# the lamp somebody left burning in her
 		var lp=MeshInstance3D.new(); lp.mesh=City.mesh("b_lamp_0"); lp.position=Vector3(0,6.6,7); lp.scale=Vector3.ONE*.75; lp.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; s.mi.add_child(lp)
 		var gm=ShaderMaterial.new(); gm.shader=load("res://shaders/sprite.gdshader"); gm.set_shader_parameter("col",Vector3(.4,1.0,.55)*.8); gm.set_shader_parameter("core",.05); gm.set_shader_parameter("rays",.4); gm.set_shader_parameter("fade",.6); var gq=QuadMesh.new(); gq.size=Vector2(2,2); var gn=MeshInstance3D.new(); gn.mesh=gq; gn.material_override=gm; gn.scale=Vector3.ONE*13.0; gn.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lp.add_child(gn)
-	quiet("%s: %s"%[S.n,S.d],"ffb08a"); if not gal_said.has("sig_"+th): gal_said["sig_"+th]=1; notify("A %s is with them. %s"%[S.n.to_lower(),S.d],"ffb08a")
+	quiet("%s: %s"%[S.n,S.d],"ffb08a"); if not gal_said.has("sig_"+th): gal_said["sig_"+th]=1; notify("%s is with them. %s"%[Data.An(S.n.to_lower()),S.d],"ffb08a")
 	return s
 func sig_ai(s,dt):
 	# the signature ships each do one thing nothing else does
@@ -557,7 +557,7 @@ func build_cost(k):
 func build(k,par=null):
 	if par==null: par=home_of(sel_city) if k!="home" else (sel_city if sel_city and sel_city.owner_id==0 else null)
 	if par==null or par.owner_id!=0: par=mine().filter(func(c): return c.kind=="home")[0]
-	if cur!=0 and k!="home" and not k in Data.place(cur).kinds: notify("%s is no place for a %s."%[A_().name,Data.CITY[k].name],"ff9a7a"); return null
+	if cur!=0 and k!="home" and not k in Data.place(cur).kinds: notify("%s is no place for %s."%[A_().name,Data.an(Data.CITY[k].name)],"ff9a7a"); return null
 	if cur!=0 and not wd.supplied(cur): notify("Nothing can be built here until supplies get through.","ff9a7a"); return null
 	if k!="home" and slots(par)>=slot_max(par): notify("%s already anchors %d specialists."%[par.title,slot_max(par)]+(" Found another Home City." if cur==0 else " Raise its level for more room."),"ff9a7a"); return null
 	var cost=build_cost(k); if not can_here(cost): notify("Not enough resources for "+Data.CITY[k].name+".","ff9a7a"); return null
@@ -900,7 +900,7 @@ func add_mech(c):
 	var q=mech_cost(c); if c.mechs>=mech_room(c) or not can(q): return
 	pay(q); c.mechs+=1; play("build"); gr.changed()
 	if c.near: c.set_near(false); c.set_near(true)
-	notify("A %s walks out of the workshop in %s."%[Data.MECHS[c.kind][0],c.title],"f2c46d")
+	notify("%s walks out of the workshop in %s."%[Data.An(Data.MECHS[c.kind][0]),c.title],"f2c46d")
 func near_home(h): return mine().any(func(c): return not c.dead and c.position.distance_to(h.position)<c.radius()+55.0)
 func docked_near(h):
 	# close enough to a working yard, and nobody shooting at her
@@ -1077,7 +1077,7 @@ func raiders_ai(dt):
 			s.body="b_reed"; s.blen=Gates.BL.b_reed*.55; s.remodel(); s.title="A Reed"; s.maxhp*=3.2; s.hp=s.maxhp; s.dmgk*=1.7; s.spdk*=1.4; s.loot=hg.roll(hg.drop_tier(),.3); notify("A Reed is with the raiders. It goes for whatever is weakest.","ffb08a")
 		if i==0 and boss_: s.title=A_().foe.trim_prefix("The ").split(" ")[0]+" captain"; s.maxhp*=1.9; s.hp=s.maxhp; s.dmgk*=1.35; s.vis=1.25; s.mi.scale*=1.25; s.loot=hg.roll(hg.drop_tier(),.22)
 	var what_="your %s"%tg.title.to_lower() if tg is Ship else tg.title if tg!=null else "the road to %s"%road.b.title
-	if boss_: notify("A %s is leading a raid on %s. They carry good parts."%[A_().foe.trim_prefix("The ").split(" ")[0]+" captain",what_],"ffb08a"); play("alert")
+	if boss_: notify("%s is leading a raid on %s. They carry good parts."%[Data.An(A_().foe.trim_prefix("The ").split(" ")[0]+" captain"),what_],"ffb08a"); play("alert")
 	else: quiet("%s are after %s."%[A_().foe,what_],"ffb08a"); hud.toast("Raiders are after %s."%what_,"ffb08a")
 	if cur==view: play("s_"+(th_ if Data.THEMES.has(th_) else "raiders"))
 func band(i):

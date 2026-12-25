@@ -12,8 +12,8 @@ const FOUNDER={
 const ORDER=["look","background","personality","asset","contact","speciality","complication","family"]
 const ONAME={look="Appearance",background="Background",personality="Personality",asset="Starting asset",contact="Personal contact",speciality="Speciality",complication="Complication",family="Family name"}
 const TRAIT={tireless=["Tireless","+8% output"],thrifty=["Thrifty","Upgrades cost 12% less here"],beloved=["Beloved","Mood settles higher"],stubborn=["Stubborn","Shell is 25% tougher"],tinkerer=["Tinkerer","Adds a little research"],grumbler=["Grumbler","+12% output, but mood settles lower"]}
-const FIRST=["Tamsin","Osric","Della","Bram","Ines","Corvin","Maud","Teo","Petra","Silas","Ruth","Anselm","Yara","Gideon","Noor","Halvard","Edda","Marek","Sunniva","Ambrose","Lotte","Idris","Wilhelmina","Cato","Oriel","Jorah","Pilar","Emeka","Greta","Tobias"]
-const LAST=["Ashdown","Pell","Crane","Voskuil","Thackeray","Moss","Quill","Barrow","Finch","Orlov","Saltmarsh","Hobb","Ferreira","Kettle","Dray","Winterbourne","Mbeki","Locke","Tull","Sorrel"]
+const FIRST=["Tamsin","Osric","Della","Bram","Ines","Corvin","Maud","Teo","Petra","Silas","Ruth","Anselm","Yara","Gideon","Noor","Halvard","Edda","Marek","Sunniva","Ambrose","Lotte","Idris","Wilhelmina","Cato","Oriel","Jorah","Pilar","Emeka","Greta","Tobias","Agnes","Bashir","Clemency","Dov","Esther","Farid","Gwen","Hamish","Ida","Jonas","Keziah","Leopold","Mercy","Nils","Odette","Pascal","Queenie","Rafael","Saskia","Thaddeus","Una","Viktor","Winifred","Xanthe","Yusuf","Zelda","Amara","Barnaby","Constance","Dmitri","Elspeth","Fergus","Hester","Ignatius","Josephine","Kwame","Lucian","Marguerite","Nadia","Orla","Percival","Rosalind","Stefan","Theodora","Ulrich","Vera","Wendell","Zadie","Alasdair","Beatrix"]
+const LAST=["Ashdown","Pell","Crane","Voskuil","Thackeray","Moss","Quill","Barrow","Finch","Orlov","Saltmarsh","Hobb","Ferreira","Kettle","Dray","Winterbourne","Mbeki","Locke","Tull","Sorrel","Adeyemi","Bellweather","Carraway","Drummond","Eastlake","Fairweather","Gantry","Hallow","Ibarra","Jessop","Karlsson","Larkspur","Mortlake","Nakamura","Oyelaran","Pemberton","Quennell","Rooke","Sandoval","Tolliver","Underhill","Vance","Whitlock","Yarrow","Zielinski","Abernathy","Birdwhistle","Cobbold","Dunmore","Everett","Fennimore","Greaves","Hawthorne","Inskip","Kowalski","Lovelace","Merriweather","Northcott","Okonkwo","Pickering","Ravenscroft","Stannard","Tremayne","Ullman","Vasquez","Wexcombe","Aldous","Brandt","Catchpole","Delacroix","Eriksen","Farrow","Gallowglass","Hargreave","Iyer","Juniper","Kincaid","Lamplough","Marchetti","Nightingale"]
 # fx keys: cr food water energy ore metal crystal circuits hull ammo rp | mood | all (output multiplier for secs) | rel | raid | ship | reveal
 const EVENTS=[
  {id="crane",who="gov",at=["home","shipyard","foundry"],h="Crane down",t="{gov} here, in {city}. The big crane's jammed over the market with a load still on it. People are standing underneath placing bets.",o=[{l="Pay for a proper repair",c={cr=60},fx={mood=6},r="Fixed by teatime. The bookmaker is furious."},{l="Let them sort it out",p=.5,fx={mood=2,metal=15},r="They got it down with rope and swearing. They even kept the scrap.",bad={mood=-8},rb="It came down by itself. Nobody was hurt, but nobody is pleased."},{crew="mara",l="Send Mara up there",fx={mood=10,metal=40},r="Mara climbed up, hit it twice and it worked. She has opinions about who maintained it."}]},
@@ -80,7 +80,15 @@ const THRONE={id="throne",who="stranger",at=[],h="The chair is empty",t="The doo
  {l="Give it back to everyone",fx={ending="free"},r="Nobody knew what to say. Then somebody in Emberhold started cheering, and it took five galaxies to stop."},
  {l="Sit down",fx={ending="keep"},r="It's comfortable. That's the worrying part."},
  {l="Put out the last lamp and listen",fx={ending="listen"},r="It's quiet for a long time. Then, very far off, something hums your tune back to you."}]}
-static func new_gov(r): return {n=FIRST[r.randi()%FIRST.size()]+" "+LAST[r.randi()%LAST.size()],t=TRAIT.keys()[r.randi()%6]}
+static var met=[]      # the names given out lately, so the next few people aren't all cousins
+static func new_gov(r):
+	var a=r.randi()%FIRST.size()
+	var b=r.randi()%LAST.size()
+	while met.has(FIRST[a]): a=(a+7)%FIRST.size()
+	while met.has(LAST[b]): b=(b+11)%LAST.size()
+	met.append_array([FIRST[a],LAST[b]])
+	met=met.slice(-80)
+	return {n=FIRST[a]+" "+LAST[b],t=TRAIT.keys()[r.randi()%6]}
 static var _tex={}
 static func portrait(k):
 	# a picture in a "portraits" folder next to the game always wins, so art can be swapped without rebuilding

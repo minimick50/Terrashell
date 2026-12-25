@@ -242,7 +242,7 @@ func taken(i):
 	steady()
 	var L=left(r,u)
 	var w={yard="No more ships will come out of it." if L==0 else "They have %d more."%L,works="Every garrison round here is weaker for it.",store="They're down to what's in their pockets. Every garrison in the region is a fifth weaker." if L==0 else "They have %d more."%L,watch="Nobody next door will be warned."}[u]
-	g.notify("Their %s at %s is out of the war. %s"%[USE[u].n.to_lower(),Data.AREAS[i].name,w],"8fd07a")
+	g.notify("Their %s at %s %s out of the war. %s"%[USE[u].n.to_lower(),Data.AREAS[i].name,"are" if u in ["store","works"] else "is",w],"8fd07a")
 	g.gr.changed()
 func fell(r):
 	downs[r]=1
