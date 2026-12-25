@@ -15,7 +15,7 @@ const INFO={
 	throne=["The Crimson Throne","Where the red light comes from.","Five lamps and a fleet that won't leave it. Then it stands up.","Everything you have, and everything you've learned from the others."],
 	fort=["A Dominion gatehouse","They beat what was here, and moved in.","Two generators keep its shield up. Put them out, then the core.","The same ships that beat a gatekeeper."],
 	post=["Dominion outpost","A foot in your door.","Two generators keep its shield up.","Warships, before it's finished."]}
-const KD={rib=2.4,reed=.70,choir=.72,cantor=.72,cathedral=.88,throne=.85,lock=.9,mirror=.85}   # how hard each one hits, so they all feel fair at the strength we say
+const KD={rib=2.4,reed=.70,choir=.72,cantor=.72,cathedral=.88,throne=.85,lock=.9,mirror=.85,unheard=.72}   # how hard each one hits, so they all feel fair at the strength we say
 const HP=[0,4000,10000,20000,34000,52000,78000]
 const DPS=[0,15,35,65,105,150,210]
 const REC=[0,1500,4200,8500,15000,24000,33000]
@@ -838,7 +838,7 @@ func do_unheard(b,dt,N):
 		held.position=held.position.lerp(s.position-s.basis.z*2.0+Vector3(0,-s.size()*.22,0),minf(1.0,dt*3.0))
 		held.goal=null
 		b.lines=[[s.position,held.position,1.2,Color(.5,.6,1.0)]]
-		if b.hh-s.hp>s.maxhp*.06:
+		if b.hh-s.hp>s.maxhp*.032:
 			say(b,"It let go.","8fd07a")
 			b.held=null
 			b.lines=[]
@@ -1103,7 +1103,13 @@ func do_mirror(b,dt,N):
 	var s=b.s; s.rotate_object_local(Vector3.FORWARD,dt*.25); if N.size()>0: go(s,b.c+(N[0].position-b.c).normalized()*20.0,dt,4.0,.6)
 	if hpf(b)<.5: phase(b,1,"It has cracked, and now it copies twice as many.")
 	b.cnt-=dt
-	if b.cnt<=0.0 and N.size()>0 and alive(b,"copy").size()==0:
+	# when the last of them breaks it's left facing you alone for a while, however long that took
+	var copies=alive(b,"copy").size()
+	if copies==0 and b.get("had",0)>0:
+		b.cnt=maxf(b.cnt,11.0-2.0*b.ph)
+		say(b,"The reflections are gone. Hit it now.","8fd07a")
+	b.had=copies
+	if b.cnt<=0.0 and N.size()>0 and copies==0:
 		b.cnt=18.0-4.0*b.ph; var L=N.duplicate(); L.sort_custom(func(x,y): return x.size()>y.size())
 		for x in L.slice(0,2+b.ph*2):
 			var c=part(b,x.cls,"copy",minf(x.maxhp*.30,b.H*.035),x.position-s.position+Vector3(randf_range(-9,9),6,randf_range(-9,9)),1.0,4)

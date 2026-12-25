@@ -3191,7 +3191,15 @@ func _ready():
 					g.gt.wake(b)
 					for i in F.size(): F[i].order="move"; F[i].tgt=null; F[i].goal=b.c-b.c.normalized()*36.0+g.formation(i,F.size(),F[i]); F[i].home=F[i].goal
 					var t0=g.T
-					while g.gt.f!=null and g.T-t0<800.0 and F.any(func(s): return is_instance_valid(s) and s.hp>0): calmN.call(); fast(4.0); await breathe()
+					while g.gt.f!=null and g.T-t0<800.0 and F.any(func(s): return is_instance_valid(s) and s.hp>0):
+						calmN.call(); fast(4.0); await breathe()
+						if OS.has_environment("WATCH") and g.gt.f!=null and int(g.T-t0)%(4 if OS.get_environment("WATCH")=="2" else 12)<4:
+							var X_=F.filter(func(s): return is_instance_valid(s) and s.hp>0)
+							var roles={}
+							for q in b.parts: if g.valid(q): roles[q.role]=roles.get(q.role,0)+1
+							var on={}
+							for s in X_: var k_="%s/%s"%[s.order,(s.tgt.role if s.tgt is Ship and s.tgt.boss!=null else "x") if g.valid(s.tgt) else "-"]; on[k_]=on.get(k_,0)+1
+							print("WATCH x%.1f %4d s core %3d%% res %.2f parts %s adds %d | ours %d ships %d | %s"%[ratio,int(g.T-t0),int(100.0*b.s.hp/maxf(1.0,b.s.maxhp)),b.s.res,roles,g.ships.filter(func(s): return s.side==4 and s.boss==null).size(),X_.size(),int(X_.reduce(func(x,s): return x+s.hp+s.sh,0.0)),on])
 					var A_=F.filter(func(s): return is_instance_valid(s) and s.hp>0)
 					if g.gt.f==null and A_.size()>0: wins+=1; left_+=A_.reduce(func(x,s): return x+s.hp+s.sh,0.0)/have
 				line_.append("x%.1f won %d%s"%[ratio,wins," (%d%% left)"%int(50.0*left_*2.0/maxf(1,wins)) if wins>0 else ""])
@@ -3254,6 +3262,44 @@ func _ready():
 					if z==0: res_.append("(%d ships, guns %d, body %d)"%[F.size(),int(gun_),int(b.H)])
 				print("GATESREAL level %d %-9s to %-18s says %6d: %s"%[Gates.step(a,to),kd_,Data.AREAS[to].name,int(rec),"  ".join(res_)])
 				if wins==0: noH.call("the %s at level %d can't be beaten with what the card says"%[kd_,Gates.step(a,to)])
+		print("DONE")
+	if "errands" in want:
+		# what turns up on the scope in the first hour, answered with the button on the card: does the ship get there in time, and does anything come of it?
+		var noL=func(w): printerr("SCRIPT ERROR: ERRANDS ",w)
+		g.hud.menu(false); g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"},4242); g.gd.step=99; run(2.0); g.hud.show_panel("")
+		var calmL=func(): g.ev=null; g.ev_t=9e9; g.sg.sky_t=9e9; g.sg.fest_t=9e9; g.party=9e9; g.nest_t=9e9; g.rv.next=9e9; g.fn.next=9e9; g.bj.next=9e9; g.fn.on=null
+		var W_=g.wayfarer()
+		for ty in ["distress","derelict","cache","anomaly"]:
+			for wait in ([0.0,45.0] if ty=="distress" else [0.0]):
+				var ok=0
+				var tm=[]
+				var far_=[]
+				for z in 8:
+					calmL.call()
+					for q in g.signals: q.done=true; if q.node!=null: q.node.queue_free(); q.node=null
+					g.signals=[]
+					for x in g.ships.duplicate(): if x.side!=0: g.gone(x); x.queue_free()
+					W_.position=g.seat().position+Vector3(0,6,g.seat().radius()+20.0); W_.order="idle"; W_.goal=null; W_.home=W_.position; W_.hp=W_.maxhp; W_.sig=null
+					seed(z*13+5)
+					var got=false
+					for n in 400:
+						g.sig_t=0.0; run(.2)
+						if g.signals.any(func(q): return q.type==ty and not q.done): got=true; break
+						for q in g.signals: q.done=true; if q.node!=null: q.node.queue_free(); q.node=null
+						g.signals=[]
+					if not got: continue
+					g.sig_t=9e9
+					var sg_=g.signals.filter(func(q): return q.type==ty and not q.done)[0]
+					far_.append(int(sg_.pos.distance_to(W_.position)))
+					sg_.seen=true
+					if wait>0.0: run(wait,.25)
+					var t0=g.T
+					g.send_nearest(sg_)
+					while not sg_.done and not sg_.get("held",false) and g.T-t0<200.0 and sg_ in g.signals: calmL.call(); run(1.0,.1)
+					if sg_.done or sg_.get("held",false): ok+=1; tm.append(int(g.T-t0))
+				print("ERRANDS %-9s answered after %2d s: %d of %d done, %s s each, %s away"%[ty,int(wait),ok,far_.size(),[tm.min(),tm.max()] if tm.size()>0 else "-",[far_.min(),far_.max()] if far_.size()>0 else "-"])
+				if far_.size()==0: noL.call("no %s ever turns up"%ty)
+				elif wait<=0.0 and ok<far_.size()*.85: noL.call("%s: only %d of %d can be reached"%[ty,ok,far_.size()])
 		print("DONE")
 	if "chase" in want:
 		# the button a player presses: a fleet at home, "Go after" or "Guard the galaxy", and everybody the stories send moving at their own pace. does it ever catch them?
