@@ -230,6 +230,10 @@ func sit_down(mn):
 				f.b_=W_[1]
 				f.idle=[["present","chat"],["dance","chat"],["present","laugh"],["dance","present"],["chat","laugh"]][i]
 				folk.append(f)
+			# the band, each behind a lit stand
+			L=[]
+			for i in 6: L.append(seat(-3.75+i*1.5+(.35 if i==0 else -.35 if i==5 else 0.0),.46,-6.72,0.0))
+			gather(L,[19,16,26,12,22,11])
 		"room_chapel_0":
 			for i in 7: for s in [-1,1]: for j in 5: if r.randf()<.46: L.append([Vector3(s*4.4-2.0+j*1.0,.45-.475,-5.02+i*2.6),PI,["sitbow","sitbow","sit","sitface"]])
 			gather(L,[19,16,24,2,17,22,11,5,12,18,20,26])
@@ -262,6 +266,15 @@ func sit_down(mn):
 			for q in [[-.1,1.9,2.2],[.2,-2.4,1.3],[4.6,-.4,-1.6],[-1.6,-9.6,-2.2]]: L.append([Vector3(q[0],0,q[1]),q[2],["look","think","talk","listen"]])
 			for i in [1,3]: for s in [-1,1]: for e in [-1.0,.5]: if s<0 or i==3: L.append([Vector3(s*5.72,0,-10.0+i*5.2+e),s*PI*.5+r.randf_range(-.4,.4),["think","look","talk","listen","chat"]])
 			gather(L,[1,14,3,2,4,21,5])
+		"room_battery_0":
+			# cards by the stove, two at the desks, one at the plotting table with somebody telling her where to put it, and one just looking at the gun
+			for q in [[-8.45,10.6,PI*.5],[-6.35,10.65,-PI*.5],[-7.4,11.6,PI]]: L.append(seat(q[0],.50,q[1],q[2]))
+			L.append(seat(9.35,.50,-4.2,PI*.5))
+			gather(L,[14,2,8,21])
+			L=[]
+			for q in [[9.45,-6.6,PI*.5],[9.45,-1.8,PI*.5+.2]]: L.append([Vector3(q[0],0,q[1]),q[2],["look","think","note"]])
+			for q in [[5.75,7.0,PI*.5+.1],[7.9,9.3,PI+.1],[6.2,-1.9,-PI*.5-.6]]: L.append([Vector3(q[0],0,q[1]),q[2],["talk","listen","look","think"]])
+			gather(L,[5,9,1,8,14])
 		"room_greenhouse_0":
 			for i in 4: for s in [-1,1]: if r.randf()<.8: L.append([Vector3(s*4.22,0,-10.5+i*5.6+r.randf_range(-1.2,1.2)),s*PI*.5+r.randf_range(-.4,.4),["think","look","talk","wait"]])
 			gather(L,[6,20,14,7,18,24])
@@ -285,6 +298,7 @@ const SHOTS={
 	room_bathhouse_0=[[Vector3(1.6,3.0,11.6),Vector3(-.6,1.7,-6),Vector3(.4,2.8,11.0),Vector3(-.3,1.7,-6)],[Vector3(3.3,1.5,6.4),Vector3(-1.0,.6,-2.5),Vector3(3.1,1.5,4.6),Vector3(-1.2,.6,-4.0)]],
 	room_lab_0=[[Vector3(2.9,2.3,9.4),Vector3(-1.2,2.5,-5.0),Vector3(1.7,2.4,7.6),Vector3(-1.0,2.5,-6.0)],[Vector3(-3.2,2.0,-5.6),Vector3(-9.8,2.2,.6),Vector3(-3.0,2.0,-4.6),Vector3(-9.8,2.2,2.0)],[Vector3(2.6,2.5,-6.6),Vector3(-.6,2.7,-14.0),Vector3(1.6,2.6,-7.4),Vector3(.4,2.8,-14.0)]],
 	room_workshop_0=[[Vector3(-2.8,2.5,8.0),Vector3(1.9,2.0,-2.6),Vector3(-3.0,2.4,6.4),Vector3(1.7,2.0,-3.0)],[Vector3(-1.4,2.3,-4.9),Vector3(-3.8,2.3,-11.2),Vector3(-2.2,2.3,-4.6),Vector3(-3.4,2.4,-11.2)],[Vector3(4.2,2.4,-9.6),Vector3(3.9,1.7,-2.4),Vector3(5.2,2.3,-9.0),Vector3(4.2,1.7,-2.4)]],
+	room_battery_0=[[Vector3(6.4,2.5,5.0),Vector3(-.6,3.9,-4.6),Vector3(5.2,2.5,5.6),Vector3(-.4,3.9,-4.6)],[Vector3(-2.2,2.4,6.4),Vector3(-9.6,1.7,-3.4),Vector3(-2.8,2.3,4.8),Vector3(-9.6,1.7,-4.6)],[Vector3(3.4,2.4,3.6),Vector3(10.6,2.1,-4.6),Vector3(4.2,2.3,3.2),Vector3(10.6,2.1,-4.2)],[Vector3(-3.2,2.2,6.0),Vector3(-9.6,1.2,11.4),Vector3(-3.6,2.1,7.2),Vector3(-9.6,1.2,11.0)],[Vector3(6.2,2.6,-7.0),Vector3(-1.6,3.8,-14.6),Vector3(5.2,2.6,-7.8),Vector3(-1.2,3.8,-14.6)]],
 	room_archive_0=[[Vector3(-2.3,2.3,12.0),Vector3(.4,1.2,.5),Vector3(-2.1,2.2,10.2),Vector3(.4,1.2,-1.5)],[Vector3(2.4,2.1,-11.4),Vector3(-.2,1.2,-2.0),Vector3(2.3,2.0,-9.6),Vector3(-.2,1.2,0)]],
 	room_greenhouse_0=[[Vector3(1.4,2.3,12.0),Vector3(-3.6,1.4,1.0),Vector3(.4,2.2,10.6),Vector3(-3.8,1.4,-.5)],[Vector3(-1.6,2.1,-11.0),Vector3(4.0,1.4,-2.0),Vector3(-.8,2.0,-9.8),Vector3(4.2,1.4,0)]]}
 var cut=0

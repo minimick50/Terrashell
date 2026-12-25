@@ -3,9 +3,9 @@ every room has: a 'walk' path (an aisle people stroll along, in order), 'cam' ke
 and 'glow' points that flicker in the game."""
 from ships2 import *
 import parts, math, dress
-mat('greenl','#2f7a4a',0,.3,.16,0); mat('glow','#ffc56e',0,.6,1.7,0); mat('board','#1c2824',0,.9,0,0); mat('oil','#120e0c',.0,.62,0,0); mat('plank','#8f683d',0,.8,0,3); mat('tin','#b9b2a2',.75,.32,0,3); mat('hotm','#ff5a18',0,.5,1.15,0); mat('ember','#c23a10',0,.7,.62,0); mat('emberd','#6e1d0c',0,.8,.30,0); mat('brick','#6b3a28',0,.9,0,3); mat('brickd','#4a2a20',0,.9,0,3)
+mat('greenl','#2f7a4a',0,.3,.16,0); mat('glow','#ffc56e',0,.6,1.7,0); mat('board','#1c2824',0,.9,0,0); mat('oil','#120e0c',.0,.62,0,0); mat('plank','#8f683d',0,.8,0,3); mat('tin','#b9b2a2',.75,.32,0,3); mat('hotm','#ff5a18',0,.5,1.15,0); mat('ember','#c23a10',0,.7,.62,0); mat('emberd','#6e1d0c',0,.8,.30,0); mat('moon','#ffd890',0,.7,.62,0); mat('moond','#d9a65c',0,.8,.34,0); mat('brick','#6b3a28',0,.9,0,3); mat('brickd','#4a2a20',0,.9,0,3)
 W=12.; Z0,Z1=-15.,15.; H=8.5
-def frame(k,floor=('plated','asphalt'),wall=('wall','walld'),trim='bronze',win='win',roof='walld',lamp='#ffd9a0',lp=9.,ribs=True,windows=True,glassroof=False,hole=None,door=None):
+def frame(k,floor=('plated','asphalt'),wall=('wall','walld'),trim='bronze',win='win',roof='walld',lamp='#ffd9a0',lp=9.,ribs=True,windows=True,glassroof=False,hole=None,door=None,dark=()):
     """the shell: a long hall with ribs, high windows and lamps"""
     r=k.rng; k.cell=[1.2,3,8][k.lod]
     # something under the floor, or the cracks between the tiles let the stars in
@@ -28,7 +28,7 @@ def frame(k,floor=('plated','asphalt'),wall=('wall','walld'),trim='bronze',win='
             if windows:
                 k.box(q*(W-.34),4.6,zc,.12,2.6,2.2,win if i%3 else 'winh',.02)
                 for b in range(3): k.box(q*(W-.4),4.6+b*1.3,zc,.18,.08,2.4,trim,.01)
-            k.box(q*(W-.55),2.7,zc,.4,.22,.4,'lamp',.03); k.light(q*(W-1.6),3.0,zc,lamp,lp*.5)
+            if (q,i) not in dark: k.box(q*(W-.55),2.7,zc,.4,.22,.4,'lamp',.03); k.light(q*(W-1.6),3.0,zc,lamp,lp*.5)
     # the ends: a big doorway at the near end, a solid wall at the far end
     k.box(0,0,Z0,2*W+1,H+1.75,.8,wall[1],.1)
     for q in (-1,1): k.box(q*8.15,0,Z1,8.7,H+1,.8,wall[1],.1)
@@ -498,7 +498,7 @@ def tor(k,x,y,z,R,rr,m,seg=64,n=10,**kw):
     k.lathe(x,y,z,[(R+math.cos(a)*rr,math.sin(a)*rr) for a in np.linspace(-math.pi,math.pi,n+1)],m,seg,smooth=True,**kw)
 def dial(k,x,y,z,R,r,m='brass'):
     """a round gauge facing forward: rim, white face, marks and a needle"""
-    k.lathe(x,y,z,[(0,0),(R,0),(R,.05),(R*.88,.05),(R*.84,.025),(0,.025)],m,28,rx=90); k.lathe(x,y,z+.026,[(0,0),(R*.84,0),(R*.84,.004),(0,.004)],'cream',24,rx=90)
+    k.lathe(x,y,z,[(0,0),(R,0),(R,.05),(R*.88,.05),(R*.84,.025),(0,.025)],m,28,rx=90); k.lathe(x,y,z+.026,[(0,.004)]+([(R*q,.004) for q in (.2,.4,.6)] if R>.3 else [])+[(R*.84,.004),(R*.84,0),(0,0)][::1],'cream',24 if R<=.3 else 40,rx=90)
     for i in range(9): a=math.radians(220-i*32.5); k.box(x+math.cos(a)*R*.70,y+math.sin(a)*R*.70-.006,z+.032,.010,.012+R*.10,.004,'dark',0,rz=math.degrees(a)-90)
     a=math.radians(r.uniform(-20,200)); k.beam((x-math.cos(a)*R*.12,y-math.sin(a)*R*.12,z+.040),(x+math.cos(a)*R*.62,y+math.sin(a)*R*.62,z+.040),.012,'clothr')
 def sector(k,x,y,z,r0,r1,a0,a1,m,skew=0.):
@@ -771,8 +771,15 @@ def archive(k):
     cams(k,[[(2.6,1.8,-9),(0,2.6,-13)],[(2.6,1.7,4),(4.4,2.5,0)],[(0,2.4,13),(0,2,-8)],[(-2.6,1.6,5),(-4.4,2.4,1)],[(-6.4,2.0,-3),(-6.4,2.5,-11)]])
     glows(k,[(0,1.15,-9+i*5.4+e*.82) for i in range(4) for e in (-1,1)])
 # ---------------------------------------------------------------- the gun battery: one enormous breech, shells and a crew
+def shell(k,x,y,z,d,tip='red',s=1.):
+    """a shell lying on its side with its nose towards d: brass case with a rim, copper band, dark nose and a painted ring that says what sort it is"""
+    with k.at(x,y,z,0,rz=-90*d):
+        k.lathe(0,0,0,[(0,0),(.200*s,0),(.200*s,.025*s),(.165*s,.035*s),(.168*s,.06*s),(.176*s,.09*s),(.172*s,.52*s),(.150*s,.58*s),(.150*s,.62*s)],'brass',26); k.lathe(0,0,0,[(.150*s,.62*s),(.166*s,.63*s),(.166*s,.675*s),(.150*s,.685*s)],'copper',26); k.lathe(0,0,0,[(.150*s,.685*s),(.152*s,.72*s),(.152*s,.77*s)],tip,26)
+        k.lathe(0,0,0,[(.152*s,.77*s),(.148*s,.86*s),(.128*s,.97*s),(.092*s,1.08*s),(.045*s,1.16*s),(0,1.19*s)],'gun',26,smooth=True); k.cyl(0,-.012*s,0,.045*s,.02*s,'copper',12)
+def rivets_(k,x,y,z,w,n,m='steel'):
+    for i in range(n): k.ball(x-w/2+w*i/(n-1),y,z,.035,m,6)
 def battery(k):
-    frame(k,('hulld','plated','hulld','asphalt'),('walld','gun'),'gun','wind',roof='hulld',lamp='#ffd0a0',lp=7.)
+    frame(k,('hulld','plated','hulld','asphalt'),('walld','gun'),'gun','wind',roof='hulld',lamp='#ffd0a0',lp=7.,dark=((-1,0),(-1,1),(-1,2),(-1,4),(1,0)))
     r=k.rng
     # the turntable and the breech, barrel going up through the roof
     k.lathe(0,0,-4,[(0,0),(5.0,0),(5.0,.4),(4.6,.5),(0,.5)],'gun',40)
@@ -825,22 +832,127 @@ def battery(k):
             k.light(q*(x-.55),1.25,z,'#ffcf98',7.5)
     k.box(0,.5,-1.0,1.7,1.15,.55,'steel',.05,taper=.9); k.box(0,1.45,-.95,1.35,.42,.3,'dark',.04); k.box(0,1.5,-.79,1.1,.3,.03,'redg',0)
     k.light(0,2.6,1.4,'#ffd8b0',7.0); k.light(0,9.5,-7.5,'#ffcf98',9.0)
-    # the shell hoist and racks of shells
-    with k.at(-4.5,0,3.5,90,sc=2.4): parts.conveyor(k,0,0,0,5.0,0,.5,'crate')
+    # her name, on a plate where the crew can pat it
+    with k.at(0,4.75,-4,0,rx=-38):
+        k.box(0,1.55,1.10,1.36,.60,.08,'brass',.03); k.box(0,1.62,1.145,1.24,.46,.03,'dark',.01); chalk(k,'MAUD',-.40,1.70,1.17,.30,r,'brass'); [k.cyl(e*.60,1.61+f*.38,1.14,.03,.03,'steel',8,rx=90) for e in (-1,1) for f in (.12,.98)]
+    TIP=['red','red','yellow','teal']
+    # shells, in racks to the ceiling down the left, and more at the far end of the right
+    for q,zs in ((-1,(-12.2,-8.6,-5.0,3.0)),(1,(-12.2,))):
+        for z in zs:
+            x=q*(W-1.45); t_=TIP[int(abs(z*7))%4]; k.light(q*(W-3.4),3.9,z,'#ffd2a0',3.4); k.light(q*(W-3.2),1.5,z+.6,'#ffd2a0',2.2)
+            for b in range(4):
+                y=.34+b*1.02; k.box(x,y,z,1.28,.07,3.2,'gun',.01); k.box(x-q*.62,y+.07,z,.05,.12,3.2,'steel',.01)
+                for c in range(7):
+                    zz=z-1.38+c*.46
+                    for e in (-.42,.18): k.box(x+q*e,y+.07,zz,.10,.06,.40,'wood',.01)
+                    if (b+c)%9!=5: shell(k,x+q*.60,y+.29,zz,-q,t_)
+            for e in (-1,1):
+                for t in (-1,1): k.box(x+e*.60,0,z+t*1.62,.10,4.5,.10,'dark',.01)
+                k.beam((x+e*.60,.1,z-1.62),(x+e*.60,4.4,z+1.62),.03,'dark') if e==q else 0
+            k.box(x-q*.66,4.44,z,.06,.34,1.1,'cream',.01); 
+            with k.at(x-q*.70,4.50,z,-90*q): chalk(k,('AP','HE','HOT','DUD','ODD')[int(abs(z))%5],-.30,.03,.0,.22,r,'dark')
+    # the trolley that brings them, on rails from the racks to the breech
+    for z in (.78,1.62): k.box(-5.9,.0,z,8.0,.07,.09,'steel',.01)
+    for i in range(14): k.box(-9.6+i*.58,.0,1.2,.16,.035,1.2,'wood',.01)
+    TX=-5.0; k.box(TX,.32,1.2,1.9,.16,1.0,'yellow',.03); [k.cyl(TX+e*.62,.21,1.2+f*.42,.20,.09,'gun',24,rx=90) for e in (-1,1) for f in (-1,1)]; [k.box(TX+e*.55,.48,1.2,.14,.24,.86,'gun',.02) for e in (-1,1)]
+    shell(k,TX-.80,.92,1.2,1,'red',1.45); rod(k,[(TX-1.0,.4,1.6),(TX-1.35,1.15,1.6),(TX-1.35,1.15,.8),(TX-1.0,.4,.8)],.03,'steel')
+    # the crane over it, with the next one already on the hook
+    for q in (-1,1): k.box(-5.0+q*2.2,H-1.35,-.2,.24,.34,15.5,'gun',.03)
+    k.box(-5.0,H-1.05,1.8,5.2,.36,.7,'yellow',.05); k.box(-5.0,H-.75,1.8,1.0,.42,.9,'rust',.05); [k.box(-5.0+e*2.45,H-1.02,1.8,.10,.30,.74,'black',0) for e in (-1,1)]
+    k.box(-5.0,4.6,1.8,.05,H-5.6,.05,'dark',0); k.box(-5.0,4.34,1.8,.30,.30,.24,'yellow',.03)
+    for e in (-.55,.55): k.beam((-5.0,4.38,1.8),(-5.0+e,3.66,1.8),.028,'dark'); tor(k,-5.0+e,3.40,1.8,.25,.035,'clothr',28,8,rz=90)
+    shell(k,-5.85,3.40,1.8,1,'yellow',1.45)
+    # the hatch they come up by from the magazine, chain and trays, behind a rail
+    HX,HZ=7.6,-12.0
+    k.box(HX,0,HZ,2.9,.10,2.5,'gun',.02); k.box(HX,.10,HZ,1.9,.02,1.6,'black',0); [k.box(HX+e*1.18,.10,HZ-1.0+i*.29,.20,.012,.15,'yellow' if i%2 else 'black',0) for e in (-1,1) for i in range(8)]
+    for e in (-1,1):
+        k.box(HX+e*.86,.1,HZ-.5,.16,5.9,.16,'yellow',.02); [k.box(HX+e*.72,.3+t*.30,HZ-.5,.05,.18,.05,'steel',.01) for t in range(19)]
+        k.box(HX+e*.86,.1,HZ+.75,.07,1.05,.07,'yellow',.01)
+    k.box(HX,5.95,HZ-.5,2.2,.5,.6,'rust',.05); k.lathe(HX,6.2,HZ-.18,[(0,0),(.42,0),(.42,.08),(.16,.10),(.16,.18),(0,.18)],'steel',32,rx=90); k.box(HX,1.10,HZ+.75,1.8,.05,.05,'yellow',0); k.box(HX,.62,HZ+.75,1.8,.04,.04,'yellow',0)
+    for t in range(3):
+        y=.55+t*1.75; k.box(HX,y,HZ-.32,1.4,.07,.5,'gun',.02); k.box(HX,y+.07,HZ-.10,1.4,.10,.05,'steel',.01); shell(k,HX-.56,y+.27,HZ-.32,1,TIP[t])
+    k.light(HX-1.2,2.6,HZ+1.8,'#ffd0a0',4.5); k.light(HX,.7,HZ+.4,'#ffb070',2.5)
+    # the port she looks out of, in the far wall, with its shutters run back
+    PW,PH,PY=3.1,1.75,6.15
+    for y in (PY-PH-.22,PY+PH-.10): k.box(0,y,Z0+.62,2*PW+1.5,.36,.66,'steel',.04)
     for q in (-1,1):
-        for i in range(5):
-            z=-12+i*4.6; x=q*(W-1.5)
-            for b in range(3):
-                k.box(x,.4+b*1.4,z,1.2,.1,3.4,'gun',.01)
-                for c in range(6): k.cyl(x,.5+b*1.4,z-1.4+c*.56,.2,1.0,'brass',18,rz=90); k.cyl(x-q*.55,.5+b*1.4,z-1.4+c*.56,.21,.2,'red',18,rz=90)
-            [k.box(x+s*.55,0,z+t*1.65,.08,4.6,.08,'dark',0) for s in (-1,1) for t in (-1,1)]
-        k.box(q*6.5,0,8,1.6,1.1,2.6,'gun',.05,taper=.8); k.box(q*6.5,1.1,8,1.2,.5,2.4,'dark',.04)
-        for j in range(4): k.box(q*6.0,1.25,7.0+j*.6,.02,.3,.4,['redg','winh','cyang','redg'][j],0)
-        for i in range(4): k.box(q*(W-.6),6.2,-12+i*7,.3,.3,.3,'redg',.02); k.light(q*(W-1.2),6.0,-12+i*7,'#ff3a20',1.5)
-    k.light(0,6.5,-1.0,'#ffd0a0',8.)
-    walkpath(k,[(-3.0,13),(-3.0,8),(-6.4,4.5),(-7.6,-1),(-7.6,-7),(-5.6,-11),(0,-11.8),(5.6,-11),(7.6,-7),(7.6,-1),(6.4,4.5),(3.0,8),(3.0,13)])
-    cams(k,[[(6.6,2.6,5.2),(0,4.0,-4.2)],[(7.6,1.8,3),(10.5,1.5,-3)],[(0,2.2,9.5),(0,4.4,-4)],[(-3.6,2.2,2.2),(0,3.0,-3.4)],[(-7.6,2.0,-10.5),(0,5.6,-4.6)]])
-    glows(k,[(0,1.5,-1.1),(-11.4,6.35,-12),(11.4,6.35,-12),(-11.4,6.35,-5),(11.4,6.35,-5),(-11.4,6.35,2),(11.4,6.35,2)])
+        k.box(q*(PW+.30),PY-PH,Z0+.62,.46,2*PH,.66,'steel',.04); k.box(q*(PW+1.75),PY-PH-.05,Z0+.55,2.3,2*PH+.05,.34,'hulld',.05)
+        for y in (.35,1.6,2.85): k.box(q*(PW+1.75),PY-PH+y,Z0+.76,2.2,.22,.10,'plated',.02); rivets_(k,q*(PW+1.75),PY-PH+y+.11,Z0+.83,2.0,9)
+        for i in range(7): k.box(q*(PW+.75+i*.34),PY-PH-.42,Z0+.90,.18,.16,.05,'yellow' if i%2 else 'black',0)
+        k.lathe(q*(PW+1.75),PY-PH-1.05,Z0+.56,[(0,0),(.40,0),(.40,.10),(.30,.10),(.30,.05),(0,.05)],'brass',32,rx=90); [k.box(q*(PW+1.75),PY-PH-1.07,Z0+.62,.70,.05,.05,'brass',0,rz=a*60) for a in range(3)]; rod(k,[(q*(PW+1.75),PY-PH-.70,Z0+.66),(q*(PW+1.75),PY-PH-.30,Z0+.66)],.05,'steel')
+    for i in range(5): k.box(-PW+.62+i*1.24,PY-PH+.08,Z0+.88,.05,2*PH-.10,.05,'gun',0) if i in (0,4) else 0
+    hard(k,'chart',[(0,PY,Z0+.60),(PW,PH,1),(0,5,1)]); k.light(0,5.6,Z0+3.0,'#8fb0ff',4.5)
+    # what she has done, chalked up under it: a stroke for each, crossed off in fives
+    k.box(0,1.15,Z0+.46,5.4,2.25,.10,'wood',.03); k.box(0,1.27,Z0+.53,5.16,2.0,.05,'board',.01); chalk(k,'SHE HIT',-2.35,2.62,Z0+.60,.42,r); chalk(k,'SHE DIDNT',.10,2.62,Z0+.60,.42,r); k.beam((-.12,1.36,Z0+.60),(-.12,3.12,Z0+.60),.016,'cream')
+    for row in range(3):
+        for five in range(4 if row<2 else 2):
+            x=-2.35+five*.56; y=2.16-row*.36
+            for n in range(4): k.beam((x+n*.09+r.uniform(-.01,.01),y,Z0+.60),(x+n*.09+r.uniform(-.015,.015),y+.26,Z0+.60),.016,'cream')
+            k.beam((x-.06,y+.05,Z0+.60),(x+.34,y+.21,Z0+.60),.016,'cream')
+    for n in range(3): k.beam((.20+n*.10,2.16,Z0+.60),(.20+n*.10,2.42,Z0+.60),.016,'cream')
+    chalk(k,'TEA AT 4',.10,1.50,Z0+.60,.34,r); k.box(1.9,1.20,Z0+.60,.5,.05,.12,'wood',.01); k.box(1.8,1.25,Z0+.60,.12,.05,.05,'cream',.01); k.light(0,3.7,Z0+2.0,'#ffdcae',4.0)
+    # fire control: desks along the right wall, the range clock over them, tubes to shout down
+    for i,z in enumerate((-6.6,-4.2,-1.8)): console(k,10.35,z,-90,r,3+i%2); chair(k,9.35,z,90,'clothr') if i==1 else 0
+    with k.at(W-.44,4.06,-4.2,-90):
+        k.box(0,-.55,0,6.6,1.75,.10,'hulld',.04); k.box(0,-.62,.02,6.8,.10,.14,'brass',.02); k.box(0,1.18,.02,6.8,.10,.14,'brass',.02)
+        dial(k,0,.32,.08,.74,r); dial(k,-1.55,.32,.08,.50,r); dial(k,1.55,.32,.08,.50,r); [dial(k,e*2.62,.62-.62*f,.08,.26,r) for e in (-1,1) for f in (0,1)]
+        chalk(k,'RANGE',-.36,-.40,.09,.20,r); [k.box(-3.05+t*.16,-.28,.07,.08,.08,.04,('redg','winh','cyang')[t%3],.01) for t in range(3)]
+    for z in (-5.4,-3.0): rod(k,[(W-.5,1.0,z),(W-.62,1.75,z),(W-1.05,1.90,z)],.055,'brass'); k.lathe(W-1.05,1.90,z,[(.05,0),(.16,.20),(.18,.22),(.17,.23),(.05,.06)],'brass',24,rz=68)
+    # the plotting table, with the approaches inked on it and little ships to push about
+    PX,PZ=7.6,7.4
+    k.lathe(PX,0,PZ,[(0,0),(.75,0),(.80,.10),(.30,.22),(.26,.80),(1.45,.86),(1.52,.92),(1.52,1.02),(1.40,1.02),(1.40,.98),(0,.98)],'wood',56); k.lathe(PX,.985,PZ,[(0,0),(1.40,0),(1.40,.012),(0,.012)],'navy',56); [tor(k,PX,1.0,PZ,R_,.008,'brass',56,4) for R_ in (.38,.74,1.10)]; [k.box(PX,.998,PZ,2.7,.008,.010,'brass',0,ry=a*30) for a in range(6)]; k.lathe(PX,1.0,PZ,[(0,0),(.09,0),(.09,.05),(.03,.16),(0,.17)],'lamp',16)
+    for a,R_,m,ry in ((.4,.9,'red',30),(.7,1.12,'red',50),(1.0,.95,'red',60),(3.4,.55,'cream',200),(3.9,.62,'cream',220),(5.2,1.05,'yellow',10)): 
+        with k.at(PX+math.cos(a)*R_,1.0,PZ+math.sin(a)*R_,ry): k.box(0,0,0,.07,.045,.20,m,.012); k.box(0,.045,-.02,.045,.04,.07,m,.008)
+    rod(k,[(PX+.4,1.03,PZ+1.1),(PX+1.7,1.25,PZ+1.6)],.014,'wood'); k.box(PX+.38,1.01,PZ+1.08,.22,.03,.05,'wood',.005,ry=-20); pendant(k,PX,2.75,PZ,H-.4,5.5); k.box(PX-1.05,1.02,PZ-.55,.12,.10,.12,'cream',.02)
+    # where they live between times: a stove with the kettle on, cards on a crate, hammocks, tin hats on the wall
+    SX,SZ=-10.6,11.8
+    k.lathe(SX,0,SZ,[(0,.16),(.44,.16),(.48,.22),(.50,.95),(.46,1.02),(.40,1.05),(0,1.05)],'gun',32); [k.box(SX+math.cos(a)*.36,0,SZ+math.sin(a)*.36,.08,.18,.08,'gun',.01) for a in (.8,2.4,3.9,5.5)]; k.box(SX+.47,.42,SZ,.05,.30,.34,'dark',.02); k.box(SX+.50,.46,SZ,.02,.18,.24,'hot',0); k.tube([(SX-.15,1.0,SZ),(SX-.15,4.6,SZ),(SX-1.1,5.2,SZ)],.12,'gun',14); k.light(SX+1.0,.8,SZ-.2,'#ff8a3c',3.6)
+    k.lathe(SX+.10,1.05,SZ+.05,[(0,0),(.17,0),(.19,.03),(.17,.17),(.08,.23),(.03,.24),(.03,.27),(0,.28)],'copper',28,smooth=True); rod(k,[(SX-.03,1.25,SZ+.05),(SX+.02,1.40,SZ+.05),(SX+.18,1.40,SZ+.05),(SX+.23,1.25,SZ+.05)],.014,'dark'); k.beam((SX+.24,1.14,SZ+.05),(SX+.38,1.26,SZ+.05),.035,'copper')
+    CX,CZ=-7.4,10.6
+    k.box(CX,0,CZ,1.05,.74,.85,'wood',.02); [k.box(CX+e*.51,.05,CZ,.04,.62,.80,'tan',.01) for e in (-1,1)]; k.box(CX,.74,CZ,1.15,.05,.95,'plank',.01)
+    for x_,z_,a in ((-.3,.2,10),(-.22,.24,30),(-.14,.22,50),(.25,-.2,-20),(.33,-.22,5),(.05,0,70),(.08,.02,85)): k.box(CX+x_,.792,CZ+z_,.09,.006,.13,'cream',0,ry=a)
+    for x_,z_,m in ((.40,.28,'tin'),(-.42,-.28,'tblue'),(.1,-.36,'tin')): k.lathe(CX+x_,.79,CZ+z_,[(0,0),(.05,0),(.055,.11),(.045,.11),(.04,.02),(0,.02)],m,18)
+    for x_,z_,a in ((-1.05,0,90),(1.05,.05,-90),(.0,1.0,180)): chair(k,CX+x_,CZ+z_,a,'clothc')
+    pendant(k,CX,2.55,CZ,H-.4,4.2,'#ffc98a')
+    for n,(z0,z1,c) in enumerate(((6.0,8.9,'clothc'),(9.6,12.6,'cloths'))):
+        for z in (z0,z1): k.box(-10.9+n*.0,0,z,.16,3.2,.16,'wood',.02)
+        def cloth(v0,v1,u0,u1,lift,m,nv,nu):
+            # hung from two ends: narrow and high there, wide and low in the middle, and cupped across
+            def at(u,v): w=.05+.52*math.sin(math.pi*v)**.7; return np.array([-10.9+u*w,2.30-1.10*math.sin(math.pi*v)**.9+.30*u*u*math.sin(math.pi*v)+lift,z0+(z1-z0)*v])
+            V=np.array([at(u0+(u1-u0)*a/nu,v0+(v1-v0)*b/nv) for b in range(nv+1) for a in range(nu+1)]); F=np.array([q for b in range(nv) for a in range(nu) for e in [b*(nu+1)+a] for q in ((e,e+nu+1,e+1),(e+1,e+nu+1,e+nu+2))]); N=np.zeros_like(V)
+            for f in F: n=np.cross(V[f[1]]-V[f[0]],V[f[2]]-V[f[0]]); N[f]+=n
+            N/=np.linalg.norm(N,axis=1)[:,None]+1e-9
+            if N[:,1].mean()<0: N=-N; F=F[:,::-1]
+            k.add(V,N,F,m); k.add(V-N*.012,-N,F[:,::-1],m)
+        cloth(.02,.98,-1,1,0,c,26,8); cloth(.42,.90,-.94,.94,.035,'clothr' if n else 'navy',14,8); cloth(.86,.90,-.94,.94,.05,'cream',2,8)
+        with k.at(-10.9,1.50,z0+.70,0,rx=16): k.lathe(0,0,0,[(0,-.24),(.09,-.22),(.13,-.10),(.13,.10),(.09,.22),(0,.24)],'cream',16,rz=90,smooth=True)
+        for e in (0,1):
+            for u in (-.8,0,.8): k.beam((-10.9,2.42,z0 if e==0 else z1),(-10.9+u*.10,2.24,z0+(z1-z0)*(.03 if e==0 else .97)),.012,'tan')
+    for i in range(6): 
+        k.lathe(-W+.44,3.42,-1.9+i*.62,[(.24,0),(.25,.02),(.19,.06),(.17,.13),(.10,.19),(0,.21)],'tolive',24,rz=-90,smooth=True); k.box(-W+.40,3.18,-1.9+i*.62,.10,.05,.05,'brass',0)
+    # the wall behind the cards: coats, tonight's watch, and a board somebody throws things at
+    BZ=Z1-.42
+    k.box(-8.6,1.98,BZ,3.0,.16,.08,'wood',.02)
+    for i in range(6): x=-9.85+i*.50; k.beam((x,2.06,BZ-.04),(x,2.10,BZ-.16),.022,'brass'); (k.lathe(x,.98,BZ-.17,[(0,0),(.19,0),(.17,.45),(.14,.85),(.17,.98),(.06,1.12),(0,1.12)],('navy','tan','clothr','green','brownh')[i%5],14,smooth=True),k.box(x+.15,1.08,BZ-.20,.07,.72,.09,('navy','tan','clothr','green','brownh')[i%5],.03,rz=5),k.box(x-.15,1.08,BZ-.20,.07,.72,.09,('navy','tan','clothr','green','brownh')[i%5],.03,rz=-5)) if i!=3 else 0
+    with k.at(-5.7,2.05,BZ-.04,180):
+        k.box(0,-.62,0,1.5,1.24,.06,'wood',.02); k.box(0,-.56,.035,1.38,1.12,.02,'board',.005); chalk(k,'WATCH',-.56,.30,.055,.19,r); [(chalk(k,n_,-.56,.06-t*.20,.055,.12,r),chalk(k,h_,.16,.06-t*.20,.055,.12,r)) for t,(n_,h_) in enumerate((('IDA','8 - 12'),('BRAM','12 - 4'),('OSWIN','4 - 8')))]
+    with k.at(-7.05,2.95,BZ-.05,180):
+        k.lathe(0,0,0,[(0,0),(.36,0),(.36,.05),(0,.05)],'black',36,rx=90); [k.lathe(0,0,.052+t*.002,[(0,.003),(R_,.003),(R_,0),(0,0)],m,32,rx=90) for t,(R_,m) in enumerate(((.31,'cream'),(.24,'red'),(.17,'cream'),(.10,'green'),(.04,'red')))]
+        for x_,y_,m in ((.05,.06,'yellow'),(-.16,.02,'teal'),(.12,-.19,'yellow')): k.beam((x_,y_,.06),(x_+.01,y_+.03,.20),.012,'steel'); k.beam((x_+.01,y_+.03,.18),(x_+.016,y_+.045,.25),.034,m)
+    k.light(-7.4,3.4,12.9,'#ffd0a0',3.4)
+    # lockers, fire buckets, and the bell nobody wants to hear
+    for i in range(5): z=9.6+i*.86-3.2*0; k.box(W-.80,0,z+.8,.72,2.35,.80,'tolive' if i%2 else 'wolive',.03); k.box(W-1.17,.10,z+.8,.03,2.15,.70,'green',.01); [k.box(W-1.19,1.80+t*.07,z+.8,.02,.025,.34,'dark',0) for t in range(4)]; k.box(W-1.20,1.15,z+1.06,.03,.14,.05,'brass',.005)
+    k.box(W-.42,2.05,2.6,.10,.16,3.4,'wood',.02)
+    for i in range(5): z=1.25+i*.68; k.lathe(W-.72,1.42,z,[(0,0),(.13,0),(.19,.34),(.205,.35),(.195,.37),(.12,.02),(0,.02)],'red',24); rod(k,[(W-.72,1.78,z-.19),(W-.72,2.03,z),(W-.72,1.78,z+.19)],.012,'steel')
+    k.lathe(W-.45,5.0+.55,1.2,[(.34,0),(.36,.02),(.33,.10),(.24,.20),(.10,.26),(0,.27)],'brass',32,rz=90,smooth=True); k.box(W-.52,5.42,1.2,.2,.10,.10,'dark',.01)
+    for q in (-1,1):
+        for i in range(4): k.box(q*(W-.6),6.2,-12+i*7,.3,.3,.3,'redg',.02); k.light(q*(W-1.2),6.0,-12+i*7,'#ff3a20',1.3)
+        k.tube([(q*(W-.55),7.75,-14.2),(q*(W-.55),7.75,14.2)],.16,'copper' if q<0 else 'tsteel',14); k.tube([(q*(W-.95),7.95,-14.2),(q*(W-.95),7.95,14.2)],.10,'gun',12)
+        [k.lathe(q*(W-.55),7.75,-11.5+j*3.5,[(.16,-.05),(.22,-.05),(.22,.05),(.16,.05)],'brass',20,rx=90) for j in range(8)]
+    k.light(0,6.5,-1.0,'#ffd0a0',8.); k.light(5.4,3.4,3.4,'#ffd8b0',5.5); k.light(8.2,3.0,-4.2,'#ffd8b0',4.5); k.light(-6.4,3.2,5.6,'#ffd0a0',4.5); k.light(-6.2,3.0,-9.6,'#ffd0a0',4.5)
+    walkpath(k,[(-3.0,13),(-3.0,8),(-5.8,4.6),(-7.8,-.6),(-7.8,-7),(-5.6,-11),(0,-11.8),(4.6,-10.8),(7.6,-7),(7.6,-1),(5.8,4.0),(4.4,8),(3.0,13)])
+    cams(k,[[(6.6,2.6,5.2),(0,4.0,-4.2)],[(-2.4,2.3,6.2),(-8.6,1.6,-3.0)],[(0,2.2,10.2),(0,4.4,-4)],[(3.6,2.3,2.6),(10.4,2.2,-4.0)],[(-7.6,2.0,-10.5),(0,5.6,-4.6)],[(-3.4,2.2,6.6),(-9.6,1.1,11.2)],[(4.2,2.5,-7.4),(-1.2,3.6,-14.5)]])
+    glows(k,[(0,1.5,-1.1),(SX+.6,.55,SZ),(-11.4,6.35,-12),(11.4,6.35,-12),(-11.4,6.35,-5),(11.4,6.35,-5),(-11.4,6.35,2),(11.4,6.35,2)])
 # ---------------------------------------------------------------- observatory: a brass telescope on a gear, an orrery over it, charts on every table
 def observatory(k):
     frame(k,('plated','wood','plated','slate'),('wblue','slate'),'brass','wblue',roof='wblue',lamp='#d6deee',lp=8.5,windows=False,door='wblue')
@@ -1080,7 +1192,7 @@ def theatre(k):
     k.box(0,0,-11.2,19,1.3,7.6,'wood',.05); [k.box(-9.2+i*.8,1.3,-11.2,.76,.05,7.5,['wood','tan'][i%2],0) for i in range(24)]
     k.box(0,.15,-7.35,18.6,1.0,.12,'brass',.02); [k.box(-8.6+i*1.72,.3,-7.27,1.3,.7,.06,'wred',.02) for i in range(11)]
     for i in range(17):
-        x=-8+i; k.lathe(x,1.32,-7.55,[(0,0),(.17,0),(.2,.12),(.13,.24),(0,.24)],'brass',10); k.box(x,1.42,-7.7,.16,.12,.06,'lamp',0)
+        x=-8+i; k.lathe(x,1.33,-7.55,[(0,0),(.12,0),(.19,.05),(.215,.12),(.19,.20),(.11,.26),(.03,.285),(0,.29)],'brass',26,smooth=True); k.lathe(x,1.33,-7.55,[(.205,.05),(.225,.055),(.225,.075),(.205,.08)],'bronze',26); k.box(x,1.42,-7.73,.20,.12,.05,'lamp',.01)
         if i%4==0: k.light(x,1.9,-8.3,'#ffcf90',5.)
     # the arch round it, and the curtains tied back
     for q in (-1,1):
@@ -1091,13 +1203,73 @@ def theatre(k):
     k.box(0,H-1.5,-7.9,20.6,1.5,1.1,'brass',.1); k.box(0,H-1.3,-7.3,18,1.1,.16,'wred',.03)
     for i in range(15): k.lathe(-8.4+i*1.2,H-1.6,-7.6,[(0,-.75),(.32,-.5),(.58,0),(0,0)],'clothr',10)
     k.lathe(0,H-.85,-7.15,[(0,0),(.85,0),(.85,.14),(.6,.2),(0,.2)],'brass',28,rx=90); [k.box(math.cos(i*math.pi/6)*.62,H-.85+math.sin(i*math.pi/6)*.62,-6.95,.08,.5,.06,'lamp',0,rz=math.degrees(i*math.pi/6)-90) for i in range(12)]
-    # tonight's play: painted hills, a moon on a string, a cardboard ship going past
-    k.box(0,1.35,-14.4,16,6.6,.1,'navy',0)
-    for j in range(50): s_=r.choice([.05,.07,.1]); k.box(r.uniform(-7.6,7.6),3.4+r.uniform(0,4.3),-14.3,s_,s_,.03,r.choice(['winh','cream','lamp']),0)
-    k.lathe(3.4,5.7,-13.9,[(0,0),(1.05,0),(1.05,.08),(0,.08)],'winh',32,rx=90); k.box(3.4,6.7,-13.9,.02,H-6.7,.02,'dark',0); k.light(3.0,5.6,-12.9,'#ffe0b0',4.)
-    for i,(z,m) in enumerate([(-13.6,'tblue'),(-13.0,'teal'),(-12.4,'green')]):
-        for j in range(8): k.lathe(-7+j*2+i*.7,1.35,z,[(0,1.5-i*.3+r.uniform(-.3,.4)),(.7,1.1-i*.25),(1.3,.4),(1.5,0),(0,0)][::-1],m,14)
-    with k.at(-2.6,4.2,-12.0,0,rz=6): k.box(0,0,0,3.0,.5,.08,'cream',.02); k.box(.2,.5,0,1.1,.5,.08,'orange',.02); k.box(-1.7,.1,0,.5,.3,.08,'red',.02); k.box(1.55,.1,0,.3,.5,.08,'yellow',.02,rz=30); k.box(.3,1.0,0,.02,3.2,.02,'dark',0); [k.box(-1.0+j*.45,.2,.06,.2,.2,.02,'winh',0) for j in range(5)]
+    # tonight's play. a night sky on a cloth, hills cut from board one behind another, a village with its lamps lit, a moon and some clouds on wires, and the airship coming in
+    r3=random.Random(12); B=-14.45
+    for i in range(14): y=1.35+i*.50; k.box(0,y,B,17,.50,.06,('navy','navy','navy','tblue')[min(3,max(0,3-i//2))] if i<6 else 'navy',0)
+    def star(x,y,R,m):
+        P=[(x,y,B+.07)]+[(x+math.cos(a*math.pi/5+math.pi/2)*(R if a%2==0 else R*.42),y+math.sin(a*math.pi/5+math.pi/2)*(R if a%2==0 else R*.42),B+.07) for a in range(10)]; k.add(np.array(P),np.tile([0,0,1.],(11,1)),np.array([(0,1+a,1+(a+1)%10) for a in range(10)]),m)
+    for n in range(74):
+        x=r3.uniform(-7.9,7.9); y=3.7+r3.uniform(0,4.2)
+        if math.hypot(x-3.5,y-5.75)>1.7: star(x,y,r3.choice([.045,.055,.07,.11]),r3.choice(['winh','cream','cream']))
+    def flat(pts,z,m,base=1.33,back='wood',edge=None):
+        """a piece of scenery: a shape cut from board, painted on the front, with its edge showing"""
+        n=len(pts); P=np.array([(x,y,z) for x,y in pts]+[(x,base,z) for x,_ in pts],float); F=[]
+        for a in range(n-1): F+=[(a,n+a,n+a+1),(a,n+a+1,a+1)]
+        F=np.array(F); ok=np.cross(P[F[0][1]]-P[F[0][0]],P[F[0][2]]-P[F[0][0]])[2]>0; F=F if ok else F[:,::-1]
+        k.add(P,np.tile([0,0,1.],(2*n,1)),F,m); k.add(P-np.array([0,0,.05]),np.tile([0,0,-1.],(2*n,1)),F[:,::-1],back)
+        for a in range(n-1): k.beam((pts[a][0],pts[a][1],z-.025),(pts[a+1][0],pts[a+1][1],z-.025),.05,edge or back)
+    X=np.linspace(-8.3,8.3,60)
+    peak=lambda x,c: max(0,1-abs(x-c[0])/c[1])*c[2]
+    M=[(-6.6,2.9,2.5),(-3.6,2.2,1.9),(-.9,2.6,2.25),(2.2,1.9,1.4),(5.0,2.6,2.0),(7.8,2.2,2.3)]
+    top=lambda x: 2.35+max(peak(x,c) for c in M)+.10*math.sin(x*7.3)+.06*math.sin(x*17)
+    flat([(x,top(x)) for x in X],-14.0,'tblue',edge='slate')
+    for c in M:
+        # snow, painted on by somebody who enjoyed it
+        q=np.linspace(-1,1,9); T=[(c[0]+t*c[1]*.26,top(c[0]+t*c[1]*.26)-.03) for t in q]; L=[(c[0]+t*c[1]*.24,2.35+c[2]*(.72+(.09 if a%2 else -.07))) for a,t in enumerate(q)]
+        P=np.array([(x,y,-13.985) for x,y in T+L]); F=[]
+        for a in range(8): F+=[(a,9+a,10+a),(a,10+a,a+1)]
+        k.add(P,np.tile([0,0,1.],(18,1)),np.array(F),'cream')
+    for z,m,a0,a1,h,ph,e in ((-13.35,'teal',.62,.23,2.55,.4,'slate'),(-12.75,'leafd',.50,.31,2.12,2.1,'leafd'),(-11.95,'green',.34,.42,1.78,4.4,'leafd')):
+        f=lambda x: h+a0*math.sin(x*a1+ph)+.12*math.sin(x*1.35+ph*2); flat([(x,f(x)) for x in X],z,m,edge=e)
+        for n in range(15 if z<-12.5 else 9):
+            x=r3.uniform(-8,8); y=f(x)-.06
+            if z>-12.5 and abs(x)<5.6: continue
+            t=r3.uniform(.32,.55)*(1.25 if z>-12.9 else 1)
+            for q in range(3): w=t*(.42-.10*q); yy=y+t*(.18+q*.30); k.add(np.array([(x-w,yy,z+.03+q*.004),(x+w,yy,z+.03+q*.004),(x,yy+t*.52,z+.03+q*.004)]),np.tile([0,0,1.],(3,1)),np.array([(0,1,2)]),('leafd','leaf','leafd')[q])
+            k.box(x,y-.02,z+.02,.05*t/.4,t*.24,.012,'brownh',0)
+    # the village
+    for x,y,w,h_,m,c in ((-1.9,2.30,.62,.52,'cream','rust'),(-1.15,2.42,.50,.66,'tan','clothr'),(-.55,2.36,.58,.46,'cream','rust'),(.15,2.44,.52,.60,'clothc','brownh'),(.85,2.30,.66,.50,'cream','clothr'),(1.55,2.20,.50,.44,'tan','rust')):
+        z=-12.68+abs(x)*.01; k.box(x,y,z,w,h_,.05,m,.004); k.add(np.array([(x-w*.62,y+h_,z+.035),(x+w*.62,y+h_,z+.035),(x,y+h_+w*.62,z+.035)]),np.tile([0,0,1.],(3,1)),np.array([(0,1,2)]),c); [k.box(x+e*w*.22,y+h_*.42,z+.03,w*.17,h_*.26,.01,'lamp',0) for e in (-1,1)]; k.box(x,y,z+.03,w*.16,h_*.34,.01,'brownh',0); k.box(x+w*.30,y+h_+w*.18,z-.005,w*.12,w*.42,.03,'brickd',0)
+    k.box(-.35,2.30,-12.80,.36,1.35,.05,'cream',.004); k.add(np.array([(-.60,3.65,-12.76),(-.10,3.65,-12.76),(-.35,4.35,-12.76)]),np.tile([0,0,1.],(3,1)),np.array([(0,1,2)]),'slate'); k.lathe(-.35,3.28,-12.76,[(0,0),(.12,0),(.12,.012),(0,.012)],'winh',20,rx=90); k.light(0,3.0,-11.9,'#ffc070',1.6)
+    # the moon, with a face, and clouds with their wires showing
+    MX,MY=3.5,5.75
+    k.lathe(MX,MY,-13.75,[(0,-.03),(1.02,-.03),(1.02,0),(.95,.035),(.70,.075),(.35,.095),(0,.10)],'moon',48,rx=90,smooth=True); [k.lathe(MX+a,MY+b,-13.66,[(0,0),(q,0),(q,.03),(0,.03)],'moond',22,rx=90) for a,b,q in ((-.30,.25,.09),(.28,.27,.09),(.55,-.10,.13),(-.55,-.35,.10),(.10,.62,.12))]; rod(k,[(MX-.32,MY-.28,-13.64),(MX-.12,MY-.40,-13.63),(MX+.14,MY-.40,-13.63),(MX+.34,MY-.26,-13.64)],.03,'moond'); [k.box(MX+e*.5,MY+.7,-13.78,.018,H-MY,.018,'dark',0) for e in (-1,1)]; k.light(MX-.4,MY-.1,-12.6,'#ffe6bc',4.4)
+    def cloud(x,y,z,q,m):
+        for a,b,R_ in ((-.95,-.02,.34),(-.45,.18,.48),(.12,.26,.56),(.66,.10,.44),(1.08,-.06,.28)): k.lathe(x+a*q,y+b*q,z,[(0,-.02),(R_*q,-.02),(R_*q,.035),(0,.035)],m,30,rx=90)
+        k.box(x+.05*q,y-.30*q,z,2.05*q,.34*q,.055,m,.02); [k.box(x+e*.6*q,y+.3*q,z-.01,.014,H-y,.014,'dark',0) for e in (-1,1)]
+    cloud(5.4,5.05,-13.1,.95,'cream'); cloud(-5.9,6.35,-13.3,.85,'clothc'); cloud(.6,6.75,-13.2,.62,'clothc'); cloud(-6.6,4.55,-12.5,.7,'cream')
+    # the airship: a proper hull of ribbed cloth, a gondola with lamps in it, and a man paid to turn the propeller
+    with k.at(-2.7,5.15,-11.35,0,rz=5):
+        k.lathe(0,0,0,[(0,-1.72),(.16,-1.62),(.36,-1.25),(.50,-.70),(.55,-.05),(.52,.55),(.41,1.10),(.24,1.52),(.08,1.72),(0,1.76)],'clothc',28,rz=90,smooth=True); [k.lathe(0,0,0,[(R_,y-.022),(R_+.022,y-.022),(R_+.022,y+.022),(R_,y+.022)],'brass',28,rz=90) for y,R_ in ((-1.25,.355),(-.62,.508),(0,.548),(.62,.507),(1.10,.405))]
+        for a in range(4):
+            t=a*math.pi/2+math.pi/4; k.beam((1.34,math.cos(t)*.24,math.sin(t)*.24),(1.86,math.cos(t)*.62,math.sin(t)*.62),.05,'clothr'); k.box(1.62,math.cos(t)*.44-.19,math.sin(t)*.44,.44,.38,.035,'clothr',.01,rx=0)
+        k.box(-.15,-.98,0,1.25,.30,.34,'wood',.04); k.box(-.15,-.70,0,1.36,.05,.40,'brass',.01); [k.box(-.62+t*.235,-.90,.175,.13,.13,.012,'lamp',0) for t in range(5)]; [k.beam((-.15+e*.56,-.68,f*.15),(-.15+e*.72,-.40,f*.22),.022,'dark') for e in (-1,1) for f in (-1,1)]
+        k.lathe(.62,-.84,0,[(0,0),(.05,0),(.05,.10),(0,.12)],'brass',14,rz=-90); [k.box(.73,-.84-.24,0,.02,.48,.07,'tan',.005,rx=a) for a in (25,115)]
+        [k.box(e*.95,.50,0,.014,3.4,.014,'dark',0) for e in (-1,1)]; k.box(-.2,.02,.555,.9,.20,.012,'clothr',0)
+    k.light(-2.9,4.2,-10.6,'#ffcf98',1.8)
+    # and what the players have to work with: a lamp post, a bench, a signpost, a rowing boat that isn't in this scene
+    k.lathe(4.9,1.35,-10.6,[(0,0),(.20,0),(.20,.06),(.08,.16),(.055,.30),(.045,2.3),(.09,2.36),(0,2.4)],'gun',18); k.box(4.9,3.72,-10.6,.26,.36,.26,'lamp',.02); k.lathe(4.9,4.06,-10.6,[(.24,0),(.20,.06),(.05,.20),(0,.24)],'gun',18); k.light(4.5,3.5,-10.0,'#ffd090',2.6)
+    k.box(-4.9,1.75,-10.4,1.7,.07,.46,'wood',.01); k.box(-4.9,2.05,-10.64,1.7,.30,.05,'wood',.01,rx=-8); [k.box(-4.9+e*.7,1.35,-10.4,.08,.42,.42,'gun',.01) for e in (-1,1)]
+    k.box(-7.1,1.35,-10.9,.09,2.0,.09,'wood',.01); [(k.box(-7.1+e*.26,y,-10.85,.95,.24,.05,'tan',.01,rz=e*4),chalk(k,t,-7.1+e*.26-.34,y+.05,-10.81,.13,r3,'brownh')) for y,e,t in ((2.95,1,'HOME'),(2.62,-1,'THE SEA'))]
+    # the pit: a rail, and the band down in it by the light of their own music
+    k.box(0,0,-5.72,9.4,.86,.10,'wood',.02); k.box(0,.86,-5.72,9.5,.08,.20,'brass',.02); [k.box(q*4.7,0,-6.42,.10,.86,1.4,'wood',.02) for q in (-1,1)]
+    for i in range(6):
+        x=-3.75+i*1.5; k.box(x,0,-6.02,.03,.98,.03,'gun',0)
+        with k.at(x,1.02,-6.02,0,rx=24): k.box(0,0,0,.46,.32,.02,'gun',.005); k.box(0,.02,-.014,.40,.27,.006,'cream',0); [k.box(0,.06+t*.05,-.019,.34,.006,.004,'dark',0) for t in range(4)]
+        chair(k,x+(.35 if i==0 else -.35 if i==5 else 0),-6.72,0,'clothr'); k.box(x,1.34,-6.10,.22,.03,.05,'brass',.005); k.box(x,1.32,-6.13,.16,.015,.03,'lamp',0); 
+        if i%2==0: k.light(x,1.25,-6.40,'#ffcf90',1.7)
+    k.lathe(-4.1,.02,-6.62,[(0,0),(.02,0),(.02,.22),(.23,.28),(.27,.44),(.19,.68),(.23,.86),(.17,1.04),(.05,1.09),(.04,1.60),(0,1.63)],'rust',22,smooth=True)
+    k.lathe(4.05,.10,-6.62,[(0,0),(.40,0),(.42,.03),(.42,.42),(.40,.45),(0,.45)],'copper',28); k.lathe(4.05,.555,-6.62,[(0,0),(.40,0),(.40,.012),(0,.012)],'cream',28)
     # rows of seats, stepped, with an aisle down the middle
     for i in range(7):
         z=-4.2+i*2.05; y=max(0,(i-1)*.16)
@@ -1121,7 +1293,7 @@ def theatre(k):
         k.lathe(0,y,4.2,[(R-.06,0),(R+.06,0),(R+.06,.1),(R-.06,.1)],'brass',40)
         for i in range(n): a=i*2*math.pi/n; x,z=math.cos(a)*R,4.2+math.sin(a)*R; k.cyl(x,y+.1,z,.03,.2,'cream',6); k.box(x,y+.3,z,.05,.09,.05,'lamp',0); k.box(x,y-.26,z,.04,.24,.04,'icel',0)
     k.cyl(0,6.2,4.2,.07,H-6.1,'brass',10); k.light(0,5.6,4.2,'#ffcf90',9.)
-    walkpath(k,[(0,13.2),(0,9),(0,5),(0,1),(0,-3),(0,-5.7),(-4,-5.9),(-8.7,-5.9),(-9.2,0),(-9.2,6),(-9.2,11.5),(-4,12.8),(4,12.8),(9.2,11.5),(9.2,6),(9.2,0),(8.7,-5.9),(4,-5.9)])
+    walkpath(k,[(0,13.2),(0,9),(0,5),(0,1),(0,-3),(0,-5.05),(-4,-5.15),(-8.7,-5.3),(-9.2,0),(-9.2,6),(-9.2,11.5),(-4,12.8),(4,12.8),(9.2,11.5),(9.2,6),(9.2,0),(8.7,-5.3),(4,-5.15)])
     cams(k,[[(5.4,3.0,8.6),(-1.0,3.0,-9)],[(5.6,2.6,2.0),(0,3.2,-12)],[(0,2.6,12.8),(0,3.8,-10)],[(-5.4,2.8,6),(9,4.4,1)],[(-5.0,2.4,-4),(1.5,3.8,-13)]])
     glows(k,[(x,1.6,-7.8) for x in (-8,-4,0,4,8)])
 ALL=['workshop','market','lab','greenhouse','refinery','reactor','chapel','archive','battery','observatory','bathhouse','theatre']

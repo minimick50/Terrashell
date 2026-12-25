@@ -1292,7 +1292,13 @@ func _ready():
 			g.room.open(h,id); Folk.arrive(true); for i in 25: g._process(.1)
 			await shot("rm_%s_a"%id); for i in 90: g._process(.1)
 			await shot("rm_%s_b"%id); for i in 90: g._process(.1)
-			await shot("rm_%s_c"%id); g.room.close()
+			await shot("rm_%s_c"%id)
+			if OS.has_environment("ROOMS"):
+				# every angle it's filmed from
+				for n in range(3,Room.SHOTS.get("room_%s_0"%id,[]).size()):
+					for i in 90: g._process(.1)
+					await shot("rm_%s_%s"%[id,"abcdefgh"[n]])
+			g.room.close()
 		for id in Realm.FAC:
 			if not Room.JOB.has(id): printerr("SCRIPT ERROR: ROOMS nothing behind the door of ",id); continue
 		var st_=g.rl.sites[0]

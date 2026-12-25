@@ -3209,6 +3209,12 @@ func _ready():
 			for i in 90:
 				g._process(.1)
 			await shot("rm_%s_c"%id)
+			if OS.has_environment("ROOMS"):
+				# every angle it's filmed from
+				for n in range(3,Room.SHOTS.get("room_%s_0"%id,[]).size()):
+					for i in 90:
+						g._process(.1)
+					await shot("rm_%s_%s"%[id,"abcdefgh"[n]])
 			g.room.close()
 		for id in Realm.FAC:
 			if not Room.JOB.has(id):
