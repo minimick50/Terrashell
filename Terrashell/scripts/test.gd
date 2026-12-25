@@ -5353,6 +5353,10 @@ func _ready():
 		var went=false
 		var e0=g.tr.earned
 		for q in 200:
+			# nothing out of the ordinary to be had from the neighbours, or they'd rightly go there
+			for f in 2:
+				for k_ in Data.K:
+					g.tr.st[f][k_]=g.tr.level(k_)
 			run(10.0,.25)
 			g.party=9e9
 			g.fn.next=9e9

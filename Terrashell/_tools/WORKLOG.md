@@ -1,6 +1,6 @@
 # Worklog
 
-State: IN PROGRESS. 9.6 (a longer beginning) is built from commit 7f47895 and is going through the full test list on the packed game. Not published yet.
+State: IN PROGRESS. 9.6 (a longer beginning) is packed from commit 7f47895 and most of the way through the full test list on the packed game, with everything passing except `native`, which was the test's own fault and is fixed since. To finish: let the list end (results in the scratchpad, `exe96.results`), pack again so that the fixed test is in, run `native` and `quality.sh` on that, compare pictures with 9.5, then push the commit to `main` and publish. The published game is 9.5.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
