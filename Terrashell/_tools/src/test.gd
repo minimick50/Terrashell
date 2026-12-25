@@ -3128,7 +3128,7 @@ func _ready():
 				var left_=0.0
 				var tm=0.0
 				var why_=[]
-				var N_=3
+				var N_=int(OS.get_environment("TIMES")) if OS.has_environment("TIMES") else 3
 				for z in N_:
 					calmG.call(); g.gt.wipe(); g.gt.clear()
 					for x in g.ships.duplicate(): if g.warship(x) or x.side!=0 or x.boss!=null: g.gone(x); g.sel.erase(x); x.queue_free()

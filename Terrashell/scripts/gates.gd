@@ -217,7 +217,7 @@ static func red():
 func wake_body(k,key_,n,c,portal):
 	var D=[.8,1.0,1.15,1.35][g.diff]*g.ng_k()
 	var H=HP[n]*D*(.9 if k=="throne" else 1.0)
-	var b={kind=k,key=key_,n=n,c=c,parts=[],on=false,t=0.0,p=portal,dps=DPS[n]*D*KD.get(k,1.0),quiet=0.0,hid=false,adds=0,cnt=0,H=H,ph=0,open=0.0,ang=randf()*TAU,n2=0,say=""}
+	var b={kind=k,key=key_,n=n,c=c,parts=[],on=false,t=0.0,p=portal,dps=DPS[n]*D*KD.get(k,1.0)*(.8 if n==1 else 1.0),quiet=0.0,hid=false,adds=0,cnt=0,H=H,ph=0,open=0.0,ang=randf()*TAU,n2=0,say=""}
 	match k:
 		"lock":
 			b.s=part(b,"core","core",H*.42,Vector3.ZERO,1.7,4,"b_keeper")
