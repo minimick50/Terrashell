@@ -37,8 +37,8 @@ const CROSSW=[
 	{metal=950000,energy=600000,parts=400000,brandy=140000,instr=130000,engine=14000,nat=110000}]
 # and with a longer beginning there's more to send, and more people to send it
 const CROSSX=[
-	{metal=7500,food=6000,water=4000,glass=2600,cloth=1200},
-	{metal=95000,food=60000,energy=45000,glass=38000,parts=24000,cloth=36000,nat=22000}]
+	{metal=42000,food=27000,water=18000,glass=12000,cloth=4500},
+	{metal=190000,food=120000,energy=90000,glass=70000,parts=45000,cloth=55000,nat=36000}]
 var g
 var room={}           # how much home has room for, by good
 var cx={}             # the crossings under way: galaxy -> {to, from, all, need, on, t}

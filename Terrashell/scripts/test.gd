@@ -6403,9 +6403,23 @@ func _ready():
 		run(.1)
 		await shot("toll_page")
 		g.hud.show_panel("")
-		# it spreads
-		P.at_toll(h,at_,false)
-		print("TOLL gates after a while: ",P.V.size())
+		# it spreads, to anywhere next door that's yours
+		var nx_=-1
+		for i in P.held(0):
+			if nx_<0 and P.free_(Data.lanes(i).filter(func(o): return o!=0 and g.areas[o].won and g.fn.wild(o))).size()>0:
+				nx_=i
+		if nx_<0:
+			noT.call("nowhere has a neighbour to spread to")
+		else:
+			var h2=P.add(0,"toll","a toll gate",nx_,900.0,600.0)
+			P.at_toll(h2,nx_,false)
+			print("TOLL gates after a while: ",P.V.size())
+			if P.V.size()<3:
+				noT.call("it doesn't spread")
+			for x in P.V.duplicate():
+				if x!=h:
+					P.V.erase(x)
+			P.sums()
 		# fought for
 		var F_=g.wd.fleet().filter(func(s): return g.warship(s))
 		h.v=minf(h.v,g.hud.strength(F_)*.35)

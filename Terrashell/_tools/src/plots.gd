@@ -123,7 +123,7 @@ func second():
 	for k in [0,1,2,3] if Data.wide else [1,2,3]:
 		if not Q.has(k):
 			# not for a galaxy you left behind long ago
-			if g.gal_known(k) and T.has(theme(k)) and held(k).size()>=LATE and (g.gals_reached()<=k+1 or g.gals_reached()==k+2 and held(k+1).size()<LATE): Q[k]={th=theme(k),a=0,n=0,t=420.0*lerpf(1.0,g.pace,.5)}
+			if g.gal_known(k) and T.has(theme(k)) and held(k).size()>=(LATE if k>0 else 6) and (g.gals_reached()<=k+1 or g.gals_reached()==k+2 and held(k+1).size()<LATE): Q[k]={th=theme(k),a=0,n=0,t=420.0*lerpf(1.0,g.pace,.5)}
 			continue
 		var q=Q[k]
 		if q.a==9: continue
@@ -160,7 +160,7 @@ func begin(k):
 			q.f=0
 			q.b=0
 			sit(add(k,"toll","a toll gate",i,weigh(i)*.18,600.0))
-			q.t=420.0
+			q.t=780.0
 		"swarm": sit(add(k,"nest","a nest",i,weigh(i)*.15,600.0)); q.t=420.0
 		"undead":
 			q.kind=true
@@ -273,7 +273,7 @@ func do_raiders(k,q):
 		1:
 			if q.n>=5: return ledgers(k,q)
 			if q.t>0.0: return
-			q.t=450.0*lerpf(1.0,g.pace,.5)
+			q.t=780.0*lerpf(1.0,g.pace,.5)
 			if mine_(k,"toll").size()>=3: return
 			var F=free_(held(k))
 			if F.is_empty(): return

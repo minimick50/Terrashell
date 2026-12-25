@@ -1598,7 +1598,7 @@ func p_research():
 	if rtab_=="studies":
 		body.add_child(lab("Things that can always be a little better. There's no last step, and each costs a third more than the one before.",DIM,16))
 		if not g.gr.studies_open():
-			body.add_child(lab("They begin when three captains have fallen, or when you reach the second galaxy.",Color("ffb08a"),17))
+			body.add_child(lab("They begin when two captains have fallen, or when you reach the second galaxy.",Color("ffb08a"),17))
 			return
 		card("Pay for more people","%s credits buys %s research."%[nice(g.gr.grant()),nice(g.gr.grant_rp())],{cr=g.gr.grant()},"Pay",func(): g.gr.endow(); refresh(),g.res.cr<g.gr.grant(),short_of({cr=g.gr.grant()}) if g.res.cr<g.gr.grant() else "",["crew",Color("f2c46d")])
 		for k in Grow.STUDY:

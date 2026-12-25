@@ -39,7 +39,7 @@ func wild(i): return bool(Data.AREAS[i].get("fr",false))
 func side(i): return 1 if Data.GAL[Data.gal_of(i)].theme=="dominion" else 2
 const DEEP=[1.0,1.25,1.7,2.3,3.0]      # and the further in you go, the more there is behind them
 const DEEPW=[1.0,1.55,2.3,2.3,2.0]      # on the larger maps how much you hold does more of it
-const STIFF=[1.65,1.35]      # and on maps with the longer beginning the first two galaxies put up more of a fight, once you've found your feet
+const STIFF=[1.8,1.85]      # and on maps with the longer beginning the first two galaxies put up more of a fight, once you've found your feet
 func stiff(k):
 	if not Data.wide or k>1: return 1.0
 	return lerpf(1.0,STIFF[0],clampf((ground()-2.0)/8.0,0.0,1.0)) if k==0 else STIFF[1]
