@@ -5353,10 +5353,10 @@ func _ready():
 		var went=false
 		var e0=g.tr.earned
 		for q in 200:
-			# nothing out of the ordinary to be had from the neighbours, or they'd rightly go there
+			# the neighbours have plenty of everything, so it pays to go further: with a better price next door they'd rightly go there
 			for f in 2:
 				for k_ in Data.K:
-					g.tr.st[f][k_]=g.tr.level(k_)
+					g.tr.st[f][k_]=g.tr.level(k_)*3.0
 			run(10.0,.25)
 			g.party=9e9
 			g.fn.next=9e9
