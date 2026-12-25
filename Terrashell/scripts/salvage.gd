@@ -36,27 +36,34 @@ func unsnap(l):
 # ---- big ships break in two
 static var torn={}
 static var pane
-static func tear(n,mi):
-	# hangs both halves of a hull on n, still fitting together. H says where they part and how far they've gone
-	var ms=mi.mesh
-	if not City.std(ms):
-		return null
+static var pane2
+static func ripped(ms):
+	# the same model with its materials swapped for the kind that can come apart
 	if pane==null:
 		pane=ShaderMaterial.new()
 		pane.shader=load("res://shaders/broken.gdshader")
 		pane.set_shader_parameter("albedo",Color(.10,.11,.13))
 		pane.set_shader_parameter("rough",.4)
+		pane2=ShaderMaterial.new()
+		pane2.shader=load("res://shaders/broken_far.gdshader")
 	if not torn.has(ms):
 		var L=[]
 		for i in ms.get_surface_count():
 			var q=ms.surface_get_material(i)
-			if q is ShaderMaterial and q.shader.resource_path.get_file().begins_with("std"):
+			var f=q.shader.resource_path.get_file() if q is ShaderMaterial else ""
+			if f.begins_with("std"):
 				var b=q.duplicate()
 				b.shader=pane.shader
 				L.append(b)
 			else:
-				L.append(pane)
+				L.append(pane2 if f.begins_with("far") else pane)
 		torn[ms]=L
+	return torn[ms]
+static func tear(n,mi,k):
+	# hangs both halves of a hull on n, still fitting together. H says where they part and how far they've gone
+	var ms=City.mesh(k+"_1")
+	if not City.std(ms):
+		return null
 	var bb=ms.get_aabb()
 	var ax=Vector3.BACK
 	if bb.size.x>bb.size.z and bb.size.x>bb.size.y:
@@ -66,25 +73,36 @@ static func tear(n,mi):
 	var long=maxf(bb.size.x,maxf(bb.size.y,bb.size.z))
 	var nn=(ax+Vector3(randf_range(-.22,.22),randf_range(-.22,.22),randf_range(-.22,.22))*(Vector3.ONE-ax)).normalized()
 	var c=bb.get_center()+ax*randf_range(-.14,.14)*long
-	var H={a=[],base=mi.transform,at=mi.transform*c,ax=(mi.transform.basis*ax).normalized(),long=long,seed=randf()*40.0,heat=0.0,soot=0.0,go=0.0,gap=0.0,max=long*mi.scale.x*randf_range(.07,.12),turn=0.0,tilt=Vector3(randfn(0,1),randfn(0,1),randfn(0,1)).normalized()*randf_range(.10,.24)}
+	var H={k=k,lod=-1,a=[],base=mi.transform,at=mi.transform*c,ax=(mi.transform.basis*ax).normalized(),long=long,seed=randf()*40.0,heat=0.0,soot=0.0,go=0.0,gap=0.0,max=long*mi.scale.x*randf_range(.07,.12),turn=0.0,tilt=Vector3(randfn(0,1),randfn(0,1),randfn(0,1)).normalized()*randf_range(.10,.24)}
 	for s_ in [1.0,-1.0]:
 		var h=MeshInstance3D.new()
-		h.mesh=ms
 		h.transform=mi.transform
 		h.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		for i in torn[ms].size():
-			h.set_surface_override_material(i,torn[ms][i])
-		for k in ["paint","trim","tint"]:
-			var v=mi.get_instance_shader_parameter(k)
+		for c_ in ["paint","trim","tint"]:
+			var v=mi.get_instance_shader_parameter(c_)
 			if v!=null:
-				h.set_instance_shader_parameter(k,v)
+				h.set_instance_shader_parameter(c_,v)
 		h.set_instance_shader_parameter("gain",.62)
 		h.set_instance_shader_parameter("glow",0.0)
 		h.set_instance_shader_parameter("brk",Vector4(nn.x,nn.y,nn.z,nn.dot(c))*s_)
 		n.add_child(h)
 		H.a.append(h)
+	dress(H,0)
 	part(H,0.0)
 	return H
+static func dress(H,l):
+	# as much of it as you can see from here
+	if H.lod==l:
+		return
+	H.lod=l
+	var ms=City.mid_mesh(H.k) if l>0 else City.mesh(H.k+"_1")
+	var L=ripped(ms)
+	for h in H.a:
+		if not is_instance_valid(h):
+			continue
+		h.mesh=ms
+		for i in L.size():
+			h.set_surface_override_material(i,L[i])
 static func part(H,dt):
 	# the halves drift apart fast at first, then hardly at all, and the fire along the edge dies down
 	if H.go>0.0:
@@ -129,7 +147,7 @@ func add(p,cls,vel=Vector3.ZERO,big=0,parts=[],nm="",foe=true,look={}):
 		if not big and Data.LEN[cls]*Data.SS>7.0:
 			if lk.has("p"):
 				mi.set_instance_shader_parameter("paint",Color(Color(lk.p),.85))
-			H=tear(n,mi)
+			H=tear(n,mi,str(lk.m))
 		if H!=null:
 			mi.free()
 			H.go=1.0
@@ -192,8 +210,12 @@ func pick(mp):
 	return best
 func tick(dt):
 	for w in wrecks:
-		if w.H!=null and w.H.go>0.0:
+		if w.H==null:
+			continue
+		if w.H.go>0.0:
 			part(w.H,dt)
+		var s_=Data.LEN[w.cls]*Data.SS/maxf(1.0,g.cam.global_position.distance_to(w.pos))
+		dress(w.H,0 if s_>.042 else 1)
 	for w in wrecks.duplicate():
 		w.pos+=w.vel*dt
 		w.node.position=w.pos

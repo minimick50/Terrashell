@@ -176,7 +176,7 @@ func hulk(t):
 	var n=Node3D.new(); net.add_child(n); n.global_transform=t.global_transform
 	var z=t.size()
 	var h={n=n,v=t.vel*.45,l=1.3+z*.055,z=z,b=0.0,w=Vector3(randfn(0,.10),randfn(0,.08),randf_range(.08,.2)*(1 if randf()<.5 else -1)),H=null,wk=null,at=T,snap=false,side=t.side}
-	h.H=Salvage.tear(n,t.mi)
+	h.H=Salvage.tear(n,t.mi,t.pre())
 	if h.H==null:
 		var mi=MeshInstance3D.new(); mi.mesh=t.mi.mesh; mi.transform=t.mi.transform; mi.material_override=t.mi.material_override; n.add_child(mi)
 		if City.std(mi.mesh): mi.set_instance_shader_parameter("gain",.5); mi.set_instance_shader_parameter("glow",0.2)

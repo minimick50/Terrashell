@@ -125,7 +125,7 @@ func setup(c,s,st=0):
 	mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.scale=Vector3.ONE*Data.SS
 	add_child(mi)
-	set_lod(1)
+	set_lod(0)
 	if pre()=="b_cath":
 		mi.rotation.y=-2.214
 	for e in City.mesh(pre()+"_0").get_meta("info").paths:
@@ -471,7 +471,7 @@ func set_lod(l):
 	if l==lod:
 		return
 	lod=l
-	mi.mesh=City.far_mesh(pre()) if l==2 else City.mesh(pre()+"_"+str(l))
+	mi.mesh=City.mid_mesh(pre()) if l>0 else City.mesh(pre()+"_0")
 	City.skin(mi,mi.get_meta("om") if mi.has_meta("om") and mi.material_override==null else mi.material_override)
 	hull_paint()
 	for n in dressed:
@@ -486,7 +486,7 @@ func stats(hk=1.0,sk=1.0):
 	maxsh=D().sh*sk
 func view(cam:Vector3):
 	var s=size()/max(1.0,cam.distance_to(global_position))
-	set_lod(0 if s>.05 else 1 if s>.014 else 2)
+	set_lod(0 if s>.042 else 1 if s>.02 else 2)
 	if s>.03 and guns.size()>0:
 		aim_guns(get_process_delta_time())
 		visible=s>.0012 and not cloak

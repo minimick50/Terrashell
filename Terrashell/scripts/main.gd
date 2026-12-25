@@ -820,7 +820,7 @@ func hulk(t):
 	n.global_transform=t.global_transform
 	var z=t.size()
 	var h={n=n,v=t.vel*.45,l=1.3+z*.055,z=z,b=0.0,w=Vector3(randfn(0,.10),randfn(0,.08),randf_range(.08,.2)*(1 if randf()<.5 else -1)),H=null,wk=null,at=T,snap=false,side=t.side}
-	h.H=Salvage.tear(n,t.mi)
+	h.H=Salvage.tear(n,t.mi,t.pre())
 	if h.H==null:
 		var mi=MeshInstance3D.new()
 		mi.mesh=t.mi.mesh

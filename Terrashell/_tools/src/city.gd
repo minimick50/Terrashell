@@ -89,6 +89,9 @@ static func mesh(n):
 static func far_mesh(k):
 	# tiny on screen: the whole bubble in one piece
 	return model("far_"+k) if there("x_std/"+k) and there("far_"+k) else mesh(k+"_2")
+static func mid_mesh(k):
+	# a ship an inch or two long on the screen: one piece, but with every detail you could still make out
+	return model("mid_"+k) if there("mid_"+k) else mesh(k+"_1")
 static func base_of(n): return n.substr(0,n.length()-2) if n.length()>2 and n[n.length()-2]=="_" else n
 static func plain(n):
 	# the model by that very name. a missing distance falls back to the nearest one that exists

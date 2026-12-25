@@ -3289,6 +3289,7 @@ func _ready():
 					var got=false
 					for n in 400:
 						g.sig_t=0.0; run(.2)
+						if n%10==9: await get_tree().process_frame      # what's been thrown away is only cleared up between frames
 						if g.signals.any(func(q): return q.type==ty and not q.done): got=true; break
 						for q in g.signals: q.done=true; if q.node!=null: q.node.queue_free(); q.node=null
 						g.signals=[]
@@ -3377,6 +3378,55 @@ func _ready():
 			var w_=g.sv.wrecks.filter(func(w): return w.pos.distance_to(at_)<z*2.0)
 			print("BREAKUP after loading: ",w_.size()," wreck, in two ",w_.size()>0 and w_[0].H!=null)
 			if w_.is_empty() or w_[0].H==null and z>7.0: noB.call("the wreck didn't come back")
+		print("DONE")
+	if "armada" in want:
+		# two late fleets in one place: how much has to be drawn, from close to and from far off
+		g.hud.menu(false); g.late_game(); run(1.0); g.hud.show_panel(""); g.ev_t=9e9
+		for x in g.ships.duplicate(): if g.warship(x) or x.side!=0: g.gone(x); g.sel.erase(x); x.queue_free()
+		var C_=Vector3(330,60,260)
+		seed(3)
+		for n in 160:
+			var s=g.add_ship(["cruiser","cruiser","cruiser","flagship","monitor"][n%5],n%2,C_+Vector3((-1 if n%2==0 else 1)*randf_range(16,90),randf_range(-26,26),randf_range(-90,90))); s.home=s.position; s.local=true; s.order="idle"
+		g.follow=null
+		for d in ([60.0,200.0,600.0] if not OS.has_environment("FAR") else [600.0]):
+			g.ct_g=C_; g.cd_g=d; g.cy_g=.7; g.cp_g=.3; g.ct=C_; g.cd=d; settle(); run(.3)
+			await shot("armada_%d"%int(d))
+			var cost=func():
+				for i in 3: await RenderingServer.frame_post_draw
+				return [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))]
+			g.set_process(false)
+			for i in 2: await get_tree().process_frame
+			var all_=await cost.call()
+			var parts_={}
+			# what each kind of thing adds: hide it, look again
+			for q in [["your ships",g.ships.filter(func(s): return s.side==0)],["their ships",g.ships.filter(func(s): return s.side!=0)],["cities",g.cities],["roads",g.links.map(func(l): return l.node)],["scenery",g.scen],["signals",g.signals.map(func(s): return s.node)],["everything else",g.net.get_children().filter(func(n): return not n in g.ships and not n in g.cities and not n in g.scen)]]:
+				var L=q[1].filter(func(n): return n!=null and is_instance_valid(n) and n is Node3D and n.visible)
+				for n in L: n.visible=false
+				var c=await cost.call()
+				for n in L: if is_instance_valid(n): n.visible=true
+				parts_[q[0]]="%dk (%d)"%[(all_[1]-c[1])/1000,all_[0]-c[0]]
+			print("ARMADA from %d: draws %d, triangles %dk. "%[int(d),all_[0],all_[1]/1000],parts_)
+			g.set_process(true)
+		print("DONE")
+	if "midlook" in want:
+		# each ship at the biggest size its middle version is ever used, and the full model beside it: top row full, bottom row middle
+		g.hud.menu(false); g.new_game(); run(1.0); g.hud.show_panel(""); g.hud.visible=false; g.follow=null; g.set_process(false)
+		g.cam.global_position=Vector3(700,420,700); g.cam.look_at(Vector3(1400,470,1400),Vector3.UP)
+		for page in [["n_cruiser","s_cruiser","n_flagship","s_flagship"],["n_monitor","s_carrier","n_frigate","s_corvette"],["s_hauler","s_freighter","s_bulk","s_way3"],["h_flagship","h_cruiser","n_destroyer","s_tender"]]:
+			var C_=g.cam.global_position-g.cam.global_basis.z*200.0
+			var made=[]
+			for k in page.size():
+				var len_=City.mesh(page[k]+"_0").get_aabb().size.z*Data.SS
+				for m in 2:
+					var n=MeshInstance3D.new(); n.mesh=City.mesh(page[k]+"_0") if m==0 else City.mid_mesh(page[k]); if City.mesh(page[k]+"_0").get_meta("info",{}).get("paths",[]).any(func(e): return e.name=="dome"): print(page[k]," has a dome")
+					;
+					n.scale=Vector3.ONE*Data.SS*(200.0*(float(OS.get_environment("BIG")) if OS.has_environment("BIG") else .026)/len_)
+					g.net.add_child(n); n.global_position=C_+g.cam.global_basis.x*(k-1.5)*6.4*(float(OS.get_environment("BIG"))/.027 if OS.has_environment("BIG") else 1.0)+g.cam.global_basis.y*(1.9-3.8*m)*(float(OS.get_environment("BIG"))/.027 if OS.has_environment("BIG") else 1.0)
+					n.look_at(n.global_position+g.cam.global_basis.x*1.0+g.cam.global_basis.z*.55,g.cam.global_basis.y+g.cam.global_basis.z*.35)
+					made.append(n)
+			await shot("mid_"+page[0])
+			for n in made: n.queue_free()
+			await get_tree().process_frame
 		print("DONE")
 	if "chase" in want:
 		# the button a player presses: a fleet at home, "Go after" or "Guard the galaxy", and everybody the stories send moving at their own pace. does it ever catch them?

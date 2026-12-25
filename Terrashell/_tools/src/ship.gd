@@ -15,7 +15,7 @@ func setup(c,s,st=0):
 	if not mats.has(key): mats[key]=City.city_mat(); mats[key].set_shader_parameter("tscale",.3); mats[key].set_shader_parameter("gain",1.05)
 	if pm==null: pm=CylinderMesh.new(); pm.top_radius=1.0; pm.bottom_radius=.12; pm.height=1.0; pm.radial_segments=12; pm.rings=6; pm.cap_top=false; pm.cap_bottom=false
 	if not pmat.has(key): pmat[key]=ShaderMaterial.new(); pmat[key].shader=load("res://shaders/plume.gdshader"); pmat[key].set_shader_parameter("col",Vector3(1.0,.22,.08) if key=="r" else Vector3(.22,.5,1.0)); pmat[key].render_priority=1
-	mi=MeshInstance3D.new(); mi.material_override=mats[key] if not has_meta("paint") else painted(mats[key],get_meta("paint")); mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.scale=Vector3.ONE*Data.SS; add_child(mi); set_lod(1); if pre()=="b_cath": mi.rotation.y=-2.214   # the model was drawn facing another way
+	mi=MeshInstance3D.new(); mi.material_override=mats[key] if not has_meta("paint") else painted(mats[key],get_meta("paint")); mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.scale=Vector3.ONE*Data.SS; add_child(mi); set_lod(0); if pre()=="b_cath": mi.rotation.y=-2.214   # the model was drawn facing another way
 	;for e in City.mesh(pre()+"_0").get_meta("info").paths:
 		if e.name=="dome": glass(e)
 		if e.name!="engine": continue
@@ -167,11 +167,11 @@ static func plume_mesh():
 	_pl=st.commit(); return _pl
 func set_lod(l):
 	if l==lod: return
-	lod=l; mi.mesh=City.far_mesh(pre()) if l==2 else City.mesh(pre()+"_"+str(l)); City.skin(mi,mi.get_meta("om") if mi.has_meta("om") and mi.material_override==null else mi.material_override); hull_paint(); for n in dressed: if is_instance_valid(n): n.visible=l<2 or n.has_meta("dome"); if l<2 and not n.has_meta("dome"): n.mesh=City.mesh(n.get_meta("m")+"_"+str(l))
+	lod=l; mi.mesh=City.mid_mesh(pre()) if l>0 else City.mesh(pre()+"_0"); City.skin(mi,mi.get_meta("om") if mi.has_meta("om") and mi.material_override==null else mi.material_override); hull_paint(); for n in dressed: if is_instance_valid(n): n.visible=l<2 or n.has_meta("dome"); if l<2 and not n.has_meta("dome"): n.mesh=City.mesh(n.get_meta("m")+"_"+str(l))
 func full(): return 104.0 if cls=="barge" else 52.0 if cls=="quarry" else 26.0
 func stats(hk=1.0,sk=1.0): maxhp=D().hp*hk; maxsh=D().sh*sk
 func view(cam:Vector3):
-	var s=size()/max(1.0,cam.distance_to(global_position)); set_lod(0 if s>.05 else 1 if s>.014 else 2); if s>.03 and guns.size()>0: aim_guns(get_process_delta_time()); visible=s>.0012 and not cloak
+	var s=size()/max(1.0,cam.distance_to(global_position)); set_lod(0 if s>.042 else 1 if s>.02 else 2); if s>.03 and guns.size()>0: aim_guns(get_process_delta_time()); visible=s>.0012 and not cloak
 	mi.position.y=sin(Time.get_ticks_msec()*.0009+get_instance_id()%100)*.018*size()
 	if nav.is_empty() and s>.03 and size()>1.5:
 		for i in 2: var n=MeshInstance3D.new(); n.mesh=City.nav_mesh(i); n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.position=Vector3((1 if i else -1)*length()*.11,length()*.03,-length()*.22); n.scale=Vector3.ONE*(.5+length()*.02); mi.add_child(n); nav.append(n)
