@@ -6829,6 +6829,34 @@ func _ready():
 		P.second()
 		if P.Q[0].a!=9:
 			noC.call("it starts again")
+		# with only one captain left standing, the ones you've beaten want it as well
+		for r in Data.REG.size():
+			if Data.REG[r].k==0 and r!=r1:
+				g.wr.downs[r]=1
+		fresh_.call()
+		if P.Q[0].th!="chair":
+			noC.call("one captain isn't enough")
+		P.Q[0].t=0.0
+		P.second()
+		var who_=[]
+		for z in 4:
+			h=next_.call()
+			if h==null:
+				noC.call("no convoy from anybody beaten")
+				break
+			who_.append(g.wr.lord(int(h.r)))
+			P.beaten(h,int(h.to))
+		P.Q[0].erase("job")
+		P.second()
+		print("CHAIR one left standing: ",P.captains(0).size()," captains, convoys from ",who_,", then act ",P.Q[0].a)
+		if P.Q[0].a!=2 or P.claimants(0).size()<3:
+			noC.call("nobody argues")
+		for r in P.claimants(0):
+			if g.wr.broken(r):
+				P.crown(0,r)
+				break
+		if P.fin.get("chair","")!="chair_yours":
+			noC.call("nobody beaten can be backed")
 		print("DONE")
 	if "toll" in want:
 		# the Toll King, from the first barrier to what becomes of him, each way it can go. a gate is really fought for, and it's saved and loaded half way

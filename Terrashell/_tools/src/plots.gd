@@ -154,7 +154,7 @@ func second():
 		var q=Q[k]
 		if q.a==9:
 			# he's gone, and there are still people who'd like to be him
-			if k==0 and q.th=="raiders" and not fin.has("chair") and captains(0).size()>1: Q[0]={th="chair",a=0,n=0,b=0,sent=0,asked=0,low={},up={},t=300.0*lerpf(1.0,g.pace,.5)}
+			if k==0 and q.th=="raiders" and not fin.has("chair") and captains(0).size()>0: Q[0]={th="chair",a=0,n=0,b=0,sent=0,asked=0,low={},up={},t=300.0*lerpf(1.0,g.pace,.5)}
 			continue
 		q.t-=1.0
 		if q.a==0:
@@ -343,6 +343,11 @@ func pay_off(h):
 	g.play("good")
 	g.notify(PAID[mini(q.f-1,2)]%[Data.AREAS[int(h.to)].name,q.n],"f2c46d")
 func captains(k): return range(Data.REG.size()).filter(func(r): return Data.REG[r].k==k and not g.wr.broken(r))
+func claimants(k):
+	# everybody who thinks the chair ought to be theirs: the captains who are left, and enough of those you've beaten to make an argument of it
+	var C=captains(k)
+	for x in range(Data.REG.size()): if C.size()<3 and Data.REG[x].k==k and not x in C: C.append(x)
+	return C
 func ledgers(k,q):
 	q.a=2
 	q.t=900.0*lerpf(1.0,g.pace,.5)
@@ -410,13 +415,13 @@ func won_king(h,_i,q):
 	g.save()
 # ---- the captains, when he's gone
 func do_chair(k,q):
-	var C=captains(k)
-	if C.size()<2 and q.a==1: return done(k,"chair_none")
+	var C=claimants(k)
+	if captains(k).is_empty() and q.a==1: return done(k,"chair_none")
 	if q.a!=1: return
 	if q.has("job"):
 		q.job.t-=1.0
 		if g.areas[q.job.i].won or not g.wr.stands(q.job.i): favour(k,q)
-		elif q.job.t<=0.0 or not q.job.r in C:
+		elif q.job.t<=0.0:
 			g.notify(g.wr.say(q.job.r,"%s has stopped waiting for %s. He says he'd half expected it."%[g.wr.lord(q.job.r),Data.AREAS[q.job.i].name]),"ffb08a")
 			q.erase("job")
 	if q.n>=4 and mine_(k).is_empty(): return moot(k,q)
@@ -438,7 +443,8 @@ func run_(k,q,C):
 	h.r=r
 	h.dst=far_[0] if far_.size()>0 else i
 	h.left=3
-	g.notify("%s is sending something through %s to a friend, with more guns round it than a friend would need."%[g.wr.lord(r),Data.AREAS[i].name],"ffb08a")
+	if g.wr.broken(r): g.notify(g.wr.say(r,"%s hasn't a yard to his name, but he still has friends, and he's sending something through %s to one of them."%[g.wr.lord(r),Data.AREAS[i].name]),"ffb08a")
+	else: g.notify("%s is sending something through %s to a friend, with more guns round it than a friend would need."%[g.wr.lord(r),Data.AREAS[i].name],"ffb08a")
 	g.play("alert")
 func way_(a,b):
 	var r=g.wd.route(int(a),int(b))
@@ -464,7 +470,7 @@ func won_run(h,i,q):
 	q.low[int(h.r)]=int(q.low.get(int(h.r),0))+1
 	var o=loot(h.pl)
 	for x in o: g.res[x]=g.res.get(x,0.0)+o[x]
-	g.notify(g.wr.say(int(h.r),"%s is yours, at %s: %s. Every garrison he has is weaker for it."%[g.hud.up1(h.nm),Data.AREAS[i].name,", ".join(o.keys().map(func(x): return "%s %s"%[g.hud.nice(o[x]),Data.RNAME[x].to_lower()]))]),"8fd07a")
+	g.notify(g.wr.say(int(h.r),("%s is yours, at %s: %s. He says he'd given it up anyway." if g.wr.broken(int(h.r)) else "%s is yours, at %s: %s. Every garrison he has is weaker for it.")%[g.hud.up1(h.nm),Data.AREAS[i].name,", ".join(o.keys().map(func(x): return "%s %s"%[g.hud.nice(o[x]),Data.RNAME[x].to_lower()]))]),"8fd07a")
 	g.wr.steady()
 	g.save()
 func loot(k):
@@ -481,11 +487,11 @@ func let_by(h):
 	q.n+=1
 	q.up[int(h.r)]=int(q.up.get(int(h.r),0))+1
 	g.play("good")
-	g.notify(g.wr.say(int(h.r),"%s went by in the night, with its lamps off. There was a box on the step in the morning. %s credits. His garrisons are a little better armed."%[g.hud.up1(h.nm),g.hud.nice(hush_cost(h))]),"f2c46d")
+	g.notify(g.wr.say(int(h.r),"%s went by in the night, with its lamps off. There was a box on the step in the morning. %s credits.%s"%[g.hud.up1(h.nm),g.hud.nice(hush_cost(h)),"" if g.wr.broken(int(h.r)) else " His garrisons are a little better armed."]),"f2c46d")
 	g.wr.steady()
 func offer(k,q,C):
 	# one of them would like you to take something off another
-	var L=Data.GAL[k].areas.filter(func(i): return g.wd.has(i) and g.wr.reg(i) in C and g.wr.stands(i) and g.fn.garrison(i)>0.0 and g.wr.use(i) in ["yard","works","store","watch"])
+	var L=Data.GAL[k].areas.filter(func(i): return g.wd.has(i) and g.wr.reg(i) in captains(k) and g.wr.stands(i) and g.fn.garrison(i)>0.0 and g.wr.use(i) in ["yard","works","store","watch"])
 	if L.is_empty(): return
 	L.sort_custom(func(a,b): return g.fn.garrison(a)<g.fn.garrison(b))
 	var i=L[randi()%mini(3,L.size())]
@@ -498,11 +504,12 @@ func offer(k,q,C):
 func favour(k,q):
 	var r=int(q.job.r)
 	q.erase("job")
+	if g.wr.broken(r): for x in captains(k): q.low[x]=int(q.low.get(x,0))+1
 	q.low[r]=int(q.low.get(r,0))+3
 	var cr=int(snappedf(2600.0*pay_k(k)*(1.0+.05*g.fn.ground()),50))
 	g.res.cr+=cr
 	g.play("good")
-	g.notify(g.wr.say(r,"%s is as good as his word, which surprised everybody. His garrisons are a fifth weaker, and there's %s credits with a note that just says 'neighbours'."%[g.wr.lord(r),g.hud.nice(cr)]),"8fd07a")
+	g.notify(g.wr.say(r,"%s is as good as his word, which surprised everybody. %s There's %s credits with a note that just says 'neighbours'."%[g.wr.lord(r),"He has asked his old crews to go home, and a good many have." if g.wr.broken(r) else "His garrisons are a fifth weaker.",g.hud.nice(cr)]),"8fd07a")
 	g.wr.steady()
 	g.save()
 func moot(k,q):
@@ -511,7 +518,7 @@ func moot(k,q):
 	q.a=2
 	q.at=i
 	q.erase("job")
-	add(k,"moot","The Moot",i,weigh(i)*clampf(.5+.13*captains(k).size()-.04*int(q.b),.45,1.05),600.0)
+	add(k,"moot","The Moot",i,weigh(i)*clampf(.5+.13*claimants(k).size()-.04*int(q.b),.45,1.05),600.0)
 	g.hud.big("The Moot")
 	g.notify("They've agreed on a room, at least. It's in %s. They know it's yours. They say it's neutral, because that's where the chair is. They'll all be there in ten minutes, with everybody they trust, which means everybody they don't."%Data.AREAS[i].name,"ff9a7a")
 	g.notify("Have a fleet waiting and you could break it up. Or back one of them, with enough brandy, and he'll owe you for it. It's under Empire. Do neither and they'll settle it themselves.","f2c46d")
@@ -538,11 +545,11 @@ func crown_cost(k):
 	return {cr=int(snappedf(3800.0*x,50)),glass=int(260*x),circuits=int(150*x)}
 func crown(k,r):
 	var q=Q[k]
-	if q.a!=2 or not r in captains(k) or not g.can(crown_cost(k)) or mine_(k,"moot").any(func(h): return h.here): return
+	if q.a!=2 or not r in claimants(k) or not g.can(crown_cost(k)) or mine_(k,"moot").any(func(h): return h.here): return
 	g.pay(crown_cost(k))
 	q.crown=r
 	done(k,"chair_yours")
-	g.notify(g.wr.say(r,"%s sat down, and the others looked at the crates, and then at each other. His garrisons are nearly a third weaker, and nobody sets out from his ground again."%g.wr.lord(r)),"8fd07a")
+	g.notify(g.wr.say(r,"%s sat down, looked round for the others, and found that nobody minded much. He has no garrisons left to send home, so he has sent you the coat."%g.wr.lord(r)) if g.wr.broken(r) else g.wr.say(r,"%s sat down, and the others looked at the crates, and then at each other. His garrisons are nearly a third weaker, and nobody sets out from his ground again."%g.wr.lord(r)),"8fd07a")
 	g.wr.steady()
 # ---- the Swarm
 func do_swarm(k,q):

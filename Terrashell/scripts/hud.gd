@@ -3728,8 +3728,8 @@ func the_plot(k):
 		if q.th=="chair" and q.a==2:
 			var kc=P.crown_cost(x)
 			var busy_=P.mine_(x,"moot").any(func(h): return h.here)
-			for r in P.captains(x):
-				card("Back %s"%g.wr.lord(r),g.wr.say(r,"He'd owe you for it. His garrisons are nearly a third weaker, and nobody sets out from his ground again. %s, for good."%up1(g.gr.fx_text(Plots.END.chair_yours[2]))),kc,g.wr.say(r,"Back him"),func(): P.crown(x,r); refresh(),busy_ or not g.can(kc),short_of(kc),["star",ACC])
+			for r in P.claimants(x):
+				card("Back %s"%g.wr.lord(r),g.wr.say(r,("He has no garrisons left to send home, but he'd owe you for it. %s, for good." if g.wr.broken(r) else "He'd owe you for it. His garrisons are nearly a third weaker, and nobody sets out from his ground again. %s, for good.")%up1(g.gr.fx_text(Plots.END.chair_yours[2]))),kc,g.wr.say(r,"Back him"),func(): P.crown(x,r); refresh(),busy_ or not g.can(kc),short_of(kc),["star",ACC])
 		if q.th=="undead" and q.a==1:
 			row([btn("Walk with them",func(): q.kind=true; refresh(),q.kind),btn("Stop them",func(): q.kind=false; refresh(),not q.kind)])
 			body.add_child(lab("Your ships will fall in beside them." if q.kind else "Your ships will open fire.",Color("8fc8e8") if q.kind else Color("ff9a7a"),15))
