@@ -2653,6 +2653,10 @@ func _draw():
 	var many=g.sel.size()>8
 	# with a crowd about, a name is only for whoever you've picked or are pointing at
 	var crowd_=0 if far else g.ships.reduce(func(x,s): return x+int(s.side==0 and s.nm!=""),0)
+	# the same with bars: against a handful you see everybody's, in a big fight only those of ships that are hurt, that you're after or that you point at
+	var mob_=0 if far else g.ships.reduce(func(x,s): return x+int(s.side in [1,2] and s.hp>0),0)
+	var after={}
+	for s in g.sel: if g.valid(s) and s is Ship and g.valid(s.tgt): after[s.tgt]=1
 	for s in g.ships:
 		if far: break
 		if cam.is_position_behind(s.position): continue
@@ -2665,7 +2669,8 @@ func _draw():
 		elif s.sel: var q=min(r*.55+5,30.0); for k in 4: draw_arc(p,q,k*PI/2+.35,k*PI/2+PI/2-.35,8,Color(.6,.9,1,.8),1.5,true)
 			; if s.goal!=null and not cam.is_position_behind(s.goal): draw_dashed_line(p,cam.unproject_position(s.goal),Color(.5,.8,1,.35),1.2,7)
 		if r<7: var q=3.2+s.size()*.16; draw_colored_polygon(PackedVector2Array([p+Vector2(0,-q),p+Vector2(q,q),p+Vector2(-q,q)]),col)
-		if (s.sel and not many) or s.side in [1,2] or s.hp<s.maxhp*.97: if r>6 or s.sel: bar(p+Vector2(0,-r-9),clampf(r*1.2,18,70),s.hp/s.maxhp,col); if s.sh>1: bar(p+Vector2(0,-r-14),clampf(r*1.2,18,70),s.sh/s.maxsh,Color(.5,.7,1,.8))
+		var whole=s.hp>s.maxhp*.97 and s.sh>s.maxsh*.97
+		if (s.sel and not many) or s.side in [1,2] and (mob_<=14 or not whole or after.has(s) or p.distance_to(get_local_mouse_position())<r+14.0) or s.hp<s.maxhp*.97: if r>6 or s.sel: bar(p+Vector2(0,-r-9),clampf(r*1.2,18,70),s.hp/s.maxhp,col); if s.sh>1: bar(p+Vector2(0,-r-14),clampf(r*1.2,18,70),s.sh/s.maxsh,Color(.5,.7,1,.8))
 		if s.sel and not many and s.side==0 and r>6: txt(p+Vector2(0,-r-20),"%d  /  %d"%[s.hp,s.sh],INK,13)
 		if s.side==0 and s.drone==null and ((s.title=="Wayfarer" and d>25) or (s.nm!="" and d>18 and d<170 and (crowd_<=16 or s.sel or p.distance_to(get_local_mouse_position())<60.0))): ntxt(p+Vector2(0,r+16),"Wayfarer" if s.title=="Wayfarer" else s.nm,col,14)
 		elif s.title.ends_with("captain"): txt(p+Vector2(0,r+16),s.title,Color("ffb08a"),14)

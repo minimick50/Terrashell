@@ -4314,6 +4314,12 @@ func _draw():
 	var many=g.sel.size()>8
 	# with a crowd about, a name is only for whoever you've picked or are pointing at
 	var crowd_=0 if far else g.ships.reduce(func(x,s): return x+int(s.side==0 and s.nm!=""),0)
+	# the same with bars: against a handful you see everybody's, in a big fight only those of ships that are hurt, that you're after or that you point at
+	var mob_=0 if far else g.ships.reduce(func(x,s): return x+int(s.side in [1,2] and s.hp>0),0)
+	var after={}
+	for s in g.sel:
+		if g.valid(s) and s is Ship and g.valid(s.tgt):
+			after[s.tgt]=1
 	for s in g.ships:
 		if far:
 			break
@@ -4342,7 +4348,8 @@ func _draw():
 		if r<7:
 			var q=3.2+s.size()*.16
 			draw_colored_polygon(PackedVector2Array([p+Vector2(0,-q),p+Vector2(q,q),p+Vector2(-q,q)]),col)
-		if (s.sel and not many) or s.side in [1,2] or s.hp<s.maxhp*.97:
+		var whole=s.hp>s.maxhp*.97 and s.sh>s.maxsh*.97
+		if (s.sel and not many) or s.side in [1,2] and (mob_<=14 or not whole or after.has(s) or p.distance_to(get_local_mouse_position())<r+14.0) or s.hp<s.maxhp*.97:
 			if r>6 or s.sel:
 				bar(p+Vector2(0,-r-9),clampf(r*1.2,18,70),s.hp/s.maxhp,col)
 				if s.sh>1:

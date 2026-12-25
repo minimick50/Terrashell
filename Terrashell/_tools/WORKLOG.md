@@ -1,6 +1,6 @@
 # Worklog
 
-State: IN PROGRESS. Session 2: looking for faults of the kind found in session 1, where the tests skip what a player really does (sending a fleet after a visitor, big jobs, duels, the Recall). The published game is 9.7.
+State: IN PROGRESS. Session 2: looking for faults of the kind found in session 1, where the tests skip what a player really does. 9.8 is packed and being tested. The published game is 9.7.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
@@ -26,7 +26,7 @@ Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no ne
 - [x] The middle of the first galaxy: The Empty Chair fills it from about 1 h 40 to 3 h 15 (9.7). From there to the second galaxy, at 4 h or so, is still mostly captains.
 - [ ] Rooms: all but the theatre (plain stage scenery) and the gun battery (9.5) were rebuilt or refurnished in 9.7 and set the standard.
 - [ ] The enemy's shield pylon and the Dominion's own strongholds (`nemesis`) beside the new fortresses. Raider toll gates use the Dominion's outpost in black: they could be the raiders' own.
-- [ ] Battles close to: hits, wrecks, engine trails, how a big ship dies.
+- [x] Battles close to: how a big ship dies, wrecks, debris and bars (9.8: tests `breakup`, `gunfight`, `armada`). Left: engine trails, hits on a hull with no shield, and a city going down.
 - [ ] The fifth galaxy is ten hours, and its last places are fought at even odds half an hour apart.
 - [ ] Half the cities in a late empire stand idle because their sheds are full (`BOOKS` lines in a `road` log).
 - [ ] Words: every text has been checked by rule for grammar and spelling (9.7), and the first hour's messages read. The rest still want reading for sense and repeats.

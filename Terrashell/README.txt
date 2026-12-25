@@ -9,6 +9,21 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
 
+WHAT'S NEW IN 9.8
+Big ships die properly. Fire runs along a crack, the hull breaks across it in a ball of flame, and the two halves drift off
+  still glowing. Those halves are the wreck you send a salvage ship to. The guardians of the gates go the same way.
+  A dying ship used to be drawn twice, with its wreck already lying across it, and its explosion was a few soft dots.
+Debris is torn hull plate in the ship's own colours, hot at the edges, and an asteroid breaks into rock.
+Every guardian can be beaten by a fleet of the strength its card gives. Some couldn't. The Mirror made new copies the moment the
+  last ones broke, so a small fleet could never finish it: now it's left facing you alone for a while. The Unheard could hold
+  a ship and never let go. The very first guardians hit a fifth less hard.
+Ships with no orders know how to fight a guardian. They share out the Keeper's lamps, go looking for the Unheard, and finish
+  the Cantor's bell while it's quiet. Anything you tell them yourself still comes first.
+The hidden yard job can be won early in the game. It used to count the Wayfarer when it decided how many ships to send against
+  you, and raiders who had run away from a job still had to be hunted down before it would end.
+In a big battle only ships that are hurt, that you're after or that you point at show their bars.
+Two large fleets are about a quarter less work to draw from far off, and gun barrels and domes no longer break up at a distance.
+
 WHAT'S NEW IN 9.7
 FIXED, AND IT MATTERS: nobody could ever stop the Toll King, the Mother, the Auditor or the Thing Below. However many ships you
   had waiting, they moved on in the same moment they arrived, so the stories of the middle galaxies couldn't be finished.
