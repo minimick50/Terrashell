@@ -2369,6 +2369,9 @@ func _ready():
 		g.wd.enter(m1)
 		var yd=g.raw("shipyard",g.mine()[0],34.0)
 		if yd!=null: yd.level=5; g.apply_city(yd); yd.hp=yd.maxhp
+		# a dozen ships that have been through the yards often enough to be a match for what holds the second galaxy
+		g.hg.refit=85
+		g.gr.changed()
 		for n in 12:
 			var s=g.add_ship(["flagship","cruiser"][n%2],0,Vector3(-30+n*6,9,46))
 			s.crew=g.hg.need(s)
@@ -2392,7 +2395,8 @@ func _ready():
 		var won0=Data.REG[r].areas.filter(func(i): return g.areas[i].won).size()
 		while g.T-t0<float(OS.get_environment("SECS") if OS.has_environment("SECS") else "1500"):
 			quiet_.call()
-			run(5.0,.25)
+			fast(5.0)
+			await breathe()
 			g.res.metal=maxf(g.res.metal,3000.0)
 			for k in ["food","water","glass","parts","hull"]: g.res[k]=maxf(g.res[k],1500.0)
 			if not A.F.has(n1): break
