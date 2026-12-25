@@ -155,7 +155,7 @@ func rout(i):
 		s.tgt=null
 		s.order="flee"
 		s.fl=g.T+30.0
-	g.quiet("What's left of them have run for it. %s is empty."%Data.AREAS[i].name,"8fd07a")
+	g.quiet(Say.one("empty")%Data.AREAS[i].name,"8fd07a")
 func camp(i,net):
 	var c=Node3D.new()
 	net.add_child(c)
@@ -310,7 +310,7 @@ func tick(dt):
 			g.notify("%s has sent ships out of the yard at %s to take %s back. Strength about %d. You have %s. Take that yard and they'll stop."%[g.wr.lord(g.wr.reg(i)),Data.AREAS[y_].name,Data.AREAS[i].name,int(snappedf(v,50)),g.hud.mmss(on.t)],"ff9a7a")
 			g.play("alert")
 			return
-	g.notify("%s are gathering to take %s back. Strength about %d. They'll be there in two and a half minutes."%[w,Data.AREAS[i].name,int(snappedf(v,50))],"ff9a7a")
+	g.notify(Say.one("back")%[w,Data.AREAS[i].name,int(snappedf(v,50))],"ff9a7a")
 	g.play("alert")
 func gal_quiet(k):
 	return g.gal_state(k)==2 and Data.GAL[k].areas.all(func(i): return g.areas[i].won)
@@ -355,7 +355,7 @@ func fight(dt):
 		g.alert_p=h.position
 		g.alert_t=g.T
 		g.alert_a=i
-		g.notify("They're in %s."%Data.AREAS[i].name,"ff7a5c")
+		g.notify(Say.one("there")%Data.AREAS[i].name,"ff7a5c")
 		g.play("alert")
 		g.wd.enter(o)
 		return
@@ -382,7 +382,7 @@ func fight(dt):
 		var pay=int(snappedf(180.0*Data.PAY[Data.AREAS[i].t]*pow(Data.COST[Data.AREAS[i].t],.7)*(1.0+.02*beaten),10))
 		g.res.cr+=pay
 		g.areas[i].rx=float(g.areas[i].get("rx",0.0))+260.0
-		g.notify("%s has held. The people there won't forget it. +%d credits."%[Data.AREAS[i].name,pay],"8fd07a")
+		g.notify(Say.one("held")%[Data.AREAS[i].name,pay],"8fd07a")
 		g.play("good")
 		g.gr.gain("voss",14)
 func fall(i):
@@ -435,7 +435,7 @@ func retaken():
 		g.wd.store()
 		g.wd.enter(o)
 		g.hud.big("%s is yours again"%Data.AREAS[i].name)
-		g.notify("The lamps are lit in %s. Somebody had hidden the kettle."%Data.AREAS[i].name,"f2c46d")
+		g.notify(Say.one("relit")%Data.AREAS[i].name,"f2c46d")
 		g.play("victory")
 		g.gr.changed()
 # ---- ranks and roles

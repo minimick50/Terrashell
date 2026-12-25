@@ -14,13 +14,7 @@ const WORKS=[
 	{id="spire",name="The Listening Spire",need=5,mesh="monolith_0",s=2.2,at=[60,60,-210],desc="It hears everything. Some of it answers.",gain="Research Worlds make 25% more, and sensors reach 25% further",cost={cr=52000,metal=9000,crystal=2400,water=6000,energy=8000,glass=3000,instr=400}},
 	{id="forge",name="The Moon Forge",need=6,mesh="scaffold_1",s=.9,at=[-230,-50,140],desc="A foundry the size of a moon, built by people who live in jars.",gain="Foundries and Shipyards make 30% more metal, hull plates and circuits",cost={cr=150000,metal=17000,ore=22000,energy=17000,circuits=1800,parts=4000,engine=300}},
 	{id="ark",name="The Glass Ark",need=8,mesh="isle_0",s=3.0,at=[210,20,170],desc="A world that can leave. It may never need to.",gain="Every world makes 15% more of everything, and mood +8",cost={cr=400000,metal=34000,food=15000,water=17000,crystal=7000,circuits=4000,glass=9000,cloth=5000,instr=1400}}]
-const NEWS=[
-	["circuits",1.9,"A circuit works has burned down. Circuits are dear everywhere."],["circuits",.6,"A salvage crew is dumping old circuits on the market."],
-	["metal",1.7,"Three yards are bidding for the same steel. Metal is climbing."],["metal",.6,"A breaker's yard has gone bust. Metal is going cheap."],
-	["food",1.9,"Blight in the Halcyon terraces. Food prices are up."],["food",.55,"A record harvest. Nobody can give food away."],
-	["water",2.0,"An ice hauler was lost with all its cargo. Water is dear."],["energy",1.8,"A reactor is down for repairs. Energy is scarce."],
-	["ore",1.9,"The Combine is building something large. They want ore, and they are paying."],["crystal",1.8,"Lens makers are buying every crystal they can find."],
-	["hull",1.7,"War talk on the trade lanes. Hull plates are up."],["ammo",1.9,"Somebody is stockpiling ammunition."],["ammo",.55,"A ceasefire somewhere. Ammunition is cheap."]]
+const BASIC=["food","water","energy","ore","metal","crystal","circuits","hull","ammo"]
 var g
 var auto={}
 var deals=[]
@@ -84,10 +78,11 @@ func tick(dt):
 	news=news.filter(func(n): return n.t>0)
 	news_t-=dt
 	if news_t<=0 and g.mine().size()>=4:
-		news_t=randf_range(170,330); var n=NEWS.filter(func(x): return not x[2] in told).pick_random()
-		if not news.any(func(x): return x.k==n[0]): told.append(n[2]); told=told.slice(-6); news.append({k=n[0],m=n[1],s=n[2],t=randf_range(150,260)}); for f in 2: g.tr.st[f][n[0]]*=1.0/n[1] if n[1]>1.0 else 1.0+.9*(1.0-n[1])*2.0
+		news_t=randf_range(170,330); var n=Say.NEWS.filter(func(x): return not x[2] in told and g.price.has(x[0]) and (x[0] in BASIC or g.res.get(x[0],0.0)>0.0)).pick_random()
+		if not news.any(func(x): return x.k==n[0]): told.append(n[2]); told=told.slice(-34); news.append({k=n[0],m=n[1],s=n[2],t=randf_range(150,260)}); for f in 2: g.tr.st[f][n[0]]*=1.0/n[1] if n[1]>1.0 else 1.0+.9*(1.0-n[1])*2.0
 			; g.quiet("Market: "+n[2],"f2c46d")
 	plan_cd=max(0.0,plan_cd-dt)
+	g.gr.tell(dt)
 	run_auto(dt)
 	run_deals(dt)
 	for id in works:
@@ -137,7 +132,7 @@ func offer():
 	var sc=Data.K.filter(func(x): return x!=k and x in ["metal","circuits","hull","crystal"]); sc.sort_custom(func(a,b): return worth(a)<worth(b))
 	if randf()<.5: d.pk=sc[0]; d.pq=int(max(1.0,val*.92/Data.PRICE[sc[0]]))
 	else: d.pk="cr"; d.pq=int(val)
-	deals.append(d); g.quiet("%s wants %d %s. See Missions."%[d.who,d.q,Data.RNAME[k].to_lower()],"9fd8ff",true)
+	d.why=Say.one("for_"+k) if Say.L.has("for_"+k) and randf()<.85 else Say.one("for_any"); deals.append(d); g.quiet("%s wants %d %s, for %s. See Missions."%[d.who,d.q,Data.RNAME[k].to_lower(),d.why],"9fd8ff",true)
 func fill(d):
 	if g.res[d.k]<d.q: return g.notify("You are %d %s short."%[ceil(d.q-g.res[d.k]),Data.RNAME[d.k].to_lower()],"ff9a7a")
 	g.res[d.k]-=d.q; g.res[d.pk]+=d.pq; var f=g.factions[d.f]; f.rel=min(100.0,f.rel+d.rel); deals.erase(d); done_n+=1; g.gr.gain("rusk",16); g.play("trade"); g.notify("Delivered. %s pays %d %s."%[d.who,d.pq,Data.RNAME[d.pk].to_lower()],"8fd07a")

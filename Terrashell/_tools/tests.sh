@@ -7,7 +7,7 @@
 # Each test prints what it found to $TS_OUT/q_<name>.log and saves pictures as $TS_OUT/t_<picture>.png.
 # A test passes when its log has DONE and no script or shader errors (nor two materials of one model at odds over what they share); read the log to see whether the numbers make sense.
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
-ALL="menu early world econ late gal rooms cine bosses foes guide snd annex ending tour held old reskin roads lines review bay domes fly sights mech saga feats near photo vey tales sleep haul front levels convoy perf chain native throne war fleets peoples stewards warstart recall lamproad sitting night people street books plots wheel assembly closeup closing maps toll newcomer chair meet chase bigjobs bigjobsearly guardians errands breakup radio finds"
+ALL="menu early world econ late gal rooms cine bosses foes guide snd annex ending tour held old reskin roads lines review bay domes fly sights mech saga feats near photo vey tales sleep haul front levels convoy perf chain native throne war fleets peoples stewards warstart recall lamproad sitting night people street books plots wheel assembly closeup closing maps toll newcomer chair meet chase bigjobs bigjobsearly guardians errands breakup radio finds said governors"
 if [ "$1" = --list ]; then echo "standard run: $ALL"; echo "everything:   $(grep -oE '"[a-z0-9_]+" in want' "$TOOLS/src/test.gd" | sort -u | sed 's/ in want//; s/"//g' | tr '\n' ' ')"; exit; fi
 EXE=""; if [ "$1" = --exe ]; then EXE="$2"; shift 2; else need_godot; fi
 [ "$1" = all ] && set -- "$ALL" "$2"
@@ -15,7 +15,7 @@ cd "$GAME"; bad=0
 for t in $1; do
   if [ -n "$EXE" ]; then R=("$EXE"); else R=("$GODOT" --path .); fi
   # long fights that never take a picture have no need of a window
-  h=${HEADLESS:-}; case $t in chase|meet|bigjobs|bigjobsearly|guardians|errands|takes|gatesreal) h=1;; esac
+  h=${HEADLESS:-}; case $t in chase|meet|bigjobs|bigjobsearly|guardians|errands|takes|gatesreal|governors) h=1;; esac
   W=windowed; [ -n "$h" ] && W=env && R+=(--headless)
   f=${FPS:-}; case $t in breakup|gunfight) f=${f:-20};; esac
   [ -n "$f" ] && R+=(--fixed-fps "$f")

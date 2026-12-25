@@ -1037,7 +1037,7 @@ func mend_ships(dt):
 		var v=s.maxhp*(.022 if s.guard.kind=="shipyard" else .012)*(1.0+.12*(s.guard.level-1)+gr.cv(s.guard,"l_repair"))*mend_rate()*(1.3 if s.officer=="mara" else 1.0)*dt; v=min(v,s.maxhp-s.hp); var m=v*.045*pow(cost_k(),.35)
 		if res.metal<m: need+=1; continue
 		res.metal-=m; s.hp+=v; gr.gain("mara",v*.004)
-		if s.hp>=s.maxhp*.995: s.hp=s.maxhp; s.docked=false; s.order="move" if s.ret!=null else "idle"; s.goal=s.ret; s.home=s.ret if s.ret!=null else s.position; s.ret=null; quiet("%s is repaired."%("The "+s.nm if s.nm!="" else s.title),"8fd07a")
+		if s.hp>=s.maxhp*.995: s.hp=s.maxhp; s.docked=false; s.order="move" if s.ret!=null else "idle"; s.goal=s.ret; s.home=s.ret if s.ret!=null else s.position; s.ret=null; quiet(Say.one("mended")%("The "+s.nm if s.nm!="" else s.title),"8fd07a")
 	if need>0 and T>said_lock: said_lock=T+40.0; notify("Ships are waiting in dock. Repairs need metal.","ff9a7a")
 func rebuild_cost(): return {cr=int(260*cost_k()*pace),metal=int(150*cost_k()*pace),food=int(40*cost_k()*pace)}
 func sensor(): return 95.0*(1.0+gr.v("sensor"))*fm("sensor")
@@ -1046,7 +1046,7 @@ func explore():
 		if s.done or s.seen: continue
 		for c in cities: if c.owner_id==0 and c.position.distance_to(s.pos)<sensor(): s.seen=true
 		for h in ships: if h.side==0 and h.position.distance_to(s.pos)<sensor()*.8: s.seen=true
-		if s.seen and T>2: quiet("New signal on the scope.","9fd8ff")
+		if s.seen and T>2: quiet(Say.one("scope"),"9fd8ff")
 func survey_time(s): return {"world":10.0,"derelict":14.0,"anomaly":18.0,"cache":9.0,"ruin":12.0}.get(s.type,8.0)/(1.0+gr.v("survey"))/fm("survey")
 func survey(list,s):
 	var ok=list.filter(func(h): return is_instance_valid(h) and h.side==0 and not h.cls in Data.MINERS); if ok.is_empty(): return notify("Mining ships can't survey.","ff9a7a")
@@ -1091,7 +1091,7 @@ func claim(s,mode=""):
 	var k=(1.0+gr.v("salvage")+cf("nyra",.1))*Data.PAY[tier_()]; gr.gain("iona",8); if s.type=="derelict": gr.gain("nyra",14); stats_.wrecks=stats_.get("wrecks",0)+1
 	if s.type=="anomaly": gr.gain("orin",12)
 	match s.type:
-		"distress": gr.gain("iona",16); s.done=true; s.node.queue_free(); s.node=null; rescue(k)
+		"distress": gr.gain("iona",16); s.done=true; s.node.queue_free(); s.node=null; rescue(k,str(s.get("nm","")))
 		"world":
 			var cost={cr=70,metal=30}; if not can(cost): return notify("Restoring a world takes 70 credits and 30 metal.","ff9a7a")
 			pay(cost); jb.c.world+=1; s.done=true; var c=add_city(s.sub,s.pos,0); c.light=.05; c.level=2; c.extra=true; apply_city(c); c.hp=c.maxhp; c.mat.set_meta("l",-1); if s.node: c.set_lod(s.node.lod); s.node.queue_free(); s.node=null
@@ -1112,13 +1112,47 @@ func visit(s):
 	stats_.found+=1; gr.gain("iona",14); if s.type=="derelict": gr.gain("nyra",14); stats_.wrecks=stats_.get("wrecks",0)+1
 	if s.type=="anomaly": gr.gain("orin",12)
 	bd.report(s,pilot); play("salvage"); hud.toast("You have a look around. What to do about it is under Missions.","9fd8ff")
-func rescue(k):
-	var r=randf(); var n=int(160*k*(1.0+total_bubbles()/14.0)); stats_.saved=stats_.get("saved",0)+1
-	if r<.35: res.cr+=n; notify("Crew safe. They insist on paying: +%d credits."%n,"8fd07a")
-	elif r<.6: for f in factions: f.rel=min(100.0,f.rel+9)
-		;notify("Crew safe. Their families tell everyone. Relations +9.","8fd07a")
-	elif r<.82: var h=add_ship("freighter",0,seat().position+Vector3(0,6,seat().radius()+10)); h.order="idle"; notify("Crew safe. They patch her up and sign on with you. +1 freighter.","8fd07a")
-	else: var h=add_ship("corvette" if tier_()<3 else "frigate",0,seat().position+Vector3(0,6,seat().radius()+10)); h.xp=2.0; h.rk=1; apply_ship(h); h.hp=h.maxhp; notify("Crew safe, and angry. They want a gun deck. A seasoned %s joins you."%h.title.to_lower(),"8fd07a")
+func rescue(k,who="freighter"):
+	# each call has endings of its own
+	stats_.saved=stats_.get("saved",0)+1
+	var e=Say.CALLS.get(who,Say.CALLS.freighter).e.pick_random()
+	var big_=1.0+total_bubbles()/14.0
+	var at_=seat().position+Vector3(0,6,seat().radius()+10)
+	var t=str(e[-1])
+	match str(e[0]):
+		"cr":
+			var n=int(160*k*big_)
+			res.cr+=n
+			t+=" +%d credits."%n
+		"rel":
+			for f in factions: f.rel=minf(100.0,f.rel+9)
+			t+=" Relations +9."
+		"ship":
+			add_ship("freighter",0,at_).order="idle"
+			t+=" +1 freighter."
+		"gun":
+			var h=add_ship("corvette" if tier_()<3 else "frigate",0,at_)
+			h.xp=2.0; h.rk=1; apply_ship(h); h.hp=h.maxhp
+			t+=" A seasoned %s joins you."%h.title.to_lower()
+		"rp":
+			var n=int(42*k*big_)
+			res.rp+=n
+			t+=" +%d research."%n
+		"hands":
+			hg.hands+=int(e[1])
+		"mood":
+			for c in mine(): c.mood=minf(100.0,c.mood+7.0)
+			t+=" Everybody's spirits are up."
+		"map":
+			var n=0
+			for s in signals: if n<2 and not s.seen and not s.done: s.seen=true; n+=1
+			if n==0: res.rp+=int(42*k*big_); t+=" +%d research."%int(42*k*big_)
+			else: t+=" %s on the scope."%("One new mark" if n==1 else "Two new marks")
+		_:
+			var n=int(int(e[1])*k)
+			res[e[0]]=res.get(e[0],0.0)+n
+			t+=" +%d %s."%[n,Data.RNAME[e[0]].to_lower()]
+	notify(t,"8fd07a")
 func new_signals(dt):
 	# space keeps having something to say, long after the first sweep
 	for s in signals:
@@ -1131,13 +1165,13 @@ func new_signals(dt):
 			s.done=true
 			if s.node: s.node.queue_free()
 			s.node=null
-			quiet("The distress call has stopped.","ff9a7a")
+			quiet(Say.one("gone"),"ff9a7a")
 	sig_t-=dt; if sig_t>0 or T<420: return
 	sig_t=randf_range(150,260)*(1.0+.4*(eco.won_n()-1)); var open=signals.filter(func(s): return not s.done).size(); if signals.any(func(s): return s.type=="distress" and not s.done): return
 	signals=signals.filter(func(s): return not s.done or s.type=="raiders"); var ty="distress" if randf()<.45 else "" if open>=14 else ["derelict","cache","anomaly","derelict"].pick_random(); var q=Vector3.ZERO
 	if ty=="": return
 	for tr in 40: var b=randf()*TAU; var d=randf_range(90,260)*Data.SP; q=Vector3(cos(b)*d,randf_range(-50,50)*Data.SP,sin(b)*d); if not cities.any(func(c): return c.position.distance_to(q)<45*Data.SP) and not portals.any(func(c): return c.pos.distance_to(q)<100*Data.SP): break
-	add_signal({type=ty,pos=q,seen=ty=="distress",done=false,sub="home",v=mini(2,tier_()/2)}); if ty=="distress": signals[-1].t=150.0; alert_a=cur; notify("Distress call: a freighter is burning. Send a ship from Missions within two and a half minutes.","ffb08a"); hud.ring_tab(); play("event"); hud.ping(q,Color("ffb08a")); alert_p=q; alert_t=T; alert_a=cur
+	add_signal({type=ty,pos=q,seen=ty=="distress",done=false,sub="home",v=mini(2,tier_()/2),nm=Say.caller() if ty=="distress" else ""}); if ty=="distress": signals[-1].t=150.0; alert_a=cur; notify("Distress call: %s. Send a ship from Missions within two and a half minutes."%Say.CALLS[signals[-1].nm].c,"ffb08a"); hud.ring_tab(); play("event"); hud.ping(q,Color("ffb08a")); alert_p=q; alert_t=T; alert_a=cur
 # ------------------------------------------------------------ rival & combat
 func tend(s,dt):
 	# mend the worst hurt friend nearby. works in the middle of a fight
@@ -1162,7 +1196,7 @@ func raiders_ai(dt):
 	if nest_t<=0:
 		nest_t=randf_range(620,900)*lerpf(1.0,pace,.5)*spread()
 		if N.size()<2: var q=Vector3.ZERO; for tr in 40: var b=randf()*TAU; var d=randf_range(170,270)*Data.SP; q=Vector3(cos(b)*d,randf_range(-40,40)*Data.SP,sin(b)*d); if not cities.any(func(c): return c.position.distance_to(q)<70*Data.SP) and not portals.any(func(c): return c.pos.distance_to(q)<110*Data.SP): break
-			;add_signal({type="raiders",pos=q,seen=false,done=false,sub="home",v=randi()%3}); quiet("%s are setting up somewhere near."%A_().foe,"ffb08a")
+			;add_signal({type="raiders",pos=q,seen=false,done=false,sub="home",v=randi()%3}); quiet(Say.one("nest")%A_().foe,"ffb08a")
 	party-=dt; if party>0 or mine().size()<3: return
 	if cur!=view and wd.many():
 		if T<wd.raid_at:
@@ -1188,8 +1222,11 @@ func raiders_ai(dt):
 			s.body="b_reed"; s.blen=Gates.BL.b_reed*.55; s.remodel(); s.title="A Reed"; s.maxhp*=3.2; s.hp=s.maxhp; s.dmgk*=1.7; s.spdk*=1.4; s.loot=hg.roll(hg.drop_tier(),.3); notify("A Reed is with the raiders. It goes for whatever is weakest.","ffb08a")
 		if i==0 and boss_: s.title=A_().foe.trim_prefix("The ").split(" ")[0]+" captain"; s.maxhp*=1.9; s.hp=s.maxhp; s.dmgk*=1.35; s.vis=1.25; s.mi.scale*=1.25; s.loot=hg.roll(hg.drop_tier(),.22)
 	var what_="your %s"%tg.title.to_lower() if tg is Ship else tg.title if tg!=null else "the road to %s"%road.b.title
-	if boss_: notify("%s is leading a raid on %s. They carry good parts."%[Data.An(A_().foe.trim_prefix("The ").split(" ")[0]+" captain"),what_],"ffb08a"); play("alert")
-	else: quiet("%s are after %s."%[A_().foe,what_],"ffb08a"); hud.toast("Raiders are after %s."%what_,"ffb08a")
+	if boss_: notify(Say.one("raid_captain")%[Data.An(A_().foe.trim_prefix("The ").split(" ")[0]+" captain"),what_],"ffb08a"); play("alert")
+	else:
+		var say_=Say.one("raid_ship" if tg is Ship else "raid_city" if tg!=null else "raid_road")%[A_().foe,what_]
+		quiet(say_,"ffb08a")
+		hud.toast(say_,"ffb08a")
 	if cur==view: play("s_"+(th_ if Data.THEMES.has(th_) else "raiders"))
 func band(i):
 	var B=Data.BAND[Data.like(cur)]

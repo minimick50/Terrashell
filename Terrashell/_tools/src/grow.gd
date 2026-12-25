@@ -67,7 +67,7 @@ var xp={}              # crew key -> experience
 var perk={}            # crew key -> list of picks
 var sum={}
 var retreat=true
-func reset(): study={}; pick={}; xp={}; perk={}; retreat=true; recount()
+func reset(): study={}; pick={}; xp={}; perk={}; retreat=true; raised=[]; raised_t=60.0; recount()
 func dump(): return {stu=study,pick=pick,xp=xp,perk=perk,ret=retreat}
 func undump(d):
 	pick={}; xp={}; perk={}; study={}
@@ -233,7 +233,40 @@ func open_picks(k): return mini(4,g.crew.get(k,0)-1)-perk.get(k,[]).size()
 func take(k,i): if open_picks(k)>0: var l=perk.get(k,[]); l.append(i); perk[k]=l; g.play("good"); changed()
 # ---- governors: time and good management
 func gov_tick(c,dt):
-	var q=c.gov; q.xp=float(q.get("xp",0.0))+dt*(.35+.9*c.mood/100.0)*(1.3 if c.eff>.95 else .6)*(1.0+v("xp")); var r=gov_rank(c); if r>int(q.get("rk",1)): q.rk=r; g.quiet("%s, governor of %s, has earned rank %d."%[q.n,c.title,r],"f2c46d")
+	var q=c.gov; q.xp=float(q.get("xp",0.0))+dt*(.35+.9*c.mood/100.0)*(1.3 if c.eff>.95 else .6)*(1.0+v("xp")); var r=gov_rank(c); if r>int(q.get("rk",1)): q.rk=r; raised.append([q.n,c.title,r])
+	if g.op.v.gov_t<30.0 and gov_open(c)>0: own_mind(c,dt)
+func own_mind(c,dt):
+	# somebody running a city doesn't wait for ever to be told what they're good at
+	var q=c.gov
+	q.wait=float(q.get("wait",0.0))+dt
+	if q.wait<g.op.v.gov_t*60.0: return
+	q.wait=0.0
+	var l=q.get("pk",[])
+	match l.size():
+		0: l.append(int(c.mood<50.0))
+		1: l.append(int(c.level>=g.level_max() or c.hp<c.maxhp*.6))
+		_: l.append(int(c.mood>=55.0))
+	q.pk=l
+	stale=true
+var raised=[]           # governors who have earned a rank since anybody last said so
+var raised_t=60.0
+var stale_t=45.0
+func tell(dt):
+	# an empire has hundreds of them, so the good news is saved up and told together
+	raised_t-=dt
+	stale_t-=dt
+	if stale and stale_t<=0.0:
+		# what they've chosen starts to count, once every so often and not for each of them
+		stale_t=45.0
+		changed()
+	if raised_t>0.0 or raised.is_empty(): return
+	raised_t=240.0
+	raised.sort_custom(func(a,b): return a[2]>b[2])
+	var b=raised[0]
+	if raised.size()==1: g.quiet("%s, governor of %s, has earned rank %d."%b,"f2c46d")
+	elif raised.size()==2: g.quiet("%s of %s has earned rank %d as governor, and %s of %s has earned rank %d."%(b+raised[1]),"f2c46d")
+	else: g.quiet("%d governors have earned a new rank. %s of %s is the best of them, at rank %d."%([raised.size()]+b),"f2c46d")
+	raised=[]
 func gov_rank(c): var r=1; for i in range(2,5): if c.gov.get("xp",0.0)>=GXP[i]: r=i
 	;return r
 func gov_open(c): return gov_rank(c)-1-c.gov.get("pk",[]).size()

@@ -3522,6 +3522,107 @@ func _ready():
 			g.add_signal({type=sh[0],pos=Vector3(260,10,200),seen=true,done=false,sub="mining",v=1}); g.bd.report(g.signals[-1],g.wayfarer())
 			g.hud.toasts=[]; g.bd.open(g.bd.items[-1].id); run(.3); await shot("find_%s_%d"%sh); g.close_event()
 		print("DONE")
+	if "said" in want:
+		# the lines a long game keeps coming back to: each fits where it's used, none comes twice before its set is through, every rescue is taken to every ending
+		var noS=func(w): printerr("SCRIPT ERROR: SAID ",w)
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; g.sig_t=9e9; g.party=9e9; run(1.0); g.hud.show_panel("")
+		var fill_={raid_ship=["The Brood","your frigate"],raid_road=["The Brood","the road to Foundry"],raid_city=["The Brood","Foundry"],raid_captain=["An Ashjaw captain","Foundry"],nest=["The Brood"],back=["The Brood","Heron Landing",1250],there=["Heron Landing"],held=["Heron Landing",300],empty=["Heron Landing"],relit=["Heron Landing"],shut=["Heron Landing"],seen_watch=["Heron Landing"],seen_word=["Heron Landing"],help=["Heron Landing",900],mended=["The Patient Hour"],scope=[],gone=[]}
+		for k in Say.L:
+			var seen_={}
+			for n in Say.L[k].size(): seen_[Say.one(k)]=1
+			if seen_.size()!=Say.L[k].size(): noS.call(k+" repeats itself")
+			for w in Say.L[k]:
+				var need=w.count("%s")+w.count("%d")
+				if k.begins_with("for_"):
+					if need!=0 or w[0]!=w[0].to_lower() or w.ends_with("."): noS.call("won't follow 'for': "+w)
+				elif not fill_.has(k): noS.call("nobody uses "+k)
+				elif need!=fill_[k].size(): noS.call("%s wants %d things and is given %d: %s"%[k,need,fill_[k].size(),w])
+				else:
+					var full_=w%fill_[k] if need>0 else w
+					if full_.length()>135 or not full_[-1] in [".","?","!"]: noS.call("too long or unfinished: "+full_)
+		# the market: news for everything it trades in, up and down
+		for k in g.price:
+			var N_=Say.NEWS.filter(func(x): return x[0]==k)
+			if N_.size()>0 and (N_.all(func(x): return x[1]>1.0) or N_.all(func(x): return x[1]<1.0)): noS.call("prices of %s only ever go one way"%k)
+			if N_.is_empty(): print("SAID no news of ",k)
+		var news_={}
+		for k in g.price: g.res[k]=maxf(g.res.get(k,0.0),900.0)
+		for n in 60:
+			g.eco.news_t=0.0; g.eco.news=[]; g.eco.tick(.1)
+			if g.eco.news.size()>0: news_[g.eco.news[0].s]=news_.get(g.eco.news[0].s,0)+1
+		print("SAID 60 pieces of news, ",news_.size()," different")
+		if news_.size()<40: noS.call("the news repeats itself")
+		var why_={}
+		for n in 60:
+			g.eco.deals=[]; g.eco.offer()
+			if g.eco.deals.size()>0: why_[g.eco.deals[0].why]=1
+		print("SAID 60 contracts, ",why_.size()," reasons")
+		# every rescue
+		var ends=0
+		for who in Say.CALLS:
+			var C=Say.CALLS[who]
+			if C.c.length()+C.d.length()<20 or not C.d.ends_with("."): noS.call("half a call: "+who)
+			var got={}
+			for z in 40:
+				if got.size()==C.e.size(): break
+				var was=g.journal.size()
+				var t0=str(g.journal[0].s) if was>0 else ""
+				g.rescue(1.0,who)
+				var s_=str(g.journal[0].s)
+				for e in C.e: if s_.contains(str(e[-1]).left(24)): got[e[0]]=s_
+			if got.size()!=C.e.size(): noS.call("%s: only %d of %d endings came up"%[who,got.size(),C.e.size()])
+			ends+=got.size()
+			for k in got: if got[k].length()>170: noS.call("long: "+got[k])
+		print("SAID ",Say.CALLS.size()," calls, ",ends," endings")
+		# one on the card, one lost, and one that's saved and loaded halfway
+		g.hud.toasts=[]
+		for n in 60:
+			g.sig_t=0.0; g.T=maxf(g.T,500.0); run(.2)
+			if g.signals.any(func(q): return q.type=="distress" and not q.done): break
+		var ds_=g.signals.filter(func(q): return q.type=="distress" and not q.done)
+		if ds_.is_empty(): noS.call("nobody called")
+		else:
+			g.hud.show_panel("missions"); run(.3); await shot("said_missions"); g.hud.show_panel("")
+			var nm_=ds_[0].nm
+			g.save(); g.load_game(); run(.3)
+			if not g.signals.any(func(q): return q.type=="distress" and q.nm==nm_): noS.call("the call was forgotten in the save")
+		print("DONE")
+	if "governors" in want:
+		# governors learn, say so together and not one at a time, and make up their own minds if nobody chooses for them
+		var noG=func(w): printerr("SCRIPT ERROR: GOVERNORS ",w)
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; g.sig_t=9e9; g.party=9e9; g.rv.next=9e9; g.fn.next=9e9; g.nest_t=9e9; run(1.0); g.hud.show_panel("")
+		var M=g.mine().filter(func(c): return c.kind!="home")
+		for c in M: c.gov.pk=[]; c.gov.xp=10.0; c.gov.rk=1; c.gov.wait=0.0
+		g.gr.changed()
+		var j0=g.journal.size()
+		var top=g.journal[0] if j0>0 else null
+		for c in M: c.gov.xp=250.0
+		fast(30.0)
+		var open_=M.filter(func(c): return g.gr.gov_open(c)>0).size()
+		print("GOVERNORS %d cities, %d waiting to be told"%[M.size(),open_])
+		if open_!=M.size(): noG.call("only %d of them learned anything"%open_)
+		g.gr.gov_take(M[0],1)
+		if g.gr.gov_open(M[0])>0 or int(M[0].gov.pk[0])!=1: noG.call("wouldn't take the choice")
+		var out0=g.gr.cv(M[1],"out")
+		fast(380.0)
+		var still=M.filter(func(c): return c.gov.pk.is_empty()).size()
+		if still>0: noG.call("%d of them are still waiting after six minutes"%still)
+		if int(M[0].gov.pk[0])!=1: noG.call("one changed your choice")
+		fast(60.0)
+		var L=[]
+		for q in g.journal:
+			if top!=null and is_same(q,top): break
+			if "governor" in q.s: L.append(q.s)
+		print("GOVERNORS said ",L)
+		if L.size()<1 or L.size()>3: noG.call("%d messages about it"%L.size())
+		print("GOVERNORS chose ",M.map(func(c): return c.gov.pk).reduce(func(a,b): a[str(b)]=a.get(str(b),0)+1; return a,{}),"  output of the second ",out0," -> ",g.gr.cv(M[1],"out"))
+		# for ever means for ever
+		g.op.v.gov_t=30.0
+		for c in M: c.gov.xp=750.0; c.gov.pk=[0]; c.gov.wait=0.0
+		fast(420.0)
+		if M.any(func(c): return g.gr.gov_open(c)==0): noG.call("somebody didn't wait when told to")
+		g.op.v.gov_t=6.0
+		print("DONE")
 	if "chase" in want:
 		# the button a player presses: a fleet at home, "Go after" or "Guard the galaxy", and everybody the stories send moving at their own pace. does it ever catch them?
 		# (not the Thing Below: it comes up five minutes after it's baited, where you chose, and you're told to have your ships there first)

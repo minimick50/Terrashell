@@ -2693,7 +2693,7 @@ func mend_ships(dt):
 			s.goal=s.ret
 			s.home=s.ret if s.ret!=null else s.position
 			s.ret=null
-			quiet("%s is repaired."%("The "+s.nm if s.nm!="" else s.title),"8fd07a")
+			quiet(Say.one("mended")%("The "+s.nm if s.nm!="" else s.title),"8fd07a")
 	if need>0 and T>said_lock:
 		said_lock=T+40.0
 		notify("Ships are waiting in dock. Repairs need metal.","ff9a7a")
@@ -2712,7 +2712,7 @@ func explore():
 			if h.side==0 and h.position.distance_to(s.pos)<sensor()*.8:
 				s.seen=true
 		if s.seen and T>2:
-			quiet("New signal on the scope.","9fd8ff")
+			quiet(Say.one("scope"),"9fd8ff")
 func survey_time(s):
 	return {"world":10.0,"derelict":14.0,"anomaly":18.0,"cache":9.0,"ruin":12.0}.get(s.type,8.0)/(1.0+gr.v("survey"))/fm("survey")
 func survey(list,s):
@@ -2841,7 +2841,7 @@ func claim(s,mode=""):
 			s.done=true
 			s.node.queue_free()
 			s.node=null
-			rescue(k)
+			rescue(k,str(s.get("nm","")))
 		"world":
 			var cost={cr=70,metal=30}
 			if not can(cost):
@@ -2918,28 +2918,58 @@ func visit(s):
 	bd.report(s,pilot)
 	play("salvage")
 	hud.toast("You have a look around. What to do about it is under Missions.","9fd8ff")
-func rescue(k):
-	var r=randf()
-	var n=int(160*k*(1.0+total_bubbles()/14.0))
+func rescue(k,who="freighter"):
+	# each call has endings of its own
 	stats_.saved=stats_.get("saved",0)+1
-	if r<.35:
-		res.cr+=n
-		notify("Crew safe. They insist on paying: +%d credits."%n,"8fd07a")
-	elif r<.6:
-		for f in factions:
-			f.rel=min(100.0,f.rel+9)
-		notify("Crew safe. Their families tell everyone. Relations +9.","8fd07a")
-	elif r<.82:
-		var h=add_ship("freighter",0,seat().position+Vector3(0,6,seat().radius()+10))
-		h.order="idle"
-		notify("Crew safe. They patch her up and sign on with you. +1 freighter.","8fd07a")
-	else:
-		var h=add_ship("corvette" if tier_()<3 else "frigate",0,seat().position+Vector3(0,6,seat().radius()+10))
-		h.xp=2.0
-		h.rk=1
-		apply_ship(h)
-		h.hp=h.maxhp
-		notify("Crew safe, and angry. They want a gun deck. A seasoned %s joins you."%h.title.to_lower(),"8fd07a")
+	var e=Say.CALLS.get(who,Say.CALLS.freighter).e.pick_random()
+	var big_=1.0+total_bubbles()/14.0
+	var at_=seat().position+Vector3(0,6,seat().radius()+10)
+	var t=str(e[-1])
+	match str(e[0]):
+		"cr":
+			var n=int(160*k*big_)
+			res.cr+=n
+			t+=" +%d credits."%n
+		"rel":
+			for f in factions:
+				f.rel=minf(100.0,f.rel+9)
+			t+=" Relations +9."
+		"ship":
+			add_ship("freighter",0,at_).order="idle"
+			t+=" +1 freighter."
+		"gun":
+			var h=add_ship("corvette" if tier_()<3 else "frigate",0,at_)
+			h.xp=2.0
+			h.rk=1
+			apply_ship(h)
+			h.hp=h.maxhp
+			t+=" A seasoned %s joins you."%h.title.to_lower()
+		"rp":
+			var n=int(42*k*big_)
+			res.rp+=n
+			t+=" +%d research."%n
+		"hands":
+			hg.hands+=int(e[1])
+		"mood":
+			for c in mine():
+				c.mood=minf(100.0,c.mood+7.0)
+			t+=" Everybody's spirits are up."
+		"map":
+			var n=0
+			for s in signals:
+				if n<2 and not s.seen and not s.done:
+					s.seen=true
+					n+=1
+			if n==0:
+				res.rp+=int(42*k*big_)
+				t+=" +%d research."%int(42*k*big_)
+			else:
+				t+=" %s on the scope."%("One new mark" if n==1 else "Two new marks")
+		_:
+			var n=int(int(e[1])*k)
+			res[e[0]]=res.get(e[0],0.0)+n
+			t+=" +%d %s."%[n,Data.RNAME[e[0]].to_lower()]
+	notify(t,"8fd07a")
 func new_signals(dt):
 	# space keeps having something to say, long after the first sweep
 	for s in signals:
@@ -2954,7 +2984,7 @@ func new_signals(dt):
 			if s.node:
 				s.node.queue_free()
 			s.node=null
-			quiet("The distress call has stopped.","ff9a7a")
+			quiet(Say.one("gone"),"ff9a7a")
 	sig_t-=dt
 	if sig_t>0 or T<420:
 		return
@@ -2973,11 +3003,11 @@ func new_signals(dt):
 		q=Vector3(cos(b)*d,randf_range(-50,50)*Data.SP,sin(b)*d)
 		if not cities.any(func(c): return c.position.distance_to(q)<45*Data.SP) and not portals.any(func(c): return c.pos.distance_to(q)<100*Data.SP):
 			break
-	add_signal({type=ty,pos=q,seen=ty=="distress",done=false,sub="home",v=mini(2,tier_()/2)})
+	add_signal({type=ty,pos=q,seen=ty=="distress",done=false,sub="home",v=mini(2,tier_()/2),nm=Say.caller() if ty=="distress" else ""})
 	if ty=="distress":
 		signals[-1].t=150.0
 		alert_a=cur
-		notify("Distress call: a freighter is burning. Send a ship from Missions within two and a half minutes.","ffb08a")
+		notify("Distress call: %s. Send a ship from Missions within two and a half minutes."%Say.CALLS[signals[-1].nm].c,"ffb08a")
 		hud.ring_tab()
 		play("event")
 		hud.ping(q,Color("ffb08a"))
@@ -3043,7 +3073,7 @@ func raiders_ai(dt):
 				if not cities.any(func(c): return c.position.distance_to(q)<70*Data.SP) and not portals.any(func(c): return c.pos.distance_to(q)<110*Data.SP):
 					break
 			add_signal({type="raiders",pos=q,seen=false,done=false,sub="home",v=randi()%3})
-			quiet("%s are setting up somewhere near."%A_().foe,"ffb08a")
+			quiet(Say.one("nest")%A_().foe,"ffb08a")
 	party-=dt
 	if party>0 or mine().size()<3:
 		return
@@ -3116,11 +3146,12 @@ func raiders_ai(dt):
 			s.loot=hg.roll(hg.drop_tier(),.22)
 	var what_="your %s"%tg.title.to_lower() if tg is Ship else tg.title if tg!=null else "the road to %s"%road.b.title
 	if boss_:
-		notify("%s is leading a raid on %s. They carry good parts."%[Data.An(A_().foe.trim_prefix("The ").split(" ")[0]+" captain"),what_],"ffb08a")
+		notify(Say.one("raid_captain")%[Data.An(A_().foe.trim_prefix("The ").split(" ")[0]+" captain"),what_],"ffb08a")
 		play("alert")
 	else:
-		quiet("%s are after %s."%[A_().foe,what_],"ffb08a")
-		hud.toast("Raiders are after %s."%what_,"ffb08a")
+		var say_=Say.one("raid_ship" if tg is Ship else "raid_city" if tg!=null else "raid_road")%[A_().foe,what_]
+		quiet(say_,"ffb08a")
+		hud.toast(say_,"ffb08a")
 	if cur==view:
 		play("s_"+(th_ if Data.THEMES.has(th_) else "raiders"))
 func band(i):

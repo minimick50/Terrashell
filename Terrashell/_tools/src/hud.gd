@@ -1341,7 +1341,7 @@ func p_missions():
 		"gates": m_gates(J)
 var mshow=null
 func m_now(ds,J,C,st):
-	for s in ds: card("Distress call","A freighter is burning. Any ship will do, if it gets there in time.",mmss(s.get("t",0.0))+" left","Send nearest",func(): g.send_nearest(s); refresh(),g.ships.any(func(h): return h.side==0 and h.sig==s),"On the way." if g.ships.any(func(h): return h.side==0 and h.sig==s) else "")
+	for s in ds: card("Distress call",Say.CALLS.get(str(s.get("nm","")),Say.CALLS.freighter).d+" Any ship will do, if it gets there in time.",mmss(s.get("t",0.0))+" left","Send nearest",func(): g.send_nearest(s); refresh(),g.ships.any(func(h): return h.side==0 and h.sig==s),"On the way." if g.ships.any(func(h): return h.side==0 and h.sig==s) else "")
 	var R=g.rv; if R.line()!="": body.add_child(lab(R.line(),Color("ff9a7a"),17))
 	for i in R.posts: var po=R.posts[i]; var hp_=i==g.cur; card("Dominion outpost in %s"%Data.AREAS[i].name,"Knock out its two generators, then the core."+(" It's finished, and taking a quarter of what you make there." if po.left<=0 else ""),"","Show me" if hp_ else "",func(): var bq=po.get("b"); g.follow=null; g.ct_g=bq.s.position if bq!=null and g.valid(bq.s) else g.ct; g.cd_g=90.0
 		,false,"Finished in "+mmss(po.left) if po.left>0 else "")
@@ -1434,7 +1434,7 @@ func p_deals():
 	if E.deals.is_empty(): body.add_child(lab("Nobody is asking for anything just now.",DIM,16))
 	for d in E.deals:
 		var sh_=g.res[d.k]<d.q
-		var v=card("%s %s"%[nice(d.q),Data.RNAME[d.k].to_lower()],"For %s. %s left."%[d.who,mmss(d.t)],"","Deliver",func(): E.fill(d); refresh(),sh_,"You have %s."%nice(g.res[d.k]) if sh_ else "",[d.k,Color(Data.RCOL[d.k])]).get_meta("v")
+		var v=card("%s %s"%[nice(d.q),Data.RNAME[d.k].to_lower()],("For %s: %s. %s left."%[d.who,d.why,mmss(d.t)] if d.has("why") else "For %s. %s left."%[d.who,mmss(d.t)]),"","Deliver",func(): E.fill(d); refresh(),sh_,"You have %s."%nice(g.res[d.k]) if sh_ else "",[d.k,Color(Data.RCOL[d.k])]).get_meta("v")
 		v.add_child(tag("Pays",chips([chip(d.pk,nice(d.pq)),chip("heart","+%d"%d.rel,INK,"They'll think better of you")])))
 func p_rival():
 	var R=g.rv; person_row("vey",Rival.WHO,"Speaks for the Crimson Dominion. Wants what you want.","%s  (%+d)"%[R.mood_().left(1).to_upper()+R.mood_().substr(1),R.rel])
@@ -1754,7 +1754,7 @@ func settings():
 			h.add_child(s)
 			h.add_child(n)
 		# how much of the empire runs at once
-		for q in [["Places kept running","keep_n",0.0,30.0,1.0,func(x): return "%d"%x,"Places with your warships in them that go on running, most recently visited first. More is livelier. Fewer is quicker."],["Others run for","keep_t",.5,30.0,.5,func(x): return "always" if x>=30.0 else "%s min"%(("%.1f" if x<5.0 and fmod(x,1.0)>0.0 else "%d")%x),"How long any other place goes on running after you leave it. After that it sleeps: it still earns, and it wakes if it's attacked or you go back."]]:
+		for q in [["Places kept running","keep_n",0.0,30.0,1.0,func(x): return "%d"%x,"Places with your warships in them that go on running, most recently visited first. More is livelier. Fewer is quicker."],["Others run for","keep_t",.5,30.0,.5,func(x): return "always" if x>=30.0 else "%s min"%(("%.1f" if x<5.0 and fmod(x,1.0)>0.0 else "%d")%x),"How long any other place goes on running after you leave it. After that it sleeps: it still earns, and it wakes if it's attacked or you go back."],["Governors wait","gov_t",1.0,30.0,1.0,func(x): return "for ever" if x>=30.0 else "%d min"%x,"How long a governor waits for you to choose what they've learned. After that they make up their own minds."]]:
 			var h=HBoxContainer.new()
 			h.add_theme_constant_override("separation",12)
 			h.tooltip_text=q[6]

@@ -403,7 +403,7 @@ func help(i):
 				p=x.pos-x.pos.normalized()*20.0
 		var v=float(a.get("gf",g.fn.force(i)))*.2
 		more(i,v,p)
-		g.notify((("The watch post at %s has seen you." if use(q)=="watch" else "Somebody in %s heard you coming.")+" Help is coming through to %s, strength %d.")%[Data.AREAS[q].name,Data.AREAS[i].name,int(snappedf(v,50))],"ff9a7a")
+		g.notify((Say.one("seen_watch" if use(q)=="watch" else "seen_word")+" "+Say.one("help"))%[Data.AREAS[q].name,Data.AREAS[i].name,int(snappedf(v,50))],"ff9a7a")
 		g.play("alert")
 		return
 func yield_():
@@ -431,7 +431,7 @@ func yield_():
 			continue
 		gave[r]=g.T
 		quit_(best)
-		g.notify("%s has given up. They left the lamps on, and a list of what needs mending."%Data.AREAS[best].name,"8fd07a")
+		g.notify(Say.one("shut")%Data.AREAS[best].name,"8fd07a")
 		g.play("good")
 func quit_(i):
 	if g.wd.Z.has(i):
