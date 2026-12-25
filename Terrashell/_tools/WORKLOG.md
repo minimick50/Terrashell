@@ -24,16 +24,17 @@ Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no ne
 ## What needs the most work (worst first, as things look now)
 - [x] The first hour, as a new player sees it (9.7: test `newcomer`). In 9.8 it was played for 80 minutes on six maps (`NEWMIN=80 SEED= GSEED=`), which found lessons that could never end and a card that never said to build warships. A newcomer now ends with about twice the bubbles and fleet. Left: 10,000 credits still pile up by then with little to spend them on, because glass and circuits are what everything waits for.
 - [x] The middle of the first galaxy: The Empty Chair fills it from about 1 h 40 to 3 h 15 (9.7). From there to the second galaxy, at 4 h or so, is still mostly captains.
-- [ ] Rooms: all but the theatre (plain stage scenery) and the gun battery (9.5) were rebuilt or refurnished in 9.7 and set the standard.
-- [ ] The enemy's shield pylon and the Dominion's own strongholds (`nemesis`) beside the new fortresses. Raider toll gates use the Dominion's outpost in black: they could be the raiders' own.
-- [x] Battles close to: how a big ship dies, wrecks, debris and bars (9.8: tests `breakup`, `gunfight`, `armada`). Left: engine trails, hits on a hull with no shield, and a city going down.
+- [x] Rooms: all of them have been rebuilt or refurnished now (the theatre's set and the gun battery in 9.9).
+- [x] The enemy's shield pylon and the raiders' toll gate have models worth looking at (9.9). The strongholds (`nemesis`) were looked at and are fine.
+- [x] Battles close to: how a big ship dies, wrecks, debris and bars (9.8: tests `breakup`, `gunfight`, `armada`). Hits on bare plate throw sparks (9.9). Left: engine trails, and a city going down.
 - [ ] The fifth galaxy is ten hours, and its last places are fought at even odds half an hour apart.
 - [ ] Half the cities in a late empire stand idle because their sheds are full (`BOOKS` lines in a `road` log).
 - [ ] Words: every text has been checked by rule for grammar and spelling (9.7), and the first hour's messages read. The rest still want reading for sense and repeats.
-- [ ] Lines and letters that come round too often in a long campaign. Radio calls and survey finds are done (9.8). Look at the small pools next: the distress call has one ending, and raids, markets and the frontier say the same few sentences for sixty hours.
+- [x] Lines and letters that come round too often: radio and finds (9.8), raids, distress, market and frontier, and news of building work (9.9). `said.json` from a `road` run shows what's left: "is changing over to" is next.
 - [ ] Sound: never checked by ear, but levels, clipping and silences can be measured.
 - [ ] Speed late in the game, with everything settled (`perf`, `sums`, `brawl`).
-- [ ] Dead code, and models or sounds that nothing uses.
+- [ ] Models or sounds that nothing uses. (Code nothing uses was taken out in 9.9.)
+- [ ] Neighbours can hold a road or a place for ever. The road past them was fixed in 9.9; look for anything else that can only be done on ground of your own.
 - [ ] Windows and a real graphics card have never been tried, and can't be from here.
 
 ## Entries (newest first)

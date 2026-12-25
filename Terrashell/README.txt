@@ -1,4 +1,4 @@
-TERRASHELL - version 9.8: what's out there (Claude build)
+TERRASHELL - version 9.9: friends at the end of the road (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,24 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 9.9
+FIXED, AND IT MATTERS: a galaxy could become impossible to finish. You only saw the next place along when you settled beside it, so if
+  friends lived at the end of a road, or took the last places there themselves, whatever lay past them never appeared: nothing on
+  the map, nothing on the Next card, and no way on to the next galaxy. Friends show you the way on from their towns now.
+  If you're stuck in a game you're playing, load it, and the road opens within a few seconds.
+Anything you build past a friend's town gets its supplies. They wave your convoys through. It used to run at half pace for ever.
+The raiders' toll gate is a place of their own: two dead ships lashed together and planked over, with a crooked hut, a striped boom
+  across the road, other people's crates, washing on the line, and a sign that says 1 IN 3. It used to be a Dominion outpost.
+The Dominion's shield pylon was a stack of glowing blocks. It's a caged mast of coils now, with a crown round the light.
+A shot that lands on bare plate throws sparks, on the side it came from.
+The gun battery is somewhere a crew lives: a gun called Maud, shells racked and ready, a stove, hammocks, a game of cards, and the
+  sky through the gun port. The theatre has a painted set, with mountains, a village, a moon with a face and an airship on wires.
+People stop repeating themselves. Raids, distress calls, the market and the frontier have some three hundred lines between them, with
+  a dozen or so different people calling for help, and nothing is said twice until everything else has been. The market says why.
+A governor nobody chooses a skill for picks one alone after six minutes. "Governors wait" in Settings sets how long, or stops them.
+Far fewer messages across the screen in a big empire. New bubbles opening elsewhere are told together, in the journal, and so are
+  governors' ranks. What needs a decision, and whatever happens where you're looking, still comes up.
 
 WHAT'S NEW IN 9.8
 Big ships die properly. Fire runs along a crack, the hull breaks across it in a ball of flame, and the two halves drift off
