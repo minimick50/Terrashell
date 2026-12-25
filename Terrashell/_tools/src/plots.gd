@@ -13,7 +13,7 @@ const LATE=4            # places you hold before it begins
 const T={
 	raiders={n="The Toll King",ic="road",
 		start="A man in a very good coat has put a barrier across the road in %s. He says it's one crate in three. He says it always has been.",
-		how="A toll gate takes a third of what a place makes, and before long there's another next door. A fleet can shut one. Or you can pay him to go away, and he'll spend the money on guns. Either way he leaves his ledger behind. Five of those and you'll know who he works for."},
+		how="A toll gate takes a third of what a place makes, and before long there's another next door. A fleet can shut one. Or you can pay him to go away, and he'll spend the money on guns. He won't open anywhere you keep a fleet. Either way he leaves his ledger behind. Five of those and you'll know who he works for."},
 	swarm={n="The Migration",ic="warn",
 		start="Something has come through the lanes in the night and settled in %s. It has eaten a terrace and a half. It doesn't seem angry. It seems hungry.",
 		how="A nest halves what a place makes, and before long it sends a brood next door. A fleet can burn one out, or your people can smoke it out for a price, though smoke only moves some of them along."},
@@ -275,7 +275,7 @@ func do_raiders(k,q):
 			if q.t>0.0: return
 			q.t=780.0*lerpf(1.0,g.pace,.5)
 			if mine_(k,"toll").size()>=3: return
-			var F=free_(held(k))
+			var F=free_(held(k)).filter(unwatched)
 			if F.is_empty(): return
 			F.sort_custom(func(a,b): return worth(a)>worth(b))
 			var i=F[randi()%mini(3,F.size())]
@@ -283,13 +283,14 @@ func do_raiders(k,q):
 			g.notify("There's a barrier across the road in %s now. It's one crate in three."%Data.AREAS[i].name,"ffb08a")
 		2: if q.t<=0.0: king(k,q,1.12)
 		4: if q.t<=0.0: done(k,"toll_broken")
+func unwatched(i): return not (g.wd.W.has(i) and g.wr.there(i))      # nobody opens a toll gate under the guns of a fleet
 func gate_v(i,q): return weigh(i)*(.18+.03*int(q.get("f",0)))
 func at_toll(h,i,_near):
 	# business is good: another opens next door
 	h.t=690.0*lerpf(1.0,g.pace,.5)
 	h.v=minf(h.v*1.08,weigh(i)*.45)
 	if mine_(h.pl,"toll").size()>=6: return
-	var N=free_(Data.lanes(i).filter(func(o): return o!=0 and o<g.areas.size() and g.areas[o].won and g.fn.wild(o)))
+	var N=free_(Data.lanes(i).filter(func(o): return o!=0 and o<g.areas.size() and g.areas[o].won and g.fn.wild(o))).filter(unwatched)
 	if N.is_empty(): return
 	var j=N.pick_random()
 	sit(add(h.pl,"toll","a toll gate",j,gate_v(j,Q[h.pl]),690.0))

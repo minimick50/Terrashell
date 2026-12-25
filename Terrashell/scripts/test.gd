@@ -6457,7 +6457,12 @@ func _ready():
 			if P.V.is_empty():
 				P.Q[0].t=0.0
 				P.second()
+			if P.V.is_empty():
+				noT.call("no more gates")
+				break
 			var x=P.V[0]
+			if x.to==at_ and g.wr.there(at_):
+				noT.call("he opened a gate under the guns of a fleet")
 			calmT.call()
 			c_.append(P.pay_cost(x).cr)
 			P.pay_off(x)
