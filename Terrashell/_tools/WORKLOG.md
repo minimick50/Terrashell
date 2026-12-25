@@ -2,13 +2,20 @@
 
 State: IN PROGRESS. 9.6 (a longer beginning) is built from commit 7f47895 and is going through the full test list on the packed game. Not published yet.
 
+## Quality comes first, always
+The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
+- Before every release run `quality.sh`. It lists every model, picture and sound that has gone or got smaller since the published game. Anything it lists is looked at beside the old one, and put back if it's in any way worse.
+- Before every release, put new pictures of people close to, a few rooms, a city, a ship and the galaxies beside the same pictures from the published game (`sheet.py`), and look at them.
+- If a change makes one thing better and another worse, it isn't finished.
+- If you can't tell whether something got worse, leave it as it was.
+
 ## Every session
 1. **Did the last one finish?** Read the state line above and the newest entry below. Then look for yourself: `git status`, `git log origin/next..next`, does `chk.sh` say anything, is a test or a simulation still running, does the version in `project.godot` match what the play link gives (`publish.sh` prints it, and README's first line in the download says it). If a piece of work was cut off, finish it or take it out: never build on something half done. If the folder has gone, clone the repository, check out `next` and run `setup.sh`.
 2. Change the state line to IN PROGRESS with what you're about to do, and push it.
 3. **Find what needs the most work, by looking and not by guessing.** Take pictures of a part of the game you haven't looked at lately (`tests.sh`, then `sheet.py` to see many at once), read a simulated campaign's log for places where nothing happens or one thing runs out, play the first hour through step by step. Compare the weakest thing you find with the best thing in the game. The list below is where to start. Worst first, biggest gain for a player first.
 4. **Polish what is there before adding anything new.** One thing at a time, finished: build it, `chk.sh`, test it, look at the pictures, commit in plain words, push to `next`.
-5. **Watch the size.** The 9.6 zip is 238 MB. A release should not grow by more than a few MB without a good reason, and anything that isn't used comes out. Never make the game look or sound worse to save space.
-6. **Release** when there's enough for a player to notice: README's "what's new", version number, `pack.sh`, the full list on the packed game (`tests.sh --exe`, two or three lanes with `lane.sh`), everything passing, then push the commit to `main` and run `publish.sh`, which downloads it back and compares. If there isn't time for the whole list, leave the published game alone and leave the rest for the next session.
+5. **Don't waste space.** Take out what nothing uses, and don't store the same thing twice. There is no size limit and there must never be one: if something good needs the room, it gets the room. Never reduce a model, picture, sound or person to save space.
+6. **Release** when there's enough for a player to notice: README's "what's new", version number, `pack.sh`, the full list on the packed game (`tests.sh --exe`, two or three lanes with `lane.sh`), everything passing and the quality checks above done, then push the commit to `main` and run `publish.sh`, which downloads it back and compares. If there isn't time for the whole list, leave the published game alone and leave the rest for the next session.
 7. **Stop in good time.** Before usage runs low, stop starting things. Push everything, set the state line to FINISHED (or say exactly what is half done and how to carry on), and add an entry: what changed, what was tested, what wasn't, what to do next.
 
 Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no new galaxies, the settled looks stay as they are, no portraits painted, nothing personal in the repository.
@@ -24,7 +31,7 @@ Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no ne
 - [ ] Words: read every message, event and tooltip once for sense, length and repeats.
 - [ ] Sound: never checked by ear, but levels, clipping and silences can be measured.
 - [ ] Speed late in the game, with everything settled (`perf`, `sums`, `brawl`).
-- [ ] Dead code and unused models or sounds, for size.
+- [ ] Dead code, and models or sounds that nothing uses.
 - [ ] Windows and a real graphics card have never been tried, and can't be from here.
 
 ## Entries (newest first)
