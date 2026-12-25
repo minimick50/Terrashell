@@ -149,7 +149,6 @@ const DIFF=["","Easy","Medium","Medium","Hard","Hard","Deadly"]
 const DCOL=["","8fd07a","e8c05a","e8a050","ff7a50","ff5a45","ff3a5c"]
 const NEED=["","","array1","array2","array3","array4","array4"]
 # ships waiting in each tier: fighters, corvettes, frigates, cruisers, flagships
-const FLEET=[[],[6,2,0,0,0],[12,7,3,0,0],[14,11,8,2,0],[18,14,13,5,0],[22,16,17,9,2],[26,18,20,14,4]]
 # fleet strength that won simulated battles with some ships to spare
 const REC=[0,2600,8000,20000,32000,65000,110000]
 const PAY=[0.0,1.0,1.2,1.4,1.7,2.1,2.6]

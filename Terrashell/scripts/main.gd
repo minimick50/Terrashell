@@ -42,7 +42,6 @@ var pilot=null
 var pv=Vector2.ZERO
 var throttle=0.0
 var pcam=Basis.IDENTITY
-var pfire=0.0
 var shake=0.0
 var follow=null
 var sel_city=null
@@ -87,17 +86,14 @@ var risen_q=[]
 var gal_said={}
 var goods_h=1.0
 var ws=7
-var sel_star=-1
 var tram_mi
 var bolts=[]
 var bmm:MultiMesh
 var trams:MultiMesh
 var goods={}
 var tram_data=[]
-var booms=[]
 var snd={}
 var link_mat
-var dyn=0
 var rocks=[]
 var sim_acc=0.0
 var autosave=0.0

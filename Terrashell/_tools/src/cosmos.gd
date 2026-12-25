@@ -9,7 +9,7 @@ const PMAX=30000.0
 const GPOS=[Vector3(-690,0,-250),Vector3(20,40,-640),Vector3(740,-30,-190),Vector3(420,50,480),Vector3(-430,-40,520)]
 const GR=265.0
 var g; var L=[null]; var home=[Vector3.ZERO,Vector3(-400,38,-275),Vector3.ZERO,Vector3.ZERO,Vector3.ZERO,Vector3.ZERO]
-var h0=[]; var sun_m; var cor_m; var sunk=1.0; var mats=[[],[],[],[],[],[]]; var planets=[]; var glow; var sunpos=Vector3.ZERO; var P=34.0; var F=Vector3.ZERO; var cdr=34.0; var slide={}
+var h0=[]; var sun_m; var cor_m; var sunk=1.0; var mats=[[],[],[],[],[],[]]; var planets=[]; var glow; var P=34.0; var F=Vector3.ZERO; var cdr=34.0; var slide={}
 var gspot=[]; var gal_n=[]; var gal_k=-1; var lane_n=[]; var lane_m; var here_n; var dimk=1.0; var dn=[]; var dm={1:[],2:[],3:[],4:[]}; var spinners=[]
 func quad(s): var q=QuadMesh.new(); q.size=Vector2(s,s); return q
 func sm(p): var m=ShaderMaterial.new(); m.shader=load("res://shaders/"+p+".gdshader"); return m

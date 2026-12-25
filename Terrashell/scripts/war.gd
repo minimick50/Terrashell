@@ -97,8 +97,6 @@ func way(r):
 	var K=WAY.keys()
 	return K[(r*5+absi(Data.gseed)*3)%K.size()] if way_=="" else way_
 var way_=""
-func rname(r):
-	return "%s's ground"%lord(r)
 func broken(r):
 	return downs.has(r)
 func mult(i):

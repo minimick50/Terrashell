@@ -540,6 +540,27 @@ func _ready():
 		for j in g.journal.slice(0,6): print("  J ",j.s)
 		if full: print("dark ",g.mine().filter(func(c): return c.dead).size()," of ",g.mine().size()," stats ",g.stats_," nem bubbles ",g.nem_cities().size()," ships ",g.ships.filter(func(s): return s.side==1).size()); for j in g.journal: if "Dominion" in j.s or "dark" in j.s or "sacked" in j.s: print("  R %d:%02d %s"%[int(j.t)/60,int(j.t)%60,j.s])
 		print("events ",evs," actions ",act," at ",int(g.T/60)," res ",g.res)
+	if "stuck" in want:
+		# FROM=a save: what's left to do in it, and what stands in the way of each thing
+		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
+		g.hud.menu(false); g.load_game(); g.set_process(false); g.hud.set_process(false)
+		print("STUCK at %.0f min, strength %d, next: %s"%[g.T/60,int(g.hud.strength(g.wd.fleet())),str(g.gd.next())])
+		for i in g.areas.size():
+			if g.wd.has(i) and g.areas[i].won or Data.gal_of(i)>=g.gals_reached(): continue
+			print("  place %s (galaxy %d) known %s camped %s garrison %d use %s why '%s'"%[Data.AREAS[i].name,Data.gal_of(i),g.wd.has(i),g.fn.camped(i),int(g.fn.garrison(i)),g.wr.use(i),g.wd.found_why(i)])
+		for i in g.areas.size():
+			if g.areas[i].won or Data.gal_of(i)>=g.gals_reached(): continue
+			var nb_=[]
+			for l in Gates.edges():
+				if not i in [l[0],l[1]]: continue
+				var o=l[1] if l[0]==i else l[0]
+				nb_.append("%s(%s%s%s ready %s)"%[Data.AREAS[o].name,"mine" if g.areas[o].won else "theirs" if g.pe.holds(o)>0 else "wild",", awake" if g.wd.W.has(o) else "",", road open" if g.gt.open(i,o) else "",g.exit_ready(i,o)])
+			print("  next to %s: %s"%[Data.AREAS[i].name,", ".join(nb_)])
+		for a in g.wd.W.keys():
+			g.wd.enter(a)
+			for q in g.portals:
+				if not g.gt.open(a,q.to): print("  gate %s -> %s (galaxy %d) ready %s barred %s guard %s needs %d"%[Data.AREAS[a].name,Data.AREAS[q.to].name,Data.gal_of(q.to),g.exit_ready(a,q.to),g.ind.barred(a,q.to),str(g.gt.for_gate(q.to).kind) if g.gt.for_gate(q.to)!=null else "none",int(g.gt.rec(a,q.to))])
+		print("DONE"); get_tree().quit(); return
 	if "road" in want or "long" in want:
 		if OS.has_environment("MAPK"): g.map_=int(OS.get_environment("MAPK"))      # an older kind of map, to compare
 		# the whole campaign as an economy: build, research, claim planets, settle every place, beat each gate once the fleet is strong enough.
@@ -2610,7 +2631,7 @@ func _ready():
 		var E=g.pe
 		var home_=E.places(1)
 		for i in home_: if not g.wd.has(i): g.wd.open_area(i)
-		run(5.0,.25)
+		run(5.0)
 		var i0=home_[0]
 		print("PEOPLES met ",Peoples.WHO[1].n," at ",home_.map(func(i): return Data.AREAS[i].name)," rel ",E.rel(1)," garrison there ",g.fn.garrison(i0)," settle? '",g.wd.found_why(i0),"' held count ",g.gal_held(1))
 		if not E.met(1) or g.fn.garrison(i0)>0.0 or g.wd.found_why(i0)=="": no5.call("they weren't at home")
@@ -2630,13 +2651,17 @@ func _ready():
 		print("PEOPLES sent ",w," credits +",int(g.res.cr-c0)," rel ",r0," -> ",E.rel(1)," left ",g.res[w.k])
 		if E.rel(1)<=r0 or g.res.cr<=c0: no5.call("no thanks for it")
 		E.warm(1,8.0)
+		run(5.0)
+		# a friend shows you what lies past their own towns, and lets your supplies through
+		var dark_=home_.filter(func(i): return Data.lanes(i).any(func(j): return not g.wd.has(j)))
+		if dark_.size()>0: no5.call("nobody showed the way past "+Data.AREAS[dark_[0]].name)
 		print("PEOPLES now ",E.step(1)[1]," they share ",E.gifts()," trade bonus ",snappedf(g.gr.v("trade"),.001)," fleets can mend there ",g.ad.yard_at(i0))
 		if not g.ad.yard_at(i0): no5.call("a friend shut the door")
 		g.hud.ctab="diplomacy"; g.hud.show_panel("council"); run(.3); await get_tree().process_frame; await get_tree().process_frame; g.hud.side.get_child(0).get_node("S").scroll_vertical=99999; run(.1); g.hud.toasts=[]; await shot("people_panel"); g.hud.show_panel("")
 		# attacked, with nobody there: they stand or fall by themselves
 		E.P[1].str=0.0
 		E.P[1].sg={i=i0,v=9e9,t=1.0,here=false,r=0}
-		run(5.0,.25)
+		run(5.0)
 		print("PEOPLES attacked alone and beaten: holds ",E.holds(i0)," garrison ",int(g.fn.garrison(i0)))
 		if E.holds(i0)>0 or g.fn.garrison(i0)<=0.0: no5.call("they weren't driven out")
 		g.wd.enter(i0)
@@ -2674,6 +2699,47 @@ func _ready():
 		print("PEOPLES allied: places ",n0," -> ",E.places(1).size()," sworn ",E.sworn(1)," the galaxy counts ",g.gal_held(1))
 		if E.places(1).size()<=n0: no5.call("they stayed at home")
 		g.hud.gsel=1; g.hud.sel_area=i0; g.hud.show_panel("paths"); run(.3); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("people_map"); g.hud.show_panel("")
+		for e in Gates.edges(): if Data.gal_of(e[0])<2 and Data.gal_of(e[1])<2: g.gt.st[Gates.key(e[0],e[1])]={dead=true,by=0}
+		g.ind.cx={}
+		g.wd.rt_t=-9.0
+		# somewhere that can only be reached through a friend's town. on this map there may be none, and then one of yours next to it becomes theirs
+		var walk=func(shut):
+			var from_={0:-1}
+			var q_=[0]
+			while q_.size()>0:
+				var c_=q_.pop_front()
+				for o in Gates.beside(c_): if not from_.has(o) and not o in shut and Data.gal_of(o)<2: from_[o]=c_; q_.append(o)
+			return from_
+		var past_=[-1,-1]
+		for i in Data.GAL[1].areas:
+			for j in Data.lanes(i):
+				if past_[1]<0 and i!=m1 and j!=m1 and walk.call([j]).has(i) and not walk.call([i]).has(j) and g.wd.hub(i)==null: past_=[i,j]
+		if past_[1]<0: no5.call("no such place on this map")
+		else:
+			var i=past_[0]
+			var j=past_[1]
+			g.areas[i].pw=1
+			g.areas[j].pw=-1
+			for q in [i,j]: if not g.wd.has(q): g.wd.open_area(q)
+			var from_=walk.call([j])
+			var c_=int(from_[i])
+			while c_>=0:
+				if g.wd.hub(c_)==null:
+					if not g.wd.has(c_): g.wd.open_area(c_)
+					g.wd.settle(c_,2)
+				c_=int(from_[c_])
+			g.areas[j].gar=0.0
+			g.wd.settle(j,2); g.wd.hw_t=-9.0; g.wd.rt_t=-9.0
+			var b_=g.wd.up(j)
+			print("PEOPLES past ",Data.AREAS[i].name,", which is theirs: settled ",Data.AREAS[j].name,", supplied from ",Data.AREAS[b_].name if b_>=0 else "nowhere")
+			if b_!=int(from_[i]): no5.call("supplies don't pass through a friend's town")
+			g.tr.survey()
+			g.areas[j].wn={food=2.0}
+			g.tr.store(b_).food=5000.0
+			var f0=g.tr.store(j).get("food",0.0)
+			g.tr.survey(); g.tr.flow(j,b_,60.0)
+			print("PEOPLES food there ",int(f0)," -> ",int(g.tr.store(j).get("food",0.0)))
+			if g.tr.store(j).get("food",0.0)<=f0: no5.call("nothing was sent on")
 		# their story, to the end
 		for n in 3:
 			E.P[1].rel=[40.0,62.0,82.0][n]-1.0

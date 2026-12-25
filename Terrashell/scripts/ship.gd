@@ -23,7 +23,6 @@ var stage=0
 var kit=""
 var guns=[]
 var dressed=[]
-var bellr=1.0
 var sel=false
 var group=0
 var piloted=false

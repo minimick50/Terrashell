@@ -2,7 +2,7 @@ class_name City extends Node3D
 # One bubble: baked city mesh with 3 detail levels, glass, smoke, traffic and walkers
 var kind="home"; var level=1; var owner_id=0; var title=""; var parent_i=-1; var hp=500.0; var maxhp=500.0; var eff=1.0; var queue=[]; var dead=false; var light=1.0; var fire_cd=0.0; var id=0; var hit_t=0.0
 var mi:MeshInstance3D; var g0:MeshInstance3D; var g1:MeshInstance3D; var lod=-1; var movers=[]; var smoke=[]; var props=[]; var pt=0.0; var mat:ShaderMaterial; var near=false; var grow=1.0; var gov={n="",t=""}; var mood=62.0; var extra=false; var form=0
-static var cache={}; static var bias=1.0; static var plate:Texture2D; static var sph=[]; static var gmat=[]; static var smoke_mat; static var smoke_mesh; static var mvmat={}; static var _nav=[]; static var _burn={}; static var _spk
+static var cache={}; static var bias=1.0; static var plate:Texture2D; static var sph=[]; static var gmat=[]; static var smoke_mat; static var smoke_mesh; static var mvmat={}; static var _nav=[]; static var _spk
 # mesh, position, motion, speed or period, extra
 const PROPS={
  home=[["clock",[0,4.3,0]],["mech2",[1.0,-3.59,5.6],"spin",.35],["p_blimp",[0,5.3,0],"orbit",.16,3.9],["spark",[-2.0,-2.4,5.3]],["spark",[-5.0,.5,2.7]],["drones",4]],

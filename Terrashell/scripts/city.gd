@@ -38,7 +38,6 @@ static var smoke_mat
 static var smoke_mesh
 static var mvmat={}
 static var _nav=[]
-static var _burn={}
 static var _spk
 # mesh, position, motion, speed or period, extra
 const PROPS={

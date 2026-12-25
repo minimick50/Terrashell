@@ -21,8 +21,6 @@ static var mats={}
 static var small={}
 static var large={}
 static var waiting={}
-static func is_one(n):
-	return n.begins_with("person")
 static func at(what):
 	return float(MOVES.find(what))
 static func sits(i):

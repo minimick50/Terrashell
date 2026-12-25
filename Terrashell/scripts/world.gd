@@ -746,9 +746,35 @@ func hub(i)->Variant:
 			return c
 	return null
 func up(i):
-	# the next area on the way home
-	var r=route(i,0)
-	return r[0] if r!=null and r.size()>0 else -1
+	# the next place of yours on the way home, which is where its supplies come from
+	return int(homeward().get(i,-1))
+var hw_={}
+var hw_t=-9.0
+func homeward():
+	# every place of yours, nearest home first, and the one that supplies it. a friend's town is passed through: they wave the convoys on, and nothing is stored there.
+	# enemy ground is never on the way, however short the road would be. good for a second
+	if absf(g.T-hw_t)<=1.0 and not hw_.is_empty():
+		return hw_
+	hw_={}
+	hw_t=g.T
+	var via={0:0}
+	var q=[0]
+	var n=0
+	while n<q.size():
+		var c=q[n]
+		n+=1
+		for o in Gates.beside(c):
+			if via.has(o) or not has(o) or not g.gt.open(c,o):
+				continue
+			if hub(o)!=null:
+				via[o]=o
+				hw_[o]=via[c]
+			elif g.pe.holds(o)>0:
+				via[o]=via[c]
+			else:
+				continue
+			q.append(o)
+	return hw_
 func supplied(i):
 	return i==0 or g.T<float(g.areas[i].get("sup",0.0))
 func found_cost(i):
@@ -774,7 +800,7 @@ func found_cost(i):
 	return c
 func found_why(i):
 	if not has(i):
-		return "Its gate is still held."
+		return "Its gate is still held." if Data.lanes(i).is_empty() else "Nobody has seen that far yet. Settle the place beside it, or make friends of whoever lives there."
 	if hub(i)!=null:
 		return "You're already there."
 	if g.pe.holds(i)>0:

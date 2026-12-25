@@ -63,7 +63,6 @@ const LADN=["City","Network","System","Galaxies"]
 const ACC=Color("d9a25c")
 const INK=Color("ece3d4")
 const DIM=Color("9a9288")
-const BG=Color(.035,.032,.036,.90)
 func sb(c,b=Color(0,0,0,0),r=3,m=8,bw=1):
 	var s=StyleBoxFlat.new()
 	s.bg_color=c

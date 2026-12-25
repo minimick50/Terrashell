@@ -8,7 +8,7 @@ func top_plate():
 	st.content_margin_right=12
 	return st
 const LADN=["City","Network","System","Galaxies"]
-const ACC=Color("d9a25c"); const INK=Color("ece3d4"); const DIM=Color("9a9288"); const BG=Color(.035,.032,.036,.90)
+const ACC=Color("d9a25c"); const INK=Color("ece3d4"); const DIM=Color("9a9288");
 func sb(c,b=Color(0,0,0,0),r=3,m=8,bw=1): var s=StyleBoxFlat.new(); s.bg_color=c; s.border_color=b; s.set_border_width_all(bw if b.a>0 else 0); s.set_corner_radius_all(r); s.set_content_margin_all(m); return s
 var plates={}; var menu_theme; var rail_off=false; var badge={}; var res_b={}; var pause_b; var mtab="now"; var btab="grow"; var jtab="deeds"; var stab="view"; var picrow; var lused=[]
 func knob(c):

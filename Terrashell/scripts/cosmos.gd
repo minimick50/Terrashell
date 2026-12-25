@@ -18,7 +18,6 @@ var sunk=1.0
 var mats=[[],[],[],[],[],[]]
 var planets=[]
 var glow
-var sunpos=Vector3.ZERO
 var P=34.0
 var F=Vector3.ZERO
 var cdr=34.0

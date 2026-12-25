@@ -82,7 +82,6 @@ func way(r):
 	var K=WAY.keys()
 	return K[(r*5+absi(Data.gseed)*3)%K.size()] if way_=="" else way_
 var way_=""           # for trying them out
-func rname(r): return "%s's ground"%lord(r)
 func broken(r): return downs.has(r)
 func mult(i):
 	# how much stronger a garrison is for what's round it

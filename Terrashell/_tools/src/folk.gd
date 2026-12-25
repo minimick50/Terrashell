@@ -21,7 +21,6 @@ static var mats={}          # number -> its materials
 static var small={}
 static var large={}
 static var waiting={}       # large pictures being read on other cores
-static func is_one(n): return n.begins_with("person")
 static func at(what): return float(MOVES.find(what))
 static func sits(i): return i>=0 and i<MOVES.size() and MOVES[i].begins_with("sit")
 static func table(g):

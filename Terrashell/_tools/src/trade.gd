@@ -64,17 +64,9 @@ var pt=0.0
 func survey():
 	past={}
 	behind={0:1}
-	var up_={}
-	var q=[0]
-	var n=0
-	while n<q.size():
-		var c=q[n]
-		n+=1
-		for o in Gates.beside(c):
-			if o==0 or up_.has(o) or not g.wd.has(o) or g.wd.hub(o)==null or not g.gt.open(c,o): continue
-			up_[o]=c
-			behind[o]=1
-			q.append(o)
+	var up_=g.wd.homeward()
+	var q=[0]+up_.keys()
+	for o in up_: behind[o]=1
 	# what each place wants for itself is asked for several times over, so it's worked out once
 	var own={}
 	for i in q:

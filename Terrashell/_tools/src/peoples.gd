@@ -92,9 +92,18 @@ func meet(k):
 	g.hud.big(WHO[k].n)
 	g.notify("Somebody lives here. %s \"%s\""%[WHO[k].s,WHO[k].hi],"f2c46d")
 	g.play("good")
+func guide_on(k):
+	# they know what lies past their own towns, and tell a friend. if there's nowhere else to go they'll tell anybody, or their good nature would shut the road
+	if not friend(k) and Data.GAL[k].areas.any(func(i): return g.wd.has(i) and not g.safe(i)): return
+	for i in places(k):
+		if not g.wd.has(i): continue
+		var L=Data.lanes(i).filter(func(j): return not g.wd.has(j))
+		for j in L: g.wd.open_area(j)
+		if L.size()>0: g.notify("%s have shown you the way on from %s, to %s."%[WHO[k].n,Data.AREAS[i].name," and ".join(L.map(func(j): return Data.AREAS[j].name))],WHO[k].col)
 func live(k,dt):
 	var p=P[k]
 	var L=places(k)
+	guide_on(k)
 	if L.size()>0: p.str=minf(g.fn.force(L[0])*(.5+.01*p.rel),p.str+g.fn.force(L[0])*.02*dt/60.0*L.size()**.5)
 	# what they'd like
 	if p.want.is_empty():

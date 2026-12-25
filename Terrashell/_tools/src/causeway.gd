@@ -76,7 +76,6 @@ func down(k):
 func piers(k): return int(P[str(k)].n) if P.has(str(k)) else 0
 func held(k): return g.areas[head(k)].won and g.areas[head(k+1)].won
 func open_(k): return piers(k)>=PIERS and held(k)
-func spans(): return range(4).filter(func(k): return piers(k)>=PIERS).size()
 func can(k): return Data.big and k<4 and g.gal_known(k+1)
 func why(k):
 	if not can(k): return "Nobody has been that far yet"
