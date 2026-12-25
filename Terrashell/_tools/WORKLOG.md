@@ -1,6 +1,6 @@
 # Worklog
 
-State: FINISHED. 9.6 (a longer beginning) is published from 5c4c86c, and the download matches the build. `main` is on the same commit. Nothing half done.
+State: IN PROGRESS. Session 1 of the holiday: the first hour, step by step, as a new player sees it. The published game is 9.6, and nothing half done is in it.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
