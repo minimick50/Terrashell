@@ -1,6 +1,6 @@
 # Worklog
 
-State: IN PROGRESS. Session 4 (25 December 19:35): lines that repeat too often (distress, raids, market, frontier), then how the later galaxies play. The published game is 9.8.
+State: FINISHED. Session 4 (25 December 19:35 to 23:55) published 9.9. Nothing is half done.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
@@ -27,7 +27,7 @@ Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no ne
 - [x] Rooms: all of them have been rebuilt or refurnished now (the theatre's set and the gun battery in 9.9).
 - [x] The enemy's shield pylon and the raiders' toll gate have models worth looking at (9.9). The strongholds (`nemesis`) were looked at and are fine.
 - [x] Battles close to: how a big ship dies, wrecks, debris and bars (9.8: tests `breakup`, `gunfight`, `armada`). Hits on bare plate throw sparks, and a falling city's glass shatters (9.9). Left: engine trails.
-- [ ] The fifth galaxy is ten hours, and its last places are fought at even odds half an hour apart.
+- [ ] The fifth galaxy: in the 9.9 campaign its first thirty places fall ten to sixteen minutes apart with six hosts between them, which is much better. See whether the end of it still slows down.
 - [ ] Half the cities in a late empire stand idle because their sheds are full (`BOOKS` lines in a `road` log).
 - [ ] Words: every text has been checked by rule for grammar and spelling (9.7), and the first hour's messages read. The rest still want reading for sense and repeats.
 - [x] Lines and letters that come round too often: radio and finds (9.8), raids, distress, market and frontier, and news of building work (9.9). `said.json` from a `road` run shows what's left: "is changing over to" is next.
@@ -38,6 +38,14 @@ Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no ne
 - [ ] Windows and a real graphics card have never been tried, and can't be from here.
 
 ## Entries (newest first)
+### 25 December, session 4 (19:35 to 23:55)
+Published 9.9. All 74 tests pass on the packed game, `quality.sh` lists only the two glass shaders whose text moved into a shared file, and the pictures were compared with 9.8's: the same or better.
+- **A galaxy that couldn't be finished.** A simulated campaign on 9.8 took nothing for five hours in the third galaxy. The Cantons had taken the last places themselves, and nobody could see past them. The save goes on now, into the fifth galaxy. A quiet `road` log is worth stopping for: `STALLED` lines say so by themselves now, and `stuck` says why.
+- **The Next card** told an empire of a thousand cities to build another Home City for most of three hours. The simulation never reads the card, so it prints it now (`CARD`, `NEXT=1`). Read it for every galaxy: this has only been done for the fourth and fifth.
+- The toll barge, the pylon, sparks, the glass of a falling city, the gun battery and the theatre, three hundred lines in `say.gd`, and quieter news.
+- **Two faults that never got out,** found by filming a city falling: sparks stopped every fireball from being drawn, and whited out the screen in a big one. The full list was stopped, both were mended, and it was run again from the start. Film anything that shares a picture or a material with something else.
+Next: read the Next card's history for the first three galaxies (`NEXT=1`, from the beginning); idle cities; engine trails; anything else that needs ground of your own to happen.
+Not tested: Windows, a real graphics card, sound by ear.
 ### 25 December, sessions 2 and 3 (09:15 to 16:20)
 Published 9.8. How it was found and what was done:
 - **Guardians.** Fighting each with a fleet of the strength on its card (tests `guardians`, `takes`, `gatesreal`) showed the Mirror and the Unheard couldn't be beaten like that. Fixed, and idle ships now know how to fight them. The Throne takes about 1.9 times its base strength; the game gives no number for it, and a real campaign's fleet is about three times it.
