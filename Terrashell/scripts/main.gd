@@ -2079,9 +2079,9 @@ func grown(c):
 	apply_city(c)
 	c.hp=c.maxhp*hf
 	play("build")
-	notify("%s reached level %d."%[c.title,c.level],"f2c46d")
+	ind.risen(c)
 	if c.kind=="home" and c.level==3:
-		notify("The Timekeepers have hung their clock under your glass. Research +5%, and new bubbles cost 4% less.","c79bff")
+		ind.clock(c)
 		gr.changed()
 		if c.near:
 			c.set_near(false)

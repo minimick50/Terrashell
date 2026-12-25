@@ -131,6 +131,7 @@ func tick(dt):
 			g.quiet("Market: "+n[2],"f2c46d")
 	plan_cd=max(0.0,plan_cd-dt)
 	g.gr.tell(dt)
+	g.ind.tell(dt)
 	run_auto(dt)
 	run_deals(dt)
 	for id in works:

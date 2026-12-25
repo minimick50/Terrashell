@@ -50,6 +50,9 @@ var guilds=false
 var gt_=0.0
 var stale={}
 func reset():
+	opened=[]
+	taller=[]
+	told_t=60.0
 	room={}
 	cx={}
 	keep=0
@@ -465,8 +468,11 @@ func finish(c):
 	if up:
 		g.grown(c)
 	else:
-		g.play("build")
-		g.notify("Everything has arrived. %s is open."%c.title,"f2c46d")
+		if g.cur==g.view:
+			g.play("build")
+			g.notify("Everything has arrived. %s is open."%c.title,"f2c46d")
+		else:
+			opened.append([c.title,g.cur])
 		g.gr.changed()
 func settle_up(c,i):
 	var up=c.up
@@ -487,7 +493,49 @@ func settle_up(c,i):
 	g.gr.stale=true
 	if g.sd.has(Data.gal_of(i)):
 		return
-	g.say("%s: %s"%[Data.AREAS[i].name,"%s has reached level %d."%[c.title,c.level] if up else "everything has arrived, and %s is open."%c.title],"f2c46d")
+	(taller if up else opened).append([c.title,i])
+# ---- news of building work somewhere else. an empire opens something every minute, so it's saved up and told together, in the journal and not across the screen
+var opened=[]
+var taller=[]
+var told_t=0.0
+func risen(c):
+	if g.cur==g.view:
+		g.notify("%s reached level %d."%[c.title,c.level],"f2c46d")
+	else:
+		taller.append([c.title,g.cur])
+func clock(c):
+	if g.stats_.get("clocks",0)<1:
+		g.notify("The Timekeepers have hung their clock under your glass. Research +5%, and new bubbles cost 4% less.","c79bff")
+	else:
+		g.quiet("The Timekeepers have hung a clock in %s as well."%c.title,"c79bff")
+	g.stats_.clocks=int(g.stats_.get("clocks",0))+1
+func where_(L):
+	# the places it happened in: two by name, and how many more
+	var P=[]
+	for q in L:
+		if not q[1] in P:
+			P.append(q[1])
+	var N=P.map(func(i): return Data.AREAS[i].name)
+	if N.size()==1:
+		return N[0]
+	if N.size()==2:
+		return "%s and %s"%N
+	return "%s, %s and %d other places"%[N[0],N[1],N.size()-2] if N.size()>3 else "%s, %s and %s"%N
+func tell(dt):
+	told_t-=dt
+	if told_t>0.0 or opened.is_empty() and taller.is_empty():
+		return
+	told_t=150.0
+	if opened.size()==1:
+		g.say("%s has opened, in %s. Everything it needed has arrived."%[opened[0][0],Data.AREAS[opened[0][1]].name],"f2c46d")
+	elif opened.size()>1:
+		g.say("%d new bubbles have opened, in %s."%[opened.size(),where_(opened)],"f2c46d")
+	if taller.size()==1:
+		g.say("%s, in %s, has grown a level."%[taller[0][0],Data.AREAS[taller[0][1]].name],"f2c46d")
+	elif taller.size()>1:
+		g.say("%d bubbles have grown a level, in %s."%[taller.size(),where_(taller)],"f2c46d")
+	opened=[]
+	taller=[]
 func sites():
 	# every place's building sites take what has come in
 	for i in g.wd.all():

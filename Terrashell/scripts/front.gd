@@ -452,8 +452,21 @@ func grow(dt):
 		var k=int(a.get("rk",1))
 		if k<6 and a.rx>=RX[k+1]*lerpf(1.0,g.pace,.7) and int(a.n)>=NB[k+1]:
 			a.rk=k+1
-			g.notify("%s is a %s now. It has room for another bubble, and everything there works 5%% faster.%s"%[Data.AREAS[i].name,RANK[k+1]," Decide what it's for, under Empire." if k+1==3 else " What it does, it does twice as well." if k+1==5 and role(i)!="" else ""],"f2c46d")
-			g.play("work")
+			# the first few of each are explained. after that it's said across the screen only where you're looking, or when there's something to decide
+			var had=int(g.stats_.get("rank%d"%(k+1),0))
+			g.stats_["rank%d"%(k+1)]=had+1
+			var t="%s is a %s now."%[Data.AREAS[i].name,RANK[k+1]]
+			if had<3:
+				t+=" It has room for another bubble, and everything there works 5% faster."
+			if k+1==3:
+				t+=" Decide what it's for, under Empire."
+			elif k+1==5 and role(i)!="":
+				t+=" What it does, it does twice as well."
+			if had<3 or k+1==3 or i==g.view:
+				g.notify(t,"f2c46d")
+				g.play("work")
+			else:
+				g.quiet(t,"f2c46d")
 			g.gr.changed()
 func open_role(i):
 	return i!=0 and rank(i)>=3 and role(i)==""

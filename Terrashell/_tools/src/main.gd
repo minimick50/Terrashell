@@ -713,8 +713,8 @@ func upgrade(c):
 		c.up=false
 	grown(c)
 func grown(c):
-	var hf=c.hp/c.maxhp; c.level+=1; gr.gain("mara",5+2*c.level); apply_city(c); c.hp=c.maxhp*hf; play("build"); notify("%s reached level %d."%[c.title,c.level],"f2c46d")
-	if c.kind=="home" and c.level==3: notify("The Timekeepers have hung their clock under your glass. Research +5%, and new bubbles cost 4% less.","c79bff"); gr.changed(); if c.near: c.set_near(false); c.set_near(true)
+	var hf=c.hp/c.maxhp; c.level+=1; gr.gain("mara",5+2*c.level); apply_city(c); c.hp=c.maxhp*hf; play("build"); ind.risen(c)
+	if c.kind=="home" and c.level==3: ind.clock(c); gr.changed(); if c.near: c.set_near(false); c.set_near(true)
 	if c.kind=="home" and c.owner_id==0: remake_roads()
 func health(c): return (.35+.65*clampf(c.hp/max(1.0,c.maxhp)/.9,0.0,1.0))*(.25 if c.mute>T else 1.0)
 var kin=null          # who belongs to which home, while a whole place is being gone through
