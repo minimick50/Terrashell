@@ -782,6 +782,23 @@ func scenery():
 		net.add_child(n)
 		scen.append(n)
 # ------------------------------------------------------------ hit and wreck effects
+func plate(t,by):
+	# somewhere along her side, the side that faces whoever fired
+	var L=t.size()
+	var ax=t.global_basis.orthonormalized().z
+	var to=(by.position-t.position if by!=null and is_instance_valid(by) else Vector3(randfn(0,1),randfn(0,1),randfn(0,1)))
+	to-=ax*to.dot(ax)
+	to=to.normalized() if to.length()>.01 else t.global_basis.orthonormalized().x
+	# out to her own skin, whatever shape she is
+	var bb=t.mi.mesh.get_aabb()
+	var B=t.global_basis.orthonormalized()
+	var hx=maxf(.05,bb.size.x*.5*t.mi.scale.x)
+	var hy=maxf(.05,bb.size.y*.5*t.mi.scale.y)
+	var tx=to.dot(B.x)
+	var ty=to.dot(B.y)
+	var s=randf_range(-.40,.36)
+	var out=1.0/sqrt(tx*tx/(hx*hx)+ty*ty/(hy*hy)+.0001)*lerpf(.92,.55,absf(s)*2.0)
+	return t.position+ax*L*s+to*out+ax.cross(to)*out*randf_range(-.35,.35)
 func shield_hit(t,from):
 	if cur!=view:
 		return
@@ -939,6 +956,7 @@ func death_tick(dt):
 	rings=rings.filter(func(q): return q.l<1.1)
 func fx_tick(dt):
 	death_tick(dt)
+	hits_tick(dt)
 	for q in shpool:
 		if q.k<=0:
 			continue
@@ -3823,10 +3841,11 @@ func hurt(t,d,by):
 			rad.call_("low",t)
 		elif t.sh<=0:
 			rad.call_("hurt",t)
-	if t.sh<=0 and t.size()>2.5 and spark<9 and cam.global_position.distance_to(t.position)<120:
-		spark+=1.5
-		boom(t.position+Vector3(randf()-.5,randf()-.5,randf()-.5)*t.size()*.45,.35,true)
-		play("hit")
+	if t.sh<=0 and t.size()>2.5 and cam.global_position.distance_to(t.position)<120:
+		boom(plate(t,by),.35 if by==null or not is_instance_valid(by) else clampf(by.size()*.05,.3,.85),true)
+		if spark<9:
+			spark+=1.5
+			play("hit")
 	t.hitT=T
 	var sk=1.0
 	var hk=1.0
@@ -4033,11 +4052,51 @@ func fireball(p,r,t):
 		n.add_child(s)
 		f={n=s,m=m,k=1.1,fade=1.0}
 	balls.append({n=n,r=r,t=t,l=0.0,f=f})
+var hits=[]
+var hit_i=0
+static var _hm
+func struck(p,r):
+	if hits.is_empty():
+		if _fq==null:
+			_fq=QuadMesh.new()
+			_fq.size=Vector2(2,2)
+		_hm=ShaderMaterial.new()
+		_hm.shader=load("res://shaders/hit.gdshader")
+		_hm.render_priority=2
+		for n in 64:
+			var q=MeshInstance3D.new()
+			q.mesh=_fq
+			q.material_override=_hm
+			q.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			q.visible=false
+			glob.add_child(q)
+			hits.append({n=q,l=0.0,t=1.0})
+	var h=hits[hit_i%hits.size()]
+	hit_i+=1
+	h.l=0.0
+	h.t=randf_range(.34,.55)+r*.06
+	h.n.position=p
+	h.n.scale=Vector3.ONE*(r*3.4+.35)
+	h.n.visible=true
+	h.n.set_instance_shader_parameter("seed",randf()*50.0)
+	h.n.set_instance_shader_parameter("age",0.0)
+func hits_tick(dt):
+	for h in hits:
+		if not h.n.visible:
+			continue
+		h.l+=dt
+		if h.l>=h.t:
+			h.n.visible=false
+		else:
+			h.n.set_instance_shader_parameter("age",h.l/h.t)
+static var _curve
+static var _ramp
 func boom(p,r,small=false):
 	if cur!=view:
 		return
-	if not small:
-		fireball(p,r*1.5,.75+r*.13)
+	if small:
+		return struck(p,r)
+	fireball(p,r*1.5,.75+r*.13)
 	if _bq==null:
 		City.statics()
 		_bq=QuadMesh.new()
@@ -4046,6 +4105,19 @@ func boom(p,r,small=false):
 		_bm.proximity_fade_enabled=false
 		_bm.albedo_color=Color(.4,.38,.36)
 		_bq.material=_bm
+		_curve=CurveTexture.new()
+		var cv=Curve.new()
+		cv.add_point(Vector2(0,1))
+		cv.add_point(Vector2(1,.15))
+		_curve.curve=cv
+		_ramp=GradientTexture1D.new()
+		var gr=Gradient.new()
+		gr.set_color(0,Color(1,.95,.8,1))
+		gr.add_point(.18,Color(1,.6,.2,.9))
+		gr.add_point(.5,Color(.7,.15,.04,.5))
+		gr.set_color(gr.get_point_count()-1,Color(.1,.02,.01,0))
+		_ramp.gradient=gr
+	struck(p,r*1.1)
 	var e=GPUParticles3D.new()
 	var m=ParticleProcessMaterial.new()
 	m.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
@@ -4058,23 +4130,11 @@ func boom(p,r,small=false):
 	m.damping_max=r*1.2
 	m.scale_min=r*.1
 	m.scale_max=r*.55
-	var ct_=CurveTexture.new()
-	var cv=Curve.new()
-	cv.add_point(Vector2(0,1))
-	cv.add_point(Vector2(1,.15))
-	ct_.curve=cv
-	m.scale_curve=ct_
-	var g=GradientTexture1D.new()
-	var gr=Gradient.new()
-	gr.set_color(0,Color(1,.95,.8,1))
-	gr.add_point(.18,Color(1,.6,.2,.9))
-	gr.add_point(.5,Color(.7,.15,.04,.5))
-	gr.set_color(gr.get_point_count()-1,Color(.1,.02,.01,0))
-	g.gradient=gr
-	m.color_ramp=g
+	m.scale_curve=_curve
+	m.color_ramp=_ramp
 	e.process_material=m
 	e.draw_pass_1=_bq
-	e.amount=6 if small else int(clampf(14+r*3,14,46))
+	e.amount=int(clampf(14+r*3,14,46))
 	e.lifetime=.9+r*.09
 	e.one_shot=true
 	e.explosiveness=.92
@@ -4083,7 +4143,7 @@ func boom(p,r,small=false):
 	e.emitting=true
 	get_tree().create_timer(e.lifetime+1.0).timeout.connect(e.queue_free)
 	var d=cam.global_position.distance_to(p)
-	if d<220 and not small:
+	if d<220:
 		play("bigboom" if r>6 else "boom")
 		shake=min(1.0,shake+r/(d+5.0))
 func sim_bolts(dt):

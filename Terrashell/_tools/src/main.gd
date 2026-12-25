@@ -165,6 +165,21 @@ func scenery():
 		var n=MeshInstance3D.new(); var q=QuadMesh.new(); q.size=Vector2(2,2); n.mesh=q; var m=ShaderMaterial.new(); m.shader=load("res://shaders/cloud.gdshader"); var c=Vector3(a.neb[0],a.neb[1],a.neb[2])*r.randf_range(1.6,3.4) if r.randf()<.7 else Vector3(a.hot[0],a.hot[1],a.hot[2])*.22; m.set_shader_parameter("col",c); m.set_shader_parameter("seed",r.randf()*90.0); m.render_priority=-4; n.material_override=m; var b=r.randf()*TAU; var d=r.randf_range(170,620); var s=r.randf_range(80,230); n.position=Vector3(cos(b)*d,r.randf_range(-160,120),sin(b)*d); n.scale=Vector3.ONE*s; n.custom_aabb=AABB(Vector3.ONE*-2,Vector3.ONE*4); net.add_child(n); scen.append(n)
 	for i in a.get("stars",0): var n=MeshInstance3D.new(); n.mesh=cosmos.quad(2); var m=cosmos.sm("sprite"); m.set_shader_parameter("col",[Vector3(1,.75,.5),Vector3(.7,.8,1),Vector3(1,.55,.8)][i%3]*.8); m.set_shader_parameter("core",.10); n.material_override=m; var b=r.randf()*TAU; var d=r.randf_range(140,700); n.position=Vector3(cos(b)*d,r.randf_range(-220,220),sin(b)*d); n.scale=Vector3.ONE*r.randf_range(5,17); net.add_child(n); scen.append(n)
 # ------------------------------------------------------------ hit and wreck effects
+func plate(t,by):
+	# somewhere along her side, the side that faces whoever fired
+	var L=t.size()
+	var ax=t.global_basis.orthonormalized().z
+	var to=(by.position-t.position if by!=null and is_instance_valid(by) else Vector3(randfn(0,1),randfn(0,1),randfn(0,1)))
+	to-=ax*to.dot(ax)
+	to=to.normalized() if to.length()>.01 else t.global_basis.orthonormalized().x
+	# out to her own skin, whatever shape she is
+	var bb=t.mi.mesh.get_aabb()
+	var B=t.global_basis.orthonormalized()
+	var hx=maxf(.05,bb.size.x*.5*t.mi.scale.x); var hy=maxf(.05,bb.size.y*.5*t.mi.scale.y)
+	var tx=to.dot(B.x); var ty=to.dot(B.y)
+	var s=randf_range(-.40,.36)
+	var out=1.0/sqrt(tx*tx/(hx*hx)+ty*ty/(hy*hy)+.0001)*lerpf(.92,.55,absf(s)*2.0)
+	return t.position+ax*L*s+to*out+ax.cross(to)*out*randf_range(-.35,.35)
 func shield_hit(t,from):
 	if cur!=view: return
 	if cam.position.distance_to(t.position)>150: return
@@ -236,6 +251,7 @@ func death_tick(dt):
 	rings=rings.filter(func(q): return q.l<1.1)
 func fx_tick(dt):
 	death_tick(dt)
+	hits_tick(dt)
 	for q in shpool:
 		if q.k<=0: continue
 		q.k-=dt*2.2; if q.k<=0 or q.t==null or not is_instance_valid(q.t): q.k=0.0; q.n.visible=false; q.t=null; continue
@@ -1522,7 +1538,7 @@ func hurt(t,d,by):
 	if t.sh>0 and valid(by): shield_hit(t,by.position)
 	if t.side==0 and t.size()>3: if t.hp<t.maxhp*.35: rad.call_("low",t)
 		elif t.sh<=0: rad.call_("hurt",t)
-	if t.sh<=0 and t.size()>2.5 and spark<9 and cam.global_position.distance_to(t.position)<120: spark+=1.5; boom(t.position+Vector3(randf()-.5,randf()-.5,randf()-.5)*t.size()*.45,.35,true); play("hit")
+	if t.sh<=0 and t.size()>2.5 and cam.global_position.distance_to(t.position)<120: boom(plate(t,by),.35 if by==null or not is_instance_valid(by) else clampf(by.size()*.05,.3,.85),true); if spark<9: spark+=1.5; play("hit")
 	t.hitT=T
 	var sk=1.0; var hk=1.0; if by!=null and is_instance_valid(by) and by is Ship and by.side==0 and not by.fx.is_empty(): sk=by.fx.get("shp",1.0); hk=by.fx.get("hlp",1.0)
 	var a=min(t.sh,d*sk); t.sh-=a; t.hp-=maxf(0.0,d-a/sk)*hk
@@ -1609,13 +1625,45 @@ func fireball(p,r,t):
 		var s=MeshInstance3D.new(); s.mesh=_fq; s.material_override=m; s.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; s.scale=Vector3.ONE*3.2; n.add_child(s)
 		f={n=s,m=m,k=1.1,fade=1.0}
 	balls.append({n=n,r=r,t=t,l=0.0,f=f})
+var hits=[]            # sparks where something struck: a few dozen flat pictures, used again and again
+var hit_i=0
+static var _hm
+func struck(p,r):
+	if hits.is_empty():
+		if _fq==null: _fq=QuadMesh.new(); _fq.size=Vector2(2,2)
+		_hm=ShaderMaterial.new(); _hm.shader=load("res://shaders/hit.gdshader"); _hm.render_priority=2
+		for n in 64:
+			var q=MeshInstance3D.new(); q.mesh=_fq; q.material_override=_hm; q.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.visible=false
+			glob.add_child(q)
+			hits.append({n=q,l=0.0,t=1.0})
+	var h=hits[hit_i%hits.size()]
+	hit_i+=1
+	h.l=0.0; h.t=randf_range(.34,.55)+r*.06
+	h.n.position=p; h.n.scale=Vector3.ONE*(r*3.4+.35); h.n.visible=true
+	h.n.set_instance_shader_parameter("seed",randf()*50.0); h.n.set_instance_shader_parameter("age",0.0)
+func hits_tick(dt):
+	for h in hits:
+		if not h.n.visible: continue
+		h.l+=dt
+		if h.l>=h.t: h.n.visible=false
+		else: h.n.set_instance_shader_parameter("age",h.l/h.t)
+static var _curve
+static var _ramp
 func boom(p,r,small=false):
 	if cur!=view: return
-	if not small: fireball(p,r*1.5,.75+r*.13)
-	if _bq==null: City.statics(); _bq=QuadMesh.new(); _bm=City.smoke_mat.duplicate(); _bm.blend_mode=BaseMaterial3D.BLEND_MODE_ADD; _bm.proximity_fade_enabled=false; _bm.albedo_color=Color(.4,.38,.36); _bq.material=_bm
-	var e=GPUParticles3D.new(); var m=ParticleProcessMaterial.new(); m.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; m.emission_sphere_radius=r*.25; m.spread=180; m.gravity=Vector3.ZERO; m.initial_velocity_min=r*.3; m.initial_velocity_max=r*1.9; m.damping_min=r*.5; m.damping_max=r*1.2; m.scale_min=r*.1; m.scale_max=r*.55; var ct_=CurveTexture.new(); var cv=Curve.new(); cv.add_point(Vector2(0,1)); cv.add_point(Vector2(1,.15)); ct_.curve=cv; m.scale_curve=ct_; var g=GradientTexture1D.new(); var gr=Gradient.new(); gr.set_color(0,Color(1,.95,.8,1)); gr.add_point(.18,Color(1,.6,.2,.9)); gr.add_point(.5,Color(.7,.15,.04,.5)); gr.set_color(gr.get_point_count()-1,Color(.1,.02,.01,0)); g.gradient=gr; m.color_ramp=g
-	e.process_material=m; e.draw_pass_1=_bq; e.amount=6 if small else int(clampf(14+r*3,14,46)); e.lifetime=.9+r*.09; e.one_shot=true; e.explosiveness=.92; e.position=p; net.add_child(e); e.emitting=true; get_tree().create_timer(e.lifetime+1.0).timeout.connect(e.queue_free)
-	var d=cam.global_position.distance_to(p); if d<220 and not small: play("bigboom" if r>6 else "boom"); shake=min(1.0,shake+r/(d+5.0))
+	if small: return struck(p,r)
+	fireball(p,r*1.5,.75+r*.13)
+	if _bq==null:
+		City.statics()
+		_bq=QuadMesh.new()
+		_bm=City.smoke_mat.duplicate(); _bm.blend_mode=BaseMaterial3D.BLEND_MODE_ADD; _bm.proximity_fade_enabled=false; _bm.albedo_color=Color(.4,.38,.36); _bq.material=_bm
+		_curve=CurveTexture.new(); var cv=Curve.new(); cv.add_point(Vector2(0,1)); cv.add_point(Vector2(1,.15)); _curve.curve=cv
+		_ramp=GradientTexture1D.new(); var gr=Gradient.new(); gr.set_color(0,Color(1,.95,.8,1)); gr.add_point(.18,Color(1,.6,.2,.9)); gr.add_point(.5,Color(.7,.15,.04,.5)); gr.set_color(gr.get_point_count()-1,Color(.1,.02,.01,0)); _ramp.gradient=gr
+	struck(p,r*1.1)
+	var e=GPUParticles3D.new(); var m=ParticleProcessMaterial.new()
+	m.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; m.emission_sphere_radius=r*.25; m.spread=180; m.gravity=Vector3.ZERO; m.initial_velocity_min=r*.3; m.initial_velocity_max=r*1.9; m.damping_min=r*.5; m.damping_max=r*1.2; m.scale_min=r*.1; m.scale_max=r*.55; m.scale_curve=_curve; m.color_ramp=_ramp
+	e.process_material=m; e.draw_pass_1=_bq; e.amount=int(clampf(14+r*3,14,46)); e.lifetime=.9+r*.09; e.one_shot=true; e.explosiveness=.92; e.position=p; net.add_child(e); e.emitting=true; get_tree().create_timer(e.lifetime+1.0).timeout.connect(e.queue_free)
+	var d=cam.global_position.distance_to(p); if d<220: play("bigboom" if r>6 else "boom"); shake=min(1.0,shake+r/(d+5.0))
 func sim_bolts(dt):
 	var i=0; var n=0; spark=max(0,spark-dt*14)
 	while i<bolts.size():

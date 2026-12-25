@@ -3334,6 +3334,18 @@ func _ready():
 		for s in B_: s.tgt=A_.pick_random(); s.order="attack"
 		g.follow=null; g.hud.visible=false
 		var cam_=func(p,d,y,x): g.ct_g=p; g.cd_g=d; g.cy_g=y; g.cp_g=x; g.ct=p; g.cd=d; settle()
+		if OS.has_environment("HITS"):
+			# the same few ships, close enough to see what a hit looks like on bare hull
+			for s in A_+B_: if is_instance_valid(s): s.sh=0.0; s.maxsh=0.0; s.maxhp*=8.0; s.hp=s.maxhp
+			for n in 4:
+				await film(.6)
+				var T_=B_.filter(func(s): return is_instance_valid(s) and s.hp>0 and s.size()>7.0)
+				if T_.is_empty(): break
+				var q=T_[n%T_.size()]; cam_.call(q.position,q.size()*1.5,.6+n*.8,.25)
+				var from_=g.add_ship("cruiser",0,g.cam.global_position+Vector3(0,3,0)); from_.visible=false
+				for z in 9: q.sh=0.0; g.hurt(q,1.0,from_); await film(.05)
+				await shot("hit_%d"%n,1); g.gone(from_); from_.queue_free()
+			print("DONE"); get_tree().quit(); return
 		for n in 5:
 			await film(2.0)
 			cam_.call(C_,[95.0,70.0,60.0,48.0,80.0][n],.7+n*.5,.22)
