@@ -424,7 +424,7 @@ func fall(dt):
 			if g.cur==g.view:
 				g.bolts.append({p=gun,v=(q.p-gun).normalized()*110.0,l=gun.distance_to(q.p)/110.0,t=null,d=0.0,s=null,k=1.2,c=Color(1.0,.8,.4,1)})
 				g.boom(q.p,q.sz*2.2)
-				g.wreckage(q.p,q.sz*4.0,q.v*.3)
+				g.wreckage(q.p,q.sz*4.0,q.v*.3,-1)
 				g.hud.float_text(q.p,"+%d ore"%ore,Color(Data.RCOL.ore))
 		elif not is_instance_valid(q.c) or q.p.distance_to(q.c.position)<q.c.radius()+.5:
 			q.live=false

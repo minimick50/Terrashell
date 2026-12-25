@@ -14,15 +14,79 @@ func reset(): clear(); crew_t=240.0; strip_t=90.0; rel=10.0
 func dump(): return {r=rel,c=crew_t}
 func undump(d): if d.is_empty(): return
 	;rel=d.r; crew_t=d.c
-func snap(): return wrecks.map(func(w): return {p=g.v3(w.pos),res=w.res,parts=w.parts,life=w.life,cls=w.cls,nm=w.nm,big=w.big})
-func unsnap(l): for q in l: var w=add(Vector3(q.p[0],q.p[1],q.p[2]),q.cls,Vector3.ZERO,q.big,q.parts.map(Hangar.fix),q.nm); w.res=q.res; w.life=q.life
-func add(p,cls,vel=Vector3.ZERO,big=0,parts=[],nm="",foe=true):
-	var n=Node3D.new(); g.net.add_child(n); n.position=p; var mi=MeshInstance3D.new(); var pre="s_"; if foe and nm=="" and cls in Ship.RED: pre="n_"
-	mi.mesh=City.mesh("hulk_1" if big else pre+cls+"_1"); var m=City.city_mat(); m.set_shader_parameter("tscale",.1 if big else .3); m.set_shader_parameter("gain",.34); m.set_shader_parameter("glow",0.0); mi.scale=Vector3.ONE*(Data.SS if not big else .8); n.add_child(mi); City.skin(mi,m); if City.std(mi.mesh): mi.set_instance_shader_parameter("gain",.42); mi.set_instance_shader_parameter("glow",0.0); mi.set_instance_shader_parameter("tint",Vector3(.86,.8,.76))
-	; n.rotation=Vector3(randf_range(-.7,.7),randf()*TAU,randf_range(-.7,.7))
+func snap(): return wrecks.map(func(w): return {p=g.v3(w.pos),res=w.res,parts=w.parts,life=w.life,cls=w.cls,nm=w.nm,big=w.big,lk=w.lk})
+func unsnap(l): for q in l: var w=add(Vector3(q.p[0],q.p[1],q.p[2]),q.cls,Vector3.ZERO,q.big,q.parts.map(Hangar.fix),q.nm,true,q.get("lk",{})); w.res=q.res; w.life=q.life
+# ---- big ships break in two
+static var torn={}         # each hull's own materials, in the form that can come apart
+static var pane
+static func tear(n,mi):
+	# hangs both halves of a hull on n, still fitting together. H says where they part and how far they've gone
+	var ms=mi.mesh
+	if not City.std(ms): return null
+	if pane==null: pane=ShaderMaterial.new(); pane.shader=load("res://shaders/broken.gdshader"); pane.set_shader_parameter("albedo",Color(.10,.11,.13)); pane.set_shader_parameter("rough",.4)
+	if not torn.has(ms):
+		var L=[]
+		for i in ms.get_surface_count():
+			var q=ms.surface_get_material(i)
+			if q is ShaderMaterial and q.shader.resource_path.get_file().begins_with("std"):
+				var b=q.duplicate(); b.shader=pane.shader; L.append(b)
+			else: L.append(pane)
+		torn[ms]=L
+	var bb=ms.get_aabb()
+	var ax=Vector3.BACK
+	if bb.size.x>bb.size.z and bb.size.x>bb.size.y: ax=Vector3.RIGHT
+	elif bb.size.y>bb.size.z: ax=Vector3.UP
+	var long=maxf(bb.size.x,maxf(bb.size.y,bb.size.z))
+	var nn=(ax+Vector3(randf_range(-.22,.22),randf_range(-.22,.22),randf_range(-.22,.22))*(Vector3.ONE-ax)).normalized()
+	var c=bb.get_center()+ax*randf_range(-.14,.14)*long
+	var H={a=[],base=mi.transform,at=mi.transform*c,ax=(mi.transform.basis*ax).normalized(),long=long,seed=randf()*40.0,heat=0.0,soot=0.0,go=0.0,gap=0.0,max=long*mi.scale.x*randf_range(.07,.12),turn=0.0,tilt=Vector3(randfn(0,1),randfn(0,1),randfn(0,1)).normalized()*randf_range(.10,.24)}
+	for s_ in [1.0,-1.0]:
+		var h=MeshInstance3D.new(); h.mesh=ms; h.transform=mi.transform; h.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in torn[ms].size(): h.set_surface_override_material(i,torn[ms][i])
+		for k in ["paint","trim","tint"]:
+			var v=mi.get_instance_shader_parameter(k)
+			if v!=null: h.set_instance_shader_parameter(k,v)
+		h.set_instance_shader_parameter("gain",.62); h.set_instance_shader_parameter("glow",0.0)
+		h.set_instance_shader_parameter("brk",Vector4(nn.x,nn.y,nn.z,nn.dot(c))*s_)
+		n.add_child(h); H.a.append(h)
+	part(H,0.0)
+	return H
+static func part(H,dt):
+	# the halves drift apart fast at first, then hardly at all, and the fire along the edge dies down
+	if H.go>0.0:
+		var k=1.0-exp(-dt*.55)
+		H.gap+=(H.max-H.gap)*k
+		H.turn+=(1.0-H.turn)*k*.8
+		H.heat=maxf(0.0,H.heat-dt*(.10 if H.heat>.25 else .025)); H.soot=1.0
+	for i in H.a.size():
+		var s_=1.0 if i==0 else -1.0
+		var h=H.a[i]
+		if not is_instance_valid(h): continue
+		var B=Basis.from_euler(H.tilt*H.turn*s_)
+		h.transform=Transform3D(Basis(),H.at+H.ax*H.gap*s_)*Transform3D(B,Vector3.ZERO)*Transform3D(Basis(),-H.at)*H.base
+		h.set_instance_shader_parameter("burn",Vector4(H.heat,H.soot,H.seed,H.long))
+	if H.go>0.0 and H.heat<=0.0 and H.gap>H.max*.98: H.go=0.0
+func add(p,cls,vel=Vector3.ZERO,big=0,parts=[],nm="",foe=true,look={}):
+	var n=Node3D.new(); g.net.add_child(n); n.position=p
+	var H=null
+	var lk=look.duplicate(); if not lk.has("m"): lk.m=("n_" if foe and nm=="" and cls in Ship.RED else "s_")+cls
+	# it may still be going up in flames: then the wreck is whatever's left when that's over
+	var fresh=g.hulks.filter(func(h): return h.wk==null and h.at==g.T and h.H!=null and h.n.position.distance_to(p)<1.0)
+	if fresh.is_empty():
+		var mi=MeshInstance3D.new()
+		mi.mesh=City.mesh("hulk_1" if big else str(lk.m)+"_1"); mi.scale=Vector3.ONE*(Data.SS if not big else .8)
+		var m=City.city_mat(); m.set_shader_parameter("tscale",.1 if big else .3); m.set_shader_parameter("gain",.34); m.set_shader_parameter("glow",0.0)
+		City.skin(mi,m)
+		if City.std(mi.mesh): mi.set_instance_shader_parameter("gain",.42); mi.set_instance_shader_parameter("glow",0.0); mi.set_instance_shader_parameter("tint",Vector3(.86,.8,.76))
+		if not big and Data.LEN[cls]*Data.SS>7.0:
+			if lk.has("p"): mi.set_instance_shader_parameter("paint",Color(Color(lk.p),.85))
+			H=tear(n,mi)
+		if H!=null: mi.free(); H.go=1.0; H.gap=H.max; H.turn=1.0; part(H,0.0)
+		else: n.add_child(mi)
+		n.rotation=Vector3(randf_range(-.7,.7),randf()*TAU,randf_range(-.7,.7))
 	var c=Data.SHIP[cls].cost; var k=randf_range(.28,.40)*(3.5 if big else 1.0); var r={metal=int((c.get("hull",20)*.7+c.get("metal",0))*k),hull=int(c.get("hull",20)*k*.8),circuits=int(c.get("circuits",0)*k*.8)}
 	if c.get("crystal",0)>0: r.crystal=int(c.crystal*k*.5)
-	var w={pos=p,vel=vel*.12,node=n,res=r,parts=parts,life=LIFE*(1.0 if not big else 99.0),cls=cls,nm=nm,big=big,w=Vector3(randfn(0,.04),randfn(0,.05),randfn(0,.04)),prog=0.0}; wrecks.append(w)
+	var w={pos=p,vel=vel*.12,node=n,res=r,parts=parts,life=LIFE*(1.0 if not big else 99.0),cls=cls,nm=nm,big=big,w=Vector3(randfn(0,.04),randfn(0,.05),randfn(0,.04)),prog=0.0,H=H,lk=lk}; wrecks.append(w); if not fresh.is_empty(): fresh[0].wk=w
 	if wrecks.size()>26: var o=wrecks.filter(func(q): return not q.big and q.nm==""); if o.size()>0: gone(o[0])
 	return w
 func gone(w): if is_instance_valid(w.node): w.node.queue_free()
@@ -35,11 +99,14 @@ func died(t,by):
 	var parts=[]; var ch={corvette=.10,dart=.08,lancer=.13,destroyer=.22,monitor=.34,carrier=.5,frigate=.20,cruiser=.34,flagship=.6}.get(t.cls,0.0)*(1.0+g.gr.v("salvage")); if t.side!=0 and randf()<ch: parts.append(g.hg.roll(g.hg.drop_tier()))
 	if t.loot!=null: parts.append(t.loot)
 	if t.side==0: return
-	add(t.position,t.cls,t.vel,0,parts,t.nm if t.loot!=null else "",t.side!=3)
+	var lk={m=t.pre()}
+	if t.has_meta("paint"): lk.p=t.get_meta("paint")
+	add(t.position,t.cls,t.vel,0,parts,t.nm if t.loot!=null else "",t.side!=3,lk)
 func name_of(w): return "Old battleship" if w.big==2 else "Great wreck" if w.big else (w.nm+"'s wreck" if w.nm!="" else Data.SHIP[w.cls].name+" wreck")
 func pick(mp): var best=null; var bd=26.0; for w in wrecks: if not g.cam.is_position_behind(w.pos): var d=g.cam.unproject_position(w.pos).distance_to(mp); if d<bd: bd=d; best=w
 	;return best
 func tick(dt):
+	for w in wrecks: if w.H!=null and w.H.go>0.0: part(w.H,dt)
 	for w in wrecks.duplicate():
 		w.pos+=w.vel*dt; w.node.position=w.pos; w.node.rotation+=w.w*dt; w.life-=dt; if w.life<=0 or (left(w)<1.0 and w.parts.is_empty()): g.boom(w.pos,1.2,true); gone(w)
 	crew_t-=dt; strip_t-=dt

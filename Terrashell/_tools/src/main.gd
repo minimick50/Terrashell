@@ -10,7 +10,7 @@ var res={}; var rate={}; var cities=[]; var ships=[]; var signals=[]; var links=
 var T=0.0; var speed=1.0; var started=false; var nid=1; var rp_target=""; var known_nem=false; var nem={power=0.0,next=240.0,raid=600.0,res=0.0}; var won=false; var stats_={kills=0,lost=0,built=0,found=0}
 var cam:Camera3D; var ct=Vector3.ZERO; var cd=34.0; var cyaw=0.0; var cpitch=.44; var ct_g=Vector3.ZERO; var cd_g=34.0; var cy_g=0.0; var cp_g=.5; var pilot=null; var pv=Vector2.ZERO; var throttle=0.0; var pcam=Basis.IDENTITY; var pfire=0.0; var shake=0.0; var follow=null
 var sel_city=null; var sel=[]; var drag0=null; var orbit=false; var rmb0=Vector2.ZERO; var rmbm=0.0; var hud; var env:Environment; var skym
-var sg=Saga.new(); var bj=Feats.new(); var nb=Neigh.new(); var ph=Photo.new(); var vy=Vey.new(); var tr=Trade.new(); var fn=Front.new(); var ind=Industry.new(); var wr=War.new(); var ad=Admiral.new(); var pe=Peoples.new(); var sd=Steward.new(); var hs=Recall.new(); var cw=Causeway.new(); var nt=Night.new(); var fr=Freight.new(); var plo=Plots.new(); var sld=Solid.new(); var asm=Assembly.new(); var hushed=false; var ax_t=0.0; var ng=0; var routes={}; var gd=Guide.new(); var hired=0; var cine={}; var bl=Builds.new(); var sel_gal=-1; var room; var risen_q=[]; var gal_said={}; var goods_h=1.0; var ws=7; var sel_star=-1; var tram_mi; var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var goods={}; var tram_data=[]; var booms=[]; var snd={}; var link_mat; var dyn=0; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
+var sg=Saga.new(); var bj=Feats.new(); var nb=Neigh.new(); var ph=Photo.new(); var vy=Vey.new(); var tr=Trade.new(); var fn=Front.new(); var ind=Industry.new(); var wr=War.new(); var ad=Admiral.new(); var pe=Peoples.new(); var sd=Steward.new(); var hs=Recall.new(); var cw=Causeway.new(); var nt=Night.new(); var fr=Freight.new(); var plo=Plots.new(); var sld=Solid.new(); var asm=Assembly.new(); var hushed=false; var ax_t=0.0; var ng=0; var routes={}; var gd=Guide.new(); var hired=0; var cine={}; var bl=Builds.new(); var sel_gal=-1; var room; var risen_q=[]; var gal_said={}; var goods_h=1.0; var ws=7; var sel_star=-1; var tram_mi; var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var goods={}; var tram_data=[]; var booms=[]; var snd={}; var link_mat; var dyn=0; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var balls=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
 func _ready():
 	get_tree().auto_accept_quit=false; cam=Camera3D.new(); cam.fov=38; cam.near=.15; cam.far=600000; add_child(cam)
 	env=Environment.new(); var sky=Sky.new(); skym=ShaderMaterial.new(); skym.shader=load("res://shaders/sky.gdshader"); sky.sky_material=skym; sky.radiance_size=Sky.RADIANCE_SIZE_32; sky.process_mode=Sky.PROCESS_MODE_QUALITY; env.background_mode=Environment.BG_SKY; env.sky=sky; env.ambient_light_source=Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED; env.tonemap_mode=Environment.TONE_MAPPER_ACES; env.tonemap_exposure=1.05; env.glow_enabled=true; env.glow_intensity=.5; env.glow_bloom=.03; env.glow_hdr_threshold=1.0; env.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
@@ -53,8 +53,8 @@ func wipe_area():
 	for q in portals: q.node.queue_free()
 	for q in deps: q.node.queue_free()
 	for q in junk: q.n.queue_free()
-	for q in hulks+rings: if is_instance_valid(q.n): q.n.queue_free()
-	sv.clear(); gt.clear(); hulks=[]; rings=[]; alert_p=null; hov=null; deps=[]; junk=[]; fa.clear()
+	for q in hulks+rings+balls: if is_instance_valid(q.n): q.n.queue_free()
+	sv.clear(); gt.clear(); hulks=[]; rings=[]; balls=[]; alert_p=null; hov=null; deps=[]; junk=[]; fa.clear()
 	er=null; todo=[]; tram_near=[]; tram_n=-1; cities=[]; ships=[]; links=[]; signals=[]; portals=[]; tram_data=[]; bolts=[]; sel=[]; sel_city=null; pilot=null; follow=null; said=[]; ev=null
 func clear():
 	wipe_area(); wd.reset(); rocks_clear(); free=false; areas=[]; for i in Data.AREAS.size(): areas.append({seen=i==0,won=i==0,s=null,rate={},cap=0,used=0,n=0,pow=0.0})
@@ -172,22 +172,66 @@ func shield_hit(t,from):
 	for q in shpool: if q.t==t and q.k>.55: return
 	var q=shpool[shi%14]; shi+=1; q.t=t; q.k=1.0; q.d=(from-t.position).normalized(); q.n.visible=true; play("shield")
 func hulk(t):
-	# a big ship does not simply vanish: it loses its lamps, rolls, burns along its length and then goes
+	# a big ship doesn't simply vanish: its lamps go, fire runs along a crack, it breaks across it, and what drifts away is the wreck you can go and strip
 	var n=Node3D.new(); net.add_child(n); n.global_transform=t.global_transform
-	var mi=MeshInstance3D.new(); mi.mesh=t.mi.mesh; mi.transform=t.mi.transform; mi.material_override=t.mi.material_override; n.add_child(mi)
-	if City.std(mi.mesh): mi.set_instance_shader_parameter("gain",.5); mi.set_instance_shader_parameter("glow",0.2)
-	hulks.append({n=n,v=t.vel*.45,l=1.3+t.size()*.055,z=t.size(),b=0.0,w=Vector3(randfn(0,.12),randfn(0,.10),randf_range(.12,.3)*(1 if randf()<.5 else -1))})
-	boom(t.position,t.size()*.35)
+	var z=t.size()
+	var h={n=n,v=t.vel*.45,l=1.3+z*.055,z=z,b=0.0,w=Vector3(randfn(0,.10),randfn(0,.08),randf_range(.08,.2)*(1 if randf()<.5 else -1)),H=null,wk=null,at=T,snap=false,side=t.side}
+	h.H=Salvage.tear(n,t.mi)
+	if h.H==null:
+		var mi=MeshInstance3D.new(); mi.mesh=t.mi.mesh; mi.transform=t.mi.transform; mi.material_override=t.mi.material_override; n.add_child(mi)
+		if City.std(mi.mesh): mi.set_instance_shader_parameter("gain",.5); mi.set_instance_shader_parameter("glow",0.2)
+	h.full=h.l
+	hulks.append(h)
+	boom(t.position,z*.22)
+func hulk_tick(h,dt):
+	h.l-=dt; h.b-=dt
+	h.n.position+=h.v*dt
+	h.n.rotate_object_local(Vector3.BACK,h.w.z*dt); h.n.rotate_object_local(Vector3.RIGHT,h.w.x*dt); h.n.rotate_object_local(Vector3.UP,h.w.y*dt)
+	var B=h.n.global_basis.orthonormalized()
+	if h.H==null:
+		if h.b<=0: h.b=randf_range(.10,.26); boom(h.n.position+B*Vector3(randfn(0,.05),randfn(0,.05),randf_range(-.42,.42))*h.z,h.z*.10,h.z<12)
+		if h.l<=0: boom(h.n.position,h.z*.7); ring(h.n.position,h.z*1.9); wreckage(h.n.position,h.z*1.4,h.v,h.side); h.n.queue_free()
+		return
+	var H=h.H
+	var u=1.0-h.l/h.full
+	if not h.snap:
+		# the crack opens
+		H.heat=minf(1.0,u*1.9); H.soot=u
+		if h.b<=0:
+			h.b=randf_range(.10,.22)
+			var off=H.at+H.ax*randfn(0,.16)*h.z+Vector3(randfn(0,.04),randfn(0,.04),randfn(0,.04))*h.z
+			boom(h.n.global_transform*off,h.z*randf_range(.05,.11),h.z<9)
+		if u>.52:
+			h.snap=true; H.go=1.0; H.heat=1.0
+			var p=h.n.global_transform*H.at
+			boom(p,h.z*.52); ring(p,h.z*1.5); wreckage(p,h.z*1.3,h.v,h.side); shake=minf(1.0,shake+h.z*.5/(cam.global_position.distance_to(p)+5.0))
+	elif h.b<=0:
+		h.b=randf_range(.22,.5)
+		boom(h.n.global_transform*(H.at+H.ax*(H.gap+h.z*randf_range(.02,.3))*(1 if randf()<.5 else -1)),h.z*randf_range(.04,.09),h.z<9)
+	Salvage.part(H,dt)
+	if h.l>0.0: return
+	if h.wk!=null and h.wk in sv.wrecks:
+		# from here on it's salvage
+		h.wk.node.queue_free(); h.wk.node=h.n; h.wk.pos=h.n.position; h.wk.vel=h.v*.27; h.wk.w=h.w*.3; h.wk.H=H
+	elif h.l<-4.5 or h.wk!=null:
+		for s_ in [1,-1]: boom(h.n.global_transform*(H.at+H.ax*(H.gap+h.z*.2)*s_),h.z*.2); wreckage(h.n.global_transform*(H.at+H.ax*(H.gap+h.z*.2)*s_),h.z*.7,h.v,h.side)
+		h.n.queue_free()
+	else: return
+	h.done=true
 func ring(p,r):
 	if cur!=view: return
 	var m=MeshInstance3D.new(); var q=PlaneMesh.new(); q.size=Vector2(2.1,2.1); m.mesh=q; var k=ShaderMaterial.new(); k.shader=load("res://shaders/blast.gdshader"); k.set_shader_parameter("seed",randf()*100.0); m.material_override=k; m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position=p; m.rotation=Vector3(randfn(0,.4),0,randfn(0,.4)); net.add_child(m)
 	var o=OmniLight3D.new(); o.light_color=Color(1,.7,.4); o.omni_range=r*4.0; o.light_energy=5.0; m.add_child(o); rings.append({n=m,k=k,o=o,r=r,l=0.0})
 func death_tick(dt):
-	for h in hulks:
-		h.l-=dt; h.b-=dt; h.n.position+=h.v*dt; h.n.rotate_object_local(Vector3.BACK,h.w.z*dt); h.n.rotate_object_local(Vector3.RIGHT,h.w.x*dt); h.n.rotate_object_local(Vector3.UP,h.w.y*dt)
-		if h.b<=0: h.b=randf_range(.10,.26); boom(h.n.position+h.n.global_basis.orthonormalized()*Vector3(randfn(0,.05),randfn(0,.05),randf_range(-.42,.42))*h.z,h.z*.10,h.z<12)
-		if h.l<=0: boom(h.n.position,h.z*.95); ring(h.n.position,h.z*1.9); wreckage(h.n.position,h.z*1.4,h.v); h.n.queue_free()
-	hulks=hulks.filter(func(h): return h.l>0)
+	for h in hulks: hulk_tick(h,dt)
+	hulks=hulks.filter(func(h): return not h.get("done",false) and is_instance_valid(h.n) and not h.n.is_queued_for_deletion())
+	for q in balls:
+		q.l+=dt
+		q.n.set_instance_shader_parameter("age",minf(1.0,q.l/q.t))
+		q.n.scale=Vector3.ONE*q.r*(.42+.58*(1.0-pow(1.0-minf(1.0,q.l/q.t),3.0)))
+		if q.f!=null: q.f.fade=maxf(0.0,1.0-q.l/.22); q.f.m.set_shader_parameter("fade",q.f.fade*q.f.k); q.f.n.visible=q.f.fade>0.0
+		if q.l>=q.t: q.n.queue_free()
+	balls=balls.filter(func(q): return q.l<q.t)
 	for q in rings: q.l+=dt; var u=q.l/1.1; q.n.scale=Vector3.ONE*max(.1,q.r*(1.0-pow(1.0-min(1.0,u),3.0))); q.k.set_shader_parameter("fade",pow(maxf(0.0,1.0-u),1.4)*1.5); q.o.light_energy=5.0*max(0.0,1.0-u*2.5); if u>=1: q.n.queue_free()
 	rings=rings.filter(func(q): return q.l<1.1)
 func fx_tick(dt):
@@ -196,13 +240,73 @@ func fx_tick(dt):
 		if q.k<=0: continue
 		q.k-=dt*2.2; if q.k<=0 or q.t==null or not is_instance_valid(q.t): q.k=0.0; q.n.visible=false; q.t=null; continue
 		var L=q.t.size(); var wd=L*.17+.5; q.n.global_transform=Transform3D(q.t.global_transform.basis.orthonormalized()*Basis.from_scale(Vector3(wd,wd*.95,L*.56)),q.t.position); var ld=q.t.global_transform.basis.orthonormalized().inverse()*q.d; q.n.set_instance_shader_parameter("hit",Vector4(ld.x,ld.y,ld.z,q.k))
-	for q in junk: q.l-=dt; q.n.position+=q.v*dt; q.n.rotate(q.a,dt*q.w); if q.l<1.0: q.n.scale=Vector3.ONE*max(.01,q.s*q.l)
+	for q in junk: q.l-=dt; if q.hot and q.t<2.5: q.t+=dt; q.n.set_instance_shader_parameter("heat",maxf(0.0,1.0-q.t*.42))
+		; q.n.position+=q.v*dt; q.n.rotate(q.a,dt*q.w); if q.l<1.0: q.n.scale=Vector3.ONE*max(.01,q.s*q.l)
 	for q in junk: if q.l<=0: q.n.queue_free()
 	junk=junk.filter(func(q): return q.l>0); for n in scen: if n.has_meta("spin"): n.rotate_y(n.get_meta("spin")*dt)
 	if cd<700*Data.SP or pilot: for d in deps: d.node.rotate_y(dt*.05)
-func wreckage(p,sz,v):
+static var shards=[]
+static var shard_mat
+static func shard(i):
+	# six shapes of torn plate, each bent its own way, with a rib or two still on the back
+	if shards.is_empty():
+		shard_mat=ShaderMaterial.new(); shard_mat.shader=load("res://shaders/shard.gdshader")
+		var r=RandomNumberGenerator.new(); r.seed=77
+		for k in 6:
+			var st=SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var n=r.randi_range(9,13)
+			var lx=r.randf_range(.7,1.25); var lz=r.randf_range(.45,.85); var bend=r.randf_range(-.55,.55); var tw=r.randf_range(-.4,.4)
+			var warp=func(x,z,y): return Vector3(x,y+bend*x*x+tw*x*z+.12*sin(z*5.0+k),z)
+			var ring_=[]
+			for q in n:
+				var a=TAU*q/n
+				# square-shouldered, then bitten into
+				var u=Vector2(cos(a),sin(a)); var sq=1.0/maxf(absf(u.x),absf(u.y))
+				ring_.append(u*lerpf(1.0,sq,.75)*Vector2(lx,lz)*r.randf_range(.62,1.0))
+			var put=func(p,col): st.set_color(col); st.add_vertex(p)
+			for q in n:
+				var A=ring_[q]; var B=ring_[(q+1)%n]
+				for side_ in [1.0,-1.0]:
+					var y=.045*side_
+					var g_=1.0 if side_>0 else 0.0
+					var a0=warp.call(A.x,A.y,y); var b0=warp.call(B.x,B.y,y); var a1=warp.call(A.x*.55,A.y*.55,y); var b1=warp.call(B.x*.55,B.y*.55,y); var c=warp.call(0.0,0.0,y)
+					var e=Color(1,g_,0); var m_=Color(.25,g_,0); var z=Color(0,g_,0)
+					for t in [[a0,e,b0,e,a1,m_],[a1,m_,b0,e,b1,m_],[a1,m_,b1,m_,c,z]]:
+						if side_>0: put.call(t[0],t[1]); put.call(t[2],t[3]); put.call(t[4],t[5])
+						else: put.call(t[0],t[1]); put.call(t[4],t[5]); put.call(t[2],t[3])
+				var o=Color(1,0,0)
+				var a2=warp.call(A.x,A.y,.045); var b2=warp.call(B.x,B.y,.045); var a3=warp.call(A.x,A.y,-.045); var b3=warp.call(B.x,B.y,-.045)
+				put.call(a2,o); put.call(a3,o); put.call(b2,o); put.call(b2,o); put.call(a3,o); put.call(b3,o)
+			for w in r.randi_range(1,3):
+				var x=r.randf_range(-.45,.45)*lx; var h=r.randf_range(.10,.2); var t_=.035; var l0=-lz*r.randf_range(.4,.95); var l1=lz*r.randf_range(.4,1.1)
+				for s in 4:
+					var z0=lerpf(l0,l1,s/4.0); var z1=lerpf(l0,l1,(s+1)/4.0); var k0=Color(1.0 if s==0 else .1,0,0); var k1=Color(1.0 if s==3 else .1,0,0)
+					var P=[warp.call(x-t_,z0,-.04),warp.call(x+t_,z0,-.04),warp.call(x+t_,z0,-.04-h),warp.call(x-t_,z0,-.04-h),warp.call(x-t_,z1,-.04),warp.call(x+t_,z1,-.04),warp.call(x+t_,z1,-.04-h),warp.call(x-t_,z1,-.04-h)]
+					for f in [[0,3,7,4],[1,5,6,2],[3,2,6,7]]:
+						var K=[k0 if f[0]<4 else k1,k0 if f[1]<4 else k1,k0 if f[2]<4 else k1,k0 if f[3]<4 else k1]
+						put.call(P[f[0]],K[0]); put.call(P[f[1]],K[1]); put.call(P[f[2]],K[2]); put.call(P[f[0]],K[0]); put.call(P[f[2]],K[2]); put.call(P[f[3]],K[3])
+			st.generate_normals(); shards.append(st.commit())
+	return shards[i%shards.size()]
+const PLATE=[Vector3(.42,.36,.27),Vector3(.13,.125,.13),Vector3(.13,.125,.13),Vector3(.30,.29,.28),Vector3(.20,.18,.26)]
+func wreckage(p,sz,v,side=3):
 	if cur!=view: return
-	for i in int(clampf(sz*1.6,3,14)): if junk.size()<70: var n=MeshInstance3D.new(); n.mesh=City.mesh("p_debris_0"); City.skin(n,City.mvm(0)); var s=clampf(sz*.16,.25,1.6)*randf_range(.5,1.3); n.scale=Vector3.ONE*s; n.position=p+Vector3(randfn(0,1),randfn(0,1),randfn(0,1))*sz*.15; net.add_child(n); junk.append({n=n,v=v*.5+Vector3(randfn(0,1),randfn(0,1),randfn(0,1))*(1.5+sz*.3),a=Vector3(randfn(0,1),randfn(0,1),1).normalized(),w=randf_range(.5,4),l=randf_range(5,11),s=s})
+	for i in int(clampf(sz*1.6,3,16)):
+		if junk.size()>=80: return
+		var n=MeshInstance3D.new(); n.mesh=shard(randi()) if side>=0 else City.mesh("rock%d_0"%(randi()%3)); n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var s=clampf(sz*.075,.16,.95)*randf_range(.35,1.0)*(1.6 if i==0 else 1.0)
+		n.scale=Vector3.ONE*s; n.rotation=Vector3(randf()*TAU,randf()*TAU,randf()*TAU)
+		var d=Vector3(randfn(0,1),randfn(0,1),randfn(0,1))
+		n.position=p+d*sz*.12
+		if side<0:
+			# rock breaks into rock
+			City.skin(n,City.mvm(0)); s*=1.5/maxf(.1,n.mesh.get_aabb().size.length()*.5); n.scale=Vector3.ONE*s
+		else:
+			n.material_override=shard_mat
+			var c=PLATE[clampi(side,0,4)]*randf_range(.7,1.15)
+			if side in [1,2] and randf()<.35: c=Vector3(.42,.03,.03)
+			n.set_instance_shader_parameter("tint",c); n.set_instance_shader_parameter("seed",randf()*30.0); n.set_instance_shader_parameter("heat",1.0)
+		net.add_child(n)
+		junk.append({n=n,v=v*.5+d*(1.2+sz*.24),a=Vector3(randfn(0,1),randfn(0,1),1).normalized(),w=randf_range(.6,3.4),l=randf_range(4.0,9.0),s=s,t=0.0,hot=side>=0})
 func wreck_class(v): var t=tier_(); return (["corvette","corvette","frigate"] if t<3 else ["corvette","frigate","frigate"] if t==3 else ["frigate","frigate","cruiser"])[v]
 # ------------------------------------------------------------ wormholes
 func parents_of(i): var o=[]; for k in Data.AREAS.size(): if i in Data.AREAS[k].to: o.append(k)
@@ -1383,7 +1487,7 @@ func hurt(t,d,by):
 	if by==pilot and pilot!=null: hitm=.18
 	if t.hp<=0:
 		if t.size()>7 and hulks.size()<7 and cur==view: hulk(t)
-		else: boom(t.position,t.size()*.9); wreckage(t.position,t.size(),t.vel)
+		else: boom(t.position,t.size()*.9); wreckage(t.position,t.size(),t.vel,t.side)
 		if t.boss!=null: gone(t); sel.erase(t); gt.part_down(t); t.queue_free(); return
 		if t.side!=0 and (by==null or (is_instance_valid(by) and by.side==0)): stats_.kills+=1; yd.credit(by,t); gr.gain("voss",.5+t.size()*.35); if by!=null and by==pilot: gr.gain("iona",3)
 			;rad.call_("kill",by); if t.side==1: rv.P=max(0.0,rv.P-.02*Data.SHIP[t.cls].cap); if t.title=="Dominion scout": rv.rel-=3
@@ -1412,7 +1516,7 @@ func city_down(c,by):
 	if c.owner_id==0 and c.kind=="home" and cur!=0 and fn.on!=null and fn.on.here and int(fn.on.i)==cur: return fn.fall(cur)
 	if c.owner_id==1 and (by==null or not is_instance_valid(by) or by.side==0):
 		for s in ships: if s.tgt==c: s.tgt=null; if s.side==0 and s.order=="attack": s.order="idle"; s.goal=null; s.home=s.position
-		ring(c.position,c.radius()*2.2); wreckage(c.position,c.radius()*1.6,Vector3.ZERO); for l in links.filter(func(l): return l.a==c or l.b==c): l.node.queue_free(); links.erase(l)
+		ring(c.position,c.radius()*2.2); wreckage(c.position,c.radius()*1.6,Vector3.ZERO,c.owner_id if c.owner_id in [0,1,2] else 3); for l in links.filter(func(l): return l.a==c or l.b==c): l.node.queue_free(); links.erase(l)
 		cities.erase(c); if rv.held.has(cur) and nem_cities().is_empty(): rv.lost_ground.call_deferred()
 		if sel_city==c: sel_city=seat()
 		cities.erase(c); if sel_city==c: sel_city=seat()
@@ -1442,8 +1546,27 @@ func relight(c):
 	pay(k); c.fix=40.0+14.0*c.level; play("build"); gr.gain("mara",8)
 var _bq:QuadMesh; var _bm
 var spark=0
+static var _fq
+static var _fm
+func fireball(p,r,t):
+	# a ball of real fire. a dozen or so at a time is plenty, and past that the smallest goes without
+	if balls.size()>=16: return
+	if _fq==null:
+		_fq=QuadMesh.new(); _fq.size=Vector2(2,2)
+		_fm=ShaderMaterial.new(); _fm.shader=load("res://shaders/fireball.gdshader"); _fm.render_priority=2
+	var n=MeshInstance3D.new(); n.mesh=_fq; n.material_override=_fm; n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.position=p; n.scale=Vector3.ONE*r*.42
+	n.set_instance_shader_parameter("seed",randf()*20.0); n.set_instance_shader_parameter("age",0.0)
+	net.add_child(n)
+	var f=null
+	if r>2.5:
+		# and the flash that comes before it
+		var m=ShaderMaterial.new(); m.shader=load("res://shaders/sprite.gdshader"); m.set_shader_parameter("col",Vector3(1.0,.72,.42)); m.set_shader_parameter("core",.22); m.set_shader_parameter("rays",1.4)
+		var s=MeshInstance3D.new(); s.mesh=_fq; s.material_override=m; s.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; s.scale=Vector3.ONE*3.2; n.add_child(s)
+		f={n=s,m=m,k=1.1,fade=1.0}
+	balls.append({n=n,r=r,t=t,l=0.0,f=f})
 func boom(p,r,small=false):
 	if cur!=view: return
+	if not small: fireball(p,r*1.5,.75+r*.13)
 	if _bq==null: City.statics(); _bq=QuadMesh.new(); _bm=City.smoke_mat.duplicate(); _bm.blend_mode=BaseMaterial3D.BLEND_MODE_ADD; _bm.proximity_fade_enabled=false; _bm.albedo_color=Color(.4,.38,.36); _bq.material=_bm
 	var e=GPUParticles3D.new(); var m=ParticleProcessMaterial.new(); m.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; m.emission_sphere_radius=r*.25; m.spread=180; m.gravity=Vector3.ZERO; m.initial_velocity_min=r*.3; m.initial_velocity_max=r*1.9; m.damping_min=r*.5; m.damping_max=r*1.2; m.scale_min=r*.1; m.scale_max=r*.55; var ct_=CurveTexture.new(); var cv=Curve.new(); cv.add_point(Vector2(0,1)); cv.add_point(Vector2(1,.15)); ct_.curve=cv; m.scale_curve=ct_; var g=GradientTexture1D.new(); var gr=Gradient.new(); gr.set_color(0,Color(1,.95,.8,1)); gr.add_point(.18,Color(1,.6,.2,.9)); gr.add_point(.5,Color(.7,.15,.04,.5)); gr.set_color(gr.get_point_count()-1,Color(.1,.02,.01,0)); g.gradient=gr; m.color_ramp=g
 	e.process_material=m; e.draw_pass_1=_bq; e.amount=6 if small else int(clampf(14+r*3,14,46)); e.lifetime=.9+r*.09; e.one_shot=true; e.explosiveness=.92; e.position=p; net.add_child(e); e.emitting=true; get_tree().create_timer(e.lifetime+1.0).timeout.connect(e.queue_free)

@@ -4,7 +4,7 @@ extends RefCounted
 # Z holds the ones asleep, as plain records with no models: they go on earning, and they wake when something happens there.
 # which ones stay awake is up to two settings: how many places with your warships in them, and how long any other goes on running.
 # the rest of the game always works on "the current area": enter(i) says which one that is
-const KEYS=["cities","ships","signals","links","portals","deps","junk","hulks","rings","tram_data","bolts","net","scen","sig_t","party","nest_t","local_rate","sv","gt","fa","rd2","rx","said"]
+const KEYS=["cities","ships","signals","links","portals","deps","junk","hulks","rings","balls","tram_data","bolts","net","scen","sig_t","party","nest_t","local_rate","sv","gt","fa","rd2","rx","said"]
 var g
 var W={}
 var acc={}
@@ -32,7 +32,7 @@ func reset():
 func make(i):
 	var n=Node3D.new()
 	g.add_child(n)
-	var w={cities=[],ships=[],signals=[],links=[],portals=[],deps=[],junk=[],hulks=[],rings=[],tram_data=[],bolts=[],net=n,scen=[],sig_t=200.0,party=240.0,nest_t=500.0,local_rate={},said=[]}
+	var w={cities=[],ships=[],signals=[],links=[],portals=[],deps=[],junk=[],hulks=[],rings=[],balls=[],tram_data=[],bolts=[],net=n,scen=[],sig_t=200.0,party=240.0,nest_t=500.0,local_rate={},said=[]}
 	w.sv=Salvage.new()
 	w.gt=Gates.new()
 	w.fa=Fauna.new()
@@ -228,7 +228,7 @@ func books(i,f):
 	var z=Z[i]
 	var o=g.cur
 	store()
-	var none={cities=z.c,ships=[],signals=[],links=[],portals=[],deps=[],junk=[],hulks=[],rings=[],tram_data=[],bolts=[],net=null,scen=[],sig_t=0.0,party=0.0,nest_t=0.0,local_rate={},said=[]}
+	var none={cities=z.c,ships=[],signals=[],links=[],portals=[],deps=[],junk=[],hulks=[],rings=[],balls=[],tram_data=[],bolts=[],net=null,scen=[],sig_t=0.0,party=0.0,nest_t=0.0,local_rate={},said=[]}
 	for k in KEYS: if not none.has(k): none[k]=W[o][k]
 	for k in KEYS: g.set(k,none[k])
 	g.cur=i

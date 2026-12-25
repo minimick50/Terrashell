@@ -9,6 +9,11 @@ func shot(nm,fr=3):
 	for i in fr: await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out_().path_join("t_"+nm+".png")); print("shot ",nm," cities ",g.cities.size()," ships ",g.ships.size()," draws ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," tris ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 func run(sec,step=.1): for i in int(sec/step): g._process(step)
+func film(sec):
+	# a frame drawn for every step taken. run it with FPS=20 so that sparks and smoke, which go by the frame, keep time with the ships
+	for i in int(sec/.05):
+		g._process(.05)
+		await get_tree().process_frame
 func fast(sec):
 	# the player's own fast forward, for marches and long fights
 	var was=g.speed
@@ -3301,6 +3306,78 @@ func _ready():
 				if far_.size()==0: noL.call("no %s ever turns up"%ty)
 				elif wait<=0.0 and ok<far_.size()*.85: noL.call("%s: only %d of %d can be reached"%[ty,ok,far_.size()])
 		print("DONE")
+	if "gunfight" in want:
+		# a battle from close to, to be looked at: the guns, the hits, and a big ship going down a moment at a time
+		g.hud.menu(false); g.late_game(); run(1.0); g.hud.show_panel(""); g.ev_t=9e9; g.sg.sky_t=9e9; g.sg.fest_t=9e9; g.party=9e9; g.nest_t=9e9; g.rv.next=9e9; g.fn.next=9e9; g.bj.next=9e9
+		for x in g.ships.duplicate(): if g.warship(x) or x.side!=0: g.gone(x); g.sel.erase(x); x.queue_free()
+		var C_=Vector3(330,60,260)
+		seed(3)
+		var A_=[]
+		var B_=[]
+		for c in ["flagship","cruiser","cruiser","frigate","frigate","frigate","destroyer","corvette","corvette"]: var s=g.add_ship(c,0,C_+Vector3(-34+randf_range(-10,10),randf_range(-9,9),randf_range(-34,34))); s.home=s.position; s.look_at(C_,Vector3.UP); A_.append(s)
+		for c in ["cruiser","cruiser","flagship","frigate","frigate","frigate","corvette","corvette","corvette"]: var s=g.add_ship(c,1,C_+Vector3(34+randf_range(-10,10),randf_range(-9,9),randf_range(-34,34))); s.home=s.position; s.look_at(C_,Vector3.UP); s.local=true; B_.append(s)
+		for s in A_: s.tgt=B_.pick_random(); s.order="attack"
+		for s in B_: s.tgt=A_.pick_random(); s.order="attack"
+		g.follow=null; g.hud.visible=false
+		var cam_=func(p,d,y,x): g.ct_g=p; g.cd_g=d; g.cy_g=y; g.cp_g=x; g.ct=p; g.cd=d; settle()
+		for n in 5:
+			await film(2.0)
+			cam_.call(C_,[95.0,70.0,60.0,48.0,80.0][n],.7+n*.5,.22)
+			await film(.6); await shot("gun_%d"%n,1)
+		# the biggest of theirs, going down
+		var big_=null
+		for s in B_: if is_instance_valid(s) and s.hp>0 and (big_==null or s.size()>big_.size()): big_=s
+		if big_!=null:
+			cam_.call(big_.position,big_.size()*3.4,1.0,.24)
+			g.hurt(big_,1e9,A_[0])
+			for n in 8:
+				await shot("sink_%d"%n,1)
+				await film([.1,.15,.25,.4,.6,.9,1.4,1.0][n])
+		print("DONE")
+	if "breakup" in want:
+		# one big ship going down, filmed close up. run it with FPS=20. CLS= which ship, SIDE=0 for one of yours
+		var noB=func(w): printerr("SCRIPT ERROR: BREAKUP ",w)
+		g.hud.menu(false); g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"},4242); g.gd.step=99; run(2.0); g.hud.show_panel(""); g.ev_t=9e9; g.sig_t=9e9; g.hud.visible=false; g.follow=null
+		var side_=int(OS.get_environment("SIDE")) if OS.has_environment("SIDE") else 1
+		var boss_=OS.get_environment("BOSS")
+		if boss_!="": g.gt.wake_body(boss_,"99-98",3,Vector3(180,40,120),g.portals[0]); side_=0
+		var s=g.gt.sleepers[-1].s if boss_!="" else g.add_ship(OS.get_environment("CLS") if OS.has_environment("CLS") else "flagship",side_,Vector3(180,40,120)); s.rotation.y=.4; s.order="idle"
+		var z=s.size()
+		g.ct_g=s.position; g.cd_g=z*2.1; g.cy_g=1.9; g.cp_g=.28; settle(); g.ct=g.ct_g; g.cd=g.cd_g; settle()
+		await shot("bk_0",1)
+		var at_=s.position
+		var n0=g.sv.wrecks.size()
+		seed(6)
+		if boss_!="":
+			for w in 3: g.add_ship("corvette",0,at_+Vector3(w*8.0,-14.0,z*.8))
+			var b=g.gt.sleepers[-1]; g.gt.wake(b); await film(1.0)
+			for q in b.parts.duplicate():
+				if g.valid(q) and q!=b.s: q.hp=0.0; g.gone(q); g.gt.part_down(q); q.queue_free()
+			b.ph=9; b.open=9.0; b.s.res=1.0; s.hp=1.0
+			for x in g.sv.wrecks.duplicate(): g.sv.gone(x)
+			n0=0; g.ct_g=s.position; g.cd_g=z*2.1; g.ct=g.ct_g; g.cd=g.cd_g; settle(); at_=s.position
+		g.hurt(s,1e9,g.wayfarer() if side_!=0 else null)
+		if boss_=="" and g.sv.wrecks.size()!=n0+(1 if side_!=0 else 0): noB.call("wrecks left: %d"%(g.sv.wrecks.size()-n0))
+		var shown=func():
+			# how many hulls are standing where the ship was
+			var c=0
+			for h in g.hulks: if is_instance_valid(h.n) and h.n.visible: c+=1
+			for w in g.sv.wrecks: if w.node.position.distance_to(at_)<z and w.node.get_child_count()>0 and not g.hulks.any(func(h): return h.n==w.node): c+=1
+			return c
+		var steps_=[.35,.45,.35,.15,.2,.3,.5,1.0,2.0,6.0] if not OS.has_environment("QUICK") else [.35,.45,.35,.15,.2,.4]
+		for n in steps_.size():
+			await film(steps_[n])
+			var c=shown.call()
+			print("BREAKUP after step %d: hulls %d, on fire %d, fireballs %d, wrecks %d"%[n+1,c,g.hulks.size(),g.balls.size(),g.sv.wrecks.size()])
+			if c>1 and boss_=="": noB.call("the ship is there twice")
+			await shot("bk_%d"%(n+1),1)
+		if side_!=0:
+			# saved in pieces, and still in pieces when it's loaded
+			g.save(); g.load_game(); run(.5)
+			var w_=g.sv.wrecks.filter(func(w): return w.pos.distance_to(at_)<z*2.0)
+			print("BREAKUP after loading: ",w_.size()," wreck, in two ",w_.size()>0 and w_[0].H!=null)
+			if w_.is_empty() or w_[0].H==null and z>7.0: noB.call("the wreck didn't come back")
+		print("DONE")
 	if "chase" in want:
 		# the button a player presses: a fleet at home, "Go after" or "Guard the galaxy", and everybody the stories send moving at their own pace. does it ever catch them?
 		# (not the Thing Below: it comes up five minutes after it's baited, where you chose, and you're told to have your ships there first)
@@ -3318,6 +3395,8 @@ func _ready():
 		if OS.has_environment("ONLY"): kinds=kinds.filter(func(x): return x[1] in OS.get_environment("ONLY").split(","))
 		for how in ["hunt","guard"]:
 			for q in kinds:
+				# guarding is the slow half, and one who wanders and one who's quick stand for the rest. ALL=1 does them all
+				if how=="guard" and not q[1] in ["king","run"] and not OS.has_environment("ALL"): continue
 				P.reset()
 				for s in g.wd.fleet():
 					if g.warship(s) and not s is Mem and is_instance_valid(s): var o=g.cur; g.wd.enter(s.ar); g.gone(s); g.sel.erase(s); s.queue_free(); g.wd.store(); g.wd.enter(o)

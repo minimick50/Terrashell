@@ -139,7 +139,7 @@ func done(q):
 	q.gone=g.T+DAY
 	if g.cur==g.view:
 		g.boom(q.p,q.s*.6,true)
-		g.wreckage(q.p,q.s*.7,Vector3.ZERO)
+		g.wreckage(q.p,q.s*.7,Vector3.ZERO,-1)
 	g.stats_.rocks=g.stats_.get("rocks",0)+1
 func crack(q):
 	# some of the big ones aren't only rock
