@@ -19,6 +19,10 @@ The raiders' toll gate is a place of their own: two dead ships lashed together a
   across the road, other people's crates, washing on the line, and a sign that says 1 IN 3. It used to be a Dominion outpost.
 The Dominion's shield pylon was a stack of glowing blocks. It's a caged mast of coils now, with a crown round the light.
 A shot that lands on bare plate throws sparks, on the side it came from.
+A city's glass cracks as it's worn down, from the side it was hit. When it falls the dome goes in a burst of fire and flying panes, and
+  what's left stands dark with jagged glass round it. Rebuild it and the panes go back in one at a time.
+Past the first galaxy the Next card puts what you can win first: a place you're strong enough to take, or a guardian you'd beat. It
+  used to spend most of its time telling somebody with a thousand cities to build another one.
 The gun battery is somewhere a crew lives: a gun called Maud, shells racked and ready, a stove, hammocks, a game of cards, and the
   sky through the gun port. The theatre has a painted set, with mountains, a village, a moon with a face and an airship on wires.
 People stop repeating themselves. Raids, distress calls, the market and the frontier have some three hundred lines between them, with

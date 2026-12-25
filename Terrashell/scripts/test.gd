@@ -1305,6 +1305,126 @@ func _ready():
 				if "Dominion" in j.s or "dark" in j.s or "sacked" in j.s:
 					print("  R %d:%02d %s"%[int(j.t)/60,int(j.t)%60,j.s])
 		print("events ",evs," actions ",act," at ",int(g.T/60)," res ",g.res)
+	if "boomlook" in want:
+		# each part of a big explosion by itself, close to
+		g.hud.menu(false)
+		g.late_game()
+		run(2.0)
+		var c=g.mine().filter(func(q): return q.kind=="foundry" and q.all.is_empty())[0]
+		var p=c.position
+		var r=c.radius()*1.3
+		for w in ["struck","fireball","burst","boom"]:
+			for k in 3:
+				g.follow=null
+				g.ct_g=p
+				g.ct=p
+				g.cd_g=c.radius()*3.1
+				g.cd=g.cd_g
+				g.cp_g=.24
+				g.cpitch=.24
+				g.cy_g=.75
+				g.cyaw=.75
+				if k==0:
+					match w:
+						"struck":
+							g.struck(p,r*1.1)
+						"fireball":
+							g.fireball(p,r*1.5,.75+r*.13)
+						"burst":
+							g.burst(c,null)
+						"boom":
+							g.boom(p,r)
+				await film([.1,.25,.4][k])
+				g.hud.toasts=[]
+				await shot("bl_%s_%d"%[w,k],1)
+			run(12.0)
+		print("DONE")
+		get_tree().quit()
+		return
+	if "citydown" in want:
+		# a city that's worn down, falls, and is put back: its glass cracks, goes, and comes back a piece at a time
+		var bad=func(t):
+			printerr("SCRIPT ERROR: CITYDOWN ",t)
+		g.hud.menu(false)
+		g.late_game()
+		run(2.0)
+		for s in g.ships.duplicate():
+			if s.side!=0:
+				g.gone(s)
+				s.queue_free()
+		g.struck(Vector3(400,0,0),.5)
+		var c=g.mine().filter(func(q): return q.kind=="foundry" and q.all.is_empty())[0]
+		var by=g.add_ship("frigate",1,c.position+Vector3(30,16,34))
+		by.order="idle"
+		g.follow=null
+		var look=func(d):
+			g.ct_g=c.position
+			g.ct=c.position
+			g.cd_g=c.radius()*d
+			g.cd=g.cd_g
+			g.cp_g=.24
+			g.cpitch=.24
+			g.cy_g=.75
+			g.cyaw=.75
+		look.call(3.1)
+		run(1.0)
+		look.call(3.1)
+		await film(.3)
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("glass_whole",1)
+		if c.cracked:
+			bad.call("whole glass shows cracks")
+		c.hp=c.maxhp*.34
+		c.struck_from(by.global_position)
+		await film(1.2)
+		look.call(3.1)
+		c.hp=c.maxhp*.34
+		g.hud.toasts=[]
+		await shot("glass_cracks",1)
+		if not c.cracked or c.broke>.01:
+			bad.call("no cracks at a third of its strength")
+		c.hp=1.0
+		g.hurt(c,99999.0,by)
+		if not c.dead:
+			bad.call("it didn't fall")
+		if g.balls.is_empty() or g.balls.any(func(q): return q.n.material_override==null):
+			bad.call("no fire in it")
+		var t0=0.0
+		for q in [.35,.9,1.7,3.0,5.5]:
+			await film(q-t0)
+			t0=q
+			look.call(3.1)
+			g.hud.toasts=[]
+			g.hud.bigt.l=0.0
+			await shot("glass_t%02d"%int(q*10),1)
+		run(9.0)
+		look.call(3.1)
+		await film(.2)
+		g.hud.toasts=[]
+		g.hud.bigt.l=0.0
+		await shot("glass_after",1)
+		if c.broke<.99 or g.glass_.size()>0:
+			bad.call("the glass is still going: %s, %d"%[c.broke,g.glass_.size()])
+		look.call(1.9)
+		await film(.2)
+		await shot("glass_close",1)
+		c.fix=(40.0+14.0*c.level)*.45
+		await film(1.6)
+		look.call(3.1)
+		await shot("glass_mending",1)
+		c.fix=.2
+		run(8.0)
+		look.call(3.1)
+		await film(.2)
+		g.hud.toasts=[]
+		await shot("glass_mended",1)
+		print("CITYDOWN after: dead ",c.dead," broke ",c.broke," cracks ",c.crk," hp ",int(100*c.hp/c.maxhp),"%")
+		if c.dead or c.broke>.01:
+			bad.call("it didn't come back whole")
+		print("DONE")
+		get_tree().quit()
+		return
 	if "stuck" in want:
 		# FROM=a save: what's left to do in it, and what stands in the way of each thing
 		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
@@ -1369,6 +1489,11 @@ func _ready():
 		var colon={}
 		var gates_t=[]
 		print("map ",Data.GAL.map(func(G): return "%s:%s"%[G.theme,G.areas]))
+		var digits=RegEx.create_from_string("[0-9][0-9,.]*")
+		var told_={}
+		var said_={}
+		var last_said=null
+		var still_=[g.T,[]]
 		while g.T<float(OS.get_environment("MINS") if OS.has_environment("MINS") else "420")*60.0*maxf(1.0,g.pace) and (not g.won or OS.has_environment("NIGHT") and not g.nt.done):
 			var u0=Time.get_ticks_usec()
 			var lap=func(k):
@@ -1460,6 +1585,36 @@ func _ready():
 			g.hg.tick(1.0)
 			tick+=1
 			# nothing flies in this test, so the supply runs and any haulers it owns are done as sums
+			if tick%60==0:
+				# what the Next card would be telling somebody who was really playing, and for how much of the time
+				g.gd.step=99
+				var n_=g.gd.next()
+				var nk=digits.sub(str(n_[0]),"#",true)
+				for p_ in Data.AREAS:
+					nk=nk.replace(p_.name,"@")
+				for c_ in g.cities:
+					nk=nk.replace(c_.title,"@")
+				var gk_=g.gals_reached()-1
+				if not told_.has(gk_):
+					told_[gk_]={}
+				told_[gk_][nk]=int(told_[gk_].get(nk,0))+1
+				if OS.has_environment("NEXT"):
+					print("%5.1f min  NEXT %s | %s"%[g.T/60,n_[0],str(n_[1]).left(150)])
+				var got_=[g.areas.filter(func(a): return a.won).size(),g.gt.beaten(),g.gals_reached(),g.cw.P.keys().map(func(k): return g.cw.P[k].n),g.nt.L.size(),g.ind.cx.values().map(func(q): return int(q.need.values().reduce(func(x,y): return x+y,0)/500))]
+				if str(got_)!=str(still_[1]):
+					still_=[g.T,got_]
+				elif int(g.T-still_[0])%1800==0:
+					print("%5.1f min  STALLED nothing taken, opened or sent for %d minutes. next: %s"%[g.T/60,int((g.T-still_[0])/60),str(n_.slice(0,2))])
+			for q in g.journal:
+				# the messages that come most, by their shape
+				if is_same(q,last_said):
+					break
+				var t_=digits.sub(q.s,"#",true)
+				for p_ in Data.AREAS:
+					t_=t_.replace(p_.name,"@")
+				said_[t_]=int(said_.get(t_,0))+1
+			if g.journal.size()>0:
+				last_said=g.journal[0]
 			lap.call("events")
 			var outs=g.wd.W.keys().filter(func(i): return i!=0 and g.wd.hub(i)!=null)
 			if outs.size()>0 and due:
@@ -1821,6 +1976,13 @@ func _ready():
 					print("%5.1f min  OUTPOST %s"%[g.T/60,w])
 				for k in g.ind.cx:
 					print("%5.1f min  CROSSING %s %d%% still needs %s"%[g.T/60,k,int(100*g.ind.ready(k)),g.ind.cx[k].need])
+			if g.T>nlog and told_.size()>0:
+				var top=func(D,n):
+					var K=D.keys()
+					K.sort_custom(func(x,y): return D[x]>D[y])
+					return ", ".join(K.slice(0,n).map(func(k): return "%s %d"%[k,D[k]]))
+				print("%5.1f min  CARD minutes each has been up in this galaxy: %s"%[g.T/60,top.call(told_[told_.keys()[-1]],9)])
+				print("%5.1f min  SAID most: %s"%[g.T/60,top.call(said_,9)])
 			if g.T>nlog:
 				nlog=g.T+1200
 				var st2=g.hud.strength(g.wd.fleet())

@@ -26,7 +26,7 @@ Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no ne
 - [x] The middle of the first galaxy: The Empty Chair fills it from about 1 h 40 to 3 h 15 (9.7). From there to the second galaxy, at 4 h or so, is still mostly captains.
 - [x] Rooms: all of them have been rebuilt or refurnished now (the theatre's set and the gun battery in 9.9).
 - [x] The enemy's shield pylon and the raiders' toll gate have models worth looking at (9.9). The strongholds (`nemesis`) were looked at and are fine.
-- [x] Battles close to: how a big ship dies, wrecks, debris and bars (9.8: tests `breakup`, `gunfight`, `armada`). Hits on bare plate throw sparks (9.9). Left: engine trails, and a city going down.
+- [x] Battles close to: how a big ship dies, wrecks, debris and bars (9.8: tests `breakup`, `gunfight`, `armada`). Hits on bare plate throw sparks, and a falling city's glass shatters (9.9). Left: engine trails.
 - [ ] The fifth galaxy is ten hours, and its last places are fought at even odds half an hour apart.
 - [ ] Half the cities in a late empire stand idle because their sheds are full (`BOOKS` lines in a `road` log).
 - [ ] Words: every text has been checked by rule for grammar and spelling (9.7), and the first hour's messages read. The rest still want reading for sense and repeats.

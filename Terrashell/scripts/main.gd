@@ -953,6 +953,7 @@ func death_tick(dt):
 func fx_tick(dt):
 	death_tick(dt)
 	hits_tick(dt)
+	glass_tick(dt)
 	for q in shpool:
 		if q.k<=0:
 			continue
@@ -3811,6 +3812,8 @@ func hurt(t,d,by):
 			return
 		if t.owner_id==0:
 			alert_at(t.position)
+		if t.crk<.02 and by!=null and is_instance_valid(by) and by is Node3D and cur==view:
+			t.struck_from(by.global_position)
 		t.hp-=d
 		t.hit_t=1.0
 		t.hit_at=T
@@ -3932,8 +3935,35 @@ func nest_check(s):
 	if randf()<.55:
 		hg.found(hg.roll(hg.drop_tier(),.12),"In the nest")
 	notify("Raider nest cleared. +%d credits from the neighbours."%nb,"f2c46d")
+var glass_=[]
+func burst(c,by):
+	if cur!=view:
+		return
+	if by!=null and is_instance_valid(by) and by is Node3D:
+		c.struck_from(by.global_position)
+	var m=MeshInstance3D.new()
+	m.mesh=City.pieces()
+	m.material_override=City.pcm
+	m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	net.add_child(m)
+	m.global_transform=c.global_transform.scaled_local(Vector3.ONE*10.0)
+	m.set_instance_shader_parameter("hit",c.hit_d)
+	m.set_instance_shader_parameter("age",0.0)
+	glass_.append([m,0.0])
+func glass_tick(dt):
+	for q in glass_.duplicate():
+		q[1]+=dt
+		if not is_instance_valid(q[0]):
+			glass_.erase(q)
+		elif q[1]>12.0:
+			q[0].queue_free()
+			glass_.erase(q)
+		else:
+			q[0].set_instance_shader_parameter("age",q[1])
 func city_down(c,by):
 	boom(c.position,c.radius()*1.3)
+	if c.owner_id!=0 or c.kind!="home":
+		burst(c,by)
 	if c.owner_id==0 and c.kind=="home" and cur!=0 and fn.on!=null and fn.on.here and int(fn.on.i)==cur:
 		return fn.fall(cur)
 	if c.owner_id==1 and (by==null or not is_instance_valid(by) or by.side==0):
@@ -4013,16 +4043,19 @@ var _bm
 var spark=0
 static var _fq
 static var _fm
+func flat_quad():
+	if _fq==null:
+		_fq=QuadMesh.new()
+		_fq.size=Vector2(2,2)
 func fireball(p,r,t):
 	# a ball of real fire. a dozen or so at a time is plenty, and past that the smallest goes without
 	if balls.size()>=16:
 		return
-	if _fq==null:
-		_fq=QuadMesh.new()
-		_fq.size=Vector2(2,2)
+	if _fm==null:
 		_fm=ShaderMaterial.new()
 		_fm.shader=load("res://shaders/fireball.gdshader")
 		_fm.render_priority=2
+	flat_quad()
 	var n=MeshInstance3D.new()
 	n.mesh=_fq
 	n.material_override=_fm
@@ -4053,9 +4086,7 @@ var hit_i=0
 static var _hm
 func struck(p,r):
 	if hits.is_empty():
-		if _fq==null:
-			_fq=QuadMesh.new()
-			_fq.size=Vector2(2,2)
+		flat_quad()
 		_hm=ShaderMaterial.new()
 		_hm.shader=load("res://shaders/hit.gdshader")
 		_hm.render_priority=2
@@ -4113,7 +4144,8 @@ func boom(p,r,small=false):
 		gr.add_point(.5,Color(.7,.15,.04,.5))
 		gr.set_color(gr.get_point_count()-1,Color(.1,.02,.01,0))
 		_ramp.gradient=gr
-	struck(p,r*1.1)
+	if r<2.0:
+		struck(p,r)
 	var e=GPUParticles3D.new()
 	var m=ParticleProcessMaterial.new()
 	m.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_SPHERE

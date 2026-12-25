@@ -2,7 +2,7 @@ class_name City extends Node3D
 # One bubble: baked city mesh with 3 detail levels, glass, smoke, traffic and walkers
 var kind="home"; var level=1; var owner_id=0; var title=""; var parent_i=-1; var hp=500.0; var maxhp=500.0; var eff=1.0; var queue=[]; var dead=false; var light=1.0; var fire_cd=0.0; var id=0; var hit_t=0.0
 var mi:MeshInstance3D; var g0:MeshInstance3D; var g1:MeshInstance3D; var lod=-1; var movers=[]; var smoke=[]; var props=[]; var pt=0.0; var mat:ShaderMaterial; var near=false; var grow=1.0; var gov={n="",t=""}; var mood=62.0; var extra=false; var form=0
-static var cache={}; static var bias=1.0; static var plate:Texture2D; static var sph=[]; static var gmat=[]; static var smoke_mat; static var smoke_mesh; static var mvmat={}; static var _nav=[]; static var _spk
+static var cache={}; static var bias=1.0; static var plate:Texture2D; static var sph=[]; static var gmat=[]; static var bmat=[]; static var smoke_mat; static var smoke_mesh; static var mvmat={}; static var _nav=[]; static var _spk
 # mesh, position, motion, speed or period, extra
 const PROPS={
  home=[["clock",[0,4.3,0]],["mech2",[1.0,-3.59,5.6],"spin",.35],["p_blimp",[0,5.3,0],"orbit",.16,3.9],["spark",[-2.0,-2.4,5.3]],["spark",[-5.0,.5,2.7]],["drones",4]],
@@ -129,6 +129,7 @@ static func statics():
 		var sp=SphereMesh.new(); sp.radius=10; sp.height=20; sp.radial_segments=s; sp.rings=s/2; sph.append(sp)
 	for i in 2:
 		var gm=ShaderMaterial.new(); gm.shader=load("res://shaders/glass.gdshader") if i else load("res://shaders/glass_in.gdshader"); gm.set_shader_parameter("inner",1.0-i); gm.render_priority=2 if i else -2; gmat.append(gm)
+		var bm=ShaderMaterial.new(); bm.shader=load("res://shaders/glass_broken%s.gdshader"%("" if i else "_in")); bm.set_shader_parameter("inner",1.0-i); bm.render_priority=gm.render_priority; bmat.append(bm)
 	smoke_mesh=QuadMesh.new(); smoke_mesh.size=Vector2(1,1); smoke_mat=StandardMaterial3D.new(); smoke_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED; smoke_mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; smoke_mat.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES; smoke_mat.vertex_color_use_as_albedo=true; smoke_mat.proximity_fade_enabled=true; smoke_mat.proximity_fade_distance=.6
 	var gt=GradientTexture2D.new(); gt.fill=GradientTexture2D.FILL_RADIAL; gt.fill_from=Vector2(.5,.5); gt.fill_to=Vector2(1,.5); gt.width=64; gt.height=64; var g=Gradient.new(); g.set_color(0,Color(1,1,1,.8)); g.set_color(1,Color(1,1,1,0)); gt.gradient=g; smoke_mat.albedo_texture=gt; smoke_mesh.material=smoke_mat
 func g_left():
@@ -264,7 +265,7 @@ func update_view(cam:Vector3,dt:float,px:float):
 	if gul!=level: grow_look(); if near: set_near(false); set_near(true)
 	var want=0 if s>.16 else 1 if s>.045 else 2
 	if want>lod and lod>=0 and s>(.13 if lod==0 else .038): want=lod
-	set_lod(want); set_near(s>.2 and not dead)
+	set_lod(want); set_near(s>.2 and not dead); glaze(dt)
 	var tl=.05 if dead else .12 if not up and not all.is_empty() else 1.0
 	if not is_equal_approx(light,tl) or hit_t>0 or mat.get_meta("l",-1)!=tl:
 		light=move_toward(light,tl,dt*.5); hit_t=max(0.0,hit_t-dt*3.0); mat.set_shader_parameter("gain",.16+.84*light); mat.set_shader_parameter("glow",light*(.45+.55*fill())); mat.set_shader_parameter("tint",Color(1,1,1).lerp(Color(.6,.68,.8),1.0-light)*tone); mat.set_meta("l",tl if is_equal_approx(light,tl) and hit_t<=0 else -1)
@@ -286,6 +287,81 @@ func update_view(cam:Vector3,dt:float,px:float):
 	var bs=base_scale()*grow*(1.0 if up or all.is_empty() else .45+.45*(1.0-g_left()))
 	if absf(scale.x-bs)>.001: scale=Vector3.ONE*lerpf(scale.x,bs,min(1.0,dt*2.5))
 	if near: animate(dt)
+# ---- the glass. it cracks as a city is worn down, and when the city falls it goes, from where it was hit
+var broke=-1.0
+var crk=0.0
+var hit_d=Vector3.ZERO
+var cracked=false
+func glaze(dt):
+	var tb=0.0 if not dead else 1.0 if fix<=0.0 else clampf(fix/(40.0+14.0*level),0.0,1.0)      # and goes back in a piece at a time
+	var tc=1.0 if dead else clampf((.68-hp/maxf(1.0,maxhp))/.56,0.0,.85)
+	if hit_d==Vector3.ZERO:
+		var r=RandomNumberGenerator.new()
+		r.seed=id*77+5
+		hit_d=Vector3(r.randfn(),absf(r.randfn())*.8+.2,r.randfn()).normalized()
+	if broke<0.0:
+		# as it was before you came
+		broke=tb
+		crk=tc
+	broke=move_toward(broke,tb,dt*(.75 if tb>broke else .5))
+	crk=move_toward(crk,tc,dt*(1.6 if tc>crk else .2))
+	var on=broke>.001 or crk>.001
+	if on!=cracked:
+		cracked=on
+		g0.material_override=(bmat if on else gmat)[0]
+		g1.material_override=(bmat if on else gmat)[1]
+	if not on: return
+	for q in [g0,g1]:
+		q.set_instance_shader_parameter("broke",broke)
+		q.set_instance_shader_parameter("crk",crk)
+		q.set_instance_shader_parameter("hit",hit_d)
+static var pcs:ArrayMesh
+static var pcm:ShaderMaterial
+static func pieces():
+	# two hundred and sixty scraps of glass, each where it sat. they're moved by the shader
+	if pcs!=null: return pcs
+	var r=RandomNumberGenerator.new()
+	r.seed=11
+	var V=PackedVector3Array()
+	var N=PackedVector3Array()
+	var U=PackedVector2Array()
+	var W=PackedVector2Array()
+	for n in 260:
+		var y=1.0-2.0*(n+.5)/260.0
+		var a=n*2.399963
+		var c=Vector3(cos(a)*sqrt(1.0-y*y),y,sin(a)*sqrt(1.0-y*y))
+		var x=c.cross(Vector3.UP if absf(c.y)<.9 else Vector3.RIGHT).normalized()
+		var z=c.cross(x)
+		var m=3+r.randi()%3
+		var sz=r.randf_range(.05,.17)
+		var P=[]
+		for k in m:
+			var b=(k+r.randf_range(-.28,.28))*TAU/m
+			P.append((x*cos(b)*r.randf_range(.7,1.25)+z*sin(b)*r.randf_range(.45,1.0))*sz)
+		var rn=r.randf()
+		for k in range(1,m-1):
+			for q in [P[0],P[k],P[k+1]]:
+				V.append(q)
+				N.append(c)
+				U.append(Vector2(c.x,c.y))
+				W.append(Vector2(c.z,rn))
+	var A=[]
+	A.resize(Mesh.ARRAY_MAX)
+	A[Mesh.ARRAY_VERTEX]=V
+	A[Mesh.ARRAY_NORMAL]=N
+	A[Mesh.ARRAY_TEX_UV]=U
+	A[Mesh.ARRAY_TEX_UV2]=W
+	pcs=ArrayMesh.new()
+	pcs.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,A)
+	pcs.custom_aabb=AABB(Vector3.ONE*-4.0,Vector3.ONE*8.0)
+	pcm=ShaderMaterial.new()
+	pcm.shader=load("res://shaders/pieces.gdshader")
+	pcm.render_priority=3
+	return pcs
+func struck_from(p):
+	# which side it came from, the way the bubble itself is turned
+	var d=global_basis.orthonormalized().inverse()*(p-global_position)
+	if d.length()>.01: hit_d=d.normalized()
 func set_near(b):
 	if b==near: return
 	near=b

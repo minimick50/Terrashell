@@ -137,6 +137,15 @@ func next():
 		return gw
 	if g.rp_target=="" and Data.TECH.keys().any(func(k): return not g.tech.has(k) and g.why_locked(k)==""):
 		return ["Pick a research project","The laboratories have nothing to save up for.","research",""]
+	# with a whole galaxy behind you, what can be won comes before tips about building
+	var fw=front_word()
+	var far=g.gals_reached()>1
+	if far and fw.size()>0 and fw[0]!="Build more warships":
+		return fw
+	if far:
+		var bw=gate_word(true)
+		if bw.size()>0:
+			return bw
 	for c in g.mine():
 		if c.blds.size()<Builds.SLOTS and Builds.T.keys().any(func(id): return g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id)) and (c.kind=="home" or g.res.cr>g.bl.cost(c,id).get("cr",0)*2.2)):
 			return ["Put a building in %s"%c.title,"It has room for %d more, and you can afford one."%(Builds.SLOTS-c.blds.size()),"city_"+str(c.id),""]
@@ -151,13 +160,12 @@ func next():
 	var lw=g.fr.word()
 	if lw.size()>0:
 		return lw
-	var fw=front_word()
 	if fw.size()>0:
 		return fw
+	var gw_=gate_word(false)
+	if gw_.size()>0:
+		return gw_
 	var k=Data.gal_of(g.view)
-	if g.gal_state(k)==1 and Data.GAL[k].exit!=null:
-		var e=Data.GAL[k].exit
-		return ["Beat %s"%Gates.INFO[Gates.kind(e[0],e[1])][0],"It keeps the way out of %s. Strength about %d."%[Data.GAL[k].name,g.gt.rec(e[0],e[1])],"paths",""]
 	for q in g.gal_goals(k):
 		if q.n<q.of and not g.goal_done(k,q.id):
 			return [q.t,"%d of %d. Pays: %s."%[mini(q.n,q.of),q.of,q.r],"galaxy",""]
@@ -177,6 +185,20 @@ func next():
 	if g.gr.waiting()>0:
 		return ["Choose what your people learned","Somebody has earned a new skill. Open People or a city to choose.","crew",""]
 	return ["Grow","Upgrade your cities, claim a planet, or hire another crew under Fleet.","build",""]
+func gate_word(sure):
+	# the guardian on the way out of a finished galaxy: the one you're looking at first, and then any other. sure is only if your fleet would win
+	var K=[Data.gal_of(g.view)]+range(5)
+	for k in K:
+		if Data.GAL[k].exit==null or g.gal_state(k)!=1:
+			continue
+		var e=Data.GAL[k].exit
+		if g.ind.barred(e[0],e[1]):
+			continue
+		var v=g.gt.rec(e[0],e[1])
+		if sure and warships()<v*1.15:
+			continue
+		return ["Beat %s"%Gates.INFO[Gates.kind(e[0],e[1])][0],"It keeps the way out of %s. Strength about %s."%[Data.GAL[k].name,g.hud.nice(v)],"paths",""]
+	return []
 func full():
 	# every Home City here has all the bubbles round it that it can hold
 	return g.cur==0 and not g.mine().any(func(c): return c.kind=="home" and not c.dead and g.slots(c)<g.slot_max(c))

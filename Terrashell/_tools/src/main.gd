@@ -252,6 +252,7 @@ func death_tick(dt):
 func fx_tick(dt):
 	death_tick(dt)
 	hits_tick(dt)
+	glass_tick(dt)
 	for q in shpool:
 		if q.k<=0: continue
 		q.k-=dt*2.2; if q.k<=0 or q.t==null or not is_instance_valid(q.t): q.k=0.0; q.n.visible=false; q.t=null; continue
@@ -1527,6 +1528,7 @@ func hurt(t,d,by):
 	if t is City:
 		if t.owner_id==3: return
 		if t.owner_id==0: alert_at(t.position)
+		if t.crk<.02 and by!=null and is_instance_valid(by) and by is Node3D and cur==view: t.struck_from(by.global_position)      # that's where the cracks will start
 		t.hp-=d; t.hit_t=1.0; t.hit_at=T; if t.owner_id==0 and by!=null and is_instance_valid(by) and by is Ship and by.hush: t.mute=T+14.0
 		if t.hp<=0: city_down(t,by)
 		return
@@ -1571,8 +1573,28 @@ func nest_check(s):
 	s.done=true; stats_.nests=stats_.get("nests",0)+1; stats_["nests_g%d"%Data.gal_of(cur)]=int(stats_.get("nests_g%d"%Data.gal_of(cur),0))+1; gr.gain("voss",25); var nb=int(130*Data.PAY[tier_()]*pow(cost_k(),.6)); res.cr+=nb; nest_t=randf_range(700,1000)
 	if randf()<.55: hg.found(hg.roll(hg.drop_tier(),.12),"In the nest")
 	notify("Raider nest cleared. +%d credits from the neighbours."%nb,"f2c46d")
+var glass_=[]          # pieces of bubbles in the air: [node, age]
+func burst(c,by):
+	if cur!=view: return
+	if by!=null and is_instance_valid(by) and by is Node3D: c.struck_from(by.global_position)
+	var m=MeshInstance3D.new()
+	m.mesh=City.pieces()
+	m.material_override=City.pcm
+	m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	net.add_child(m)
+	m.global_transform=c.global_transform.scaled_local(Vector3.ONE*10.0)
+	m.set_instance_shader_parameter("hit",c.hit_d)
+	m.set_instance_shader_parameter("age",0.0)
+	glass_.append([m,0.0])
+func glass_tick(dt):
+	for q in glass_.duplicate():
+		q[1]+=dt
+		if not is_instance_valid(q[0]): glass_.erase(q)
+		elif q[1]>12.0: q[0].queue_free(); glass_.erase(q)
+		else: q[0].set_instance_shader_parameter("age",q[1])
 func city_down(c,by):
 	boom(c.position,c.radius()*1.3)
+	if c.owner_id!=0 or c.kind!="home": burst(c,by)
 	if c.owner_id==0 and c.kind=="home" and cur!=0 and fn.on!=null and fn.on.here and int(fn.on.i)==cur: return fn.fall(cur)
 	if c.owner_id==1 and (by==null or not is_instance_valid(by) or by.side==0):
 		for s in ships: if s.tgt==c: s.tgt=null; if s.side==0 and s.order=="attack": s.order="idle"; s.goal=null; s.home=s.position
@@ -1609,12 +1631,14 @@ var _bq:QuadMesh; var _bm
 var spark=0
 static var _fq
 static var _fm
+func flat_quad():
+	if _fq==null: _fq=QuadMesh.new(); _fq.size=Vector2(2,2)
 func fireball(p,r,t):
 	# a ball of real fire. a dozen or so at a time is plenty, and past that the smallest goes without
 	if balls.size()>=16: return
-	if _fq==null:
-		_fq=QuadMesh.new(); _fq.size=Vector2(2,2)
+	if _fm==null:
 		_fm=ShaderMaterial.new(); _fm.shader=load("res://shaders/fireball.gdshader"); _fm.render_priority=2
+	flat_quad()
 	var n=MeshInstance3D.new(); n.mesh=_fq; n.material_override=_fm; n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.position=p; n.scale=Vector3.ONE*r*.42
 	n.set_instance_shader_parameter("seed",randf()*20.0); n.set_instance_shader_parameter("age",0.0)
 	net.add_child(n)
@@ -1630,7 +1654,7 @@ var hit_i=0
 static var _hm
 func struck(p,r):
 	if hits.is_empty():
-		if _fq==null: _fq=QuadMesh.new(); _fq.size=Vector2(2,2)
+		flat_quad()
 		_hm=ShaderMaterial.new(); _hm.shader=load("res://shaders/hit.gdshader"); _hm.render_priority=2
 		for n in 64:
 			var q=MeshInstance3D.new(); q.mesh=_fq; q.material_override=_hm; q.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.visible=false
@@ -1659,7 +1683,7 @@ func boom(p,r,small=false):
 		_bm=City.smoke_mat.duplicate(); _bm.blend_mode=BaseMaterial3D.BLEND_MODE_ADD; _bm.proximity_fade_enabled=false; _bm.albedo_color=Color(.4,.38,.36); _bq.material=_bm
 		_curve=CurveTexture.new(); var cv=Curve.new(); cv.add_point(Vector2(0,1)); cv.add_point(Vector2(1,.15)); _curve.curve=cv
 		_ramp=GradientTexture1D.new(); var gr=Gradient.new(); gr.set_color(0,Color(1,.95,.8,1)); gr.add_point(.18,Color(1,.6,.2,.9)); gr.add_point(.5,Color(.7,.15,.04,.5)); gr.set_color(gr.get_point_count()-1,Color(.1,.02,.01,0)); _ramp.gradient=gr
-	struck(p,r*1.1)
+	if r<2.0: struck(p,r)      # a bigger one has a flash of its own
 	var e=GPUParticles3D.new(); var m=ParticleProcessMaterial.new()
 	m.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; m.emission_sphere_radius=r*.25; m.spread=180; m.gravity=Vector3.ZERO; m.initial_velocity_min=r*.3; m.initial_velocity_max=r*1.9; m.damping_min=r*.5; m.damping_max=r*1.2; m.scale_min=r*.1; m.scale_max=r*.55; m.scale_curve=_curve; m.color_ramp=_ramp
 	e.process_material=m; e.draw_pass_1=_bq; e.amount=int(clampf(14+r*3,14,46)); e.lifetime=.9+r*.09; e.one_shot=true; e.explosiveness=.92; e.position=p; net.add_child(e); e.emitting=true; get_tree().create_timer(e.lifetime+1.0).timeout.connect(e.queue_free)
