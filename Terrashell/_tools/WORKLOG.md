@@ -1,6 +1,6 @@
 # Worklog
 
-State: IN PROGRESS. Sessions 2 and 3 ran together: 9.8 is tested and about to be published. Next: pick from the list below.
+State: FINISHED (sessions 2 and 3, 25 December 16:20). 9.8 is published, `main` and `next` are the same, nothing is running or half done. Start the next session at step 1.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
@@ -37,7 +37,7 @@ Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no ne
 - [ ] Windows and a real graphics card have never been tried, and can't be from here.
 
 ## Entries (newest first)
-### 25 December, sessions 2 and 3 (09:15 to 16:10)
+### 25 December, sessions 2 and 3 (09:15 to 16:20)
 Published 9.8. How it was found and what was done:
 - **Guardians.** Fighting each with a fleet of the strength on its card (tests `guardians`, `takes`, `gatesreal`) showed the Mirror and the Unheard couldn't be beaten like that. Fixed, and idle ships now know how to fight them. The Throne takes about 1.9 times its base strength; the game gives no number for it, and a real campaign's fleet is about three times it.
 - **How ships die.** See 9.8 in `CLAUDE.md`. Fire and debris have to be filmed with every step drawn (`film()`), or the pictures lie.
@@ -45,6 +45,7 @@ Published 9.8. How it was found and what was done:
 - **The first eighty minutes** on six maps found a lesson that could never end.
 - **Words.** 30 radio lines became 264, and 3 survey reports became 38.
 Tested: 71 tests on the packed game. `night` failed once: the fleet lost a fight it loses about one time in four in the published game too. The test now sends it in time, and it passed on the packed game when run again. `quality.sh` lists 39: 36 crude far-off ships replaced by the `mid_` ones, and three shaders whose text moved into shared files.
+When the version goes up, README's first line has to change too: `publish.sh` stops if it hasn't.
 A test that finds a loser by luck should give the fleet time to arrive, or try more than once. The scratch clock only runs while commands do, so writing words costs nothing while tests wait.
 ### 25 December, session 1 (04:10 to 07:05)
 Published 9.7. All 63 tests pass on the packed game, `quality.sh` finds nothing cut down, and pictures of people, streets, cities, a fleet, the galaxies and rooms were compared with 9.6: the same or better.
