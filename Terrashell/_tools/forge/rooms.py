@@ -4,11 +4,16 @@ and 'glow' points that flicker in the game."""
 from ships2 import *
 import parts, math, dress
 W=12.; Z0,Z1=-15.,15.; H=8.5
-def frame(k,floor=('plated','asphalt'),wall=('wall','walld'),trim='bronze',win='win',roof='walld',lamp='#ffd9a0',lp=9.,ribs=True,windows=True,glassroof=False):
+def frame(k,floor=('plated','asphalt'),wall=('wall','walld'),trim='bronze',win='win',roof='walld',lamp='#ffd9a0',lp=9.,ribs=True,windows=True,glassroof=False,hole=None):
     """the shell: a long hall with ribs, high windows and lamps"""
     r=k.rng; k.cell=[1.2,3,8][k.lod]
     for i in range(-5,5):
-        for j in range(-6,6): k.box(i*2.4+1.2,-.4,j*2.5+1.25,2.36,.4,2.46,floor[(i*3+j)%len(floor)],.03)
+        for j in range(-6,6):
+            x0,x1,z0,z1=i*2.4+.02,i*2.4+2.38,j*2.5+.02,j*2.5+2.48; m=floor[(i*3+j)%len(floor)]
+            if hole is None or x1<=hole[0] or x0>=hole[1] or z1<=hole[2] or z0>=hole[3]: k.box((x0+x1)/2,-.4,(z0+z1)/2,x1-x0,.4,z1-z0,m,.03); continue
+            # cut round whatever is sunk into the floor
+            for a0,a1,b0,b1 in ((x0,min(x1,hole[0]),z0,z1),(max(x0,hole[1]),x1,z0,z1),(max(x0,hole[0]),min(x1,hole[1]),z0,min(z1,hole[2])),(max(x0,hole[0]),min(x1,hole[1]),max(z0,hole[3]),z1)):
+                if a1-a0>.04 and b1-b0>.04: k.box((a0+a1)/2,-.4,(b0+b1)/2,a1-a0,.4,b1-b0,m,.02)
     for q in (-1,1):
         for i in range(9):
             z=Z0+1.5+i*3.5
@@ -424,37 +429,137 @@ def observatory(k):
     walkpath(k,[(-5.9,13),(-5.9,8),(-5.9,3),(-6.3,-3),(-6.3,-9),(-4.6,-12.2),(0,-12.8),(4.6,-12.2),(6.3,-9),(6.3,-3),(5.9,3),(5.9,8),(5.9,13),(2.5,11.5),(-2.5,11.5)])
     cams(k,[[(5.6,2.0,6.5),(-.4,3.6,-5.5)],[(5.6,2.4,1.5),(0,4.6,-6.5)],[(0,2.2,13.6),(0,4.4,2)],[(-5.8,1.8,9),(0,5.8,7)],[(-5.8,2.6,0),(0,4.5,-6)]])
     glows(k,[(0,6.1,7.5)])
+# ---------------------------------------------------------------- water, and what goes with it
+def lantern(k,x,y,z,m='paper',s=1.):
+    """a paper lantern on its hoops: round, brightest low down where the flame is, with a tassel"""
+    n=17; T=np.linspace(0,1,n); pr=[(.27*s*math.sin(math.pi*(.13+.74*t))**.62*(1+(.028 if q%2 else -.012)),(-.26+.52*t)*s) for q,t in enumerate(T)]
+    a=np.linspace(0,2*math.pi,25); P=[];N=[];U=[]
+    for q,(rr,yy) in enumerate(pr):
+        d=np.array(pr[min(q+1,n-1)])-np.array(pr[max(q-1,0)]); ny=-d[0]/np.hypot(*d); nr=d[1]/np.hypot(*d)
+        for w in a: P.append((math.cos(w)*rr,yy,math.sin(w)*rr)); N.append((math.cos(w)*nr,ny,math.sin(w)*nr)); U.append(T[q])
+    I=[]
+    for q in range(n-1):
+        for w in range(24): b=q*25+w; I+=[(b,b+25,b+26),(b,b+26,b+1)]
+    with k.at(x,y,z): k.add(np.array(P),np.array(N),np.array(I),m)
+    U=np.array(U); hot=np.exp(-((U-.40)/.30)**2); rib=np.where((np.round(U*(n-1))%2)==1,1.08,.80)
+    k.E[-1]=k.E[-1]*(.34+1.25*hot)*rib; k.C[-1]=np.clip(k.C[-1]*(.72+.42*hot[:,None])*np.array([1.,1.,1.])+hot[:,None]*np.array([.10,.12,.05]),0,1)
+    for yy,rr in ((-.275,.125),(.245,.125)): k.lathe(x,y+yy*s,z,[(0,0),(rr*s,0),(rr*s,.035*s),(0,.035*s)],'wood',16)
+    k.box(x,y-.44*s,z,.022,.17*s,.022,'clothr',0); k.ball(x,y-.30*s,z,.032*s,'brass',8)
+def cliff(k,x0,x1,y1,z,seed,wet=0.):
+    """a rock face in ledges, leaning back, darker and greener where it's wet"""
+    r=np.random.default_rng(seed); nx=int((x1-x0)*13); ny=int(y1*13); X,Y=np.meshgrid(np.linspace(x0,x1,nx+1),np.linspace(-.1,y1,ny+1),indexing='ij')
+    def wav(p,f,n=5):
+        o=0
+        for i in range(n): b=r.standard_normal(2); o=o+np.sin(p[0]*b[0]*f+p[1]*b[1]*f+r.uniform(0,6))
+        return o/n
+    warp=wav((X,Y),.8)*.7; lay=Y*1.25+warp+X*.10; f=lay-np.floor(lay); ledge=np.clip((f-.72)/.28,0,1)**2*(3-2*np.clip((f-.72)/.28,0,1))
+    Z=-Y*.17-ledge*.16+.34*wav((X,Y),1.1)+.15*wav((X,Y),2.9)+.07*wav((X*.7,Y),7.)+.035*np.abs(wav((X,Y*.6),15.))
+    crack=np.abs(wav((X,Y*.35),2.3)); Z-=.26*np.exp(-(crack/.045)**2); side=np.minimum(X-x0,x1-X); Z-=np.clip(.9-side,0,1)**2*.9
+    P=np.stack([X,Y,z+Z],-1); du=np.gradient(P,axis=0); dv=np.gradient(P,axis=1); N=np.cross(du,dv); N/=np.maximum(np.linalg.norm(N,axis=-1,keepdims=True),1e-9); N*=np.sign(N[...,2:3].mean())
+    I=[]
+    for i in range(nx):
+        for j in range(ny): b=i*(ny+1)+j; I+=[(b,b+ny+1,b+ny+2),(b,b+ny+2,b+1)]
+    k.add(P.reshape(-1,3),N.reshape(-1,3),np.array(I),'rock')
+    tone=(.80+.26*wav((X,Y),5.)+.22*np.clip(N[...,1],0,1)-.42*np.exp(-(crack/.06)**2)).reshape(-1,1); up=np.clip(N[...,1]*1.7-.55+.5*wav((X,Y),2.2),0,1).reshape(-1,1); damp=np.exp(-((X/wet)**4)).reshape(-1,1) if wet else 0
+    base=k.C[-1]*tone; moss=np.array(M['leafd'][0])*(.8+.4*tone); c=base*(1-up*.72)+moss*up*.72; k.C[-1]=np.clip(c*(1-damp*.45)+np.array([0,.012,.012])*damp,0,1); k.A[-1][:,1]=np.clip(k.A[-1][:,1]-damp.reshape(-1)*.55 if wet else k.A[-1][:,1],.12,1)
+    return lambda x,y: float(P[int(np.clip((x-x0)/(x1-x0)*nx,0,nx)),int(np.clip((y+.1)/(y1+.1)*ny,0,ny)),2])
+def crag(k,x,y,z,s,seed):
+    """a boulder with broken faces, small enough to use a dozen of"""
+    r=np.random.default_rng(seed); seg=34; t=np.linspace(0,math.pi,seg//2+1); a=np.linspace(0,2*math.pi,seg+1); T_,A_=np.meshgrid(t,a,indexing='ij'); d=np.stack([np.sin(T_)*np.cos(A_),np.cos(T_),np.sin(T_)*np.sin(A_)],-1); h=np.ones(d.shape[:2])
+    for o in range(13): c=r.standard_normal(3); c/=np.linalg.norm(c); q=d@c; cut=r.uniform(.60,.88); h=np.where(q*h>cut,cut/np.maximum(q,1e-3),h)
+    for f in (4.,9.):
+        for o in range(5): b=r.standard_normal(3); h=h+.045/f*4*np.sin(d@b*f+o)
+    P=d*h[...,None]*np.array([r.uniform(.95,1.3),r.uniform(.6,.95),r.uniform(.85,1.1)])*s; N=np.cross(np.gradient(P,axis=0),np.gradient(P,axis=1)); L=np.linalg.norm(N,axis=-1,keepdims=True); N=np.where(L>1e-9,N/np.maximum(L,1e-9),d); N*=np.sign((N*d).sum(-1,keepdims=True)+1e-9)
+    I=[]
+    for i in range(seg//2):
+        for j in range(seg): b=i*(seg+1)+j; I+=[(b,b+1,b+seg+2),(b,b+seg+2,b+seg+1)]
+    with k.at(x,y+s*.35,z): k.add(P.reshape(-1,3),N.reshape(-1,3),np.array(I),'rock')
+    n=N.reshape(-1,3); up=np.clip(n[:,1:2]*1.5-.6,0,1); k.C[-1]=np.clip(k.C[-1]*(.72+.30*np.clip(n[:,1:2],0,1))*(1-up*.6)+np.array(M['leafd'][0])*up*.6,0,1)
+def vine_(k,x,top,at_,l,r):
+    n=int(l/.15); ph=r.uniform(0,6)
+    for i in range(n):
+        y=top-i*.15; xx=x+math.sin(i*.4+ph)*.16; z=at_(xx,y)+.10
+        for j in range(2): leaf_(k,xx+r.uniform(-.1,.1),y,z,r.uniform(-70,70),r.uniform(95,150),r.uniform(.16,.27),.12,r.choice(['leaf','leafd','leafl']))
+def basin(k,x0,x1,z0,z1,top,deep,cols=('teal','tblue','teal','cream')):
+    """a pool sunk in the floor, tiled all the way down, with a darker line round it at the water and a figure on the bottom"""
+    r=k.rng; s=.3; nx=round((x1-x0)/s); nz=round((z1-z0)/s); sx=(x1-x0)/nx; sz=(z1-z0)/nz; cx,cz=(x0+x1)/2,(z0+z1)/2
+    k.box(cx,deep-.1,cz,x1-x0+.4,.1,z1-z0+.4,'dark',0)
+    for z,q in ((z0,1),(z1,-1)): k.box(cx,deep,z-q*.02,x1-x0,top-deep,.04,'dark',0)
+    for x,q in ((x0,1),(x1,-1)): k.box(x-q*.02,deep,cz,.04,top-deep,z1-z0,'dark',0)
+    def tile(x,y,z,ax,ay,bx,bz,n,m):
+        # only the side that shows
+        a=np.array([ax,0,0]) if ax else np.array([0,ay,0]); b=np.array([0,0,bz]) if bz else np.array([0,ay,0]); c=np.array([x,y,z]); p=[c-a-b,c+a-b,c+a+b,c-a+b]
+        f=[(0,1,2),(0,2,3)] if np.dot(np.cross(p[1]-p[0],p[2]-p[0]),n)>0 else [(0,2,1),(0,3,2)]; k.add(np.array(p),np.tile(np.array(n,float),(4,1)),np.array(f),m)
+    for i in range(nx):
+        for j in range(nz):
+            x=x0+(i+.5)*sx; z=z0+(j+.5)*sz; e=min(i,nx-1-i,j,nz-1-j); d=math.hypot(x-cx,(z-cz)); star=1.15+.55*math.cos(8*math.atan2(z-cz,x-cx))
+            m='cream' if e==2 else 'tblue' if e in (1,3) else 'cream' if abs(d-2.45)<.17 else 'copper' if abs(d-2.05)<.15 else 'cream' if d<star else 'tblue' if d<1.9 else ('teal' if (i+j)%2 else 'tblue') if r.random()<.93 else 'cream'
+            tile(x,deep+.008+r.uniform(-.003,.003),z,sx/2-.011,0,0,sz/2-.011,(0,1,0),m)
+    ny=max(2,round((top-deep)/s)); sy=(top-deep)/ny
+    for j in range(ny):
+        for i in range(nx):
+            m='cream' if j==ny-1 else 'copper' if j==ny-2 and i%2 else 'tblue' if j==ny-2 else cols[(i+j*2)%2]
+            for z,q in ((z0,1),(z1,-1)): tile(x0+(i+.5)*sx,deep+(j+.5)*sy,z+q*.006,sx/2-.011,sy/2-.011,0,0,(0,0,q),m)
+        for i in range(nz):
+            m='cream' if j==ny-1 else 'copper' if j==ny-2 and i%2 else 'tblue' if j==ny-2 else cols[(i+j*2)%2]
+            for x,q in ((x0,1),(x1,-1)): tile(x+q*.006,deep+(j+.5)*sy,z0+(i+.5)*sz,0,sy/2-.011,0,sz/2-.011,(q,0,0),m)
+def tray(k,x,y,z,ry,v):
+    """a wooden tray left floating: tea, or a candle, or somebody's flowers"""
+    with k.at(x,y,z,ry):
+        k.lathe(0,-.03,0,[(0,0),(.30,0),(.33,.07),(.305,.07),(.285,.025),(0,.025)],'wood',28)
+        if v%3==0:
+            k.lathe(-.08,0,.02,[(0,0),(.07,0),(.085,.05),(.06,.11),(.03,.12),(0,.125)],'copper',16); k.lathe(.13,0,.07,[(0,0),(.035,0),(.045,.06),(.038,.06),(0,.02)],'cream',12); k.lathe(.10,0,-.12,[(0,0),(.035,0),(.045,.06),(.038,.06),(0,.02)],'cream',12)
+        elif v%3==1:
+            for a,h in ((0,.13),(2.2,.09),(4.1,.11)): k.cyl(math.cos(a)*.1,0,math.sin(a)*.1,.035,h,'cream',10); k.lathe(math.cos(a)*.1,h,math.sin(a)*.1,[(0,0),(.012,.012),(.006,.045),(0,.055)],'fire',7)
+            k.light(0,.3,0,'#ffb060',.5)
+        else: dress.bush(k,0,.0,0,.42,v+5,'lilac')
 # ---------------------------------------------------------------- bathhouse: a long warm pool under lanterns, tubs, a waterfall, towels
 def bathhouse(k):
-    frame(k,('stone','teal','stone','stone'),('stone','tblue'),'copper','winh',roof='wood',lamp='#ffcf98',lp=6.5)
-    r=k.rng
-    # the pool: steps down into it, tiled edge, and the water
-    k.box(0,.0,-1.5,8.6,.42,17.6,'stone',.08); k.box(0,.42,-1.5,8.2,.06,17.2,'teal',.02); k.box(0,.36,-1.5,7.2,.14,16.2,'pool',.01)
-    for i in range(46): k.lathe(r.uniform(-3.3,3.3),.505,-9.2+r.uniform(0,15.4),[(.16+.2*(i%3),0),(.18+.2*(i%3),0),(.18+.2*(i%3),.004),(.16+.2*(i%3),.004)],'water' if i%4==0 else 'teal',18)
-    for i in range(7): k.lathe(r.uniform(-2.8,2.8),.5,-8+i*2.1,[(0,0),(.3,.0),(.34,.05),(0,.05)],['leafl','leaf','orange'][i%3],10)
+    X_,Za,Zb,TOP,DEEP=3.6,-9.6,6.6,.42,-.93; WL=.36
+    frame(k,('stone','teal','stone','stone'),('stone','tblue'),'copper','winh',roof='wood',lamp='#ffcf98',lp=6.5,hole=(-X_-.3,X_+.3,Za-.3,Zb+.3))
+    r=k.rng; r2=random.Random(4)
+    # the pool: a raised edge with a step outside, tiled right down, and steps in at the near end
+    for x0,x1,z0,z1 in ((-X_-.7,-X_,Za-.7,Zb+.7),(X_,X_+.7,Za-.7,Zb+.7),(-X_,X_,Za-.7,Za),(-X_,X_,Zb,Zb+.7)): k.box((x0+x1)/2,-1.2,(z0+z1)/2,x1-x0,1.2+TOP,z1-z0,'stone',.05)
+    basin(k,-X_,X_,Za,Zb,TOP,DEEP)
+    for i in range(4): h=(WL-.16-DEEP)*(1-i/4.); k.box(0,DEEP,Zb-.21-i*.42,3.4,h,.42,'stone',.03); k.box(0,DEEP+h-.03,Zb-.40-i*.42,3.4,.035,.05,'copper',.01)
     for q in (-1,1):
-        for i in range(32): k.box(q*3.85,.48,-9.6+i*.52,.34,.03,.44,['teal','cream','tblue'][i%3],0)
+        rod(k,[(q*1.78,TOP+.05,Zb+.28),(q*1.78,TOP+.95,Zb+.2),(q*1.78,TOP+.92,Zb-.3),(q*1.78,WL+.25,Zb-1.6),(q*1.78,-.55,Zb-1.9)],.045,'copper')
+        # coping in long and short stones, a dark line between them
+        for i in range(27): k.box(q*(X_+.33),TOP,Za+.3+i*.6,.78,.07,.565,['cream','stone','teal'][(i*2)%3] if i%4 else 'tblue',.02)
+        for i in range(12): k.box(-X_+.3+i*.6,TOP,(Za-.33 if q<0 else Zb+.33),.565,.07,.78,['cream','stone','teal'][(i*2)%3] if i%4 else 'tblue',.02)
+        # lamps under the water
+        for i in range(5):
+            z=-8.0+i*3.2; k.cyl(q*(X_-.02),-.42,z,.17,.05,'copper',18,rz=90*q); k.cyl(q*(X_-.05),-.42,z,.125,.05,'lamp',18,rz=90*q); k.light(q*(X_-.7),-.30,z,'#a8dccd',.50)
         for i in range(7):
             z=-8.8+i*2.45; x=q*4.9
-            k.lathe(x,0,z,[(0,0),(.55,0),(.55,.3),(.4,.42),(.34,.6),(.30,3.6),(.36,3.8),(.52,4.0),(.55,4.3),(0,4.3)],'cream',20); k.lathe(x,.55,z,[(.36,0),(.42,.03),(.42,.12),(.36,.15)],'copper',20); k.lathe(x,3.55,z,[(.33,0),(.4,.03),(.4,.12),(.33,.15)],'copper',20)
+            k.lathe(x,0,z,[(0,0),(.55,0),(.55,.3),(.4,.42),(.34,.6),(.30,3.6),(.36,3.8),(.52,4.0),(.55,4.3),(0,4.3)],'cream',28); k.lathe(x,.55,z,[(.36,0),(.42,.03),(.42,.12),(.36,.15)],'copper',28); k.lathe(x,3.55,z,[(.33,0),(.4,.03),(.4,.12),(.33,.15)],'copper',28)
+            for j in range(12): a=j*math.pi/6; k.beam((x+math.cos(a)*.345,.74,z+math.sin(a)*.345),(x+math.cos(a)*.312,3.52,z+math.sin(a)*.312),.035,'stone')
             if i<6: k.box(x,4.3,z+1.22,.6,.5,2.5,'stone',.05); k.box(x,4.75,z+1.22,.75,.12,2.5,'copper',.02)
-    # lanterns on lines over the water
+    # lanterns on lines over the water, no two hung quite the same
+    shine=[]
     for i in range(9):
-        z=-9+i*2.0
-        rod(k,[(-4.9,5.0,z),(-2.4,4.35,z),(0,4.1,z),(2.4,4.35,z),(4.9,5.0,z)],.02,'dark')
+        z=-9+i*2.0; dy=r2.uniform(-.12,.12)
+        rod(k,[(-4.9,5.0,z),(-2.4,4.35+dy,z),(0,4.1+dy,z),(2.4,4.35+dy,z),(4.9,5.0,z)],.014,'dark')
         for x,y in ((-2.4,4.35),(0,4.1),(2.4,4.35)):
-            m=r.choice(['clothr','clothc','orange']); k.lathe(x,y-.55,z,[(0,0),(.16,.02),(.24,.2),(.24,.32),(.14,.5),(0,.5)],r.choice(['paper','paper','paperr']),14,smooth=True); k.box(x,y-.07,z,.2,.05,.2,'dark',0)
-        if i%2==0: k.light(0,3.5,z,'#ffb868',3.2)
-    # the fall at the far end: a copper trough, water down a rock face, into the pool
-    for i in range(26): parts.rockm(k,r.uniform(-5.2,5.2),r.uniform(-.2,4.6),-13.2+r.uniform(-.8,.6),r.uniform(.6,1.25),r.choice(['rock','rockd','rock']))
-    k.box(0,5.1,-12.6,4.6,.5,1.2,'copper',.06); k.box(0,5.3,-12.5,4.2,.34,1.1,'water',.02)
-    k.box(0,.5,-11.8,4.0,4.9,.05,'pool',0)
-    for i in range(34): x=-1.92+i*.116; k.box(x,.5,-11.75+r.uniform(-.06,.06),r.uniform(.05,.12),4.9,.05,r.choice(['water','pool','tblue','foam']),0)
-    for i in range(26): k.lathe(r.uniform(-2.4,2.4),.5,-11.2+r.uniform(-.5,.7),[(0,0),(.22,.02),(.16,.14),(0,.2)],'foam',9,smooth=True)
+            x+=r2.uniform(-.25,.25); s=r2.uniform(.86,1.22); y=y+dy-.10-.27*s; k.box(x,y+.26*s,z,.02,.12,.02,'dark',0); lantern(k,x,y,z,r2.choice(['paper','paper','paperr']),s); shine.append((x,y,z))
+        if i%2==0: k.light(0,3.4,z,'#ffb868',3.2)
+    # the far end: a rock face with a copper trough along the top of it, and the water coming over
+    at_=cliff(k,-6.4,6.4,6.6,-12.1,11,2.3)
+    k.box(0,5.36,-12.55,4.7,.09,1.7,'copper',.02); k.box(0,5.4,-13.3,4.7,.5,.12,'copper',.03); [k.box(q*2.32,5.4,-12.55,.1,.42,1.7,'copper',.03) for q in (-1,1)]; [k.box(-1.8+i*1.2,5.22,-12.5,.14,.16,1.5,'bronze',.02) for i in range(4)]
+    k.box(0,5.45,-12.7,4.5,.22,1.3,'dark',0)
+    for i in range(15):
+        x=r2.uniform(-5.6,5.6); w=r2.uniform(.30,.85)*(1 if abs(x)>2.4 else .55); z=-10.9+r2.uniform(-.5,.25)*(1 if abs(x)<4 else 1.6); crag(k,x,(.42 if abs(x)<4.2 else 0)-.12*w,z,w,70+i)
+    for i in range(22):
+        x=r2.uniform(2.5,6.0)*(1 if i%2 else -1); y=r2.uniform(.6,5.6); dress.bush(k,x,y-.12,at_(x,y)+.12,r2.uniform(.38,.75),200+i,'lilac' if i%5==0 else None)
+    for x in (-3.3,3.3,-4.7,4.8): vine_(k,x,5.9,at_,r2.uniform(1.8,3.6),r2)
+    for i,(x,z) in enumerate(((-1.2,4.9),(2.3,3.2),(-2.7,1.0),(.9,-1.9),(-1.9,-4.6),(2.6,-6.4))): tray(k,x,WL+.012,z,i*70,i)
+    hard(k,'water',[(0,WL,(Za+Zb)/2),(X_,0,(Zb-Za)/2)]+[p for i in range(4) for p in ((8.5,.80,-9.5+i*5.4),(1.20,0,0))])
+    hard(k,'fall',[(0,5.47,-11.72),(4.3,5.47-WL,.75)])
+    hard(k,'shine',shine)
     # tubs down one side, with somebody's things beside each
     for i in range(4):
         x=8.5; z=-9.5+i*5.4
-        k.lathe(x,0,z,[(0,0),(1.25,0),(1.4,1.05),(1.28,1.05),(1.15,.75),(0,.75)],'wood',26); k.lathe(x,.72,z,[(0,0),(1.17,0),(1.17,.05),(0,.05)],'water',26)
+        k.lathe(x,0,z,[(0,0),(1.25,0),(1.4,1.05),(1.28,1.05),(1.13,.22),(0,.22)],'wood',40)
         for y in (.18,.78): k.lathe(x,y,z,[(1.27+y*.12,0),(1.33+y*.12,0),(1.33+y*.12,.09),(1.27+y*.12,.09)],'copper',26)
         k.box(x-1.9,0,z,.7,.45,.9,'wood',.03); [k.box(x-1.9,.45+j*.09,z+r.uniform(-.05,.05),.5,.08,.6,r.choice(['cream','clothr','cloths','clothc']),.03) for j in range(4)]
         rod(k,[(W-.5,2.6,z),(x+.9,2.6,z),(x+.9,1.25,z)],.09,'copper'); k.cyl(x+.9,2.5,z+.0,.18,.2,'copper',12)
@@ -465,8 +570,8 @@ def bathhouse(k):
         k.box(-W+.7,2.2,z,.12,.14,3.4,'copper',.02)
         for j in range(6): k.box(-W+.85,1.05+r.uniform(0,.2),z-1.5+j*.6,.08,1.15,.4,['cream','clothr','clothc','cloths','teal','cream'][j],.03)
         k.box(-W+.8,3.1,z,.5,.06,2.6,'wood',.01); [k.box(-W+.8,3.16,z-1.1+j*.28,.2,r.uniform(.1,.26),.18,r.choice(['cream','leafl','clothr','tan']),.02) for j in range(9)]
-        parts.tree(k,-6.6,0,z+2.7,1.9)
-        k.lathe(-6.6,0,z+2.7,[(0,0),(.42,0),(.55,.6),(.46,.6),(.4,.45),(0,.45)],'teal',18)
+        dress.tree(k,-6.6,.45,z+2.7,2.5,.85,30+i,.9,'citrus' if i%2 else None)
+        k.lathe(-6.6,0,z+2.7,[(0,0),(.42,0),(.55,.6),(.46,.6),(.4,.45),(0,.45)],'teal',30)
     # the way in: a stone screen, a rack of slippers, a brazier each side
     for q in (-1,1): k.lathe(q*3.4,0,10.2,[(0,0),(.35,0),(.16,.2),(.13,.9),(.5,1.2),(.42,1.2),(0,1.05)],'copper',18); k.lathe(q*3.4,1.05,10.2,[(0,0),(.36,.02),(.2,.28),(.08,.5),(0,.62)],'fire',9); k.light(q*3.4,2.0,10.2,'#ff9a50',3.0)
     walkpath(k,[(-1.5,13),(-6.4,11.4),(-7.2,7.4),(-7.2,2),(-7.2,-3.4),(-7.2,-9),(-7.2,-3.4),(-5.9,9.2),(0,8.6),(5.9,9.2),(6.0,4.6),(6.0,-1),(6.0,-6.5),(6.0,-9.6),(6.0,-1),(5.9,9.2),(1.5,13)])

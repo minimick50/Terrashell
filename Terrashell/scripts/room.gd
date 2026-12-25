@@ -20,6 +20,7 @@ var hall=null
 var mat
 var folk=[]
 var extra=[]
+var wet=[]
 var cam_pts=[]
 var walk=[]
 var t=0.0
@@ -110,6 +111,8 @@ func build(rn):
 				e.n.queue_free()
 		for q in crowd:
 			q.n.queue_free()
+		for n in wet:
+			n.queue_free()
 		folk=[]
 		extra=[]
 		crowd=[]
@@ -133,6 +136,7 @@ func build(rn):
 			if e.name=="glow":
 				for p in e.pts:
 					glow_at(Vector3(p[0],p[1],p[2]))
+		wet=[]
 		if walk.is_empty():
 			for i in 30:
 				walk.append(Vector3(randf_range(-12,12),.02,randf_range(-30,30)))
@@ -148,6 +152,7 @@ func build(rn):
 			f.b_=walk[(f.i+1)%walk.size()]
 			folk.append(f)
 		sit_down(mn)
+		pour(info.get("paths",[]))
 		var here={}
 		for f in folk:
 			here[f.k]=1
@@ -295,7 +300,7 @@ func sit_down(mn):
 		"room_bathhouse_0":
 			# in up to the chest, a few on the benches, and one to a tub
 			for i in 60:
-				var p=Vector3(r.randf_range(-2.7,2.7),-.80,r.randf_range(-9.0,5.2))
+				var p=Vector3(r.randf_range(-2.7,2.7),-.93,r.randf_range(-7.6,4.6))
 				if L.size()<10 and not L.any(func(q): return q[0].distance_to(p)<1.6):
 					L.append([p,r.randf()*TAU,["stand","look","talk","listen","chat"]])
 			for i in [0,1,3]:
@@ -306,7 +311,7 @@ func sit_down(mn):
 				for e in [-1.0,.1,1.1]:
 					if r.randf()<.55:
 						L.append(seat(-8.95,.55,-9.5+i*5.4+e,PI*.5))
-			gather(L,[27,16,29,22,30])
+			gather(L,[27,16,29,22,13])
 		"room_archive_0":
 			# at the ends of the reading tables, with something open in front of them
 			for i in 4:
@@ -377,6 +382,84 @@ func on_track(u):
 	var i=mini(int(u),n-2)
 	var f=u-i
 	return [cam_pts[0]+Vector3(sin(t*.11)*.9,sin(t*.07)*.35,cos(t*.09)*.5-.5),cam_pts[i*2+1].lerp(cam_pts[i*2+3],f)]
+func pour(L):
+	# the model says where its water goes. "water": the middle of it, then how far it reaches each way, or a radius with nothing across. "fall": the lip, then how wide, how far down and how far out.
+	# "shine": the lamps it mirrors
+	var V=func(p):
+		return Vector3(p[0],p[1],p[2])
+	var shine=[]
+	var falls=[]
+	for e in L:
+		if e.name=="shine":
+			for p in e.pts:
+				shine.append(Vector4(p[0],p[1],p[2],.26))
+		if e.name=="fall":
+			for i in range(0,e.pts.size()-1,2):
+				falls.append([V.call(e.pts[i]),V.call(e.pts[i+1])])
+	for e in L:
+		if e.name!="water":
+			continue
+		for i in range(0,e.pts.size()-1,2):
+			var c=V.call(e.pts[i])
+			var h=V.call(e.pts[i+1])
+			var rd=h.x if h.z<=0.0 else 0.0
+			var m=ShaderMaterial.new()
+			m.shader=load("res://shaders/water.gdshader")
+			m.render_priority=-1
+			m.set_shader_parameter("at",c)
+			m.set_shader_parameter("disc",rd)
+			m.set_shader_parameter("wind",clampf(h.x*.3,.35,1.0))
+			var S_=shine.duplicate()
+			S_.sort_custom(func(a,b): return Vector2(a.x-c.x,a.z-c.z).length()<Vector2(b.x-c.x,b.z-c.z).length())
+			S_=S_.slice(0,12)
+			m.set_shader_parameter("lamps",S_.size())
+			while S_.size()<12:
+				S_.append(Vector4(0,-99,0,.01))
+			m.set_shader_parameter("lamp",PackedVector4Array(S_))
+			var in_=[]
+			for q in crowd:
+				for j in q.mm.instance_count:
+					var p=q.mm.get_instance_transform(j).origin
+					if in_.size()<16 and p.y<c.y-.3 and absf(p.x-c.x)<h.x and absf(p.z-c.z)<(h.z if rd<=0.0 else rd):
+						in_.append(Vector4(p.x,p.z,.24,in_.size()*1.7))
+			m.set_shader_parameter("whos",in_.size())
+			while in_.size()<16:
+				in_.append(Vector4.ZERO)
+			m.set_shader_parameter("who",PackedVector4Array(in_))
+			for f in falls:
+				if absf(f[0].x-c.x)<h.x and rd<=0.0:
+					m.set_shader_parameter("fall",Vector4(f[0].x,f[0].z+f[1].z,f[1].x*.5,1.0))
+			var pm=PlaneMesh.new()
+			pm.size=Vector2(h.x*2.0,(h.z if rd<=0.0 else rd)*2.0)
+			wet_(pm,m,c)
+	for f in falls:
+		for k in 3:
+			var m=ShaderMaterial.new()
+			m.shader=load("res://shaders/fall.gdshader")
+			m.render_priority=0 if k<2 else 1
+			m.set_shader_parameter("seed",k*2.7+1.0)
+			m.set_shader_parameter("mist",k==2)
+			if k<2:
+				m.set_shader_parameter("size",Vector3(f[1].x,f[1].y,f[1].z*(.72+k*.28)))
+				var pm=PlaneMesh.new()
+				pm.size=Vector2(1,1)
+				pm.subdivide_width=40
+				pm.subdivide_depth=26
+				var n=wet_(pm,m,f[0])
+				n.custom_aabb=AABB(Vector3(-f[1].x*.6,-f[1].y,-.3),Vector3(f[1].x*1.2,f[1].y+.2,f[1].z+.8))
+			else:
+				var qm=QuadMesh.new()
+				qm.size=Vector2(f[1].x*1.7,1.7)
+				wet_(qm,m,f[0]+Vector3(0,.62-f[1].y,f[1].z+.35))
+func wet_(me,m,p):
+	var n=MeshInstance3D.new()
+	n.mesh=me
+	n.material_override=m
+	n.position=p
+	n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+	wet.append(n)
+	return n
 func glow_at(p):
 	var m=ShaderMaterial.new()
 	m.shader=load("res://shaders/sprite.gdshader")

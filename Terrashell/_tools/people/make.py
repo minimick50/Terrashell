@@ -45,9 +45,9 @@ WHO=[
  ('Medical_Male_03',[('body','light','cream')]),
  ('Male_Adult_02',[('body','top',None)]),
  ('Sports_Male_01',[('body','shorts','brick')]),
- ('Sports_Female_02',[('body','grey','teal')]),
+ ('Sports_Female_02',[('body','grey','teal'),('body','swim','slate')]),
  ('Sports_Male_01',[('body','shorts','slate'),('skin',(.62,.50,.42),None)]),
- ('Sports_Female_02',[('body','grey','ochre'),('skin',(.66,.54,.46),None)])]
+ ('Sports_Female_02',[('body','grey','ochre'),('body','swim','bark'),('skin',(.66,.54,.46),None)])]
 DROP=('pistol',)
 def hexc(h): return np.array([int(h[i:i+2],16) for i in (1,3,5)],np.float32)/255
 def lum(a): return a[...,0]*.3+a[...,1]*.59+a[...,2]*.11
@@ -67,10 +67,19 @@ def fill(a,cov):
     # carry the edges outwards, so nothing black creeps in along the seams from far away
     from scipy.ndimage import distance_transform_edt
     i=distance_transform_edt(~cov,return_distances=False,return_indices=True); return a[i[0],i[1]]
+KNEE=.60      # shorts end here, for whoever is dressed to swim
+def bare(P):
+    # trousers become legs: below the hem everything is drawn in towards the middle of its own leg
+    Q=P.copy(); R=lambda y: np.interp(y,[0,.10,.16,.34,.47,.60,.70],[.060,.050,.041,.058,.060,.072,.2])
+    for q in (-1,1):
+        L=(P[:,1]<.70)&(P[:,0]*q>0); ys=np.linspace(.02,.70,24); ax=np.array([P[L&(np.abs(P[:,1]-y)<.04)][:,[0,2]].mean(0) if (L&(np.abs(P[:,1]-y)<.04)).any() else [q*.1,0] for y in ys])
+        i=np.nonzero(L&(P[:,1]>.085))[0]; c=np.stack([np.interp(P[i,1],ys,ax[:,k]) for k in (0,1)],1); d=P[i][:,[0,2]]-c; l=np.maximum(np.linalg.norm(d,axis=1),1e-6); t=R(P[i,1]); n=np.where(l>t,t+(l-t)*.12,l); Q[i,0]=c[:,0]+d[:,0]*n/l; Q[i,2]=c[:,1]+d[:,1]*n/l
+    return Q
 def person(idx,name,ops):
     d=np.load(f'{X}/{name}.npz',allow_pickle=True); P=d['P'].astype(np.float64); tri=d['tri']; lv=d['lv']; mats=[str(m) for m in d['mats']]; mat=d['mat']; uv=d['uv']; LN=np.nan_to_num(d['LN'],nan=.577); W=d['w']; kp={str(b):str(k) for b,k in zip(d['bones'],d['keep'])}
-    part=[m.split('_',1)[1].replace('A_','').lower() for m in mats]
+    part=[m.split('_',1)[1].replace('A_','').lower() for m in mats]; swim=any(q[1]=='swim' for q in ops); P0=P
     ok=np.array([part[m] not in DROP for m in mat]); tri=tri[ok]; mat=mat[ok]
+    if swim: P=bare(P)
     # weights: the three bones that matter most
     kid={k:i for i,k in enumerate(KEEP)}; kid['Lids']=kid['Head']; kid['L F0b']=kid['L F0']; kid['R F0b']=kid['R F0']
     BW=np.zeros((len(P),len(KEEP)),np.float32)
@@ -121,12 +130,16 @@ def person(idx,name,ops):
                 elif k in('jeans','lowjeans'): top_=1.09 if k=='jeans' else .97; m=(hsv[...,0]>175)&(hsv[...,0]<250)&(hsv[...,1]>.05)&(py<top_)&(py>.04)&~hand; m=m|((Lu>.3)&(hsv[...,1]<.2)&(py<min(top_,1.0))&(py>.1)&~hand&~foot)
                 elif k=='blueshirt': m=((hsv[...,0]>165)&(hsv[...,0]<250)&(py>=.99))|((hsv[...,1]<.12)&(py>=.99)&~skin&(py<1.5))
                 elif k=='feet': m=foot&(py<.085)
+                elif k=='swim':
+                    # the skin of their own arms, from the hem down
+                    m=(py<1.06)&~hand&(leg|foot|np.isin(bn,['Pelvis','Spine'])); arm=cov&skin&np.isin(bn,['L Forearm','R Forearm','L UpperArm','R UpperArm']); tone=np.median(rgb[arm],0); low=(m&(py<KNEE)&cov).astype(np.float32); low=cv2.GaussianBlur(low,(0,0),1.0)[...,None]; soft=cv2.GaussianBlur(Lu,(0,0),5); md=np.median(Lu[m&cov]); own=tone*np.clip(1+.16*(soft/max(md,.02)-1),.86,1.12)[...,None]
                 m=m&cov
                 if k=='shorts': m=cv2.morphologyEx(m.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((25,25)))>0
                 if not m.any(): print('   nothing for',name,q); continue
                 sm=cv2.GaussianBlur(m.astype(np.float32),(0,0),1.1); med=np.median(Lu[m])
                 if q[2]:
                     base=Lu if k!='shorts' else cv2.GaussianBlur(Lu*0+med,(0,0),1); t=hexc(C[q[2]]); rat=np.clip(base/max(med,.02),.12,2.3)**.85; new=np.clip(t*rat[...,None],0,1); rgb=rgb*(1-sm[...,None])+new*sm[...,None]
+                if k=='swim': rgb=rgb*(1-low)+own*low
                 if first and pt=='body': mask=sm.copy(); ref=float(np.median(lum(rgb)[m])); first=False; mask=mask*(py>1.0) if q[1]==(175,250,.07) else mask
             for q in ops:
                 # the same build, another person: darker skin and hair

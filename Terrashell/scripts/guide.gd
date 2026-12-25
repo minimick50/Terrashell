@@ -84,14 +84,22 @@ func show_me(what):
 # ---- after the tutorial: what most wants doing now. [title, why, show]
 func next():
 	if step<STEPS.size() and not off:
-		return [STEPS[step][0],STEPS[step][1],STEPS[step][2] if STEPS[step].size()>2 else "", "Step %d of %d"%[step+1,STEPS.size()]]
+		# a lesson waits if the lights have gone out somewhere, or there's nothing to drink
+		var u=[]
+		if step>=3:
+			u=dark_word()
+			if u.is_empty():
+				u=short_word()
+		if u.size()>0:
+			return [u[0],u[1],u[2],"Before step %d"%(step+1)]
+		return [STEPS[step][0],STEPS[step][1]+still(),STEPS[step][2],"Step %d of %d"%[step+1,STEPS.size()]]
 	if g.gt.f!=null and g.valid(g.gt.f.s):
 		var b=g.gt.f
 		var h=g.gt.hint(b)
 		return ["Fight %s"%Gates.INFO[b.kind][0],h if h!="" else Gates.INFO[b.kind][3],"",""]
-	for c in g.mine():
-		if c.dead and c.fix<=0:
-			return ["Rebuild %s"%c.title,"It has gone dark. Open it and choose Rebuild.","city_"+str(c.id),""]
+	var dw=dark_word()
+	if dw.size()>0:
+		return dw
 	if g.fn.on!=null:
 		var i=int(g.fn.on.i)
 		return ["Defend %s"%Data.AREAS[i].name,"%s want it back. %s. Send your warships from Empire."%[g.fn.who(i),g.fn.line(i)],"place_"+str(i),""]
@@ -104,13 +112,9 @@ func next():
 	var pw=g.plo.word()
 	if pw.size()>0:
 		return pw
-	var need=[]
-	for k in ["food","water","energy","ore","metal"]:
-		if g.rate.get(k,0.0)<-.02 and g.res.get(k,0.0)<g.rate.get(k,0.0)*-180.0:
-			need.append(k)
-	if need.size()>0:
-		var fix={food="an Agri World",water="an Ice World",energy="a Reactor World",ore="a Mining World",metal="a Foundry"}
-		return ["Running short of %s"%Data.RNAME[need[0]].to_lower(),"Build %s, or buy some at the Market."%fix[need[0]],"build",""]
+	var sw=short_word()
+	if sw.size()>0:
+		return sw
 	var gw=g.ind.glass_word()
 	if gw.size()>0:
 		return gw
@@ -154,6 +158,46 @@ func next():
 	if g.gr.waiting()>0:
 		return ["Choose what your people learned","Somebody has earned a new skill. Open People or a city to choose.","crew",""]
 	return ["Grow","Upgrade your cities, claim a planet, or hire another crew under Fleet.","build",""]
+func dark_word():
+	for c in g.mine():
+		if c.dead and c.fix<=0:
+			return ["Rebuild %s"%c.title,"It has gone dark. Open it and choose Rebuild.","city_"+str(c.id),""]
+	return []
+const FIX={food="an Agri World",water="an Ice World",energy="a Reactor World",ore="a Mining World",metal="a Foundry"}
+func short_of(ahead=180.0):
+	# what will run out within so many seconds, and what has: once it's gone the cities slow down and it stops falling, so that can't be told from the rate
+	var L=[]
+	for k in FIX:
+		var have=g.res.get(k,0.0)
+		var r=g.rate.get(k,0.0)
+		if r<-.02 and have<-r*ahead or g.cur==0 and have<4.0 and g.mine().any(func(c): return c.eff<.8 and g.ind.uses(c).has(k)):
+			L.append(k)
+	return L
+func short_word():
+	var L=short_of()
+	if L.is_empty():
+		return []
+	var nm=Data.RNAME[L[0]].to_lower()
+	var kind={food="farm",water="ice",energy="energy",ore="mining",metal="foundry"}[L[0]]
+	return [("Out of %s" if g.res.get(L[0],0.0)<4.0 else "Running short of %s")%nm,"Build %s, or buy some at the Market."%FIX[L[0]]+lacks(kind),"build",""]
+func still():
+	# what a lesson about building something is still waiting for
+	var k={0:"mining",1:"foundry",2:"farm",8:"shipyard"}.get(step,"")
+	if k=="farm" and g.mine().any(func(c): return c.kind=="farm"):
+		k="ice"
+	if k=="" or g.mine().any(func(c): return c.kind==k):
+		return ""
+	return lacks(k)
+func lacks(k):
+	# what can't be paid for yet, and where glass comes from, since every bubble is made of it
+	var c=g.build_cost(k)
+	var L=[]
+	for q in c:
+		if g.res.get(q,0.0)<c[q]:
+			L.append("%d %s"%[ceili(c[q]-g.res.get(q,0.0)),Data.RNAME[q].to_lower()])
+	if L.is_empty():
+		return ""
+	return " Still needed: %s.%s"%[", ".join(L)," The Market sells glass, and a second Foundry can make it." if g.res.get("glass",0.0)<c.get("glass",0) else ""]
 func host_word():
 	# the Recall comes before anything else
 	if not g.hs.on():

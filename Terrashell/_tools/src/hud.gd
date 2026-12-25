@@ -515,9 +515,9 @@ func p_build():
 		card("%s is full"%par.title,"Pick another Home City, or build a new one: nine more bubbles can join it.","","",Callable(),false,"",["home",Color("ffb08a")])
 	if g.cur!=0 and not g.wd.supplied(g.cur): body.add_child(lab("Supplies aren't getting through. Nothing can be built here until a convoy arrives.",Color("ff9a7a"),17))
 	# what the empire is running short of, so the right card is obvious
-	var need=[]; for k in ["food","water","energy","ore","metal"]: if g.rate.get(k,0.0)<-.02 and g.res.get(k,0.0)<g.rate.get(k,0.0)*-240.0: need.append(k)
+	var need=g.gd.short_of(240.0)
 	if g.res.get("glass",0.0)<24.0 and g.rate.get("glass",0.0)<.25: body.add_child(lab("Nearly out of glass, and every bubble needs some. Buy it at the Market, or put a second Foundry on the Glassworks.",Color("ffb08a"),17))
-	if need.size()>0: var fix={food="an Agri World",water="an Ice World",energy="a Reactor World",ore="a Mining World",metal="a Foundry"}; body.add_child(lab("Running short of %s. Build %s."%[" and ".join(need.map(func(k): return Data.RNAME[k].to_lower())),", ".join(need.map(func(k): return fix[k]))],Color("ffb08a"),16))
+	if need.size()>0: body.add_child(lab("Running short of %s. Build %s."%[" and ".join(need.map(func(k): return Data.RNAME[k].to_lower())),", ".join(need.map(func(k): return Guide.FIX[k]))],Color("ffb08a"),16))
 	if g.cur!=0: body.add_child(lab("Out here you pay the credits now. The rest is brought from home, and the bubble opens when it's all arrived.",Color("8fc8e8"),16)); great_work(g.cur)
 	var allowed=Data.SPECIAL if g.cur==0 else Data.place(g.cur).kinds
 	for G in BGROUP:

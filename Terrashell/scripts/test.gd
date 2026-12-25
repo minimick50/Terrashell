@@ -3376,6 +3376,198 @@ func _ready():
 				g.camera(.1)
 			await shot("foe_"+th)
 		print("DONE")
+	if "newcomer" in want:
+		# the first hour or so of the real game, played by somebody who does what the Next card says and nothing much else, one thing every twenty-five seconds.
+		# prints every message as it's read, every new thing that's asked, what they did about it, and any stretch with nothing new in it. MIN= how long
+		seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 5)
+		g.hud.menu(false)
+		g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"},int(OS.get_environment("GSEED")) if OS.has_environment("GSEED") else 77)
+		var top_=null
+		var card_=""
+		var same_=0.0
+		var last_=0.0
+		var n_=0
+		var gaps_=[]
+		var tried={}
+		var until=float(OS.get_environment("MIN") if OS.has_environment("MIN") else "70")*60.0
+		var note2=func(w):
+			print("%5.1f min    %s"%[g.T/60.0,w])
+		var grow_=func():
+			# with nothing particular to do: whatever home hasn't got, then a level on whatever's cheapest
+			var h=g.seat()
+			for c in g.mine():
+				if g.gr.dist_open(c):
+					g.gr.grow(c,(c.id+c.dist.size())%2)
+					return "chooses a district for "+c.title
+			var have=g.specialists(h).map(func(c): return c.kind)
+			for k in ["mining","foundry","farm","ice","energy","garden","research","shipyard","military"]:
+				if not k in have and g.slots(h)<g.slot_max(h) and g.can(g.build_cost(k)):
+					g.build(k,h)
+					return "builds a "+k
+			for k in ["foundry","mining","energy","farm","garden"]:
+				if g.slots(h)<g.slot_max(h) and g.can(g.build_cost(k)) and g.res.cr>g.build_cost(k).cr*1.5:
+					g.build(k,h)
+					return "builds another "+k
+			var L=g.mine().filter(func(c): return c.level<g.level_max() and c.level<4 and g.can(g.up_cost(c)))
+			if L.size()>0:
+				L.sort_custom(func(x,y): return g.up_cost(x).get("cr",0)<g.up_cost(y).get("cr",0))
+				g.upgrade(L[0])
+				return "raises %s to level %d"%[L[0].title,L[0].level]
+			return ""
+		var act_=func(q):
+			var t=str(q[0])
+			var h=g.seat()
+			if g.ev!=null:
+				for i in g.ev.e.o.size():
+					var o=g.ev.e.o[i]
+					if g.ev!=null and g.ev.done=="" and not (o.has("crew") and not g.crew.has(o.crew)) and not (o.has("c") and not g.can(o.c)):
+						g.choose(i)
+				var e_=g.ev.e.get("t",g.ev.e.id) if g.ev!=null else ""
+				g.close_event()
+				return "answers a letter: "+str(e_)
+			if t=="Build a Mining World":
+				if g.can(g.build_cost("mining")):
+					g.build("mining",h)
+					return "builds it"
+			if t=="Build a Foundry":
+				if g.can(g.build_cost("foundry")):
+					g.build("foundry",h)
+					return "builds it"
+			if t=="Feed your people":
+				for k in ["farm","ice"]:
+					if not g.mine().any(func(c): return c.kind==k) and g.can(g.build_cost(k)):
+						g.build(k,h)
+						return "builds a "+k
+			if t.begins_with("Put a building"):
+				for c in g.mine():
+					for id in Builds.T:
+						if c.blds.size()<Builds.SLOTS and g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id)):
+							g.bl.build(c,id)
+							return "puts a %s in %s"%[id,c.title]
+			if t=="Look inside it":
+				g.stats_.room_seen=1
+				return "looks inside"
+			if t in ["Choose a research project","Pick a research project"]:
+				for k in RORDER+Data.TECH.keys():
+					if not g.tech.has(k) and g.why_locked(k)=="":
+						g.rp_target=k
+						return "chooses "+Data.TECH[k].name
+			if t=="Look at your star system":
+				g.stats_.saw_system=1
+				return "looks"
+			if t=="Explore a signal":
+				var w=g.wayfarer()
+				var L=g.signals.filter(func(x): return not x.done and not x.get("held",false) and x.type!="raiders")
+				if w!=null and w.order!="survey" and L.size()>0:
+					g.survey([w],L[0])
+					return "sends the Wayfarer to a signal"
+				return "waits for the Wayfarer"
+			if t.begins_with("Build a Shipyard"):
+				if not g.mine().any(func(c): return c.kind=="shipyard"):
+					if g.can(g.build_cost("shipyard")):
+						g.build("shipyard",h)
+						return "builds a shipyard"
+			if t.begins_with("Build a Shipyard") or t=="Build more warships":
+				for k in ["cruiser","frigate","corvette"]:
+					if g.why_ship(k)=="" and g.can(Data.SHIP[k].cost):
+						g.order_ship(k)
+						return "orders a "+k
+			if t=="Beat a gate guardian":
+				var to=[1,2,3].filter(func(x): return not g.gt.open(0,x) and g.exit_ready(0,x))
+				if to.size()>0 and g.gt.f==null:
+					var me=g.hud.strength(g.fleet_for("all"))
+					if me>=g.gt.rec(0,to[0])*1.1:
+						g.gt.challenge(to[0])
+						return "goes for the guardian, %d against %d"%[me,g.gt.rec(0,to[0])]
+					for k in ["frigate","corvette"]:
+						if g.why_ship(k)=="" and g.can(Data.SHIP[k].cost):
+							g.order_ship(k)
+							return "orders a %s, having %d and wanting %d"%[k,me,g.gt.rec(0,to[0])]
+			if t.begins_with("Settle"):
+				for i in g.wd.all():
+					if g.wd.found_why(i)=="" and g.can(g.wd.found_cost(i)):
+						g.wd.found(i)
+						return "sends a colony ship to "+Data.AREAS[i].name
+			if t.begins_with("Take "):
+				for i in g.wd.all():
+					if t=="Take "+Data.AREAS[i].name:
+						var F_=g.wd.fleet().filter(func(x): return g.warship(x) and x.title!="Wayfarer")
+						if g.ad.F.is_empty() and F_.size()>0:
+							g.ad.form(F_)
+						for n in g.ad.F:
+							g.ad.order(n,"take",i)
+							return "sends the fleet to "+Data.AREAS[i].name
+			if t.begins_with("You're nearly out of glass"):
+				if g.res.cr>90.0:
+					g.trade("glass",60)
+					return "buys glass"
+			if "The Market sells glass" in str(q[1]) and g.res.cr>400.0:
+				g.trade("glass",20)
+				return "buys glass"
+			if t.begins_with("Running short of ") or t.begins_with("Out of "):
+				var k={food="farm",water="ice",energy="energy",ore="mining",metal="foundry"}.get(t.trim_prefix("Running short of ").trim_prefix("Out of "),"")
+				if k!="" and g.slots(h)<g.slot_max(h) and g.can(g.build_cost(k)):
+					g.build(k,h)
+					return "builds a "+k
+			if t.begins_with("Shut the toll gate"):
+				for x in g.plo.V:
+					if x.kd=="toll" and not x.here and g.can(g.plo.pay_cost(x)):
+						g.plo.pay_off(x)
+						return "pays him off"
+			if t.begins_with("Give your warships"):
+				var F_=g.ad.loose()
+				if F_.size()>0:
+					var n=g.ad.form(F_)
+					g.ad.order(n,"guard",0)
+					return "forms a fleet"
+			for c in g.mine():
+				if c.dead and t.begins_with("Rebuild") and g.can(g.rebuild_cost()):
+					g.relight(c)
+					return "rebuilds "+c.title
+			return ""
+		while g.T<until:
+			for i in 25:
+				run(1.0)
+				var fresh=[]
+				for j_ in g.journal:
+					if top_!=null and is_same(j_,top_):
+						break
+					fresh.push_front(j_)
+				if g.journal.size()>0:
+					top_=g.journal[0]
+				for j_ in fresh:
+					print("%5.1f min  \"%s\""%[j_.t/60.0,j_.s])
+					if g.T-last_>240.0:
+						gaps_.append([snappedf(last_/60.0,.1),snappedf(g.T/60.0,.1)])
+					last_=g.T
+			await get_tree().process_frame
+			var q=g.gd.next()
+			if str(q[0])!=card_:
+				if card_!="" and same_>240.0:
+					print("%5.1f min  (that took %.1f minutes)"%[g.T/60.0,same_/60.0])
+				card_=str(q[0])
+				same_=0.0
+				print("%5.1f min  NEXT  %s. %s   [credits %d %+.1f, metal %d %+.1f, glass %d, food %d, water %d, energy %d, bubbles %d, strength %d]"%[g.T/60.0,q[0],q[1],g.res.cr,g.rate.get("cr",0.0),g.res.metal,g.rate.get("metal",0.0),g.res.glass,g.res.food,g.res.water,g.res.energy,g.total_bubbles(),g.hud.strength(g.fleet_for("all"))])
+				if not tried.has(card_) and n_<26:
+					n_+=1
+					tried[card_]=1
+					settle()
+					await shot("new_%02d"%n_)
+			same_+=25.0
+			var did_=act_.call(q)
+			# somebody told they still need something saves up for it, a while at least
+			if did_=="" and not ("Still needed" in str(q[1]) and same_<400.0):
+				did_=grow_.call()
+			if did_!="":
+				note2.call(did_)
+				last_=g.T
+			elif g.T-last_>240.0:
+				gaps_.append([snappedf(last_/60.0,.1),snappedf(g.T/60.0,.1)])
+				note2.call("(nothing to do or read for four minutes. credits %d, wants %s)"%[g.res.cr,card_])
+				last_=g.T
+		print("NEWCOMER quiet stretches ",gaps_)
+		print("NEWCOMER at the end: bubbles %d, places %d, strength %d, credits %d %+.1f, technologies %d, step %d"%[g.total_bubbles(),g.areas.filter(func(x): return x.won).size(),g.hud.strength(g.fleet_for("all")),g.res.cr,g.rate.get("cr",0.0),g.tech.size(),g.gd.step])
+		print("DONE")
 	if "guide" in want:
 		# the tutorial, step by step, then the Next card, goals, great projects, flare-ups and vaults
 		g.hud.menu(false)

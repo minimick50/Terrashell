@@ -32,6 +32,7 @@ var plan_cd=0.0
 var works={}
 var deal_t=40.0
 var news_t=150.0
+var told=[]
 var hist_t=0.0
 var done_n=0
 var nodes={}
@@ -47,6 +48,7 @@ func reset():
 	auto={}
 	deals=[]
 	news=[]
+	told=[]
 	tax=1
 	plan="none"
 	plan_cd=0.0
@@ -125,8 +127,10 @@ func tick(dt):
 	news_t-=dt
 	if news_t<=0 and g.mine().size()>=4:
 		news_t=randf_range(170,330)
-		var n=NEWS.pick_random()
+		var n=NEWS.filter(func(x): return not x[2] in told).pick_random()
 		if not news.any(func(x): return x.k==n[0]):
+			told.append(n[2])
+			told=told.slice(-6)
 			news.append({k=n[0],m=n[1],s=n[2],t=randf_range(150,260)})
 			for f in 2:
 				g.tr.st[f][n[0]]*=1.0/n[1] if n[1]>1.0 else 1.0+.9*(1.0-n[1])*2.0
