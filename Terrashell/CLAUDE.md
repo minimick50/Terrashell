@@ -99,6 +99,12 @@ The enemy's fortress, outpost and pylon are `_tools/blend/dominion.py` (`many()`
 
 `guide.gd` lets trouble interrupt a lesson: `dark_word`, `short_word` (`short_of` also knows when something has run out altogether), `guardian`, `settle`, and `lacks(cost)`, which says what's missing and who sells it. Test `newcomer` plays the first half hour doing what the Next card says and fails if the lessons can't be finished: `NEWMIN=70 GSEED=…` for longer, on other maps. Run it after touching the guide or the opening.
 
+The raiders' second act is theme `chair` in `plots.gd` (sorts `run` and `moot`, test `chair`): it takes over `Q[0]` when the Toll King's story is done and two captains are left. `low` and `up` hold what each captain has lost and gained, `job` a favour one of them wants, `lift` and `crown` how it ended, and `grip` turns them all into garrisons, for good. `War.say(r, text)` puts the right word for a captain in a sentence.
+
+**The simulation settles fights by arithmetic, so it can't show that a fight never starts.** Until 9.7 nobody could meet the Toll King, the Mother, the Auditor or the Thing Below. Test `meet` puts a real fleet in front of every sort of visitor: add any new one to it.
+
+Save work with `save.sh "message"`: it won't commit if a script doesn't parse.
+
 The test player in `road` saves up for glass and colony ships since 9.6 (`hold_`). Before that it spent every credit at once, stood still for an hour or two in the first galaxy, and made the beginning look longer than it was.
 
 The Lamp Road is `causeway.gd` (`g.cw`, test `lamproad`): spans `P[k]` between galaxy k and k+1, and `K` says which place it comes out at in each galaxy. `World.tree` treats a whole span as one more way between two places, so anything that uses `route` or `send` uses it.

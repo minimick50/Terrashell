@@ -10,6 +10,13 @@ Late-game sandbox   Your whole first galaxy settled, the way into the second ope
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
 
 WHAT'S NEW IN 9.7
+FIXED, AND IT MATTERS: nobody could ever stop the Toll King, the Mother, the Auditor or the Thing Below. However many ships you
+  had waiting, they moved on in the same moment they arrived, so the stories of the middle galaxies couldn't be finished.
+  A fleet that's waiting meets them now. If you have one of them on the road in a game you're playing, go and get them.
+The Empty Chair. When the Toll King is gone, every captain who's left wants his job. Their convoys cross your roads: stop them
+  and keep what's in them, or take the money and see nothing. One will offer to stand his men down if you take something off
+  another. Then they all meet in one room to settle it, in a place of yours, and you can break it up, or choose who wins.
+  Games already past the Toll King get it too, if two captains are still standing.
 Eight rooms built again, and all twelve made better. Look inside a city's buildings, or wheel all the way in.
   The bathhouse has a real pool: a tiled floor you can see through the water, lanterns mirrored in it, rings round everybody
   standing in it, and a waterfall down a rock face.
@@ -26,6 +33,7 @@ The Next card knows what's wrong. If something runs out or a city goes dark it s
   It tells you exactly what you're still missing and where to get it, how strong the guardian is, and what your fleet comes to.
 Fixed: once water or food had run out altogether, the warning went away.
 Nobody walks into the camera indoors, and the market doesn't tell you the same news twice running.
+Governors come from more than two families now.
 
 WHAT'S NEW IN 9.6
 The first two galaxies are half as large again, in new games. The Ember Reach has 24 places in place of 14, and the second

@@ -1,6 +1,6 @@
 # Worklog
 
-State: IN PROGRESS. 9.7 (the rooms rebuilt, and a first hour that explains itself) is packed and going through the full test list. To finish: every test passes, pictures compared with 9.6, push the commit to `main`, publish. The published game is 9.6.
+State: IN PROGRESS. 9.7 (rooms rebuilt, a first hour that explains itself, The Empty Chair, and visitors who can be met) is packed and going through the full test list. To finish: every test passes, pictures compared with 9.6, push the commit to `main`, publish. The published game is 9.6, in which the middle galaxies' stories can't be finished, so this one matters.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
@@ -23,13 +23,13 @@ Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no ne
 
 ## What needs the most work (worst first, as things look now)
 - [x] The first hour, as a new player sees it (9.7: test `newcomer`). Left to look at: raids that darken a city every six or seven minutes once the newcomer has a dozen bubbles.
-- [ ] The middle of the first galaxy: the test player goes 20 to 30 minutes between captains. Is there enough else going on?
+- [x] The middle of the first galaxy: The Empty Chair fills it from about 1 h 40 to 3 h 15 (9.7). From there to the second galaxy, at 4 h or so, is still mostly captains.
 - [ ] Rooms: all but the theatre (plain stage scenery) and the gun battery (9.5) were rebuilt or refurnished in 9.7 and set the standard.
 - [ ] The enemy's shield pylon and the Dominion's own strongholds (`nemesis`) beside the new fortresses. Raider toll gates use the Dominion's outpost in black: they could be the raiders' own.
 - [ ] Battles close to: hits, wrecks, engine trails, how a big ship dies.
 - [ ] The fifth galaxy is ten hours, and its last places are fought at even odds half an hour apart.
 - [ ] Half the cities in a late empire stand idle because their sheds are full (`BOOKS` lines in a `road` log).
-- [ ] Words: read every message, event and tooltip once for sense, length and repeats.
+- [ ] Words: every text has been checked by rule for grammar and spelling (9.7), and the first hour's messages read. The rest still want reading for sense and repeats.
 - [ ] Sound: never checked by ear, but levels, clipping and silences can be measured.
 - [ ] Speed late in the game, with everything settled (`perf`, `sums`, `brawl`).
 - [ ] Dead code, and models or sounds that nothing uses.
