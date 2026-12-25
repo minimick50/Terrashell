@@ -1,6 +1,6 @@
 # Worklog
 
-State: FINISHED. 9.7 is published from 8cec042, and the download matches the build that was tested. `next` is a little ahead of it: captains you've beaten want the chair too (built and tested, for 9.8). Nothing half done.
+State: IN PROGRESS. Session 2: looking for faults of the kind found in session 1, where the tests skip what a player really does (sending a fleet after a visitor, big jobs, duels, the Recall). The published game is 9.7.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
