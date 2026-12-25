@@ -6560,6 +6560,212 @@ func _ready():
 			no7.call("no thanks for it")
 		print("MEMORY %d MB, objects %d"%[Performance.get_monitor(Performance.MEMORY_STATIC)/1048576,Performance.get_monitor(Performance.OBJECT_COUNT)])
 		print("DONE")
+	if "jobs" in want:
+		# the big jobs, taken on by somebody who only does what a player can: escort the convoy, stand round the city, go for the yard. EARLY=1 with the fleet you have in the first hour
+		var noK=func(w):
+			printerr("SCRIPT ERROR: JOBS ",w)
+		g.hud.menu(false)
+		if OS.has_environment("EARLY"):
+			g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"},4242)
+			g.gd.step=99
+			run(1.0)
+			for k in g.res:
+				g.res[k]=maxf(g.res[k],20000.0)
+			for k in ["mining","foundry","farm","ice","shipyard","energy"]:
+				g.build(k,g.seat())
+				run(1.0)
+		else:
+			g.late_game()
+			run(2.0)
+		g.hud.show_panel("")
+		var B=g.bj
+		var calmK=func():
+			g.ev=null
+			g.ev_t=9e9
+			g.sg.sky_t=9e9
+			g.sg.fest_t=9e9
+			g.party=9e9
+			g.nest_t=9e9
+			g.rv.next=9e9
+			g.res_t=9e9
+			g.fn.next=9e9
+			g.bj.next=9e9
+			g.fn.on=null
+		var score={convoy=[],siege=[],yard=[]}
+		for k in (["convoy","siege","yard"] if not OS.has_environment("ONLY") else OS.get_environment("ONLY").split(",")):
+			for z in 4:
+				calmK.call()
+				for x in g.wd.fleet():
+					if g.warship(x) and not x is Mem and is_instance_valid(x) and x!=g.pilot:
+						var o=g.cur
+						g.wd.enter(x.ar)
+						g.gone(x)
+						g.sel.erase(x)
+						x.queue_free()
+						g.wd.store()
+						g.wd.enter(o)
+				g.wd.enter(0)
+				g.wd.look(0)
+				for x in g.ships.duplicate():
+					if x.side in [1,2]:
+						g.gone(x)
+						x.queue_free()
+				for c in (["frigate","corvette","corvette"] if OS.has_environment("EARLY") else ["cruiser","cruiser","frigate","frigate","frigate","corvette","corvette","corvette"]):
+					var s=g.add_ship(c,0,g.seat().position+Vector3(randf_range(-30,30),8,50))
+					s.home=s.position
+				run(1.0)
+				B.offer=null
+				B.on=null
+				B.make(k)
+				if B.offer==null:
+					noK.call("no place for "+k)
+					continue
+				if k!="convoy" and int(B.offer.a)!=0:
+					B.offer.a=0
+					if k=="siege":
+						var cc=g.mine().filter(func(c): return c.kind=="mining")[0]
+						B.offer.c=cc.id
+				var F_=g.ships.filter(func(s): return g.warship(s) and s.title!="Wayfarer" and s.side==0)
+				var me=g.hud.strength(F_)
+				var far_=int(B.offer.to)
+				B.take()
+				var v=int(B.on.v)
+				var W0=g.ships.filter(func(s): return s.has_meta("feat"))
+				if W0.size()>0:
+					print("JOBS   against ",W0.map(func(s): return Data.SHIP[s.cls].name)," strength ",int(g.hud.strength(W0))," guns ",snappedf(W0.reduce(func(x,s): return x+Data.SHIP[s.cls].dmg*s.dmgk/Data.SHIP[s.cls].cd,0.0),1),"   ours guns ",snappedf(F_.reduce(func(x,s): return x+Data.SHIP[s.cls].dmg*s.dmgk/Data.SHIP[s.cls].cd,0.0),1))
+				var d0=B.done[k]
+				var t0=g.T
+				var home_=0
+				while B.on!=null and g.T-t0<1000.0:
+					var J=B.on
+					if k=="convoy":
+						home_=J.home
+					var A_=g.wd.fleet().filter(func(s): return is_instance_valid(s) and not s is Mem and g.warship(s) and s.title!="Wayfarer" and s.hp>0)
+					for n in A_.size():
+						var s=A_[n]
+						if s.order in ["repair","flee"]:
+							continue
+						if k=="convoy":
+							var C_=B.alive()
+							if C_.size()>0 and (s.order!="guard" or not g.valid(s.guard)):
+								s.order="guard"
+								s.guard=C_[0]
+								s.tgt=null
+								s.off=g.formation(n,A_.size(),s)+Vector3(0,3,0)
+							if C_.size()>0 and s.ar!=C_[0].ar and s.way.is_empty():
+								g.wd.send([s],C_[0].ar,C_[0].position)
+						if k=="siege":
+							var c=g.wd.city(J.c)
+							if s.order!="guard" and s.tgt==null:
+								s.order="guard"
+								s.guard=c
+								s.off=g.formation(n,A_.size(),s)+Vector3(0,2,c.radius()+8)
+						if k=="yard" and (s.order!="attack" or not g.valid(s.tgt)):
+							# whoever is guarding it first, and then the yard
+							var W_=g.ships.filter(func(x): return x.has_meta("feat") and x.hp>0)
+							W_.sort_custom(func(x,y): return x.position.distance_to(s.position)<y.position.distance_to(s.position))
+							for x in g.cities:
+								if x.id==J.c:
+									s.tgt=W_[0] if W_.size()>0 and not OS.has_environment("RASH") else x
+									s.order="attack"
+									s.goal=null
+					if k=="siege" and g.T-t0>400.0 and int(g.T)%40<5:
+						print("JOBS   still about: ",g.ships.filter(func(s): return s.has_meta("feat") and s.hp>0).map(func(s): return [Data.SHIP[s.cls].name,s.order,int(s.hp),int(s.position.distance_to(g.wd.city(J.c).position)),s.tgt!=null,s.side]))
+					calmK.call()
+					fast(4.0)
+					await breathe()
+				var left_=g.hud.strength(g.wd.fleet().filter(func(s): return g.warship(s) and s.title!="Wayfarer"))
+				var ok=B.done[k]>d0
+				score[k].append(ok)
+				print("JOBS %-7s %s after %4d s  sent against %d with %d, %d left%s"%[k,"won " if ok else "LOST",int(g.T-t0),v,int(me),int(left_),"  %d home, to %s"%[home_,"another galaxy place" if far_>0 else "a neighbour"] if k=="convoy" else ""])
+		for k in score:
+			var w=score[k].count(true)
+			print("JOBS %s: %d of %d"%[k,w,score[k].size()])
+			if w*2<score[k].size():
+				noK.call("%s can hardly be won: %d of %d"%[k,w,score[k].size()])
+		print("DONE")
+	if "chase" in want:
+		# the button a player presses: a fleet at home, "Go after" or "Guard the galaxy", and everybody the stories send moving at their own pace. does it ever catch them?
+		# (not the Thing Below: it comes up five minutes after it's baited, where you chose, and you're told to have your ships there first)
+		var noJ=func(w):
+			printerr("SCRIPT ERROR: CHASE ",w)
+		g.start_war()
+		g.hud.menu(false)
+		run(2.0)
+		var P=g.plo
+		var calmJ=func():
+			g.ev=null
+			g.ev_t=9e9
+			g.fn.next=9e9
+			g.rv.next=9e9
+			g.bj.next=9e9
+			g.party=9e9
+			g.hs.next=9e9
+			g.fn.on=null
+		calmJ.call()
+		for i in Data.GAL[1].areas:
+			if g.fn.wild(i) and not g.areas[i].won and g.pe.theirs(i)<=0 and P.held(1).size()<6:
+				g.areas[i].won=true
+				if not g.wd.has(i):
+					g.wd.open_area(i)
+		for i in P.held(1):
+			if g.wd.hub(i)==null:
+				g.wd.settle(i,2)
+		var far_=int(P.rim(1))
+		for i in P.held(1):
+			if g.wd.route(0,i).size()>g.wd.route(0,far_).size():
+				far_=i
+		print("CHASE from home to ",Data.AREAS[far_].name," is ",g.wd.route(0,far_).size()," jumps")
+		var kinds=[["raiders","king",3,"a",420.0],["chair","run",5,"b",240.0],["swarm","mother",2,"a",420.0],["undead","walk",1,"b",240.0],["machines","audit",2,"a",420.0],["raiders","toll",1,"b",600.0],["chair","moot",2,"a",600.0]]
+		if OS.has_environment("ONLY"):
+			kinds=kinds.filter(func(x): return x[1] in OS.get_environment("ONLY").split(","))
+		for how in ["hunt","guard"]:
+			for q in kinds:
+				P.reset()
+				for s in g.wd.fleet():
+					if g.warship(s) and not s is Mem and is_instance_valid(s):
+						var o=g.cur
+						g.wd.enter(s.ar)
+						g.gone(s)
+						g.sel.erase(s)
+						s.queue_free()
+						g.wd.store()
+						g.wd.enter(o)
+				g.wd.enter(0)
+				for n in g.ad.F.keys():
+					g.ad.F.erase(n)
+				for c in 8:
+					var s=g.add_ship(["cruiser","flagship"][c%2],0,Vector3(randf_range(-30,30),8,60))
+					s.home=s.position
+				var L_=g.wd.fleet().filter(func(s): return g.warship(s) and s.title!="Wayfarer")
+				var n_=g.ad.form(L_)
+				P.Q[1]={th=q[0],a=q[2],n=1,t=9e9,f=0,b=0,sent=1,asked=9,low={},up={},kind=false,posts={},at=far_}
+				var h=P.add(1,q[1],"somebody",far_,g.hud.strength(L_)*.3,q[4])
+				h.r=0
+				h.dst=int(P.held(1)[0]) if int(P.held(1)[0])!=far_ else int(P.held(1)[-1])
+				h.left=3
+				if q[1]=="toll":
+					P.sit(h)
+				g.ad.order(n_,how,h.id if how=="hunt" else 1)
+				var was=int(P.Q[1][q[3]])
+				var t0=g.T
+				var met=-1
+				var went=[Data.AREAS[far_].name]
+				while P.V.has(h) and g.T-t0<1800.0:
+					calmJ.call()
+					fast(4.0)
+					if h.here and met<0:
+						met=int(g.T-t0)
+					if Data.AREAS[int(h.to)].name!=went[-1]:
+						went.append(Data.AREAS[int(h.to)].name)
+					if went.size()>9 and met<0:
+						break
+					await breathe()
+				var ok=met>=0 and int(P.Q[1][q[3]])!=was
+				print("CHASE %-5s %-6s %s  met after %d s, over after %d s, by way of %s  fleet says '%s'"%[how,q[1],"caught" if ok else "NEVER",met,int(g.T-t0),went,g.ad.F[n_].st if g.ad.F.has(n_) else "gone"])
+				if not ok:
+					noJ.call("a fleet told to %s never stops a %s"%[how,q[1]])
+		print("DONE")
 	if "meet" in want:
 		# everybody the stories send down the road, met by a fleet that got there first. each has to stop, fight, be beaten, and have it count
 		var noE=func(w):

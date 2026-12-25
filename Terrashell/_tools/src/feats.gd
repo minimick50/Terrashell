@@ -38,8 +38,8 @@ func gifts():
 	for k in KIND: for f in KIND[k].keep: o[f]=o.get(f,0.0)+KIND[k].keep[f]*mini(5,done[k])
 	return o
 func budget():
-	# how much to send: what you can field, but never less than this galaxy would throw at you
-	var me=g.hud.strength(g.wd.fleet().filter(func(s): return not s.cls in Data.CIV and s.drone==null))
+	# how much to send: what you can field, but never less than this galaxy would throw at you. the Wayfarer explores, so she isn't counted
+	var me=g.hud.strength(g.wd.fleet().filter(func(s): return not s.cls in Data.CIV and s.drone==null and s.cls!="scout"))
 	var rec=float(Gates.REC[clampi(g.tier_(),1,6)])
 	return maxf(me*.5,rec*.35)*[.75,1.0,1.15,1.3][g.diff]
 func prize(k):
@@ -237,6 +237,12 @@ func do_siege(_dt):
 	var c=g.wd.city(on.c)
 	if c==null or c.dead or c.hp<=0: return finish(false)
 	g.wd.enter(on.a)
+	for s in g.ships:
+		if s.has_meta("feat") and s.side==2 and s.order=="flee" and s.hp<s.maxhp*.36:
+			# broken, and running for it. he isn't coming back
+			s.remove_meta("feat")
+			s.local=true
+			s.fl=minf(s.fl,g.T+25.0)
 	var F=g.ships.filter(func(s): return s.has_meta("feat") and s.hp>0)
 	for s in F:
 		if s.order=="idle" and s.tgt==null:
