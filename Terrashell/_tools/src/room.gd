@@ -247,6 +247,10 @@ func sit_down(mn):
 			# at the ends of the reading tables, with something open in front of them
 			for i in 4: for s in [-1,1]: for e in [-.55,.55]: if r.randf()<.62: L.append([Vector3(e,0,-9.0+i*5.4+s*2.08),PI if s>0 else 0.0,["think","wait","look","talk","listen"]])
 			gather(L,[19,16,26,12,22,11,10])
+		"room_reactor_0":
+			for a in [52,72,108,128]: L.append([Vector3(cos(deg_to_rad(a))*8.45,0,-4.2+sin(deg_to_rad(a))*8.45),PI*.5-deg_to_rad(a)+PI+r.randf_range(-.2,.2),["think","look","talk","listen","wait"]])
+			for q in [[-6.6,-4.6,-PI*.5],[6.6,3.2,PI*.5],[-4.75,-9.4,.4],[1.6,-9.0,.1]]: L.append([Vector3(q[0],3.55 if absf(q[1]+9.2)<.5 else 0.0,q[1]),q[2],["look","think","talk"]])
+			gather(L,[1,8,3,2,4,21,5,16])
 		"room_lab_0":
 			for i in 3: for s in [-1,1]: for e in [-1.5,0.0,1.5]: if r.randf()<.58: L.append([Vector3(s*4.42,0,-8.0+i*6.4+e),s*PI*.5+r.randf_range(-.3,.3),["think","look","talk","listen","wait"]])
 			gather(L,[25,12,16,11,26,24,10])
@@ -388,6 +392,29 @@ func pour(L):
 				pm.subdivide_width=18
 				pm.subdivide_depth=24
 				wet_(pm,m,V.call(e.pts[i])).custom_aabb=AABB(Vector3(-1,-h.y,-1),Vector3(2,h.y+.5,2))
+		if e.name=="plasma":
+			# the middle, how wide and how tall (nothing for tall means a globe), and which colours
+			for i in range(0,e.pts.size()-2,3):
+				var h=V.call(e.pts[i+1])
+				var m=ShaderMaterial.new()
+				m.shader=load("res://shaders/plasma.gdshader")
+				m.set_shader_parameter("size",h)
+				m.set_shader_parameter("ball",h.y<=0.0)
+				if e.pts[i+2][0]>.5:
+					m.set_shader_parameter("cool",Vector3(.030,.018,.085))
+					m.set_shader_parameter("warm",Vector3(.30,.16,.95))
+					m.set_shader_parameter("hot",Vector3(.95,.80,1.45))
+				var me
+				if h.y<=0.0:
+					me=SphereMesh.new()
+					me.radius=h.x
+					me.height=h.x*2.0
+				else:
+					me=CylinderMesh.new()
+					me.top_radius=h.x
+					me.bottom_radius=h.x
+					me.height=h.y
+				wet_(me,m,V.call(e.pts[i]))
 		if e.name=="spark":
 			for q in e.pts: wet.append(sparks_(V.call(q)))
 	for f in falls:

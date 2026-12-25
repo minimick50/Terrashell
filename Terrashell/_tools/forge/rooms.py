@@ -345,29 +345,87 @@ def archring(k,x,y,z,w,h,t,m):
         for i in range(6): k.box(x+q*(w+t/2),y+i*h/6,z+.03,t,h/6-.02,.14,m,.015)
     for i in range(13): a=math.pi*(i+.5)/13; k.box(x+math.cos(a)*(w+t/2),y+h+math.sin(a)*(w*.55+t/2)-.09,z+.03,.19,.24,.14,m,.015,rz=math.degrees(a)-90)
 # ---------------------------------------------------------------- reactor core: a caged sun, a ring walk round it
+def tor(k,x,y,z,R,rr,m,seg=64,n=10,**kw):
+    """a ring with a round section"""
+    k.lathe(x,y,z,[(R+math.cos(a)*rr,math.sin(a)*rr) for a in np.linspace(-math.pi,math.pi,n+1)],m,seg,smooth=True,**kw)
+def dial(k,x,y,z,R,r,m='brass'):
+    """a round gauge facing forward: rim, white face, marks and a needle"""
+    k.lathe(x,y,z,[(0,0),(R,0),(R,.05),(R*.88,.05),(R*.84,.025),(0,.025)],m,28,rx=90); k.lathe(x,y,z+.026,[(0,0),(R*.84,0),(R*.84,.004),(0,.004)],'cream',24,rx=90)
+    for i in range(9): a=math.radians(220-i*32.5); k.box(x+math.cos(a)*R*.70,y+math.sin(a)*R*.70-.006,z+.032,.010,.012+R*.10,.004,'dark',0,rz=math.degrees(a)-90)
+    a=math.radians(r.uniform(-20,200)); k.beam((x-math.cos(a)*R*.12,y-math.sin(a)*R*.12,z+.040),(x+math.cos(a)*R*.62,y+math.sin(a)*R*.62,z+.040),.012,'clothr')
+def sector(k,x,y,z,r0,r1,a0,a1,m,skew=0.):
+    """a painted piece of a ring on the floor"""
+    k.add(np.array([(x+math.cos(a)*q,y,z+math.sin(a)*q) for q,a in ((r0,a0),(r1,a0+skew),(r1,a1+skew),(r0,a1))]),np.tile([0,1.,0],(4,1)),np.array([(0,2,1),(0,3,2)]),m)
+def turbine(k,x,z,q):
+    """a big machine lying along the wall: ribbed casing, end bells, a shaft, pipes in and out, on a bed of its own"""
+    k.box(x,0,z,2.7,.42,6.6,'gun',.06); [k.box(x+e*1.0,.42,z+f,.5,.75,.55,'hulld',.05) for e in (-1,1) for f in (-2.0,0,2.0)]
+    with k.at(x,1.95,z-2.75,0,rx=90):
+        pr=[(0,0),(.55,0),(.62,.10),(.62,.35),(1.02,.62)]
+        for i in range(5): y=.75+i*.80; pr+=[(1.10,y),(1.24,y+.06),(1.24,y+.20),(1.10,y+.26)]
+        k.lathe(0,0,0,pr+[(1.02,4.95),(.62,5.20),(.62,5.46),(.55,5.55),(0,5.55)],'copper' if q>0 else 'rust',56); tor(k,0,.36,0,.64,.07,'brass',40); tor(k,0,5.20,0,.64,.07,'brass',40)
+        for y in (.86,1.66,2.46,3.26,4.06): rivets(k,0,y+.02,0,1.25,28,'steel',.032)
+        k.lathe(0,-.75,0,[(0,0),(.17,0),(.17,.8),(0,.8)],'steel',20); k.lathe(0,5.5,0,[(0,0),(.17,0),(.17,.9),(0,.9)],'steel',20)
+    k.box(x,.42,z+3.05,1.0,1.75,.55,'hulld',.06); k.box(x-q*1.32,1.7,z,.10,.62,1.9,'brass',.02)
+    with k.at(x-q*1.38,2.0,z,-90*q): [dial(k,-.62+i*.62,0,0,.22,k.rng) for i in range(3)]
+    for f in (-1.6,1.6): k.tube([(x+q*.3,2.95,z+f),(x+q*.3,4.6,z+f),(x+q*1.9,4.6,z+f)],.24,'copper' if q<0 else 'steel',12); k.lathe(x+q*.3,3.65,z+f,[(.24,0),(.36,0),(.36,.09),(.24,.09)],'gun',22)
+    with k.at(x+q*.3-q*.42,3.95,z+1.6,0,rz=90): tor(k,0,0,0,.26,.035,'clothr',28); [k.beam((0,0,0),(math.cos(a)*.25,0,math.sin(a)*.25),.03,'clothr') for a in (0,2.09,4.19)]
+def console(k,x,z,ry,r,n=3):
+    """a desk to stand at: sloping top full of dials, levers and lamps"""
+    with k.at(x,0,z,ry):
+        k.box(0,0,0,1.9,.86,.72,'hulld',.05); k.box(0,.10,.37,1.7,.62,.03,'gun',.02); k.box(0,.86,0,2.0,.06,.80,'brass',.02)
+        with k.at(0,.92,-.12,0,rx=-24):
+            k.box(0,0,0,1.86,.62,.10,'gun',.03); [dial(k,-.66+i*.44,.36,.05,.17,r) for i in range(4)]; [k.box(-.80+i*.16,.10,.055,.06,.045,.03,r.choice(['redg','cyang','winh','winh']),.006) for i in range(11)]
+        for i in range(n): a=-.6+i*1.2/max(1,n-1); k.box(a,.92,.24,.16,.03,.10,'brass',.005); e=r.uniform(-.10,.10); k.beam((a,.93,.24),(a,1.20,.24+e),.026,'steel'); k.ball(a,1.22,.24+e,.042,'clothr',10)
 def reactor(k):
-    frame(k,('hulld','plated','hulld','asphalt'),('walld','hulld'),'gun','wind',roof='hulld',lamp='#bfe0ff',lp=6.)
-    # warning stripes in a ring
-    for i in range(40): a=i*2*math.pi/40; k.box(math.cos(a)*5.2,.0,-3+math.sin(a)*5.2,.5,.02,.3,'yellow' if i%2 else 'black',0,ry=-math.degrees(a))
-    parts.reactor(k,0,0,-3,2.6,9.0,'hot','#ff7a30','hotw','gun')
-    # the ring walk at half height, with stairs up
-    n=48
-    for i in range(n):
-        a=i*2*math.pi/n; k.box(math.cos(a)*4.6,3.6,-3+math.sin(a)*4.6,1.4,.12,.66,'plated',.01,ry=-math.degrees(a))
-    parts.railing(k,[(math.cos(a)*5.25,3.72,-3+math.sin(a)*5.25) for a in np.linspace(0,2*math.pi,37)],h=1.0,m='yellow')
-    for i in range(6): a=i*math.pi/3+.3; k.box(math.cos(a)*5.1,0,-3+math.sin(a)*5.1,.25,3.6,.25,'gun',.02)
-    with k.at(6.2,0,4.0,0): parts.stairs(k,0,0,0,3.6,1.0,90)
-    # coolant pipes to the walls, and the control desks
+    frame(k,('hulld','plated','hulld','asphalt'),('walld','hulld'),'gun','wind',roof='hulld',lamp='#cfe2f4',lp=10.)
+    r=k.rng; r2=random.Random(23); CZ=-4.2; cs=lambda a,R:(math.cos(a)*R,CZ+math.sin(a)*R)
+    # the well it stands in: a stepped base, bolts all round, a grating and a painted line you don't cross
+    k.lathe(0,0,CZ,[(0,0),(3.7,0),(3.7,.10),(3.55,.16),(3.3,.16),(3.3,.42),(2.75,.50),(2.75,.80),(2.35,.92),(2.35,1.10),(0,1.10)],'gun',96); rivets(k,0,.17,CZ,3.45,40,'steel',.05); rivets(k,0,.52,CZ,2.95,32,'brass',.045); k.lathe(0,1.09,CZ,[(1.62,0),(2.30,0),(2.30,.05),(1.62,.05)],'brass',80)
+    for i in range(72):
+        a=i*math.pi/36; sector(k,0,.008,CZ,3.98,4.26,a,a+math.pi/36,'yellow' if i%2 else 'black',.05)
+    # the bottle, with coils round it on posts, and a collar at the top
+    for i in range(8): a=i*math.pi/4+.39; x,z=cs(a,2.14); k.box(x,1.1,z,.20,5.9,.20,'hulld',.03,ry=-math.degrees(a)); [k.box(*(cs(a,1.98)[0],1.55+j*1.30,cs(a,1.98)[1]),.34,.30,.24,'brass',.03,ry=-math.degrees(a)) for j in range(4)]
+    for j in range(4):
+        y=1.70+j*1.30
+        for t in range(4): tor(k,0,y-.12+t*.08,CZ,1.78+.05*(t%2),.052,'copper',72,8)
+        k.lathe(0,y-.23,CZ,[(1.68,0),(1.92,0),(1.92,.05),(1.68,.05)],'gun',64); k.lathe(0,y+.18,CZ,[(1.68,0),(1.92,0),(1.92,.05),(1.68,.05)],'gun',64)
+    k.lathe(0,6.35,CZ,[(1.50,0),(2.35,0),(2.45,.12),(2.45,.55),(2.1,.75),(1.55,1.25),(1.1,1.7),(1.1,2.6),(0,2.6)],'gun',80); rivets(k,0,6.62,CZ,2.47,36,'brass',.05); k.lathe(0,6.98,CZ,[(2.02,0),(2.20,0),(2.20,.09),(2.02,.09)],'copper',72); k.lathe(0,1.10,CZ,[(1.45,0),(1.62,0),(1.62,.22),(1.52,.30),(1.45,.30)],'brass',72)
+    for i in range(6):
+        a=i*math.pi/3+.52; x0,z0=cs(a,2.1); x1,z1=cs(a,4.2); k.tube([(x0,6.75,z0),(x1,6.75,z1),(x1,H+.2,z1)],.26,'copper' if i%2 else 'steel',12); k.lathe(x1,7.35,z1,[(.26,0),(.38,0),(.38,.10),(.26,.10)],'gun',22)
+    for y,p in ((2.0,5.),(4.2,5.),(6.0,3.)): 
+        for i in range(5): a=i*1.2566+.3; x,z=cs(a,2.75); k.light(x,y,z,'#ff8038',p*.55)
+    # a walk round the back of it, half way up, with stairs down both sides
+    n=30; A=[math.pi*(1.0+ (i+.5)/n) for i in range(n)]; RY=3.5
+    for a in A:
+        x,z=cs(a,4.75); k.box(x,RY,z,1.25,.05,.50,'plated',.008,ry=-math.degrees(a)); 
+        for e in (-.5,.5): xx,zz=cs(a,4.75+e*1.25); k.box(xx,RY-.12,zz,.08,.20,.53,'gun',.01,ry=-math.degrees(a))
+    for R_ in (4.16,5.34):
+        for h in (.52,1.02): rod(k,[(cs(a,R_)[0],RY+h,cs(a,R_)[1]) for a in np.linspace(math.pi,2*math.pi,25)],.026,'brass' if h>1 else 'steel')
+        for a in np.linspace(math.pi,2*math.pi,17): k.box(cs(a,R_)[0],RY+.05,cs(a,R_)[1],.04,.98,.04,'steel',0)
+    for a in np.linspace(math.pi+.25,2*math.pi-.25,5): k.box(cs(a,4.75)[0],0,cs(a,4.75)[1],.22,RY-.1,.22,'gun',.02,ry=-math.degrees(a)); k.lathe(cs(a,4.75)[0],0,cs(a,4.75)[1],[(0,0),(.26,0),(.26,.07),(0,.07)],'gun',18)
     for q in (-1,1):
+        for i in range(12): k.box(q*4.75,RY-.02-(i+1)*RY/12.5,CZ+.35+i*.34,1.15,.05,.30,'plated',.006)
+        for e in (-.60,.60):
+            k.beam((q*4.75+e,RY-.10,CZ+.2),(q*4.75+e,.02,CZ+4.55),.10,'gun'); rod(k,[(q*4.75+e,RY+1.02,CZ),(q*4.75+e,RY+.98,CZ+.3),(q*4.75+e,1.0,CZ+4.55)],.026,'brass'); [k.box(q*4.75+e,RY-.1-i*.85,CZ+.3+i*1.06,.035,1.05,.035,'steel',0) for i in range(5)]
+    # turbines along both walls, fat cables across the floor to them, and stacks of white insulators
+    for q in (-1,1):
+        turbine(k,q*8.4,-6.6,q); turbine(k,q*8.4,2.2,q)
+        for j in range(4):
+            rod(k,[(q*2.9,.10,CZ+.6+j*.16),(q*4.0,.09,CZ+1.7+j*.18),(q*5.8,.09,CZ+2.0+j*.20),(q*6.9,.10,CZ+2.2+j*.2),(q*7.4,.45,CZ+2.2+j*.2)],.062,['dark','clothr','dark','copper'][j])
         for i in range(3):
-            z=-10+i*5; k.tube([(q*2.4,6.5,z*.3-3),(q*6,7.4,z),(q*(W-.8),7.4,z)],.45,'copper' if i%2 else 'steel',10)
-        for i in range(3):
-            x=q*8.5; z=3+i*3.4; k.box(x,0,z,1.4,1.0,2.4,'gun',.04,taper=.8); k.box(x-q*.3,1.0,z,.9,.5,2.2,'dark',.04,rz=q*25)
-            for j in range(4): k.box(x-q*.6,1.25,z-.8+j*.55,.02,.25,.4,['cyang','winh','redg','cyang'][j],0)
-    k.light(0,1.0,-3,'#ff8030',14.); k.light(0,7,-3,'#ff9040',10.)
-    walkpath(k,[(-3.0,13),(-4.0,7.5),(-6.4,2.0),(-6.8,-3),(-6.4,-8.5),(-3.0,-10.6),(0,-11.2),(3.0,-10.6),(6.4,-8.5),(6.8,-3),(6.6,1.0),(4.5,6.5),(3.0,13)])
-    cams(k,[[(6.8,2.2,-9),(0,4,-3)],[(6.8,1.8,0),(0,3,-3)],[(0,2.0,12.5),(0,4.5,-3)],[(-6.8,1.8,0),(0,3,-3)],[(-6.8,2.6,-9),(0,5,-3)]])
-    glows(k,[(0,2,-3),(0,4.5,-3),(0,6.5,-3)])
+            z=8.2+i*1.7; x=q*9.3; k.box(x,0,z,1.3,1.05,1.25,'hulld',.05); [k.box(x-q*.66,.15+j*.2,z,.03,.10,1.0,'gun',0) for j in range(4)]
+            for e in (-.3,.3): k.lathe(x,1.05,z+e,[(.05,0)]+[p for t in range(6) for p in ((.17,.05+t*.13),(.17,.09+t*.13),(.07,.13+t*.13))]+[(.05,.90),(0,.90)],'cream',20); k.ball(x,2.02,z+e,.09,'copper',12)
+            if i<2: rod(k,[(x,2.02,z+.3),(x,1.88,z+.85),(x,2.02,z+1.4)],.02,'copper')
+    # the desks, in a curve, where the watch is kept, with stools and a lamp over each
+    for i,a in enumerate((52,72,108,128)):
+        t=math.radians(a); x,z=math.cos(t)*7.6,CZ+math.sin(t)*7.6; console(k,x,z,90-a,r2); hx,hz=math.cos(t)*7.4,CZ+math.sin(t)*7.4; pendant(k,hx,3.6,hz,H-.4,5.0,'#ffd9a0')
+    for q in (-1,1): k.lathe(q*4.9,0,6.4,[(0,0),(.22,0),(.20,.03),(.04,.06),(.04,.60),(.19,.63),(.19,.68),(0,.70)],'wood',22)
+    k.box(0,5.6,CZ-9.9,5.2,1.7,.16,'gun',.03); 
+    for i in range(3): dial(k,-1.65+i*1.65,6.45,CZ-9.82,.66,r2)
+    walkpath(k,[(-2.6,13),(-2.4,9),(-1.0,6.6),(1.0,6.6),(2.4,9),(6.3,8.4),(6.4,5.0),(6.3,1.0),(6.4,-5),(5.8,-10.6),(0,-11.4),(-5.8,-10.6),(-6.4,-5),(-6.3,1.0),(-6.4,5.0),(-6.3,8.4),(-2.6,11)])
+    cams(k,[[(2.4,2.4,11.6),(-.3,3.5,-4.2)],[(-5.9,2.1,5.6),(.8,3.2,-4.4)],[(6.2,2.3,7.4),(8.6,1.7,-1.6)],[(.4,5.4,6.8),(0,3.3,-4.2)],[(5.9,1.9,2.2),(-1.2,3.7,-4.6)]])
+    glows(k,[(0,2,CZ+1.9),(0,6.0,CZ+1.9)])
+    hard(k,'plasma',[(0,3.88,CZ),(1.42,5.3,0),(0,0,0)])
 # ---------------------------------------------------------------- chapel: pews, candles, tall coloured windows
 def candle(k,x,y,z,h,s=1.):
     k.lathe(x,y,z,[(0,0),(.048*s,0),(.046*s,h*.96),(.034*s,h),(0,h-.012)],'cream',12); k.box(x,y+h-.01,z,.008,.03,.008,'dark',0); k.lathe(x,y+h+.012,z,[(0,0),(.017*s,.016*s),(.019*s,.034*s),(.010*s,.075*s),(0,.105*s)],'fire',8,smooth=True)
