@@ -1,4 +1,4 @@
-TERRASHELL - version 9.6: a longer beginning (Claude build)
+TERRASHELL - version 9.7: come inside (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,19 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 9.7
+Four rooms built again, and all twelve made better. Look inside a city's buildings, or wheel all the way in.
+  The bathhouse has a real pool: a tiled floor you can see through the water, lanterns mirrored in it, rings round everybody
+  standing in it, and a waterfall down a rock face.
+  The chapel has real stained glass, with a round window over the altar, an organ, and the bell in a frame of its own.
+  The refinery has a ladle that pours, a bed of bars cooling from yellow to black, a rolling mill, furnaces and a steam hammer.
+  The market has a fountain that runs, and the greenhouse a pond with lilies you can look down into.
+  Every room has a pair of proper doors. They used to open straight on to space.
+The Next card knows what's wrong. If something runs out or a city goes dark it says so at once, even in the middle of a lesson.
+  It tells you exactly what you're still missing and where to get it, how strong the guardian is, and what your fleet comes to.
+Fixed: once water or food had run out altogether, the warning went away.
+Nobody walks into the camera indoors, and the market doesn't tell you the same news twice running.
 
 WHAT'S NEW IN 9.6
 The first two galaxies are half as large again, in new games. The Ember Reach has 24 places in place of 14, and the second

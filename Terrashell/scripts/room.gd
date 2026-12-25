@@ -450,6 +450,41 @@ func pour(L):
 			var pm=PlaneMesh.new()
 			pm.size=Vector2(h.x*2.0,(h.z if rd<=0.0 else rd)*2.0)
 			wet_(pm,m,c)
+	# "window": coloured glass with the light behind it. the middle, how far each way (and whether it's the round one), and which way it faces with a number of its own
+	for e in L:
+		if e.name!="window":
+			continue
+		for i in range(0,e.pts.size()-2,3):
+			var c=V.call(e.pts[i])
+			var h=V.call(e.pts[i+1])
+			var d=V.call(e.pts[i+2])
+			var m=ShaderMaterial.new()
+			m.shader=load("res://shaders/stained.gdshader")
+			m.set_shader_parameter("half_",Vector2(h.x,h.y))
+			m.set_shader_parameter("rose",h.z>.5)
+			m.set_shader_parameter("seed",d.y)
+			var qm=QuadMesh.new()
+			qm.size=Vector2(h.x,h.y)*2.0
+			var n=wet_(qm,m,c)
+			n.rotation.y=atan2(d.x,d.z)
+			if h.z>.5:
+				continue
+			# the light it lets in: a beam slanting down across the aisle, and the colours where it lands
+			for k in 2:
+				var b=ShaderMaterial.new()
+				b.shader=load("res://shaders/shaft.gdshader")
+				b.set_shader_parameter("pool",k==1)
+				b.set_shader_parameter("seed",d.y+c.z)
+				b.set_shader_parameter("col",[Color(.075,.045,.028),Color(.036,.045,.075),Color(.075,.054,.026),Color(.036,.062,.045)][int(d.y)%4])
+				var bm=QuadMesh.new()
+				if k==0:
+					bm.size=Vector2(h.x*2.1,6.6)
+					var x=wet_(bm,b,c+Vector3(d.x*2.05,-2.1,0))
+					x.basis=Basis(Vector3(0,0,1),Vector3(-d.x*.62,.78,0).normalized(),Vector3(-d.x*.78,-.62,0).normalized())
+				else:
+					bm.size=Vector2(h.x*2.3,3.6)
+					var x=wet_(bm,b,Vector3(c.x+d.x*3.3,.035,c.z))
+					x.basis=Basis(Vector3(0,0,1),Vector3(-d.x,0,0),Vector3(0,1,0))
 	# "melt": metal that has been poured. where, how far each way (and whether it's round), and which way it runs. "pour": the stream itself. "spark": what flies off
 	for e in L:
 		if e.name=="melt":

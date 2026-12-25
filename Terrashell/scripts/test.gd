@@ -3378,7 +3378,7 @@ func _ready():
 		print("DONE")
 	if "newcomer" in want:
 		# the first hour or so of the real game, played by somebody who does what the Next card says and nothing much else, one thing every twenty-five seconds.
-		# prints every message as it's read, every new thing that's asked, what they did about it, and any stretch with nothing new in it. MIN= how long
+		# prints every message as it's read, every new thing that's asked, what they did about it, and any stretch with nothing new in it. NEWMIN= how many minutes
 		seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 5)
 		g.hud.menu(false)
 		g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"},int(OS.get_environment("GSEED")) if OS.has_environment("GSEED") else 77)
@@ -3389,7 +3389,7 @@ func _ready():
 		var n_=0
 		var gaps_=[]
 		var tried={}
-		var until=float(OS.get_environment("MIN") if OS.has_environment("MIN") else "70")*60.0
+		var until=float(OS.get_environment("NEWMIN") if OS.has_environment("NEWMIN") else "36")*60.0
 		var note2=func(w):
 			print("%5.1f min    %s"%[g.T/60.0,w])
 		var grow_=func():
@@ -3586,6 +3586,8 @@ func _ready():
 				note2.call("(nothing to do or read for four minutes. credits %d, wants %s)"%[g.res.cr,card_])
 				last_=g.T
 		print("NEWCOMER quiet stretches ",gaps_)
+		if until>2100.0 and g.gd.step<Guide.STEPS.size()-1:
+			printerr("SCRIPT ERROR: NEWCOMER is still on lesson ",g.gd.step+1)
 		print("NEWCOMER at the end: bubbles %d, places %d, strength %d, credits %d %+.1f, technologies %d, step %d"%[g.total_bubbles(),g.areas.filter(func(x): return x.won).size(),g.hud.strength(g.fleet_for("all")),g.res.cr,g.rate.get("cr",0.0),g.tech.size(),g.gd.step])
 		print("DONE")
 	if "guide" in want:

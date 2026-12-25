@@ -1,6 +1,6 @@
 # Worklog
 
-State: IN PROGRESS. Session 1 of the holiday: the first hour, step by step, as a new player sees it. The published game is 9.6, and nothing half done is in it.
+State: IN PROGRESS. 9.7 (rooms, and a first hour that explains itself) is written, packed and going through the full test list. To finish: every test passes, pictures compared with 9.6, push the commit to `main`, publish. The published game is 9.6.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
@@ -22,9 +22,9 @@ The owner's words: "quality is mandatory", the whole time. Nothing may ever look
 Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no new galaxies, the settled looks stay as they are, no portraits painted, nothing personal in the repository.
 
 ## What needs the most work (worst first, as things look now)
-- [ ] The first hour, as a new player sees it. Nobody has looked at it step by step since the map grew. Is there always something to do, does every message make sense, is anything on screen before it means anything?
+- [x] The first hour, as a new player sees it (9.7: test `newcomer`). Left to look at: raids that darken a city every six or seven minutes once the newcomer has a dozen bubbles.
 - [ ] The middle of the first galaxy: the test player goes 20 to 30 minutes between captains. Is there enough else going on?
-- [ ] Rooms: bathhouse (flat grey water, six-sided lanterns), chapel, refinery and archive next to the greenhouse and the new gun battery. The lower half of several rooms is very dark.
+- [ ] Rooms: bathhouse, chapel, refinery, fountain and pond are done (9.7). Next: the reactor (its column burns out to a flat pale block), the laboratory (bare floor, plain boxes), the workshop (dark, empty floor), then the observatory and archive.
 - [ ] The enemy's shield pylon and the Dominion's own strongholds (`nemesis`) beside the new fortresses. Raider toll gates use the Dominion's outpost in black: they could be the raiders' own.
 - [ ] Battles close to: hits, wrecks, engine trails, how a big ship dies.
 - [ ] The fifth galaxy is ten hours, and its last places are fought at even odds half an hour apart.
