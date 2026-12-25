@@ -1,6 +1,6 @@
 # Worklog
 
-State: FINISHED (sessions 2 and 3, 25 December 16:20). 9.8 is published, `main` and `next` are the same, nothing is running or half done. Start the next session at step 1.
+State: IN PROGRESS. Session 4 (25 December 19:35): lines that repeat too often (distress, raids, market, frontier), then how the later galaxies play. The published game is 9.8.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
