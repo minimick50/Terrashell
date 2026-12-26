@@ -8710,6 +8710,7 @@ func _ready():
 		for n in 40:
 			g.res.cr=0.0
 			run(2.0)
+			await get_tree().process_frame
 		if gf.fix>0.0 or not gf.dead:
 			printerr("SCRIPT ERROR: GOVERNORS rebuilt with nothing to build with")
 		for k in ["cr","metal","glass","ore","food","water","energy","circuits","hull","parts"]:
@@ -8719,12 +8720,16 @@ func _ready():
 		print("GOVERNORS rebuild: under way ",gf.fix>0.0," by ",gf.gov.n)
 		if gf.fix<=0.0:
 			printerr("SCRIPT ERROR: GOVERNORS left a city in the dark")
-		run(150.0)
+		for n in 30:
+			run(5.0)
+			await get_tree().process_frame
 		if gf.dead:
 			printerr("SCRIPT ERROR: GOVERNORS never finished it")
 		gf.hp=gf.maxhp*.5
 		gf.hit_at=-99.0
-		run(75.0)
+		for n in 15:
+			run(5.0)
+			await get_tree().process_frame
 		print("GOVERNORS mend: ",gf.rep or gf.hp>gf.maxhp*.55)
 		if not gf.rep and gf.hp<gf.maxhp*.55:
 			printerr("SCRIPT ERROR: GOVERNORS live with cracked glass")
