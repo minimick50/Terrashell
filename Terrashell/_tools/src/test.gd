@@ -4959,7 +4959,7 @@ func _ready():
 		print("DONE")
 	if "maps" in want:
 		# maps are made again from their seed when a save is loaded, so the old kinds must never change. HASHES are what they were
-		for kind_ in [0,1,2,3]:
+		for kind_ in [0,1,2,3,4]:
 			var o_=""
 			for sd_ in [-1,7,77,4242,900001]:
 				Data.make(sd_,kind_)
@@ -4967,7 +4967,7 @@ func _ready():
 			print("MAPS kind %d  %s"%[kind_,o_])
 		var low=1000000
 		for n in 40:
-			Data.make(n*7919+13,4)
+			Data.make(n*7919+13,4+n%2)
 			var W_=[]
 			for k in 5: W_.append(Data.GAL[k].areas.size())
 			var R0=Data.REG.filter(func(q): return q.k==0)
@@ -4982,7 +4982,7 @@ func _ready():
 				for i in Data.AREAS.size():
 					if not seen_.has(i) and (i in Data.AREAS[c_].to or c_ in Data.AREAS[i].to): seen_[i]=1; q_.append(i)
 			var near_=1e9
-			for k in 2:
+			for k in 5 if Data.far else 2:
 				var L_=Data.GAL[k].areas
 				for i in L_:
 					for j in L_:
@@ -4992,7 +4992,7 @@ func _ready():
 						if d_<900.0: printerr("SCRIPT ERROR: MAPS %s (%d) and %s (%d) are %d apart in galaxy %d of map %d"%[Data.AREAS[i].name,i,Data.AREAS[j].name,j,d_,k,n])
 			low=mini(low,int(near_))
 			if n<8: print("MAPS wide ",W_," captains ",R0.map(func(q): return q.areas.size())," lords ",R1.map(func(q): return q.areas.size())," nearest ",int(near_))
-			if W_!=[24,36,30,33,37] and n==0: print("MAPS sizes ",W_)
+			if W_!=([24,36,42,48,53] if Data.far else [24,36,30,33,37]): printerr("SCRIPT ERROR: MAPS sizes ",W_)
 			if R0.size()!=4 or R0.any(func(q): return q.areas.size()<3): printerr("SCRIPT ERROR: MAPS captains ",R0.map(func(q): return q.areas.size()))
 			if R1.size()<3: printerr("SCRIPT ERROR: MAPS only %d lords in the second galaxy"%R1.size())
 			if seen_.size()!=Data.AREAS.size(): printerr("SCRIPT ERROR: MAPS somewhere can't be got to: %d of %d"%[seen_.size(),Data.AREAS.size()])

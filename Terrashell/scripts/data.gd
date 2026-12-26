@@ -250,8 +250,11 @@ const WILDS_WAR=[10,21,27,31,35]      # and on maps made from 8.7 on
 const WILDS_WIDE=[20,33,27,31,35]      # and from 9.6 on, when the first two galaxies were made half as large again
 const NAME1B=["Aster","Bobbin","Cassock","Dovetail","Eddy","Foxglove","Gudgeon","Hawser","Isinglass","Juniper","Knapweed","Lodestar","Mullion","Nutmeg","Oxbow","Pumice","Quoin","Rowan","Shuttle","Teasel","Undercroft","Verdigris","Windlass","Yeoman","Almanac","Brindle","Cresset","Damson","Escapement","Furlong","Gossamer","Hobnail","Ironwort","Kiln","Lacquer","Mizzen","Nightjar","Orchard","Pilchard","Quarry","Ratline","Sorrel","Tamarisk","Vellum","Wherry","Bulwark","Capstan","Dimity","Elder","Fallstaff","Girder","Halyard","Jetsam","Lichen","Magpie","Pennant","Rampion","Sedge","Turnstile","Withy","Axle","Bracken","Corbel","Driftwood"]
 const NAME1C=["Alder","Bracket","Chantry","Elbow","Fennel","Hollin","Inkcap","Jetty","Kerbstone","Parish","Rennet","Scullery","Thatch","Vestry","Wicket","Aglet","Dimple","Gannet","Mattock","Bodkin","Quillet","Umbel","Samphire","Thimblerig","Pinafore","Larkspur","Trivet","Porridge","Mangle","Pippin"]      # and the longer beginning needs more of them
+const WILDS_FAR=[20,33,39,46,51]      # and from 10.1 on, when the last three were as well
+const NAME1D=["Bannister","Bellwether","Bittern","Burdock","Calico","Candlewick","Caraway","Chandler","Cinnamon","Clapper","Coracle","Cowslip","Curlew","Doorstep","Dormouse","Farthing","Feverfew","Gaslight","Gooseberry","Haberdash","Hatpin","Hedgerow","Hollyhock","Jamjar","Kipper","Lamplight","Lantana","Marigold","Medlar","Mothball","Oatmeal","Paraffin","Parsnip","Periwinkle","Pewit","Ploughshare","Quince","Rigmarole","Saffron","Sixpence","Snuffbox","Sparrow","Spindle","Tallyman","Teacup","Thistle","Tollgate","Turnpike","Wainscot","Woodbine"]
 static var big=false
 static var wide=false          # maps made from 9.6 on: four captains in the first galaxy, and five or six lords in the second
+static var far=false           # maps made from 10.1 on: the last three galaxies half as large again
 static var open_end=false      # maps made from 8.6 on hide nothing behind the Throne. a map is made again from its seed, so older saves keep theirs
 static var war=false      # maps made from 8.7 on: more places, and every one the enemy holds has a job (war.gd)
 static var REG=[]         # their regions: {k galaxy, m stronghold, keep, areas}
@@ -346,6 +349,7 @@ static func wilds(A,r):
 	var n1=NAME1.duplicate()
 	if war: n1.append_array(NAME1B)
 	if wide: n1.append_array(NAME1C)
+	if far: n1.append_array(NAME1D)
 	var owned={}
 	REG=[]
 	for i in range(n1.size()-1,0,-1):
@@ -359,7 +363,7 @@ static func wilds(A,r):
 		for m in majors: pts.append([m,A[m].o])
 		var fresh=[]
 		var open_=war and (k>0 or wide)
-		for q in (WILDS_WIDE if wide else WILDS_WAR if war else WILDS)[k]:
+		for q in (WILDS_FAR if far else WILDS_WIDE if wide else WILDS_WAR if war else WILDS)[k]:
 			var p=Vector3.ZERO
 			var gap_=-1.0
 			var gp_=Vector3.ZERO
@@ -367,7 +371,7 @@ static func wilds(A,r):
 				var a=r.randf()*TAU
 				var d=r.randf_range(1700,8300 if open_ else 7600)
 				p=Vector3(cos(a)*d,r.randf_range(-420,420),sin(a)*d)
-				if pts.all(func(x): return Vector2(x[1].x-p.x,x[1].z-p.z).length()>((1420.0 if not wide or k!=1 else 1280.0) if open_ else 1750.0)): break
+				if pts.all(func(x): return Vector2(x[1].x-p.x,x[1].z-p.z).length()>((1180.0 if far and k>2 else 1280.0 if wide and k==1 or far and k>1 else 1420.0) if open_ else 1750.0)): break
 				if wide:
 					# if there's no gap wide enough, the widest there was
 					var cl_=pts.map(func(x): return Vector2(x[1].x-p.x,x[1].z-p.z).length()).min()
@@ -455,6 +459,7 @@ static func make(seed_:int,big_=false)->Array:
 	open_end=big and int(big_)>=2
 	war=big and int(big_)>=3
 	wide=big and int(big_)>=4
+	far=big and int(big_)>=5
 	# seed -1 is the old fixed map, for games saved before galaxies
 	gseed=seed_
 	var r=RandomNumberGenerator.new()

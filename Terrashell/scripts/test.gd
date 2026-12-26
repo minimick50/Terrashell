@@ -10190,7 +10190,7 @@ func _ready():
 		print("DONE")
 	if "maps" in want:
 		# maps are made again from their seed when a save is loaded, so the old kinds must never change. HASHES are what they were
-		for kind_ in [0,1,2,3]:
+		for kind_ in [0,1,2,3,4]:
 			var o_=""
 			for sd_ in [-1,7,77,4242,900001]:
 				Data.make(sd_,kind_)
@@ -10198,7 +10198,7 @@ func _ready():
 			print("MAPS kind %d  %s"%[kind_,o_])
 		var low=1000000
 		for n in 40:
-			Data.make(n*7919+13,4)
+			Data.make(n*7919+13,4+n%2)
 			var W_=[]
 			for k in 5:
 				W_.append(Data.GAL[k].areas.size())
@@ -10217,7 +10217,7 @@ func _ready():
 						seen_[i]=1
 						q_.append(i)
 			var near_=1e9
-			for k in 2:
+			for k in 5 if Data.far else 2:
 				var L_=Data.GAL[k].areas
 				for i in L_:
 					for j in L_:
@@ -10230,8 +10230,8 @@ func _ready():
 			low=mini(low,int(near_))
 			if n<8:
 				print("MAPS wide ",W_," captains ",R0.map(func(q): return q.areas.size())," lords ",R1.map(func(q): return q.areas.size())," nearest ",int(near_))
-			if W_!=[24,36,30,33,37] and n==0:
-				print("MAPS sizes ",W_)
+			if W_!=([24,36,42,48,53] if Data.far else [24,36,30,33,37]):
+				printerr("SCRIPT ERROR: MAPS sizes ",W_)
 			if R0.size()!=4 or R0.any(func(q): return q.areas.size()<3):
 				printerr("SCRIPT ERROR: MAPS captains ",R0.map(func(q): return q.areas.size()))
 			if R1.size()<3:

@@ -1,6 +1,6 @@
 # Worklog
 
-State: FINISHED. Session 6 (26 December, 08:45 to 09:15) wrote and tested the second act for the middle galaxies; it's on `next` and goes out with the next version. The published game is 10.0. Nothing is half done.
+State: IN PROGRESS. Session 7 (26 December, 11:05): first the owner's design board for 10.0 on their page of games; then a new kind of map (`Data.make(seed, 5)`, `Data.far`: 203 places, the last three galaxies half as large again). Written, old kinds proved unchanged by hash; still to do: play it (`maps`, `road`, `newcomer`), speed with everything settled, README and CLAUDE.md. Not to be published before that.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
