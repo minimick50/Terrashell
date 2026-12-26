@@ -1,6 +1,6 @@
 # Worklog
 
-State: FINISHED. Session 4 (25 December 19:35 to 23:55) published 9.9. Nothing is half done.
+State: IN PROGRESS. Session 5 (26 December 00:45): what the Next card says through the first three galaxies, idle cities, engine trails. The published game is 9.9.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
