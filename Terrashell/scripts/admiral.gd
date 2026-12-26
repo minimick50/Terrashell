@@ -195,6 +195,14 @@ func act(n):
 		return hunt(n,L,me,all)
 	if f.o=="take" and not foe_at(f.at):
 		return settle(n,f.at,L)
+	if f.o=="take" and f.til<=0.0:
+		# told to by hand. they still mend first, and still go together
+		f.til=g.T+900.0
+		f.post=gather(n)
+		f.erase("form")
+		if me<all*.8 and hurt_yard(n)>=0 and not L.any(func(s): return s.ar==f.at):
+			f.mend=true
+			return mend(n,L,me,all)
 	if f.tk and f.at>=0 and not foe_at(f.at):
 		return settle(n,f.at,L)
 	if f.at<0 or not foe_at(f.at):
@@ -269,7 +277,10 @@ func assault(n,i,L,me,all):
 			go(L,f.post)
 			f.st="Gathering in %s to go for %s: %d of %d there."%[Data.AREAS[f.post].name,nm,near_.size(),L.size()]
 			return
-	if there.size()>0 and me<all*.38 and me<g.fn.garrison(i)*.9:
+		if form_up(f,i,near_):
+			return
+	var give={careful=.8,steady=.6,bold=.4}.get(f.how,.6)
+	if there.size()>0 and (me<all*.7 and me<g.fn.garrison(i)*give or me<all*.38 and me<g.fn.garrison(i)*.9):
 		# it's going badly
 		f.mend=true
 		f.at=-1
@@ -282,8 +293,42 @@ func assault(n,i,L,me,all):
 		return mend(n,L,me,all)
 	var out=go(L,i)
 	f.st="On the way to %s."%nm if there.is_empty() else "Fighting in %s. %s of them left, %s of us."%[nm,g.hud.nice(int(g.fn.garrison(i))),g.hud.nice(int(me))]
-	press(i,there)
-func press(i,there):
+	press(i,there,out==0)
+func form_up(f,i,L):
+	# everybody close to the gate before anybody goes through it, or the first ones there fight alone
+	if not f.has("form") or f.form.to!=i:
+		f.form={to=i,t=g.T+80.0}
+	if g.T>f.form.t:
+		return false
+	var r_=g.wd.route(f.post,i)
+	if r_==null or r_.is_empty():
+		return false
+	var S_=[]
+	for x in L:
+		var s=g.wd.real(x)
+		if s!=null and s!=g.pilot and s.order!="repair":
+			S_.append(s)
+	var q=g.wd.portal(f.post,r_[0])
+	if q==null or S_.size()<2:
+		return false
+	var at=q.pos-q.pos.normalized()*30.0
+	var here=0
+	for k in S_.size():
+		var s=S_[k]
+		var to=at+g.formation(k,S_.size(),s)
+		if s.position.distance_to(to)<16.0:
+			here+=1
+		elif s.order!="move" or s.goal==null or s.goal.distance_to(to)>6.0 or not s.way.is_empty():
+			s.way=[]
+			s.tgt=null
+			s.order="move"
+			s.goal=to
+			s.home=to
+	if here>=S_.size()*.9:
+		return false
+	f.st="Forming up at the gate to %s: %d of %d."%[Data.AREAS[i].name,here,S_.size()]
+	return true
+func press(i,there,all_in=false):
 	# nobody stands about: each goes for whoever is nearest
 	if there.is_empty() or not g.wd.W.has(i):
 		return
@@ -291,7 +336,9 @@ func press(i,there):
 	if foe.is_empty():
 		return
 	for s in there:
-		if s is Mem or s==g.pilot or s.order in ["repair","move"] and s.goal!=null and s.position.distance_to(s.goal)>30.0:
+		if s is Mem or s.order=="repair" and s.hp<s.maxhp*.8:
+			continue
+		if s is Mem or s==g.pilot or s.order in ["repair","move"] and s.goal!=null and s.position.distance_to(s.goal)>30.0 and not (all_in and s.order=="move"):
 			continue
 		if s.tgt!=null and g.valid(s.tgt):
 			continue
@@ -377,8 +424,22 @@ func hunt(n,L,me,all):
 		f.mend=true
 		return mend(n,L,me,all)
 	f.at=int(h.to)
+	if g.plo.V.has(h) and g.plo.sat(h) and not L.any(func(s): return s.ar==f.at):
+		# it isn't going anywhere, so there's time to go together
+		if f.til<=0.0:
+			f.til=g.T+300.0
+			f.post=where(n)
+			f.erase("form")
+		if g.T<f.til:
+			var near_=L.filter(func(s): return s.ar==f.post or s==g.pilot)
+			if near_.size()<L.size()*.8:
+				go(L,f.post)
+				f.st="Gathering in %s to go for %s: %d of %d there."%[Data.AREAS[f.post].name,h.nm,near_.size(),L.size()]
+				return
+			if form_up(f,f.at,near_):
+				return
 	var out=go(L,f.at)
-	press(f.at,L.filter(func(s): return s.ar==f.at))
+	press(f.at,L.filter(func(s): return s.ar==f.at),out==0)
 	if g.plo.V.has(h) and not h.here and g.plo.sat(h):
 		f.st="On the way to %s."%Data.AREAS[f.at].name if out>0 else "In %s, with %s."%[Data.AREAS[f.at].name,h.nm]
 		return

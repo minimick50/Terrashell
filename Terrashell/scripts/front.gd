@@ -97,6 +97,21 @@ func dig_in(i,v):
 		g.areas[i].mt=g.T
 		if g.wr.use(i)=="keep" and crew_.size()>0:
 			crew_[0].title=g.wr.lord(g.wr.reg(i))
+func sweep():
+	# from before 9.10: raiders with a nest of their own in a place somebody else was holding. nobody was ever told they were there, and they fought beside the garrison
+	if not camped(g.cur):
+		return
+	for s in g.signals.duplicate():
+		if s.type!="raiders" or s.done:
+			continue
+		for h in g.ships.duplicate():
+			if not is_instance_valid(h) or h.side!=2 or h.boss!=null or h.has_meta("gar") or h.has_meta("host") or h.has_meta("fr") or h.home.distance_to(s.pos)>40.0:
+				continue
+			g.gone(h)
+			h.queue_free()
+		if s.node!=null and is_instance_valid(s.node):
+			s.node.queue_free()
+		g.signals.erase(s)
 func camped(i):
 	return wild(i) and not g.areas[i].won and not g.areas[i].get("fallen",false) and garrison(i)>0.0
 var pt=0.0

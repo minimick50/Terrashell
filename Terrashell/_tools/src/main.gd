@@ -86,6 +86,7 @@ func fill_area(r):
 	if a.has("rich"): kinds+=["anomaly","cache","anomaly","cache","anomaly","cache"]
 	if a.get("fr",false): kinds=["anomaly","world","derelict","cache","raiders","derelict","world","anomaly"]+(["derelict","derelict"] if a.has("wreck") else [])
 	add_deposits(r)
+	if a.get("fr",false) and not areas[cur].won: kinds.erase("raiders")      # whoever holds a place holds all of it. what's left of them makes a nest once it's yours
 	var i=0
 	for k in kinds:
 		var d=(70.0+i*15.0)*Data.SP; var q=Vector3.ZERO
@@ -1210,6 +1211,7 @@ func look_about(s):
 func spread(): return 1.0+.6*(eco.won_n()-1)*(1.0 if not Data.big else .55)
 func raiders_ai(dt):
 	# the everyday trouble: nests that send out parties, and new nests when the old ones are gone
+	if fn.wild(cur) and not areas[cur].won: return
 	var N=signals.filter(func(s): return s.type=="raiders" and not s.done); nest_t-=dt
 	if nest_t<=0:
 		nest_t=randf_range(620,900)*lerpf(1.0,pace,.5)*spread()
@@ -1402,7 +1404,10 @@ func ship_ai(s,dt):
 	if s.road!=null and s.cd<=0 and s.tgt==null and s.order=="raid": var mp_=s.road.pts[s.road.pts.size()/2]; if s.position.distance_to(mp_)<26: s.cd=Data.SHIP[s.cls].cd*1.4; rd2.hit(s.road,Data.SHIP[s.cls].dmg*s.dmgk*2.0,s); if cur==view: bolts.append({p=s.position,v=(mp_-s.position).normalized()*62,l=s.position.distance_to(mp_)/62.0,t=null,d=0,s=s,k=.5,c=Color(1.0,.3,.1,1)})
 	if s.order=="survey": pass
 	elif s.side==0 and s.cls!="miner" and s.beam!=null: s.beam=null
-	if s.side==0 and gr.retreat and s.order in ["idle","attack","guard"] and s.hp<s.maxhp*(.3 if s.size()>3 else .55) and s.size()>2 and T-s.hitT<4.0 and yard_near(s.position)!=null: send_repair(s,true); quiet("%s is pulling back for repairs."%("The "+s.nm if s.nm!="" else s.title),"ffb08a")
+	if s.side==0 and gr.retreat and s.order in ["idle","attack","guard"] and s.hp<s.maxhp*(.3 if s.size()>3 else .55) and s.size()>2 and T-s.hitT<4.0 and yard_near(s.position)!=null: 
+		send_repair(s,true)
+		if T-float(s.get_meta("back_t",-999.0))>120.0: quiet("%s is pulling back for repairs."%("The "+s.nm if s.nm!="" else s.title),"ffb08a")
+		s.set_meta("back_t",T)
 	if s.order in ["move","repair","survey","flee"] and s.cd<=0 and Data.SHIP[s.cls].dmg>0:
 		# busy crews still shoot back at whatever comes into range
 		var q=s.shot; if q==null or not valid(q) or q.position.distance_to(s.position)>s.rng(): q=null; if s.think<.12 or s.shot!=null: q=targets(s); if q is City: q=null

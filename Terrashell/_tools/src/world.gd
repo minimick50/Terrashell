@@ -205,6 +205,7 @@ func wake(i):
 	g.areas[i].gr=g.gr.area_fx()
 	for c in g.cities: if c.owner_id==0: g.apply_city(c)
 	g.wr.wake(i)
+	g.fn.sweep()
 	if g.rv.posts.has(i): g.rv.show_post()
 	sums(i)
 	store()
@@ -688,6 +689,7 @@ func settle(i,lv=1):
 	h.title=g.home_name(i)
 	h.extra=false
 	g.areas[i].won=true
+	if g.fn.wild(i): g.nest_t=randf_range(100,260)      # a few of them got away
 	g.areas[i].sup=g.T+420.0
 	g.stats_.areas=g.stats_.get("areas",0)+1
 	g.rebonus()

@@ -293,16 +293,63 @@ func guard_word():
 	var say="%d of your cities have gone dark in the last %d minutes. "%[L.size(),maxi(5,int(ceilf((g.T-float(L[0].t))/60.0)))]
 	if not full() and not g.mine().any(func(c): return c.kind=="military"):
 		return ["Build a Citadel",say+"A Citadel fires on raiders and makes room for more warships."+lacks(g.build_cost("military")),"build",""]
-	if g.cap_used()>=g.cap_max():
-		var t="Your fleet comes to %d and there's no room for more. "%have
-		var C=g.mine().filter(func(c): return c.kind=="military" and not c.dead and c.level<g.level_max())
+	var q=stronger()
+	return [q[0],say+"Your fleet comes to %s. "%g.hud.nice(have)+q[1],q[2],""]
+func stronger():
+	# what would make the fleet stronger today. first whatever could be done now, and if there's nothing, what's closest and what it still needs
+	var P=[]
+	var can_=func(k):
+		return g.can(k)
+	var room_=g.cap_max()-g.cap_used()
+	var crews=g.hull_max()-g.hulls()
+	var yard=g.wd.bubbles().any(func(c): return c.owner_id==0 and c.kind=="shipyard" and c.hp>0)
+	if not yard:
+		return ["Build a Shipyard","There's nowhere to build a warship."+lacks(g.build_cost("shipyard")),"build"]
+	if room_>=1 and crews>=1:
+		# the biggest there's a berth for and you can pay for, and if there's none of those, the smallest
+		var b=""
+		for k in ["flagship","cruiser","frigate","corvette"]:
+			if g.why_ship(k)=="" and Data.SHIP[k].cap<=room_ and (b=="" and g.can(Data.SHIP[k].cost)):
+				b=k
+		P.append(["Build more warships","There's a berth and a crew waiting for %s."%Data.An(Data.SHIP[b if b!="" else "corvette"].name.to_lower()).to_lower(),"yard",Data.SHIP[b if b!="" else "corvette"].cost])
+	# somebody ready for a bigger ship
+	var S=g.all_ships().filter(func(x): return g.warship(x) and x.drone==null and Hangar.NEXT.has(x.cls))
+	S.sort_custom(func(x,y): return x.kl>y.kl)
+	for x in S:
+		var to=Hangar.NEXT[x.cls].filter(func(n): return g.hg.grow_why(x,n)=="")
+		if to.is_empty():
+			continue
+		P.append(["Give %s a bigger hull"%g.hud.sname(x),"She's %s, and her crew are ready for %s. It costs no more crew, and she hits a good deal harder. Open Fleet, choose her, and look at the bottom."%[Data.An(Data.SHIP[x.cls].name.to_lower()).to_lower(),Data.An(Data.SHIP[to[0]].name.to_lower()).to_lower()],"ship_%d"%x.get_instance_id(),g.hg.grow_cost(x,to[0])])
+		break
+	if g.gals_reached()>1 and g.hg.refit_why()=="":
+		P.append(["Refit the whole fleet","Another 2% on every warship's hull and guns, for good, and on every one you build from now on.","yard",g.hg.refit_cost()])
+	if room_<1:
+		var C=g.wd.bubbles().filter(func(c): return c.owner_id==0 and c.kind=="military" and not c.dead and c.level<g.level_max() and c.need.is_empty())
 		C.sort_custom(func(a,b): return a.level<b.level)
-		if C.size()>0:
-			return ["Make room for more warships",say+t+"Raise %s to level %d."%[C[0].title,C[0].level+1]+lacks(g.up_cost(C[0])),"city_"+str(C[0].id),""]
-		if full():
-			return ["Build another Home City",say+t+"A Citadel would make some, but there's nowhere to put it until you have another Home City."+lacks(g.build_cost("home")),"build",""]
-		return ["Build a Citadel",say+t+"Each Citadel makes room for more."+lacks(g.build_cost("military")),"build",""]
-	return ["Build more warships",say+"Your fleet comes to %d. Keep some of it at home, because raiders go for whatever stands alone."%have+lacks(Data.SHIP.corvette.cost),"fleet",""]
+		if g.mine().has(C[0] if C.size()>0 else null):
+			P.append(["Make room for more warships","Every berth is taken. Raise %s to level %d."%[C[0].title,C[0].level+1],"city_"+str(C[0].id),g.up_cost(C[0])])
+		elif not full():
+			P.append(["Build a Citadel","Every berth is taken. Each Citadel makes room for more.","build",g.build_cost("military")])
+		elif g.cur==0:
+			P.append(["Build another Home City","Every berth is taken. A Citadel would make some, but there's nowhere to put it until you have another Home City.","build",g.build_cost("home")])
+	if crews<1 or room_<1:
+		P.append(["Hire another crew","%s Every second crew you raise can man one more warship, and each brings a berth."%("Every crew you have is aboard something." if crews<1 else "Every berth is taken."),"yard",g.hire_cost()])
+	# parts: a mark better than most of them carry
+	var top=g.hg.top_tier()
+	var worst=null
+	for x in S:
+		for i in x.parts.size():
+			if x.parts[i]!=null and int(x.parts[i].t)<top and (worst==null or int(x.parts[i].t)<int(worst[1].t)):
+				worst=[x,x.parts[i],i]
+	if worst!=null:
+		var sl=worst[1].s
+		P.append(["Fit better parts","%s is still carrying %s. The Workshop can make better now, under Fleet, and it's fitted from the ship's own page."%[g.hud.sname(worst[0]),g.hg.full(worst[1]).to_lower()],"shop",g.hg.cost(sl,top)])
+	for p in P:
+		if can_.call(p[3]):
+			return [p[0],p[1],p[2]]
+	if P.is_empty():
+		return ["Build more warships","Take more places, and there'll be crews and berths for more.","fleet"]
+	return [P[0][0],P[0][1]+lacks(P[0][3]),P[0][2]]
 func still():
 	# what a lesson about building something is still waiting for
 	var k={0:"mining",1:"foundry",2:"farm",8:"shipyard"}.get(step,"")
@@ -356,9 +403,8 @@ func guardian():
 	var t="%s keeps the way to %s: strength about %d. You have %d."%[Gates.INFO[Gates.kind(0,best)][0],Data.AREAS[best].name,need,have]
 	if have>=need:
 		return t+" Open Empire and send the fleet."
-	if g.cap_used()>=g.cap_max():
-		return t+" Your fleet is as large as it can be. A Citadel makes room for more."
-	return t+" Order another warship under Fleet."+lacks(Data.SHIP.corvette.cost)
+	var w=stronger()
+	return t+" "+("Order another warship under Fleet."+lacks(Data.SHIP.corvette.cost) if w[0]=="Build more warships" else w[1])
 func host_word():
 	# the Recall comes before anything else
 	if not g.hs.on():
@@ -441,7 +487,8 @@ func w_more():
 	var mine_=warships()
 	if mine_>=q[1]*1.25:
 		return []
-	return ["Build more warships","The weakest place on the front is %s, held with %s. You have %s. About %s would do it."%[Data.AREAS[int(q[0])].name,g.hud.nice(q[1]),g.hud.nice(mine_),g.hud.nice(snappedf(q[1]*1.25,50))],"fleet",""]
+	var w=stronger()
+	return [w[0],"The weakest place on the front is %s, held with %s. You have %s, and about %s would do it. %s"%[Data.AREAS[int(q[0])].name,g.hud.nice(q[1]),g.hud.nice(mine_),g.hud.nice(snappedf(q[1]*1.25,50)),w[1]],w[2],""]
 func go(what):
 	if what.begins_with("night_") or what.begins_with("plot_"):
 		g.hud.gsel=int(what.get_slice("_",1))
@@ -467,6 +514,19 @@ func go(what):
 		g.hud.gsel=int(what.substr(8))
 		g.hud.sel_area=int(Data.GAL[g.hud.gsel].areas[0])
 		g.hud.show_panel("paths")
+		return
+	if what in ["yard","shop"]:
+		g.hud.ftab=what
+		g.hud.hship=null
+		g.hud.show_panel("fleet")
+		return
+	if what.begins_with("ship_"):
+		for x in g.all_ships():
+			if str(x.get_instance_id())!=what.substr(5):
+				continue
+			g.hud.ftab="ships"
+			g.hud.hship=x
+			g.hud.show_panel("fleet")
 		return
 	if what=="fleets":
 		g.hud.ftab="fleets"

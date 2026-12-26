@@ -616,6 +616,32 @@ func _ready():
 		print("CITYDOWN after: dead ",c.dead," broke ",c.broke," cracks ",c.crk," hp ",int(100*c.hp/c.maxhp),"%")
 		if c.dead or c.broke>.01: bad.call("it didn't come back whole")
 		print("DONE"); get_tree().quit(); return
+	if "replay" in want:
+		# FROM=a save, TAKE=the name of a place: send every warship there as the card would have you do, and say how it goes every few seconds
+		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
+		g.hud.menu(false); g.load_game(); g.ev_t=9e9; run(2.0)
+		var to=-1
+		for i in g.areas.size(): if Data.AREAS[i].name==OS.get_environment("TAKE"): to=i
+		if to<0:
+			for i in g.wd.all(): if g.fn.camped(i): print("REPLAY could take ",Data.AREAS[i].name," held with ",int(g.fn.garrison(i)))
+			print("DONE"); get_tree().quit(); return
+		var L=g.wd.fleet().filter(func(z): return g.warship(z) and z.title!="Wayfarer")
+		for n in g.ad.F.keys(): g.ad.F.erase(n)
+		for z in L: z.group=0
+		g.ad.form(L); var fn_=g.ad.F.keys()[0]; g.ad.order(fn_,"take",to)
+		var str_=func(A): return A.reduce(func(x,z): return x+z.hp+z.sh,0.0)
+		print("REPLAY %s: %d ships %d strength (%d hull and shield) against %d. ours: %s"%[OS.get_environment("TAKE"),L.size(),int(g.hud.strength(L)),int(str_.call(L)),int(g.fn.garrison(to)),str(L.map(func(z): return z.cls))])
+		var t0=g.T
+		var foe0=-1
+		while g.T-t0<900.0:
+			run(4.0)
+			var all_=g.wd.fleet().filter(func(z): return g.warship(z) and z.title!="Wayfarer")
+			var in_=all_.filter(func(z): return z.ar==to)
+			var foes=(g.ships if to==g.cur else g.wd.W[to].ships if g.wd.W.has(to) else []).filter(func(z): return is_instance_valid(z) and z.side in [1,2] and z.hp>0)
+			if foe0<0 and foes.size()>0: foe0=foes.size(); print("REPLAY not counted: ",foes.filter(func(z): return not z.has_meta("gar")).map(func(z): return [z.cls,z.side,z.order,z.title,z.get_meta_list(),int(z.hp+z.sh)])); print("REPLAY theirs: ",foes.map(func(z): return z.cls+(" x%.1f"%float(z.get_meta("hk",1.0))))," dmg k ",foes.map(func(z): return snappedf(z.dmgk,.01)).slice(0,6)," ours dmg k ",all_.map(func(z): return snappedf(z.dmgk,.01)).slice(0,6))
+			print("REPLAY %4ds  there %d of %d (%d hp)  theirs %d ships %d hp, garrison %d  %s | orders %s"%[int(g.T-t0),in_.size(),all_.size(),int(str_.call(in_)),foes.size(),int(str_.call(foes)),int(g.fn.garrison(to)),g.ad.F[fn_].st if g.ad.F.has(fn_) else "-",str(in_.map(func(z): return z.order.left(4)))])
+			if all_.is_empty() or g.fn.garrison(to)<=0.0: break
+		print("DONE"); get_tree().quit(); return
 	if "stuck" in want:
 		# FROM=a save: what's left to do in it, and what stands in the way of each thing
 		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
@@ -1501,6 +1527,8 @@ func _ready():
 		var n_=0
 		var gaps_=[]
 		var tried={}
+		var reached_=1
+		var ms_=Time.get_ticks_msec()
 		var until=float(OS.get_environment("NEWMIN") if OS.has_environment("NEWMIN") else "36")*60.0
 		var note2=func(w): print("%5.1f min    %s"%[g.T/60.0,w])
 		var grow_=func():
@@ -1512,14 +1540,99 @@ func _ready():
 				if not k in have and not g.mine().any(func(c): return c.kind==k) and not g.gd.full() and g.can(g.build_cost(k)): g.build(k,h); return "builds a "+k
 			for k in ["foundry","mining","energy","farm","garden"]:
 				if not g.gd.full() and g.can(g.build_cost(k)) and g.res.cr>g.build_cost(k).cr*1.5: g.build(k,h); return "builds another "+k
-			var L=g.mine().filter(func(c): return c.level<g.level_max() and c.level<4 and g.can(g.up_cost(c)))
+			var L=g.mine().filter(func(c): return c.level<g.level_max() and c.level<3+g.gals_reached() and g.can(g.up_cost(c)))
 			if L.size()>0:
 				L.sort_custom(func(x,y): return g.up_cost(x).get("cr",0)<g.up_cost(y).get("cr",0))
 				g.upgrade(L[0]); return "raises %s to level %d"%[L[0].title,L[0].level]
 			return ""
+		var fleet_=func(o,x,need=0.0):
+			# one fleet does everything. it goes if it's strong enough for the job, and otherwise there's another ship to order
+			var F_=g.ad.loose()
+			if F_.size()>0:
+				if g.ad.F.is_empty(): g.ad.form(F_)
+				else: for z in F_: g.ad.put(z,g.ad.F.keys()[0])
+			var me=g.hud.strength(g.wd.fleet().filter(func(z): return g.warship(z)))
+			if g.ad.F.is_empty() or me<need*1.15:
+				for k in ["flagship","cruiser","frigate","corvette"]:
+					if g.why_ship(k)=="" and g.can(Data.SHIP[k].cost) and g.res.cr>Data.SHIP[k].cost.cr*1.5: g.order_ship(k); return "orders a %s, having %d and wanting %d"%[k,me,need*1.15]
+				return ""
+			for n in g.ad.F:
+				if g.ad.F[n].o==o and x in [g.ad.F[n].at,g.ad.F[n].h,g.ad.F[n].k]: return ""
+				g.ad.order(n,o,x)
+			return "sends the fleet (%s %d), %d against %d"%[o,x,me,need]
+		var someone_=func(L):
+			# whoever the card is talking about, by name
+			for h_ in L: if h_.nm in str(card_): return h_
+			return null
 		var act_=func(q):
 			var t=str(q[0])
 			var h=g.seat()
+			# what a person clicks through without being told: skills their people have earned
+			for k in g.crew: for w_ in 3: if g.gr.open_picks(k)>0: g.gr.take(k,(w_+int(g.T))%2)
+			if t.begins_with("Give ") and t.ends_with(" a steward"):
+				for k in 5: if g.sd.can(k) and not g.sd.S.has(k): g.sd.hire(k,2); return "gives %s a steward"%Data.GAL[k].name
+			if t.begins_with("Decide what ") and t.ends_with(" is for"):
+				for a_ in g.wd.all(): if g.fn.open_role(a_): g.fn.set_role(a_,Front.ROLE.keys()[a_%5]); return "decides"
+			if t=="Decide what to do with the ledgers":
+				for k in g.plo.Q: if g.plo.Q[k].th=="raiders" and g.plo.captains(k).size()>0:
+					if g.can(g.plo.debt_cost(k)): g.plo.buy_debt(k,g.plo.captains(k)[-1]); return "buys a captain's debt"
+					if same_>300.0: g.plo.read_out(k); return "reads the ledgers out"
+				return ""
+			if t.begins_with("Decide what becomes of"): for k in g.plo.Q: if g.plo.Q[k].th=="raiders" and g.plo.Q[k].a==4: g.plo.done(k,"toll_kept"); return "gives him a job"
+			if t.begins_with("Break up the Moot"):
+				for h_ in g.plo.V: if h_.kd=="moot": return fleet_.call("hunt",h_.id,h_.v)
+			if t.begins_with("Meet ") or t.begins_with("Stop "):
+				var h_=someone_.call(g.hs.H+g.plo.V)
+				if h_==null and t=="Meet the Procession": h_=g.plo.V.filter(func(z): return z.kd=="walk")[0]
+				if h_!=null:
+					var w_=fleet_.call("hunt",h_.id,h_.v)
+					if w_=="" and h_.kd=="run" and same_>120.0: g.plo.let_by(h_); return "takes his money and lets him by"
+					return w_
+			for z in [["Shut the toll gate","toll"],["Burn the nest","nest"],["Drive out the engine","count"],["Break the reflection","mirror"]]:
+				if not t.begins_with(z[0]): continue
+				for h_ in g.plo.V:
+					if h_.kd!=z[1] or not Data.AREAS[int(h_.to)].name in t: continue
+					var me=g.hud.strength(g.wd.fleet().filter(func(y): return g.warship(y)))
+					if me<h_.v*1.15:
+						if z[1]=="toll" and not h_.here and g.can(g.plo.pay_cost(h_)): g.plo.pay_off(h_); return "pays him off"
+						if z[1]=="nest" and g.can(g.plo.smoke_cost(h_)): g.plo.smoke(h_); return "smokes them out"
+						if z[1]=="count" and g.can(g.plo.lie_cost(h_)): g.plo.lie(h_); return "gives it the wrong answers"
+					return fleet_.call("hunt",h_.id,h_.v)
+			if t=="Put out listening posts":
+				for k in g.plo.Q: if g.plo.Q[k].th=="abyss":
+					for z in g.gals_reached(): if not g.plo.Q[k].posts.has(z) and g.can(g.plo.post_cost(k)): g.plo.post(k,z); return "puts out a listening post"
+			if t.begins_with("Bait "):
+				for k in g.plo.Q: if g.plo.Q[k].th=="abyss" and g.plo.held(k).size()>0 and g.can(g.plo.bait_cost(k)): g.plo.bait(k,g.plo.held(k)[0]); return "baits it"
+			if t.begins_with("Defend "):
+				if g.fn.on!=null: return fleet_.call("guard",Data.gal_of(int(g.fn.on.i)),0.0)
+			if t.begins_with("Beat ") and t!="Beat a gate guardian":
+				for k in 5:
+					if Data.GAL[k].exit==null or g.gal_state(k)!=1: continue
+					var e=Data.GAL[k].exit
+					var from_=int(e[0]) if g.areas[int(e[0])].won else int(e[1])
+					var to=int(e[1]) if from_==int(e[0]) else int(e[0])
+					var F_=g.wd.fleet().filter(func(z): return g.warship(z))
+					var me=g.hud.strength(F_)
+					if me<g.gt.rec(e[0],e[1])*1.1: return fleet_.call("guard",k,g.gt.rec(e[0],e[1]))
+					if F_.filter(func(z): return z.ar==from_).size()<F_.size()*.7:
+						for n in g.ad.F: g.ad.order(n,"none")
+						g.wd.send(F_,from_,Vector3(0,6,40)); return "sends every warship to %s for the guardian"%Data.AREAS[from_].name
+					g.wd.look(from_); g.gt.challenge(to); return "goes for the guardian, %d against %d"%[me,g.gt.rec(e[0],e[1])]
+			if t=="The Assembly is sitting": g.asm.side(int(g.T)%2); return "takes a side"
+			if t.ends_with(" is on strike"): for k in 5: if g.asm.strike.get(k,0.0)>g.T and g.can(g.asm.sorry_cost(k)): g.asm.sorry(k); return "makes it up to them"
+			if t=="Build up the supply lines":
+				var b_=g.fr.next_line(true)
+				if b_>=0 and g.can(g.fr.line_cost(b_)): g.fr.build_line(b_); return "builds up the lines"
+			if t.begins_with("Build a road to"): for k in 4: if g.cw.can(k) and not g.cw.P.has(str(k)): g.cw.begin(k); return "starts the road"
+			if t.begins_with("Raise a lantern in"): for k in g.nt.gals(): if not g.nt.L.has(str(k)) and g.nt.why(k)=="": g.nt.begin(k); return "starts a great lantern"
+			if t.begins_with("Go to the middle of the night"): return fleet_.call("take",g.nt.heart,0.0)
+			if t.begins_with("Open a trade route"): for k in 5: if g.route_why(k)=="" and g.can(g.route_cost(k)): g.route_open(k); return "opens it"
+			for k in 5: if t=="Build "+Realm.GPROJ[Data.GAL[k].theme][0] and g.rl.gp_why(k)=="" and g.can(g.rl.gp_cost(k)): g.rl.gp_build(k); return "builds the next stage"
+			if t.begins_with("People want ") or t=="Provision the expedition":
+				for k in Data.RNAME:
+					if not Data.RNAME[k].to_lower() in str(q[0])+" "+str(q[1]) or k in ["cr","rp"]: continue
+					var n_w=mini(400,int(g.res.cr*.3/maxf(.1,g.eco.quote(k,true))))
+					if n_w>=20 and g.res.get(k,0.0)<g.ind.room.get(k,400.0)*.5: g.trade(k,n_w); return "buys %d %s"%[n_w,Data.RNAME[k].to_lower()]
 			if g.ev!=null:
 				for i in g.ev.e.o.size():
 					var o=g.ev.e.o[i]
@@ -1543,6 +1656,25 @@ func _ready():
 				return "waits for the Wayfarer"
 			if t.begins_with("Build a Shipyard"):
 				if not g.mine().any(func(c): return c.kind=="shipyard"): if g.can(g.build_cost("shipyard")): g.build("shipyard",h); return "builds a shipyard"
+			if t=="Hire another crew" and g.can(g.hire_cost()): g.hire(); return "hires another crew"
+			if t=="Refit the whole fleet" and g.hg.refit_all(): return "refits every ship"
+			if t.ends_with(" a bigger hull"):
+				for z in g.all_ships():
+					if not Hangar.NEXT.has(z.cls) or t!="Give %s a bigger hull"%g.hud.sname(z): continue
+					for n_h in Hangar.NEXT[z.cls]:
+						if g.hg.grow_why(z,n_h)=="" and g.can(g.hg.grow_cost(z,n_h)):
+							if not g.docked_near(z): g.send_repair(z); return "brings %s in"%z.nm
+							g.hg.grow(z,n_h); return "gives %s a bigger hull, a %s"%[z.nm,n_h]
+			if t=="Fit better parts":
+				if g.hg.queue.is_empty():
+					for sl_ in Hangar.SNAME.keys(): if g.can(g.hg.cost(sl_,g.hg.top_tier())): g.hg.craft(sl_,Hangar.KIND[sl_].keys()[int(g.T)%Hangar.KIND[sl_].size()],g.hg.top_tier()); break
+				var nf_=0
+				for z in g.all_ships():
+					if not g.warship(z) or not g.docked_near(z): continue
+					for i_ in z.parts.size():
+						var bp_=g.hg.best_for(z,i_)
+						if bp_.size()>0 and not bp_[0].get("dm",false) and (z.parts[i_]==null or g.hg.score(bp_[0])>g.hg.score(z.parts[i_])+.02): g.hg.fit(z,i_,bp_[0]); nf_+=1
+				return "makes a part, and fits %d"%nf_
 			if t.begins_with("Build a Shipyard") or t=="Build more warships":
 				for k in ["cruiser","frigate","corvette"]: if g.why_ship(k)=="" and g.can(Data.SHIP[k].cost): g.order_ship(k); return "orders a "+k
 			if t=="Beat a gate guardian":
@@ -1563,11 +1695,7 @@ func _ready():
 			if t.begins_with("Settle"):
 				for i in g.wd.all(): if g.wd.found_why(i)=="" and g.can(g.wd.found_cost(i)): g.wd.found(i); return "sends a colony ship to "+Data.AREAS[i].name
 			if t.begins_with("Take "):
-				for i in g.wd.all():
-					if t=="Take "+Data.AREAS[i].name:
-						var F_=g.wd.fleet().filter(func(x): return g.warship(x) and x.title!="Wayfarer")
-						if g.ad.F.is_empty() and F_.size()>0: g.ad.form(F_)
-						for n in g.ad.F: g.ad.order(n,"take",i); return "sends the fleet to "+Data.AREAS[i].name
+				for i in g.wd.all(): if t.begins_with("Take "+Data.AREAS[i].name): return fleet_.call("take",i,g.fn.garrison(i))
 			if t.begins_with("You're nearly out of glass"): if g.res.cr>90.0: g.trade("glass",60); return "buys glass"
 			if "The Market sells" in str(q[1]) and g.res.cr>300.0:
 				# buys what the card says is missing
@@ -1585,7 +1713,6 @@ func _ready():
 			if t=="Build a Citadel": if g.can(g.build_cost("military")): g.build("military",h); return "builds a Citadel"
 			if t=="Make room for more warships":
 				for c in g.mine(): if c.kind=="military" and c.level<g.level_max() and g.can(g.up_cost(c)): g.upgrade(c); return "raises %s to level %d"%[c.title,c.level]
-			if t.begins_with("Shut the toll gate"): for x in g.plo.V: if x.kd=="toll" and not x.here and g.can(g.plo.pay_cost(x)): g.plo.pay_off(x); return "pays him off"
 			if t.begins_with("Give your warships"):
 				var F_=g.ad.loose()
 				if F_.size()>0: var n=g.ad.form(F_); g.ad.order(n,"guard",0); return "forms a fleet"
@@ -1604,6 +1731,15 @@ func _ready():
 					if g.T-last_>240.0: gaps_.append([snappedf(last_/60.0,.1),snappedf(g.T/60.0,.1)])
 					last_=g.T
 			await get_tree().process_frame
+			if g.gals_reached()>reached_:
+				reached_=g.gals_reached()
+				print("%5.1f min  ** NEWCOMER reaches galaxy %d with %d places, %d bubbles, strength %d"%[g.T/60.0,reached_,g.areas.filter(func(x): return x.won).size(),g.total_bubbles(),g.hud.strength(g.fleet_for("all"))])
+				g.save(true); g.saved(); DirAccess.copy_absolute(ProjectSettings.globalize_path(g.SAVE),out_().path_join("nc_%d.json"%reached_))
+			if int(g.T/25.0)%48==0:
+				# somewhere to start again from, every twenty minutes, and just before anything went wrong
+				g.save(true); g.saved(); DirAccess.copy_absolute(ProjectSettings.globalize_path(g.SAVE),out_().path_join("nc_at_%d.json"%int(g.T/60.0)))
+			if g.won: print("%5.1f min  ** NEWCOMER has won"%(g.T/60.0)); break
+			if int(g.T/25.0)%48==0: print("%5.1f min  AT %d places, %d bubbles, strength %d, credits %d, awake %d, a second of play takes %.0f ms"%[g.T/60.0,g.areas.filter(func(x): return x.won).size(),g.total_bubbles(),g.hud.strength(g.wd.fleet().filter(func(z): return g.warship(z))),g.res.cr,g.wd.W.size(),(Time.get_ticks_msec()-ms_)/1200.0]); ms_=Time.get_ticks_msec()
 			var q=g.gd.next()
 			if str(q[0])!=card_:
 				if card_!="" and same_>240.0: print("%5.1f min  (that took %.1f minutes)"%[g.T/60.0,same_/60.0])

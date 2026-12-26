@@ -534,6 +534,8 @@ func fill_area(r):
 	if a.get("fr",false):
 		kinds=["anomaly","world","derelict","cache","raiders","derelict","world","anomaly"]+(["derelict","derelict"] if a.has("wreck") else [])
 	add_deposits(r)
+	if a.get("fr",false) and not areas[cur].won:
+		kinds.erase("raiders")
 	var i=0
 	for k in kinds:
 		var d=(70.0+i*15.0)*Data.SP
@@ -3078,6 +3080,8 @@ func spread():
 	return 1.0+.6*(eco.won_n()-1)*(1.0 if not Data.big else .55)
 func raiders_ai(dt):
 	# the everyday trouble: nests that send out parties, and new nests when the old ones are gone
+	if fn.wild(cur) and not areas[cur].won:
+		return
 	var N=signals.filter(func(s): return s.type=="raiders" and not s.done)
 	nest_t-=dt
 	if nest_t<=0:
@@ -3481,7 +3485,9 @@ func ship_ai(s,dt):
 		s.beam=null
 	if s.side==0 and gr.retreat and s.order in ["idle","attack","guard"] and s.hp<s.maxhp*(.3 if s.size()>3 else .55) and s.size()>2 and T-s.hitT<4.0 and yard_near(s.position)!=null:
 		send_repair(s,true)
-		quiet("%s is pulling back for repairs."%("The "+s.nm if s.nm!="" else s.title),"ffb08a")
+		if T-float(s.get_meta("back_t",-999.0))>120.0:
+			quiet("%s is pulling back for repairs."%("The "+s.nm if s.nm!="" else s.title),"ffb08a")
+		s.set_meta("back_t",T)
 	if s.order in ["move","repair","survey","flee"] and s.cd<=0 and Data.SHIP[s.cls].dmg>0:
 		# busy crews still shoot back at whatever comes into range
 		var q=s.shot
