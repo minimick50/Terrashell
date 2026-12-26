@@ -1,6 +1,6 @@
 # Worklog
 
-State: IN PROGRESS. Session 8 (26 December, 15:50): the owner asked for better controls on a Steam Deck. `pad.gd` is written (tests `pad`, `mash`); then the full list and 10.2, and after that carry on with the list below.
+State: IN PROGRESS, stopped by the usage limit on 26 December until 31 December, 12:00. Session 8: 10.2 (the controller and Steam Deck, `pad.gd`) is finished and packed from commit 58dcb981e11bd08b4a6fa808228b32f3e527ebb4, and NOT PUBLISHED. Every test run on the packed game has passed; not yet run: native war peoples warstart lamproad sitting people street books plots wheel assembly closeup closing maps toll newcomer chair meet chase bigjobs bigjobsearly guardians errands radio finds said wakes homeguard . To finish: check out that commit, `pack.sh`, run those on the packed game, push that commit to `main`, `publish.sh`, then the owner's design board (`_tools/board`, its Deck page wants pad_world, pad_chart and pad_fly from `SteamDeck=1 SCREEN=1280x800 tests.sh pad`). Then the list below.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.

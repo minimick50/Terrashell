@@ -14,8 +14,8 @@ EXE=""; if [ "$1" = --exe ]; then EXE="$2"; shift 2; else need_godot; fi
 cd "$GAME"; bad=0
 for t in $1; do
   if [ -n "$EXE" ]; then R=("$EXE"); else R=("$GODOT" --path .); fi
-  # long fights that never take a picture have no need of a window
-  h=${HEADLESS:-}; case $t in chase|meet|bigjobs|bigjobsearly|guardians|errands|takes|gatesreal|governors) h=1;; esac
+  # long fights, and anything else that never takes a picture, have no need of a window
+  h=${HEADLESS:-}; case $t in chase|meet|bigjobs|bigjobsearly|guardians|errands|takes|gatesreal|governors|mash) h=1;; esac
   W=windowed; [ -n "$h" ] && W=env && R+=(--headless)
   f=${FPS:-}; case $t in breakup|gunfight) f=${f:-20};; esac
   [ -n "$f" ] && R+=(--fixed-fps "$f")

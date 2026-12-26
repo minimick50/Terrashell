@@ -766,8 +766,6 @@ func roam(dt):
 	wheel(dt,.14)
 func hangar(dt):
 	if ui:
-		if held.keys().any(func(b): return WAY.has(b)) or rd!=null or rs().y==0.0 or at==null:
-			pass
 		if Vector2(ax[0],ax[1]).length()>.6 and g.hud.panel=="":
 			leave_ui()
 		return paging(dt)
