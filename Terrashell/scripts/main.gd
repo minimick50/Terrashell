@@ -53,6 +53,7 @@ var rmbm=0.0
 var hud
 var env:Environment
 var skym
+var wk=Wake.new()
 var sg=Saga.new()
 var bj=Feats.new()
 var nb=Neigh.new()
@@ -192,6 +193,7 @@ func _ready():
 	var we=WorldEnvironment.new()
 	we.environment=env
 	add_child(we)
+	wk.g=self
 	sg.g=self
 	bj.g=self
 	nb.g=self
@@ -954,6 +956,7 @@ func fx_tick(dt):
 	death_tick(dt)
 	hits_tick(dt)
 	glass_tick(dt)
+	wk.tick(dt)
 	for q in shpool:
 		if q.k<=0:
 			continue

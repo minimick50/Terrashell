@@ -540,6 +540,31 @@ func _ready():
 		for j in g.journal.slice(0,6): print("  J ",j.s)
 		if full: print("dark ",g.mine().filter(func(c): return c.dead).size()," of ",g.mine().size()," stats ",g.stats_," nem bubbles ",g.nem_cities().size()," ships ",g.ships.filter(func(s): return s.side==1).size()); for j in g.journal: if "Dominion" in j.s or "dark" in j.s or "sacked" in j.s: print("  R %d:%02d %s"%[int(j.t)/60,int(j.t)%60,j.s])
 		print("events ",evs," actions ",act," at ",int(g.T/60)," res ",g.res)
+	if "wakes" in want:
+		# the light ships leave behind them: a fleet crossing, an enemy coming the other way, and what it costs with a great many
+		var no_=func(q): printerr("SCRIPT ERROR: WAKES ",q)
+		g.hud.menu(false); g.late_game(); run(2.0); g.ev_t=9e9; g.fn.next=9e9; g.party=9e9
+		for s in g.ships.duplicate(): if s.side!=0: g.gone(s); s.queue_free()
+		var A_=[]
+		for n in 9: var s=g.add_ship(["cruiser","frigate","corvette"][n%3],0,Vector3(-70+(n%3)*9,8+(n/3)*5,36-n*7)); s.order="move"; s.goal=Vector3(120,14+(n/3)*5,-30-n*7); A_.append(s)
+		for n in 6: var s=g.add_ship(["cruiser","frigate","fighter"][n%3],1,Vector3(130,22,-50-n*9)); s.order="move"; s.goal=Vector3(-60,30,40-n*9); A_.append(s)
+		var look_=func(c,d,p,y): g.follow=null; g.ct_g=c; g.ct=c; g.cd_g=d; g.cd=d; g.cp_g=p; g.cpitch=p; g.cy_g=y; g.cyaw=y
+		look_.call(Vector3(-20,10,0),110.0,.35,.4); await film(4.0); look_.call(Vector3(-5,10,0),110.0,.35,.4); await film(.1); g.hud.toasts=[]; await shot("wake_mid",1)
+		look_.call(A_[4].position,26.0,.3,2.2); await film(.1); g.hud.toasts=[]; await shot("wake_near",1)
+		look_.call(Vector3(0,0,0),330.0,.6,.4); await film(1.0); g.hud.toasts=[]; await shot("wake_far",1)
+		var lit=(g.wk.at-g.wk.old+Wake.CAP)%Wake.CAP
+		print("WAKES alight ",lit," ships followed ",g.wk.was.size())
+		if lit<40: no_.call("nobody leaves a trail")
+		for s in A_: if is_instance_valid(s): s.order="idle"; s.goal=null; s.vel=Vector3.ZERO
+		for n in 200: var s=g.add_ship("corvette",0,Vector3(randf_range(-150,150),randf_range(-20,40),randf_range(-150,150))); s.order="move"; s.goal=s.position+Vector3(200,0,0)
+		run(1.0)
+		var u=Time.get_ticks_usec()
+		for n in 60: g.wk.tick(.016)
+		print("WAKES with ",g.ships.size()," ships takes %.2f ms a picture"%((Time.get_ticks_usec()-u)/60000.0))
+		g.wd.look(Data.GAL[0].areas[1]) if g.wd.has(Data.GAL[0].areas[1]) else null
+		run(.2)
+		if g.wk.was.size()>0 and g.view==0: no_.call("the trails followed you somewhere else")
+		print("DONE"); get_tree().quit(); return
 	if "boomlook" in want:
 		# each part of a big explosion by itself, close to
 		g.hud.menu(false); g.late_game(); run(2.0)
