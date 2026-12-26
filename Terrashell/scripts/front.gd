@@ -97,6 +97,13 @@ func dig_in(i,v):
 		g.areas[i].mt=g.T
 		if g.wr.use(i)=="keep" and crew_.size()>0:
 			crew_[0].title=g.wr.lord(g.wr.reg(i))
+func no_nests():
+	for s in g.signals.duplicate():
+		if s.type!="raiders" or s.done:
+			continue
+		if s.node!=null and is_instance_valid(s.node):
+			s.node.queue_free()
+		g.signals.erase(s)
 func sweep():
 	# from before 10: raiders with a nest of their own in a place somebody else was holding. nobody was ever told they were there, and they fought beside the garrison
 	if not camped(g.cur):
@@ -109,9 +116,7 @@ func sweep():
 				continue
 			g.gone(h)
 			h.queue_free()
-		if s.node!=null and is_instance_valid(s.node):
-			s.node.queue_free()
-		g.signals.erase(s)
+	no_nests()
 func camped(i):
 	return wild(i) and not g.areas[i].won and not g.areas[i].get("fallen",false) and garrison(i)>0.0
 var pt=0.0
@@ -411,14 +416,17 @@ func fall(i):
 		c.dead=true
 		c.hp=0.0
 		c.queue=[]
+	# whoever was raiding the place is part of what holds it now, or nobody would know they were there
 	for s in g.ships:
-		if s.has_meta("fr"):
-			s.remove_meta("fr")
+		if s.has_meta("fr") or s.side in [1,2] and s.boss==null and not s.has_meta("host") and not s.has_meta("gar"):
+			if s.has_meta("fr"):
+				s.remove_meta("fr")
 			s.set_meta("gar",1)
 			s.local=true
 			s.order="idle"
 			s.tgt=null
 			s.home=s.position
+	no_nests()
 	g.areas[i].won=false
 	g.areas[i].fallen=true
 	g.cw.broke(i)

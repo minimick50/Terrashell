@@ -741,6 +741,7 @@ func _ready():
 		print("REPLAY %s: %d ships %d strength (%d hull and shield) against %d. ours: %s"%[OS.get_environment("TAKE"),L.size(),int(g.hud.strength(L)),int(str_.call(L)),int(g.fn.garrison(to)),str(L.map(func(z): return z.cls))])
 		var t0=g.T
 		var foe0=-1
+		var again_=false
 		var fought_=false
 		var m0=[1.0,1.0,1.0,1]
 		while g.T-t0<900.0:
@@ -749,10 +750,21 @@ func _ready():
 			var in_=all_.filter(func(z): return z.ar==to)
 			var foes=(g.ships if to==g.cur else g.wd.W[to].ships if g.wd.W.has(to) else []).filter(func(z): return is_instance_valid(z) and z.side in [1,2] and z.hp>0)
 			if foe0<0 and foes.size()>0: foe0=foes.size(); print("REPLAY not counted: ",foes.filter(func(z): return not z.has_meta("gar")).map(func(z): return [z.cls,z.side,z.order,z.title,z.get_meta_list(),int(z.hp+z.sh)])); print("REPLAY theirs: ",foes.map(func(z): return z.cls+(" x%.1f"%float(z.get_meta("hk",1.0))))," dmg k ",foes.map(func(z): return snappedf(z.dmgk,.01)).slice(0,6)," ours dmg k ",all_.map(func(z): return snappedf(z.dmgk,.01)).slice(0,6))
-			print("REPLAY %4ds  there %d of %d (%d hp)  theirs %d ships %d hp, garrison %d  %s | orders %s"%[int(g.T-t0),in_.size(),all_.size(),int(str_.call(in_)),foes.size(),int(str_.call(foes)),int(g.fn.garrison(to)),g.ad.F[fn_].st if g.ad.F.has(fn_) else "-",str(in_.map(func(z): return z.order.left(4)))])
+			print("REPLAY %4ds  there %d of %d (%d hp)  theirs %d ships %d hp, garrison %d  %s | mend %s | orders %s"%[int(g.T-t0),in_.size(),all_.size(),int(str_.call(in_)),foes.size(),int(str_.call(foes)),int(g.fn.garrison(to)),g.ad.F[fn_].st if g.ad.F.has(fn_) else "-",g.ad.F[fn_].mend if g.ad.F.has(fn_) else "-",str(in_.map(func(z): return z.order.left(4)))])
 			if in_.size()>0 and not fought_: fought_=true; print("REPLAY MEET x%.2f ours %d theirs %d"%[g.hud.strength(L)/maxf(1.0,g.ad.odds(to)),int(str_.call(all_)),int(g.fn.garrison(to))]); m0=[str_.call(all_),g.fn.garrison(to),g.hud.strength(L)/maxf(1.0,g.ad.odds(to)),L.size()]
 			if fought_ and (all_.is_empty() or g.fn.garrison(to)<=0.0 or in_.is_empty()):
-				print("REPLAY END x%.2f %s: ours left %d%% (%d of %d ships), theirs left %d%%, after %d s"%[m0[2],"WON" if g.fn.garrison(to)<=0.0 else "LOST" if all_.size()<m0[3]*.35 else "PULLED BACK",int(100*str_.call(all_)/m0[0]),all_.size(),m0[3],int(100*g.fn.garrison(to)/m0[1]),int(g.T-t0)]); break
+				print("REPLAY END x%.2f %s: ours left %d%% (%d of %d ships), theirs left %d%%, after %d s"%[m0[2],"WON" if g.fn.garrison(to)<=0.0 else "LOST" if all_.size()<m0[3]*.35 else "PULLED BACK",int(100*str_.call(all_)/m0[0]),all_.size(),m0[3],int(100*g.fn.garrison(to)/m0[1]),int(g.T-t0)])
+				if OS.has_environment("THEN") and not again_:
+					# and straight on to the next one, as a player in a hurry would
+					again_=true
+					for i in g.areas.size(): if Data.AREAS[i].name==OS.get_environment("THEN"): to=i
+					fought_=false
+					t0=g.T
+					g.ad.order(fn_,"take",to)
+					print("REPLAY THEN %s: %d ships, %d of %d strength, against %d. %s"%[Data.AREAS[to].name,all_.size(),int(str_.call(all_)),int(g.hud.strength(all_)),int(g.fn.garrison(to)),g.ad.verdict(to,g.hud.strength(all_))])
+					L=all_
+					continue
+				break
 			if all_.is_empty() or g.fn.garrison(to)<=0.0: break
 		print("DONE"); g.leave(); return
 	if "stuck" in want:
@@ -1633,6 +1645,10 @@ func _ready():
 		# prints every message as it's read, every new thing that's asked, what they did about it, and any stretch with nothing new in it. NEWMIN= how many minutes
 		seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 5)
 		g.hud.menu(false); g.new_game({name="Elias Vale",look="elias",mods={},contact="mara"},int(OS.get_environment("GSEED")) if OS.has_environment("GSEED") else 77)
+		if OS.has_environment("FROM"):
+			# carry on from a save, NEWMIN minutes from the beginning of the game
+			DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
+			g.load_game()
 		var top_=null
 		var card_=""
 		var same_=0.0
@@ -1833,6 +1849,17 @@ func _ready():
 		while g.T<until:
 			for i in 25:
 				run(1.0)
+				if i%8==0:
+					# how every fight away from home is going
+					for n in g.ad.F:
+						var f_=g.ad.F[n]
+						var at_=int(f_.at)
+						if at_<0 or not g.wd.W.has(at_): continue
+						var L_=g.ad.ships(n)
+						var in_=L_.filter(func(z): return z.ar==at_)
+						var Q_=(g.ships if at_==g.cur else g.wd.W[at_].ships).filter(func(z): return is_instance_valid(z) and z.side in [1,2] and z.hp>0)
+						if in_.is_empty() or Q_.is_empty(): continue
+						print("%6.2f min  FIGHT %s in %s: %d of %d ships there, %d strength, whole %d, all of them %d; theirs %d ships %d, counted %d%s"%[g.T/60.0,f_.nm,Data.AREAS[at_].name,in_.size(),L_.size(),int(g.ad.might(in_)),int(g.ad.full(in_)),int(g.ad.full(L_)),Q_.size(),int(g.ad.might(Q_)),int(g.fn.garrison(at_))," mending" if f_.mend else ""])
 				var fresh=[]
 				for j_ in g.journal:
 					if top_!=null and is_same(j_,top_): break

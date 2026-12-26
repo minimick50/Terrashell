@@ -363,12 +363,19 @@ func assault(n,i,L,me,all):
 	# everybody together at the last friendly place, then in
 	if there.is_empty() and f.post!=i and f.post>=0 and g.areas[f.post].won:
 		var near_=L.filter(func(s): return s.ar==f.post or s==g.pilot)
-		if near_.size()<L.size()*.8 and g.T<f.til:
+		# by what they're worth, not by how many: the one that's late may be the one that matters. after five minutes most of them will do
+		var here_=full(near_)/all
+		if g.T<f.til and (here_<.6 or here_<.88 and g.T<f.til-600.0):
 			go(L,f.post)
 			f.st="Gathering in %s to go for %s: %d of %d there."%[Data.AREAS[f.post].name,nm,near_.size(),L.size()]
 			return
 		if form_up(f,i,near_):
 			return
+		# and one more look at it, now it's certain who's here
+		if me<all*.9 and might(near_)<odds(i,near_)*1.1 and hurt_yard(n)>=0 and g.T>float(f.get("look",0.0)):
+			f.look=g.T+240.0
+			f.mend=true
+			return mend(n,L,me,all)
 	if there.size()>0 and (losing(f,i,me,all) or me<all*.38 and me<g.fn.garrison(i)*.9):
 		# it's going badly
 		f.mend=true
@@ -417,18 +424,22 @@ func form_up(f,i,L):
 		return false
 	var at=q.pos-q.pos.normalized()*30.0
 	var here=0
+	var w=0.0
+	var ww=0.0
 	for k in S_.size():
 		var s=S_[k]
 		var to=at+g.formation(k,S_.size(),s)
+		ww+=s.maxhp+s.maxsh
 		if s.position.distance_to(to)<16.0:
 			here+=1
+			w+=s.maxhp+s.maxsh
 		elif s.order!="move" or s.goal==null or s.goal.distance_to(to)>6.0 or not s.way.is_empty():
 			s.way=[]
 			s.tgt=null
 			s.order="move"
 			s.goal=to
 			s.home=to
-	if here>=S_.size()*.9:
+	if w>=ww*.9:
 		return false
 	f.st="Forming up at the gate to %s: %d of %d."%[Data.AREAS[i].name,here,S_.size()]
 	return true
@@ -514,6 +525,8 @@ func mend(n,L,me,all):
 		if f.o=="home":
 			f.o="none"
 			f.post=y
+		if f.o=="take":
+			f.til=0.0
 func hunt(n,L,me,all):
 	# one of the hosts of the Recall: get to where it's bound before it does, and break it
 	var f=F[n]
@@ -536,7 +549,7 @@ func hunt(n,L,me,all):
 			f.erase("form")
 		if g.T<f.til:
 			var near_=L.filter(func(s): return s.ar==f.post or s==g.pilot)
-			if near_.size()<L.size()*.8:
+			if full(near_)<all*.85:
 				go(L,f.post)
 				f.st="Gathering in %s to go for %s: %d of %d there."%[Data.AREAS[f.post].name,h.nm,near_.size(),L.size()]
 				return
