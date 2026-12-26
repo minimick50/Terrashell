@@ -8721,6 +8721,19 @@ func _ready():
 		for k in ["cr","metal","glass","ore","food","water","energy","circuits","hull","parts"]:
 			g.ind.room[k]=1e9
 			g.res[k]=9e5
+		var pest_=g.add_ship("corvette",2,gf.position+Vector3(90,0,0))
+		pest_.home=pest_.position
+		for n in 6:
+			run(2.0)
+			if not is_instance_valid(pest_) or pest_.hp<=0.0:
+				break
+			pest_.position=gf.position+Vector3(90,0,0)
+			pest_.hp=pest_.maxhp
+		if gf.fix>0.0:
+			printerr("SCRIPT ERROR: GOVERNORS sent the glaziers out under fire")
+		if is_instance_valid(pest_):
+			g.gone(pest_)
+			pest_.queue_free()
 		run(12.0)
 		print("GOVERNORS rebuild: under way ",gf.fix>0.0," by ",gf.gov.n)
 		if gf.fix<=0.0:

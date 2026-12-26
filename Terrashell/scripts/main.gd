@@ -2631,6 +2631,8 @@ func gov_mend(c,dt):
 	if c.gw<op.v.gov_fix*60.0:
 		return
 	c.gw-=8.0
+	if c.dead and ships.any(func(s): return s.side in [1,2] and s.hp>0 and s.position.distance_to(c.position)<170.0):
+		return
 	var k=relight_cost(c) if c.dead else patch_cost(c)
 	for q in k:
 		if res.get(q,0.0)<k[q]*(1.6 if c.dead else 2.5):

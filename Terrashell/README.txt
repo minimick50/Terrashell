@@ -1,4 +1,4 @@
-TERRASHELL - version 10.0: a fair fight (Claude build)
+TERRASHELL - version 10.1: room for more (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,19 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 10.1
+FIXED, AND IT MATTERS: raiders never went home. When a raid had finished, or been beaten, whoever was left sat down beside your cities
+  and stayed, for the rest of the game, and broke each one again as soon as it was rebuilt. One mining world was knocked out every
+  ninety seconds for half an hour. They leave now, and so does whatever is left of a bigger attack. Load a game you're playing and
+  the ones already sitting there go within a minute.
+The last three galaxies are half as large again, in new games: 42, 48 and 53 places, in place of 30, 33 and 37. That makes 203 on the map.
+  Games you've already started keep the map they began with.
+Whoever the monster left behind. Beat the Mother, the Auditor or any of the others in a middle galaxy and the story isn't over: there
+  are broods in the lanes with nobody to tell them what to do, or engines with nothing to count, or crews with your crews' faces.
+  Find homes for them in four places of yours, in as many galaxies as you can. Each home takes food, cloth or parts out of your stores,
+  and there's always somebody after them until it's built. Every home does something for you for good, and when they all have one
+  you choose how they pay you back. All five sorts have a story of their own, and each has two ways to end.
 
 WHAT'S NEW IN 10
 This one came from playing the first four hours the way a new player would, doing what the Next card says, fighting every battle for real.
