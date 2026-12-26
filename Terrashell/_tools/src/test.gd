@@ -1760,8 +1760,10 @@ func _ready():
 			for c in g.mine(): if g.gr.dist_open(c): g.gr.grow(c,(c.id+c.dist.size())%2); return "chooses a district for "+c.title
 			var have=g.specialists(h).map(func(c): return c.kind)
 			for k in ["mining","foundry","farm","ice","energy","garden","research","shipyard","military"]:
+				if g.cur!=0 and not k in Data.place(g.cur).kinds: continue
 				if not k in have and not g.mine().any(func(c): return c.kind==k) and not g.gd.full() and g.can(g.build_cost(k)): g.build(k,h); return "builds a "+k
 			for k in ["foundry","mining","energy","farm","garden"]:
+				if g.cur!=0 and not k in Data.place(g.cur).kinds: continue
 				if not g.gd.full() and g.can(g.build_cost(k)) and g.res.cr>g.build_cost(k).cr*1.5: g.build(k,h); return "builds another "+k
 			var L=g.mine().filter(func(c): return c.level<g.level_max() and c.level<3+g.gals_reached() and g.can(g.up_cost(c)))
 			if L.size()>0:
@@ -1794,6 +1796,18 @@ func _ready():
 			var h=g.seat()
 			# what a person clicks through without being told: skills their people have earned
 			for k in g.crew: for w_ in 3: if g.gr.open_picks(k)>0: g.gr.take(k,(w_+int(g.T))%2)
+			for w in Econ.WORKS: if t=="Build "+w.name.replace("The ","the ") and g.can(g.eco.stage_cost(w)): g.eco.start(w); return "starts a stage of "+w.name
+			for s in g.rl.sites:
+				if t=="Claim "+s.name and g.can(g.rl.cost(s)): g.rl.claim(s); return "claims "+s.name
+				if t=="Give %s a job"%s.name:
+					for id in g.rl.options(s): if g.rl.fac_why(s,id)=="" and g.can(g.rl.fac_cost(s,id)): g.rl.build(s,id); return "gives %s a job: %s"%[s.name,id]
+			if "the Wayfarer" in t:
+				var W_=g.all_ships().filter(func(s): return s.cls=="scout" and s.side==0 and not s is Mem)
+				if W_.size()>0:
+					var h_=W_[0]
+					if not g.docked_near(h_): h_.order="move"; h_.goal=g.seat().position+Vector3(0,8,g.seat().radius()+8.0); h_.tgt=null; return "brings the Wayfarer home"
+					if t.begins_with("Grow a"): for k in Data.WDOME: if g.hg.dome_why(h_,k)=="" and g.can(g.hg.dome_cost(h_)): g.hg.plant(h_,g.hg.domes(h_).find(""),k); return "grows %s aboard"%k
+					if t.begins_with("Rebuild") and g.hg.way_why(h_)=="" and g.can(g.hg.way_cost(h_)): g.hg.way_up(h_); return "rebuilds the Wayfarer"
 			if t.begins_with("Give ") and t.ends_with(" a steward"):
 				for k in 5: if g.sd.can(k) and not g.sd.S.has(k): g.sd.hire(k,2); return "gives %s a steward"%Data.GAL[k].name
 			if t.begins_with("Decide what ") and t.ends_with(" is for"):
@@ -1858,6 +1872,7 @@ func _ready():
 			if t.begins_with("Go to the middle of the night"): return fleet_.call("take",g.nt.heart,0.0)
 			if t.begins_with("Open a trade route"): for k in 5: if g.route_why(k)=="" and g.can(g.route_cost(k)): g.route_open(k); return "opens it"
 			for k in 5: if t=="Build "+Realm.GPROJ[Data.GAL[k].theme][0] and g.rl.gp_why(k)=="" and g.can(g.rl.gp_cost(k)): g.rl.gp_build(k); return "builds the next stage"
+			if "outfitters" in str(q[1]): for k in g.ind.cx: if not g.ind.cx[k].get("buy",false): g.ind.cx[k].buy=true; return "sends for the outfitters"
 			if t.begins_with("People want ") or t=="Provision the expedition":
 				for k in Data.RNAME:
 					if not Data.RNAME[k].to_lower() in str(q[0])+" "+str(q[1]) or k in ["cr","rp"]: continue
@@ -2046,6 +2061,24 @@ func _ready():
 		for i in 400: g.routes_tick(1.0)
 		print("ROUTE after 400s cut ",g.routes[0].cut)
 		print("FLARE raiders ",g.ships.filter(func(x): return x.side==2).size()," vaults over 12 flare-ups ",g.stats_.get("vaults",0))
+		# the big things money buys. each is said once there's plenty, not before, and Show me goes to it
+		for k in g.res: g.res[k]=100.0
+		for k in ["w_work","w_planet","w_job","w_way"]: if not g.gd.call(k).is_empty(): printerr("SCRIPT ERROR: GUIDE %s with nothing in the bank: %s"%[k,g.gd.call(k)])
+		for k in g.res: g.res[k]=9e6
+		for k in ["w_work","w_planet","w_way"]:
+			var w_=g.gd.call(k)
+			print("GUIDE rich ",k," ",w_)
+			if w_.is_empty(): printerr("SCRIPT ERROR: GUIDE %s has nothing to say to somebody with nine million"%k); continue
+			g.gd.go(w_[2]); run(.3)
+			if g.hud.panel=="": printerr("SCRIPT ERROR: GUIDE %s shows nothing"%k)
+		var pl_=g.rl.sites.filter(func(s): return s.k==0 and s.o!=0)[0]
+		pl_.o=0
+		var jb_=g.gd.w_job()
+		print("GUIDE rich w_job ",jb_)
+		if jb_.is_empty(): printerr("SCRIPT ERROR: GUIDE an empty planet gets no job")
+		else: g.gd.go(jb_[2]); run(.3); print("GUIDE shows ",g.sel_site.name if g.sel_site!=null else "nothing")
+		g.res.metal=0.0
+		print("GUIDE short of metal: ",g.gd.w_work())
 		g.gd.go("galaxy_1"); for i in 80: g.camera(.1)
 		g.hud.refresh(); run(1); g.hud.toasts=[]; await shot("guide_gal")
 		print("DONE")
@@ -5066,6 +5099,50 @@ func _ready():
 		var worst=0
 		for k in fell_: worst=maxi(worst,fell_[k])
 		print("RAIDS in %d minutes %d fell, the worst of them %d times: %s"%[int((g.T-from_)/60.0),fell_.values().reduce(func(x,y): return x+y,0),worst,fell_])
+		print("DONE"); g.leave(); return
+	if "outfit" in want:
+		# an expedition that's short of everything, and somebody with money: outfitters bring the rest, leave you your last credits, and it sails
+		var noO=func(q): printerr("SCRIPT ERROR: OUTFIT ",q)
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; g.party=9e9; g.fn.next=9e9; g.rv.next=9e9; g.bj.next=9e9; run(2.0)
+		var e_=Data.GAL[0].exit
+		if g.ind.cx.is_empty(): g.ind.begin(0,e_[0],e_[1])
+		var k_=str(g.ind.cx.keys()[0])
+		var q_=g.ind.cx[k_]
+		var left_=func():
+			var n=0.0
+			for x in q_.need: n+=q_.need[x]*Data.PRICE[x]
+			return n
+		for x in q_.all: g.res[x]=0.0
+		g.res.cr=g.ind.purse()*8.0
+		print("OUTFIT card with money: ",g.ind.word())
+		if not "outfitters" in str(g.ind.word()): noO.call("nobody says it can be bought")
+		g.wd.look(0); g.hud.show_panel("paths"); run(.3); g.hud.toasts=[]; await shot("outfit_ask")
+		var n0=left_.call()
+		run(60.0)
+		if left_.call()<n0*.8: noO.call("it came aboard by itself")
+		q_.buy=true
+		var c1=g.res.cr
+		var n1=left_.call()
+		run(60.0)
+		print("OUTFIT in a minute: worth %d of %d came aboard, for %d credits, %d a second"%[int(n1-left_.call()),int(n1),int(c1-g.res.cr),int(q_.bill)])
+		g.hud.refresh(); run(.1); g.hud.toasts=[]; await shot("outfit_buys")
+		if left_.call()>=n1 or g.res.cr>=c1: noO.call("nothing was bought")
+		g.res.cr=g.ind.purse()*1.5
+		for n in 12: run(5.0); await get_tree().process_frame
+		print("OUTFIT they leave ",int(g.res.cr)," of a purse of ",int(g.ind.purse())," with ",q_.need.size()," goods still wanted")
+		if g.res.cr<g.ind.purse()*.8: noO.call("they emptied the purse")
+		var got_=q_.paid
+		g.save(); g.load_game(); q_=g.ind.cx[k_]
+		if not q_.get("buy",false) or absf(float(q_.paid)-got_)>got_*.05+50.0: noO.call("a save forgets them")
+		var t0=g.T
+		for x in q_.need: q_.need[x]*=.04
+		while g.ind.cx.has(k_) and g.T<t0+600.0:
+			g.res.cr=maxf(g.res.cr,4e5)
+			run(5.0)
+			await get_tree().process_frame
+		print("OUTFIT with money to burn the last of it takes %d seconds"%int(g.T-t0))
+		if g.ind.cx.has(k_): noO.call("it never sailed")
+		if g.gals_reached()<2: noO.call("and the galaxy isn't open")
 		print("DONE"); g.leave(); return
 	if "maps" in want:
 		# maps are made again from their seed when a save is loaded, so the old kinds must never change. HASHES are what they were

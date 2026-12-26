@@ -14,6 +14,12 @@ FIXED, AND IT MATTERS: raiders never went home. When a raid had finished, or bee
   and stayed, for the rest of the game, and broke each one again as soon as it was rebuilt. One mining world was knocked out every
   ninety seconds for half an hour. They leave now, and so does whatever is left of a bigger attack. Load a game you're playing and
   the ones already sitting there go within a minute.
+The Next card talks about the big things. The five great works, a bigger hull and Terrashells for the Wayfarer, planets to claim and jobs
+  to give them: it never mentioned any of them, however much money you had. It does now, once you've plenty.
+It lets a fleet finish what it was sent to do, too. It could tell you to take one place, and then another, and then the first again.
+Outfitters. When an expedition to the next galaxy is short of something, they'll buy it and bring it straight aboard, for over half as
+  much again as the Market asks. Open Empire and send for them. They never take your last credits.
+Governors wait until the shooting stops before they send anybody out to rebuild.
 The last three galaxies are half as large again, in new games: 42, 48 and 53 places, in place of 30, 33 and 37. That makes 203 on the map.
   Games you've already started keep the map they began with.
 Whoever the monster left behind. Beat the Mother, the Auditor or any of the others in a middle galaxy and the story isn't over: there

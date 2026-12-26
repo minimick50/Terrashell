@@ -2497,6 +2497,10 @@ func crossing(k):
 		var done_=not q.need.has(x)
 		v.add_child(lab("%s: %s"%[Data.RNAME[x],"all aboard" if done_ else "%s of %s"%[nice(int(got)),nice(q.all[x])]],Color("8fd07a") if done_ else INK if g.res.get(x,0.0)>5.0 else Color("ff9a7a"),16))
 		v.add_child(slim(got/maxf(1.0,q.all[x]),Color("8fd07a") if done_ else Color(Data.RCOL[x]),6))
+	var buys=q.get("buy",false)
+	if q.on:
+		var say="They're spending %s credits a second. %s so far."%[nice(int(q.get("bill",0.0))),nice(int(q.get("paid",0.0)))] if buys and float(q.get("bill",0.0))>0.0 else "They've stopped until there's more in the bank. They always leave you %s."%nice(int(g.ind.purse())) if buys else "They'll buy whatever home is short of and bring it straight aboard. It costs over half as much again as the Market does, and they never take your last %s credits."%nice(int(g.ind.purse()))
+		card("Outfitters",say,{},"Send them away" if buys else "Send for them",func(): q.buy=not buys; g.play("click"); refresh())
 	body.add_child(btn("Stop loading for now" if q.on else "Start loading again",func(): q.on=not q.on; refresh()))
 func path_click(e):
 	if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT: for i in Data.AREAS.size(): if node_at(i).distance_to(e.position)<24: sel_area=i; g.play("click"); refresh()

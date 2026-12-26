@@ -84,11 +84,11 @@ func next():
 # what there might be to say, the most pressing first. [title, why, where Show me goes, step]
 const ALWAYS=["w_fight","dark_word","w_defend","w_host"]      # these don't wait for anybody
 const SLOW=["w_story","w_night","w_settle","w_take","w_gate","w_cross"]      # these take a while to do, so they're given longer
-const NEAR=["w_fight","dark_word","w_defend","w_host","w_night","w_story","short_word","guard_word","w_glass","w_study","w_put","w_home","w_house","w_cross","w_line",
+const NEAR=["w_fight","dark_word","w_defend","w_host","w_night","w_story","short_word","guard_word","w_glass","w_study","w_put","w_home","w_house","w_cross","w_line","w_work","w_way","w_planet","w_job",
 	"w_role","w_settle","w_steward","w_fleets","w_take","w_more","w_gate","w_goal","w_great","w_route","w_cut","w_road","w_skill"]
 # once there's a war on, what can be won comes before tips about building
 const FAR=["w_fight","dark_word","w_defend","w_host","w_night","w_story","short_word","guard_word","w_glass","w_study","w_role","w_settle","w_take","w_gate_sure","w_steward","w_fleets",
-	"w_cross","w_house","w_line","w_put","w_home","w_more","w_gate","w_goal","w_great","w_route","w_cut","w_road","w_skill"]
+	"w_cross","w_work","w_house","w_line","w_put","w_home","w_way","w_planet","w_job","w_more","w_gate","w_goal","w_great","w_route","w_cut","w_road","w_skill"]
 func order(): return FAR if g.gals_reached()>1 or g.eco.won_n()>=5 else NEAR
 # an idea nobody takes up steps aside after a while and lets the next one have a turn
 var rest={}         # idea -> when it may be said again
@@ -150,6 +150,49 @@ func w_route():
 		if g.route_why(k)!="" or not g.can(g.route_cost(k)): continue
 		var r=g.route_pay(k)
 		return ["Open a trade route from %s"%Data.GAL[k].name,"It would send home %s, %.1f a second."%[Data.RNAME[r[0]].to_lower(),r[1]],"galaxy_"+str(k),""]
+	return []
+func flush(c,k=2.5):
+	# money to spare, and not only just enough
+	return g.res.cr>=c.get("cr",0)*k
+func w_work():
+	# the five great works, in turn
+	for w in Econ.WORKS:
+		var st=g.eco.works.get(w.id,{st=0,left=0.0})
+		if g.eco.won_n()<w.need or int(st.st)>=4 or float(st.left)>0.0: continue
+		var c=g.eco.stage_cost(w)
+		if not flush(c): return []
+		return ["Build %s"%w.name.replace("The ","the "),"%s Once it stands: %s, for good. Stage %d of 4 costs %s credits.%s"%[w.desc,w.gain.left(1).to_lower()+w.gain.substr(1),int(st.st)+1,g.hud.nice(c.cr),lacks(c)],"works",""]
+	return []
+func w_way():
+	# the Wayfarer grows with you: a Terrashell in every place she has for one, and then a bigger hull
+	var L=g.all_ships().filter(func(s): return s.cls=="scout" and s.side==0)
+	if L.is_empty() or L[0] is Mem: return []
+	var h=L[0]
+	var show="ship_"+str(h.get_instance_id())
+	if g.hg.domes(h).has(""):
+		var c=g.hg.dome_cost(h)
+		if not flush(c) or not Data.WDOME.keys().any(func(k): return g.hg.dome_why(h,k) in ["","Bring her in to a Shipyard or a Home City."]): return []
+		return ["Grow a Terrashell aboard the Wayfarer","She has a place for one, and each kind does something of its own for her. Bring her in to a Shipyard or a Home City and open her page.%s"%lacks(c),show,""]
+	if h.stage>=2 or not g.hg.way_why(h) in ["","Bring her in to a Shipyard or a Home City."]: return []
+	var c=g.hg.way_cost(h)
+	if not flush(c,1.6): return []
+	return ["Rebuild the Wayfarer","She's outgrown her hull. A bigger one carries more guns, and two more Terrashells. Bring her in to a Shipyard or a Home City and open her page.%s"%lacks(c),show,""]
+func w_planet():
+	# the first planet in each galaxy counts for most, so the ones with fewest come first
+	var K=range(5).filter(func(k): return g.gal_known(k))
+	K.sort_custom(func(a,b): return g.rl.owned_in(a)<g.rl.owned_in(b))
+	for k in K:
+		for s in g.rl.sites:
+			if s.k!=k or g.rl.why(s)!="" or not flush(g.rl.cost(s)): continue
+			var c=g.rl.cost(s)
+			return ["Claim %s"%s.name,"A planet in %s, with room for three jobs. A claim ship costs %s credits.%s"%[Data.GAL[k].name,g.hud.nice(c.cr),lacks(c)],"planet_%d"%g.rl.sites.find(s),""]
+	return []
+func w_job():
+	for s in g.rl.sites:
+		if s.o!=0 or g.rl.built(s).size()>=Realm.SLOTS: continue
+		for id in g.rl.options(s):
+			if g.rl.fac_why(s,id)!="" or not flush(g.rl.fac_cost(s,id)): continue
+			return ["Give %s a job"%s.name,"It's yours, and it has room for %d more. Every job there works for the whole empire."%(Realm.SLOTS-g.rl.built(s).size()),"planet_%d"%g.rl.sites.find(s),""]
 	return []
 func w_cut():
 	for k in g.routes: if float(g.routes[k].cut)>0: return ["Clear the raid in %s"%Data.GAL[k].name,"Raiders have cut the trade route. Send the fleet, or wait %d seconds."%int(g.routes[k].cut),"galaxy_"+str(k),""]
@@ -391,6 +434,21 @@ func go(what):
 				g.hud.gsel=k
 				break
 		g.hud.show_panel("paths")
+		return
+	if what=="works":
+		g.hud.ctab="works"
+		g.hud.show_panel("council")
+		return
+	if what.begins_with("planet_"):
+		var s=g.rl.sites[int(what.substr(7))]
+		if g.cosmos.gal_k!=s.k: for i in Data.GAL[s.k].areas: if g.areas[i].won and g.wd.has(i): g.wd.look(i); break
+		g.sel_gal=-1
+		g.hud.sel_x=""
+		g.cinematic=2.5
+		g.follow=null
+		g.cd_g=g.view_d(2)
+		g.sel_site=s
+		g.hud.show_panel("site")
 		return
 	if what=="assembly":
 		g.hud.ctab="assembly"

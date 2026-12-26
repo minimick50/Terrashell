@@ -613,11 +613,35 @@ func shelf(k):
 	for a in g.areas:
 		n+=float(a.get("nd",{}).get(k,0.0))
 	return maxf(minf(80.0,room.get(k,400.0)*.1),g.fr.reserve(k)*1.1+minf(n,room.get(k,400.0)*.1))
+const DEAR=1.6
+func purse():
+	return 1500.0*g.pace+g.hg.upkeep()*120.0
+func outfit(q,dt):
+	# they buy what home is short of, from whoever has it, and bring it straight aboard. a little of everything at a time, and the price goes up as they ask for more
+	q.bill=0.0
+	var most=g.eco.haul()*4.0*dt
+	for x in q.need.keys():
+		var n=minf(q.need[x],most*clampf(3.0/Data.PRICE.get(x,3.0),.15,1.5))
+		var p=g.eco.quote(x,true)*DEAR*n
+		if g.res.cr-p<purse():
+			continue
+		g.res.cr-=p
+		q.need[x]-=n
+		q.bill+=p/maxf(.001,dt)
+		q.paid=float(q.get("paid",0.0))+p
+		g.eco.push(x,n*.25)
+		if q.need[x]<=.01:
+			aboard(q,x)
+func aboard(q,x):
+	q.need.erase(x)
+	g.quiet("The expedition has all the %s it needs."%Data.RNAME[x].to_lower(),"8fd07a")
 func load_up(dt):
 	for k in cx.keys():
 		var q=cx[k]
 		if not q.on:
 			continue
+		if q.get("buy",false):
+			outfit(q,dt)
 		for x in q.need.keys():
 			# they never strip the shelves bare
 			var n=minf(q.need[x],minf(q.all[x]/200.0*dt,maxf(0.0,g.res.get(x,0.0)-shelf(x))))
@@ -626,8 +650,7 @@ func load_up(dt):
 			g.res[x]-=n
 			q.need[x]-=n
 			if q.need[x]<=.01:
-				q.need.erase(x)
-				g.quiet("The expedition has all the %s it needs."%Data.RNAME[x].to_lower(),"8fd07a")
+				aboard(q,x)
 		if q.need.is_empty():
 			cx.erase(k)
 			g.wd.open_area(q.to)
@@ -693,15 +716,17 @@ func glass_word():
 func word():
 	for k in cx:
 		var q=cx[k]
+		var rich=q.on and not q.get("buy",false) and g.res.cr>purse()*5.0
 		var miss=q.need.keys().filter(func(x): return g.res.get(x,0.0)<minf(q.need[x],60.0) and g.rate.get(x,0.0)<.05)
 		if miss.size()>0:
-			return ["Provision the expedition","It needs %d more %s, and there's hardly any coming in. %s, or buy some."%[q.need[miss[0]],Data.RNAME[miss[0]].to_lower(),how(miss[0])],"paths",""]
+			return ["Provision the expedition","It needs %d more %s, and there's hardly any coming in. %s, or %s"%[q.need[miss[0]],Data.RNAME[miss[0]].to_lower(),how(miss[0]),"have the outfitters buy it. Open Empire and send for them." if rich else "buy some."],"paths",""]
 	for c in g.mine():
 		if c.level<g.level_max() and c.level>=3 and not content(c):
 			var w=wants(c)[mini(wants(c).size()-1,int(c.comf+.4))]
 			if g.res.get(w[0],0.0)<5.0:
 				return ["People want %s"%Data.RNAME[w[0]].to_lower(),"%s has grown enough to want %s, and won't grow further without. %s, or buy some."%[c.title,w[2],how(w[0])],"city_"+str(c.id),""]
 	for k in cx:
-		return ["Provision the expedition","%d%% aboard, bound for %s. It loads at home as you make things."%[int(100*ready(k)),Data.GAL[int(k)+1].name],"paths",""]
+		var rich=not cx[k].get("buy",false) and cx[k].on and g.res.cr>purse()*5.0
+		return ["Provision the expedition","%d%% aboard, bound for %s. "%[int(100*ready(k)),Data.GAL[int(k)+1].name]+("You can afford to have what's missing bought. Open Empire and send for the outfitters." if rich else "It loads at home as you make things."),"paths",""]
 	return []
 
