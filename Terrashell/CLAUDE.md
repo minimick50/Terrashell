@@ -136,7 +136,7 @@ To try out a later galaxy without playing up to it, `road` leaves a save at each
 
 ## Rules for this repository
 - It's **public**. No private documents, reference pictures, personal details or keys. The owner's own design documents are deliberately not here.
-- The playable download lives on one branch, `play` (`pack.sh`, then `publish.sh`), and each version replaces the last (owner's rule: GitHub must not fill up with old downloads). The owner keeps their own backups.
+- The playable downloads live on two branches, `play` for Windows and `play-linux` for Linux (`pack.sh`, then `publish.sh`, which puts up both), and each version replaces the last (owner's rule: GitHub must not fill up with old downloads). The owner's page of games finds them by those names and by `PLAY.bat` and `Terrashell.x86_64`: don't rename them. The owner keeps their own backups.
 - Commit with a plain message saying what changed for the player. Builds and .glb files stay out of git (100 MB limit); see `.gitignore`.
 - Only use art, sound and code that's made here or that the owner supplied.
 

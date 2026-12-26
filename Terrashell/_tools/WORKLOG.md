@@ -15,7 +15,7 @@ The owner's words: "quality is mandatory", the whole time. Nothing may ever look
 3. **Find what needs the most work, by looking and not by guessing.** Take pictures of a part of the game you haven't looked at lately (`tests.sh`, then `sheet.py` to see many at once), read a simulated campaign's log for places where nothing happens or one thing runs out, play the first hour through step by step. Compare the weakest thing you find with the best thing in the game. The list below is where to start. Worst first, biggest gain for a player first.
 4. **Polish what is there before adding anything new.** One thing at a time, finished: build it, `chk.sh`, test it, look at the pictures, commit in plain words, push to `next`.
 5. **Don't waste space.** Take out what nothing uses, and don't store the same thing twice. There is no size limit and there must never be one: if something good needs the room, it gets the room. Never reduce a model, picture, sound or person to save space.
-6. **Release** when there's enough for a player to notice: README's "what's new", version number, `pack.sh`, the full list on the packed game (`tests.sh --exe`, two or three lanes with `lane.sh`), everything passing and the quality checks above done, then push the commit to `main` and run `publish.sh`, which downloads it back and compares. If there isn't time for the whole list, leave the published game alone and leave the rest for the next session.
+6. **Release** when there's enough for a player to notice: README's "what's new", version number, `pack.sh`, the full list on the packed game (`tests.sh --exe`, two or three lanes with `lane.sh`), everything passing and the quality checks above done, then push the commit to `main` and run `publish.sh`, which puts up Windows and Linux, downloads both back and compares. If there isn't time for the whole list, leave the published game alone and leave the rest for the next session.
    Give commits by their full number when pushing to `main` (`git push origin <commit>:refs/heads/main`), never through a variable that might be empty: an empty one asks GitHub to delete the branch. Compare the zip with the one that was tested and stop if they differ.
 7. **Stop in good time.** Before usage runs low, stop starting things. Push everything, set the state line to FINISHED (or say exactly what is half done and how to carry on), and add an entry: what changed, what was tested, what wasn't, what to do next.
 
@@ -42,6 +42,8 @@ Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no ne
 - [ ] Windows and a real graphics card have never been tried, and can't be from here.
 
 ## Entries (newest first)
+### 26 December, asked for by the owner (11:00)
+Linux version of 10.0 published on `play-linux`, run from the public download as far as the menu. `publish.sh` now does both systems every time: they must always be the same version.
 ### 26 December, session 6 (08:45 to 09:15)
 The second act for the middle galaxies, `guests.gd`: whoever the monster left behind, four homes in as many galaxies, people who are after them, and what they do for you. All five sorts tested from beginning to end with a real battle, and photographed. Not published yet.
 Next, in this order: play `newcomer` on past the first galaxy (it has only been watched to three hours); larger later galaxies; how often raids knock cities out; credits with nothing to spend them on. Then the full list and a release.
