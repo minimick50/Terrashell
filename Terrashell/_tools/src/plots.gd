@@ -883,7 +883,9 @@ func word():
 		var q=Q[k]
 		if q.a==0 or q.a==9: continue
 		var show="plot_"+str(k)
-		var free=func(h): return not g.ad.F.values().any(func(f): return f.o=="hunt" and int(f.h)==h.id or f.o=="guard" and int(f.k)==int(h.k))
+		# nobody's on their way to it yet, and there's somebody who could go
+		var busy=not g.ad.F.is_empty() and g.ad.F.keys().all(func(n): return g.ad.F[n].o in ["hunt","take"] and g.ad.ships(n).size()>0) and g.ad.loose().size()<3
+		var free=func(h): return not busy and not g.ad.F.values().any(func(f): return f.o=="hunt" and int(f.h)==h.id or f.o=="guard" and int(f.k)==int(h.k))
 		for h in mine_(k):
 			if h.kd in ["mother","audit","beast","king"] and free.call(h): return ["Meet %s"%h.nm,"%s Send a fleet."%line(h),show,""]
 		if q.th=="raiders" and q.a==2 and not q.has("who"): return ["Decide what to do with the ledgers","Buy one captain's debt, or read them out to everybody.",show,""]

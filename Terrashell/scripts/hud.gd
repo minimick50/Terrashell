@@ -1306,6 +1306,9 @@ func p_ships():
 			card(nm,"Lost. What was saved of her is in the yard.",c,"Rebuild",func(): H.rebuild(q); refresh(),not g.can(c))
 		else:
 			card(nm,"Being towed home." if q.get("tow",0)>0 and g.diff==0 or q.t=="Wayfarer" else "Being rebuilt.","","",Callable(),false,"%d seconds"%q.get("tow",0.0))
+	var bh=H.behind()
+	if H.keep or bh.size()>0:
+		card("Keep every ship fitted: %s"%("yes" if H.keep else "no"),"The yards make whatever is furthest behind, a part at a time, and fit it when a ship is near one. "+("%d parts in the fleet are older than %s, the best you can make."%[bh.size(),"Mark "+Hangar.MARK[H.top_tier()]] if bh.size()>0 else "Everything is the best you can make."),"","Stop" if H.keep else "See to it",func(): H.keep=not H.keep; H.keep_t=0.0; g.play("click"); refresh(),false,"",["tools",ACC])
 	var hurt_=L.filter(func(s): return s!=g.pilot and s.hp<s.maxhp*.9 and s.order!="repair")
 	if hurt_.size()>0:
 		card("Repairs","Hulls don't mend by themselves. Docking takes time and metal.","","Send %d to dock"%hurt_.size(),func(): dock(hurt_,true))

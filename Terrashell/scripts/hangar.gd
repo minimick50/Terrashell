@@ -99,6 +99,10 @@ func refit_all():
 func gifts():
 	return {hull=.02*refit,dmg=.02*refit} if refit>0 else {}
 func reset():
+	keep=false
+	keep_t=0.0
+	fitted=0
+	fitted_t=0.0
 	refit=0
 	stash=[]
 	stock=[]
@@ -108,10 +112,11 @@ func reset():
 	lost=[]
 	pid=1
 func dump():
-	return {rf=refit,st=stash,sk=stock,t=stock_t,q=queue,h=hands,l=lost,p=pid}
+	return {kp=keep,rf=refit,st=stash,sk=stock,t=stock_t,q=queue,h=hands,l=lost,p=pid}
 func undump(d):
 	if d.is_empty():
 		return
+	keep=d.get("kp",false)
 	refit=int(d.get("rf",0))
 	stash=d.st.map(fix)
 	stock=d.sk.map(fix)
@@ -119,7 +124,7 @@ func undump(d):
 	hands=d.h
 	pid=int(d.p)
 	lost=d.l
-	queue=d.q.map(func(q): return {p=fix(q.p),t=q.t})
+	queue=d.q.map(func(q): return {p=fix(q.p),t=q.t,own=q.get("own",false)})
 static func fix(p):
 	if p==null:
 		return null
@@ -282,15 +287,13 @@ func fit(h,i,p):
 	if not g.docked_near(h):
 		return g.notify("Bring the ship to a Shipyard or a Home City to change its parts.","ff9a7a")
 	if p!=null:
-		stash.erase(p)
-	if h.parts[i]!=null:
+		swap(h,i,p)
+	elif h.parts[i]!=null:
 		stash.append(h.parts[i])
-	var f0=h.hp/h.maxhp
-	h.parts[i]=p
-	if p!=null:
-		g.stats_.fitted=g.stats_.get("fitted",0)+1
-	g.apply_ship(h)
-	h.hp=h.maxhp*f0
+		var f0=h.hp/h.maxhp
+		h.parts[i]=null
+		g.apply_ship(h)
+		h.hp=h.maxhp*f0
 	g.play("build")
 func best_for(h,i):
 	var s=slots(h)[i]
@@ -352,7 +355,7 @@ func outclassed():
 			var v=score(h.parts[i]) if h.parts[i]!=null else -1.0
 			low[k]=min(low.get(k,1e9),v)
 	return stash.filter(func(p): return p.q<3 and p.s!="special" and low.has(p.s) and score(p)<=low[p.s])
-func clear_spares():
+func clear_spares(hush=false):
 	var l=outclassed()
 	var got={}
 	for p in l:
@@ -363,6 +366,8 @@ func clear_spares():
 				var n=int(c[k]*.45*(.6 if p.get("dm",false) else 1.0))
 				g.res[k]+=n
 				got[k]=got.get(k,0)+n
+	if hush:
+		return
 	var o=[]
 	for k in got:
 		o.append("%d %s"%[got[k],Data.RNAME[k].to_lower()])
@@ -419,19 +424,112 @@ func found(p,where=""):
 func drop_tier():
 	return clampi(g.tier_()+(1 if randf()<.2 else 0)-(1 if randf()<.35 else 0),1,6)
 # ---- time passing
+# ---- the yards see to it: whatever is furthest behind is made, and fitted when a ship is by a yard
+var keep=false
+var keep_t=0.0
+var fitted=0
+var fitted_t=0.0
+func behind():
+	# every slot on every warship that carries something older than the best that can be made, the worst first: [ship, slot, mark]
+	var top=top_tier()
+	var o=[]
+	for h in g.all_ships():
+		if h.side!=0 or h.drone!=null or not SLOTS.has(h.cls) or not g.warship(h):
+			continue
+		var sl=slots(h)
+		for i in sl.size():
+			var p=h.parts[i] if i<h.parts.size() else null
+			if p!=null and p.q>=4 or p==null and sl[i]=="special":
+				continue
+			var t=0 if p==null else int(p.t)-int(p.get("dm",false))
+			if t<top:
+				o.append([h,i,t])
+	o.sort_custom(func(a,b): return a[2]<b[2])
+	return o
+func see_to_it(dt):
+	if not keep:
+		return
+	keep_t-=dt
+	fitted_t-=dt
+	if fitted_t<=0.0:
+		fitted_t=300.0
+		if fitted>0:
+			g.say("The yards have fitted %d better part%s to the fleet."%[fitted,"" if fitted==1 else "s"],"8fd07a")
+		fitted=0
+		if stash.size()>60:
+			tidy()
+	if keep_t>0.0:
+		return
+	keep_t=2.0
+	var L=behind()
+	# what's on the shelves goes to whoever is in reach and worst off
+	var n=0
+	for q in L:
+		if n>=6:
+			break
+		var h=q[0]
+		if h is Mem or not is_instance_valid(h) or h==g.pilot or not g.docked_near(h):
+			continue
+		var b=best_for(h,q[1]).filter(func(p): return not p.get("dm",false))
+		if b.is_empty() or (h.parts[q[1]]!=null and score(b[0])<=score(h.parts[q[1]])+.02):
+			continue
+		swap(h,q[1],b[0])
+		n+=1
+		fitted+=1
+	# and the next one is made, of the kind she already has, if it leaves enough by for everything else
+	if queue.size()>=2:
+		return
+	var want={}
+	for q in L:
+		want[slots(q[0])[q[1]]]=int(want.get(slots(q[0])[q[1]],0))+1
+	for q in stash+queue.map(func(x): return x.p):
+		if int(q.t)>=top_tier() and want.has(q.s):
+			want[q.s]-=1
+	for q in L:
+		var s=slots(q[0])[q[1]]
+		if want.get(s,0)<=0:
+			continue
+		var c=cost(s,top_tier())
+		for k in c:
+			if g.res.get(k,0.0)<c[k]*2.5:
+				return
+		if not g.wd.bubbles().any(func(y): return y.kind=="shipyard" and y.hp>0):
+			return
+		g.pay(c)
+		var p=q[0].parts[q[1]] if q[1]<q[0].parts.size() else null
+		queue.append({p=make(s,p.k if p!=null and KIND[s].has(p.k) else KIND[s].keys()[0],top_tier()),t=12.0+9.0*top_tier(),own=true})
+		return
+func swap(h,i,p):
+	stash.erase(p)
+	while h.parts.size()<slots(h).size():
+		h.parts.append(null)
+	if h.parts[i]!=null:
+		stash.append(h.parts[i])
+	var f0=h.hp/h.maxhp
+	h.parts[i]=p
+	g.stats_.fitted=g.stats_.get("fitted",0)+1
+	g.apply_ship(h)
+	h.hp=h.maxhp*f0
+func tidy():
+	# the old ones, broken down for what's in them
+	if outclassed().size()>0:
+		clear_spares(true)
 func tick(dt):
+	see_to_it(dt)
 	if queue.size()>0:
 		var y=g.wd.bubbles().filter(func(c): return c.kind=="shipyard" and c.hp>0)
 		if y.size()>0:
-			queue[0].t-=dt*(1.0+.10*(y.map(func(c): return c.level).max()-1)+g.gr.v("yard"))
+			queue[0].t-=dt*(1.0+.10*(y.map(func(c): return c.level).max()-1)+g.gr.v("yard"))*(1.0+.4*(y.size()-1))
 			if queue[0].t<=0:
 				var p=queue[0].p
+				var own_=queue[0].get("own",false)
 				queue.pop_front()
 				var r=randf()-g.cf("mara",.015)-g.gr.v("craft")
 				p.q=3 if r<.04 else 2 if r<.22 else 1
 				stash.append(p)
 				g.gr.gain("mara",5)
-				g.quiet("%s is ready in the hangar."%full(p),QCOL[p.q],p.q>1)
+				if not own_:
+					g.quiet("%s is ready in the hangar."%full(p),QCOL[p.q],p.q>1)
 	stock_t-=dt
 	if stock_t<=0:
 		restock()

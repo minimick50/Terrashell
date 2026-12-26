@@ -241,13 +241,9 @@ func stronger():
 		elif g.cur==0: P.append(["Build another Home City","Every berth is taken. A Citadel would make some, but there's nowhere to put it until you have another Home City.","build",g.build_cost("home")])
 	if crews<1 or room_<1: P.append(["Hire another crew","%s Every second crew you raise can man one more warship, and each brings a berth."%("Every crew you have is aboard something." if crews<1 else "Every berth is taken."),"yard",g.hire_cost()])
 	# parts: a mark better than most of them carry
-	var top=g.hg.top_tier()
-	var worst=null
-	for x in S:
-		for i in x.parts.size(): if x.parts[i]!=null and int(x.parts[i].t)<top and (worst==null or int(x.parts[i].t)<int(worst[1].t)): worst=[x,x.parts[i],i]
-	if worst!=null:
-		var sl=worst[1].s
-		P.append(["Fit better parts","%s is still carrying %s. The Workshop can make better now, under Fleet, and it's fitted from the ship's own page."%[g.hud.sname(worst[0]),g.hg.full(worst[1]).to_lower()],"shop",g.hg.cost(sl,top)])
+	if not g.hg.keep:
+		var bh=g.hg.behind()
+		if bh.size()>=3: P.append(["Have your ships fitted properly","%d parts in the fleet are older than the best you can make. Open Fleet, Ships, and have the yards see to it. They'll make what's needed and fit it, and carry on."%bh.size(),"ships",{}])
 	for p in P: if can_.call(p[3]): return [p[0],p[1],p[2]]
 	if P.is_empty(): return ["Build more warships","Take more places, and there'll be crews and berths for more.","fleet"]
 	return [P[0][0],P[0][1]+lacks(P[0][3]),P[0][2]]
@@ -383,7 +379,7 @@ func go(what):
 		g.hud.sel_area=int(Data.GAL[g.hud.gsel].areas[0])
 		g.hud.show_panel("paths")
 		return
-	if what in ["yard","shop"]:
+	if what in ["yard","shop","ships"]:
 		g.hud.ftab=what
 		g.hud.hship=null
 		g.hud.show_panel("fleet")

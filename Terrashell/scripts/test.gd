@@ -1499,6 +1499,72 @@ func _ready():
 		print("DONE")
 		get_tree().quit()
 		return
+	if "fitted" in want:
+		# the yards keep every ship fitted, if they're asked to: what's furthest behind is made and put in, and it stops when there's nothing to spare
+		var nof=func(q):
+			printerr("SCRIPT ERROR: FITTED ",q)
+		g.hud.menu(false)
+		g.late_game()
+		run(2.0)
+		g.ev_t=9e9
+		g.party=9e9
+		g.fn.next=9e9
+		g.rv.next=9e9
+		for s in g.ships.duplicate():
+			if s.side!=0:
+				g.gone(s)
+				s.queue_free()
+		for n in 4:
+			var s=g.add_ship("frigate",0,g.seat().position+Vector3(20+n*6,4,20))
+			s.crew=g.hg.need(s)
+			g.apply_ship(s)
+		for k in ["mark2","mark3"]:
+			g.tech[k]=true
+		for k in ["cr","metal","crystal","circuits","hull","ammo","parts","glass"]:
+			g.ind.room[k]=1e9
+			g.res[k]=9e6
+		var b0=g.hg.behind().size()
+		var st0=g.hud.strength(g.wd.fleet().filter(func(z): return g.warship(z)))
+		run(4.0)
+		if g.hg.behind().size()!=b0:
+			nof.call("somebody's fitting parts without being asked")
+		g.hud.ftab="ships"
+		g.hud.show_panel("fleet")
+		run(.2)
+		await shot("fitted_ask")
+		g.hud.show_panel("")
+		g.hg.keep=true
+		var j0=g.journal.size()
+		var t0=g.T
+		while g.T-t0<1500.0 and g.hg.behind().size()>0:
+			for k in ["cr","metal","crystal","circuits"]:
+				g.res[k]=9e6
+			g.ev_t=9e9
+			g.party=9e9
+			run(3.0)
+		var st1=g.hud.strength(g.wd.fleet().filter(func(z): return g.warship(z)))
+		print("FITTED behind ",b0," -> ",g.hg.behind().size()," in ",int(g.T-t0)," s, strength ",int(st0)," -> ",int(st1)," spares ",g.hg.stash.size())
+		if g.hg.behind().size()>b0/4:
+			nof.call("they're still behind")
+		if st1<st0*1.1:
+			nof.call("and it did no good")
+		if g.journal.slice(0,60).filter(func(q): return "ready in the hangar" in q.s).size()>0:
+			nof.call("it talks too much")
+		# with little to spare it waits
+		g.tech["mark4"]=true
+		for k in ["cr","metal","crystal","circuits"]:
+			g.res[k]=300.0
+		run(8.0)
+		if g.hg.queue.any(func(q): return q.get("own",false)):
+			nof.call("it spends what you haven't got")
+		g.save()
+		g.load_game()
+		run(1.0)
+		if not g.hg.keep:
+			nof.call("it forgets")
+		print("DONE")
+		get_tree().quit()
+		return
 	if "replay" in want:
 		# FROM=a save, TAKE=the name of a place: send every warship there as the card would have you do, and say how it goes every few seconds
 		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
@@ -3981,22 +4047,9 @@ func _ready():
 								return "brings %s in"%z.nm
 							g.hg.grow(z,n_h)
 							return "gives %s a bigger hull, a %s"%[z.nm,n_h]
-			if t=="Fit better parts":
-				if g.hg.queue.is_empty():
-					for sl_ in Hangar.SNAME.keys():
-						if g.can(g.hg.cost(sl_,g.hg.top_tier())):
-							g.hg.craft(sl_,Hangar.KIND[sl_].keys()[int(g.T)%Hangar.KIND[sl_].size()],g.hg.top_tier())
-							break
-				var nf_=0
-				for z in g.all_ships():
-					if not g.warship(z) or not g.docked_near(z):
-						continue
-					for i_ in z.parts.size():
-						var bp_=g.hg.best_for(z,i_)
-						if bp_.size()>0 and not bp_[0].get("dm",false) and (z.parts[i_]==null or g.hg.score(bp_[0])>g.hg.score(z.parts[i_])+.02):
-							g.hg.fit(z,i_,bp_[0])
-							nf_+=1
-				return "makes a part, and fits %d"%nf_
+			if t=="Have your ships fitted properly":
+				g.hg.keep=true
+				return "has the yards see to it"
 			if t.begins_with("Build a Shipyard") or t=="Build more warships":
 				for k in ["cruiser","frigate","corvette"]:
 					if g.why_ship(k)=="" and g.can(Data.SHIP[k].cost):
