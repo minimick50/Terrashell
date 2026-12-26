@@ -4465,6 +4465,16 @@ func _ready():
 		for i in six_: if g.wd.hub(i)==null: g.wd.settle(i,3)
 		for c in ["cruiser","cruiser","cruiser","frigate","frigate","frigate","flagship","flagship"]: var s=g.add_ship(c,0,Vector3(randf_range(-40,40),8,randf_range(40,80))); s.home=s.position
 		run(2.0)
+		# the card says who to take, until a fleet is on its way there. then it doesn't send them anywhere else
+		var wk_=g.gd.weakest()
+		if wk_.is_empty(): noT.call("there's nobody to take a place from")
+		else:
+			var before_=g.gd.w_take()
+			g.ad.order(g.ad.form(g.ad.loose()),"take",int(wk_[0]))
+			print("TOLL card: ",before_.slice(0,1),", then on the way to ",g.gd.off_to()," and says ",g.gd.w_take())
+			if before_.is_empty(): noT.call("a fleet of %d isn't told to take a place held by %d"%[g.gd.warships(),int(wk_[1])])
+			if g.gd.off_to()!=int(wk_[0]) or not g.gd.w_take().is_empty() or not g.gd.gate_word(true).is_empty(): noT.call("the card turns a fleet round that's on its way")
+			for n in g.ad.F.keys(): g.ad.part(n)
 		P.reset(); P.second()
 		if not P.Q.has(0): noT.call("nothing begins in the first galaxy")
 		P.Q[0].t=0.0; P.second()

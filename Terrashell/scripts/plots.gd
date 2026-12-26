@@ -1123,7 +1123,7 @@ func word():
 			for h in mine_(k):
 				if free.call(h):
 					return ["Break up the Moot, or back somebody",line(h),show,""] if h.kd=="moot" else ["Stop %s"%h.nm,g.wr.say(int(h.r),"%s Send a fleet, or take his money and let it by."%line(h)),show,""]
-			if q.has("job") and not g.ad.F.values().any(func(f): return f.o=="take" and int(f.at)==int(q.job.i)):
+			if q.has("job") and g.gd.off_to()<0 and g.gd.warships()>=g.ad.odds(int(q.job.i)):
 				return ["Take %s for %s"%[Data.AREAS[q.job.i].name,g.wr.lord(q.job.r)],g.wr.say(q.job.r,"He'll stand half his men down if it's done in %s."%g.hud.mmss(q.job.t)),"place_"+str(q.job.i),""]
 		if q.th=="abyss" and q.a==1:
 			if not range(0,g.gals_reached()).all(func(j): return q.posts.has(j)) and q.posts.size()<4:

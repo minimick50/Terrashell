@@ -232,6 +232,8 @@ func w_grow():
 func gate_word(sure):
 	# the guardian on the way out of a finished galaxy: the one you're looking at first, and then any other. sure is only if your fleet would win
 	# and before those, the ones inside a galaxy, on the way to a place you haven't seen
+	if sure and off_to()>=0:
+		return []
 	for e in Gates.edges():
 		var a=int(e[0]) if g.areas[int(e[0])].won else int(e[1])
 		var b=int(e[1]) if a==int(e[0]) else int(e[0])
@@ -488,9 +490,21 @@ func weakest():
 				best=i
 				bv=v
 	return [best,bv]
+func off_to():
+	# somewhere a fleet is already on its way to, and can win. whatever else there is to fight for waits until that's done, or they'd be turned round for ever
+	for n in g.ad.F:
+		var f=g.ad.F[n]
+		if f.nm=="The Home Guard":
+			continue
+		if f.o=="hunt":
+			return 0
+		for i in g.ad.aims(f):
+			if warships()>=g.ad.odds(i):
+				return i
+	return -1
 func w_take():
 	var q=weakest()
-	if q.is_empty():
+	if q.is_empty() or off_to()>=0:
 		return []
 	var mine_=warships()
 	var i=int(q[0])
