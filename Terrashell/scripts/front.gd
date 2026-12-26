@@ -98,7 +98,7 @@ func dig_in(i,v):
 		if g.wr.use(i)=="keep" and crew_.size()>0:
 			crew_[0].title=g.wr.lord(g.wr.reg(i))
 func sweep():
-	# from before 9.10: raiders with a nest of their own in a place somebody else was holding. nobody was ever told they were there, and they fought beside the garrison
+	# from before 10: raiders with a nest of their own in a place somebody else was holding. nobody was ever told they were there, and they fought beside the garrison
 	if not camped(g.cur):
 		return
 	for s in g.signals.duplicate():

@@ -86,10 +86,10 @@ const ALWAYS=["w_fight","dark_word","w_defend","w_host"]      # these don't wait
 const SLOW=["w_story","w_night","w_settle","w_take","w_gate","w_cross"]      # these take a while to do, so they're given longer
 const NEAR=["w_fight","dark_word","w_defend","w_host","w_night","w_story","short_word","guard_word","w_glass","w_study","w_put","w_home","w_house","w_cross","w_line",
 	"w_role","w_settle","w_steward","w_fleets","w_take","w_more","w_gate","w_goal","w_great","w_route","w_cut","w_road","w_skill"]
-# with a whole galaxy behind you, what can be won comes before tips about building
+# once there's a war on, what can be won comes before tips about building
 const FAR=["w_fight","dark_word","w_defend","w_host","w_night","w_story","short_word","guard_word","w_glass","w_study","w_role","w_settle","w_take","w_gate_sure","w_steward","w_fleets",
 	"w_cross","w_house","w_line","w_put","w_home","w_more","w_gate","w_goal","w_great","w_route","w_cut","w_road","w_skill"]
-func order(): return FAR if g.gals_reached()>1 else NEAR
+func order(): return FAR if g.gals_reached()>1 or g.eco.won_n()>=5 else NEAR
 # an idea nobody takes up steps aside after a while and lets the next one have a turn
 var rest={}         # idea -> when it may be said again
 var up_=""          # what the card says now
@@ -160,6 +160,14 @@ func w_skill():
 func w_grow(): return ["Grow","Upgrade your cities, claim a planet, or hire another crew under Fleet.","build",""]
 func gate_word(sure):
 	# the guardian on the way out of a finished galaxy: the one you're looking at first, and then any other. sure is only if your fleet would win
+	# and before those, the ones inside a galaxy, on the way to a place you haven't seen
+	for e in Gates.edges():
+		var a=int(e[0]) if g.areas[int(e[0])].won else int(e[1])
+		var b=int(e[1]) if a==int(e[0]) else int(e[0])
+		if not g.areas[a].won or g.areas[b].won or Data.is_exit(a,b) or Data.lane(a,b) or b==13 or g.gt.open(a,b) or not g.exit_ready(a,b) or g.ind.barred(a,b): continue
+		var v=g.gt.rec(a,b)
+		if sure and warships()<v*1.15: continue
+		return ["Beat %s"%Gates.INFO[Gates.kind(a,b)][0],"It keeps the way from %s to %s. Strength about %s, and you have %s. Open Empire and send the fleet."%[Data.AREAS[a].name,Data.AREAS[b].name,g.hud.nice(v),g.hud.nice(warships())],"place_"+str(b),""]
 	var K=[Data.gal_of(g.view)]+range(5)
 	for k in K:
 		if Data.GAL[k].exit==null or g.gal_state(k)!=1: continue

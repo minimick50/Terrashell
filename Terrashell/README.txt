@@ -1,4 +1,4 @@
-TERRASHELL - version 9.9: friends at the end of the road (Claude build)
+TERRASHELL - version 10.0: a fair fight (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,27 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 10
+This one came from playing the first four hours the way a new player would, doing what the Next card says, fighting every battle for real.
+FIXED, AND IT MATTERS: doing what the game told you could lose you your whole fleet.
+  A fleet told to take a place set off as it was and arrived one ship at a time. Now it mends first, forms up at the gate, goes through
+  together, and pulls back while there's something left of it. Seven ships that used to be lost to the last one win that same fight.
+  Every place the enemy held had raider nests in it as well, and nobody counted them: a garrison of 2,161 was really 5,336. Those are
+  gone. A few of them turn up once the place is yours.
+  A badly hurt ship that pulled back to dock was thrown straight back into the fight, again and again. She stays in dock now.
+The game says whether you'd win. Strength is hull and shield, and says nothing about how hard anybody hits, so the Next card, the page for
+  a place and your fleets' own judgement count both. "You'd win, and lose some ships doing it" has been checked against real battles.
+The yards can keep every ship fitted. Say so once, under Fleet, Ships, and they make whatever is furthest behind and put it in whenever
+  a ship is near a yard. It used to be a part at a time, by hand, for every slot of every ship.
+Lost ships can be rebuilt in one go. They kept their crews' places until they were, and nothing ever said so: a fleet could be stuck at
+  half its size for hours while the game told you to build more ships.
+The Next card is worth reading all the way through the game now.
+  When you need to be stronger it says what would do it today: a bigger hull, another crew, better parts, a refit, a berth.
+  Every gate guardian gets a card of its own. Only the first ever did, though half the first galaxy is behind the other two.
+  An idea you don't take up steps aside after five minutes and comes back later. "Not now" sends it away for twenty.
+  Once you hold five places, what you can win comes before tips about building.
+Ships leave a trail of light behind them, blue for yours and red for theirs, so you can see who's moving and which way.
 
 WHAT'S NEW IN 9.9
 FIXED, AND IT MATTERS: a galaxy could become impossible to finish. You only saw the next place along when you settled beside it, so if

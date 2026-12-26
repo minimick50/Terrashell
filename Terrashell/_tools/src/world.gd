@@ -650,7 +650,7 @@ func found_cost(i):
 	for q in c: if q!="cr": c[q]=mini(c[q],int(g.ind.room.get(q,1e9)*.6))
 	return c
 func found_why(i):
-	if not has(i): return "Its gate is still held." if Data.lanes(i).is_empty() else "Nobody has seen that far yet. Settle the place beside it, or make friends of whoever lives there."
+	if not has(i): return "Its gate is still held." if Data.lanes(i).is_empty() or Gates.edges().any(func(e): return i in e and not Data.lane(e[0],e[1]) and has(e[1] if e[0]==i else e[0])) else "Nobody has seen that far yet. Settle the place beside it, or make friends of whoever lives there."
 	if hub(i)!=null: return "You're already there."
 	if g.pe.holds(i)>0: return "%s live here."%Peoples.WHO[g.pe.holds(i)].n
 	if g.fn.garrison(i)>0.0: return "%s hold it. Clear them out first."%g.fn.who(i)

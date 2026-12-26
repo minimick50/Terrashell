@@ -3938,24 +3938,27 @@ func _ready():
 				if g.fn.on!=null:
 					return fleet_.call("guard",Data.gal_of(int(g.fn.on.i)),0.0)
 			if t.begins_with("Beat ") and t!="Beat a gate guardian":
-				for k in 5:
-					if Data.GAL[k].exit==null or g.gal_state(k)!=1:
-						continue
-					var e=Data.GAL[k].exit
+				for e in Gates.edges():
 					var from_=int(e[0]) if g.areas[int(e[0])].won else int(e[1])
 					var to=int(e[1]) if from_==int(e[0]) else int(e[0])
+					if not g.areas[from_].won or g.gt.open(e[0],e[1]) or not g.exit_ready(e[0],e[1]) or g.ind.barred(e[0],e[1]) or t!="Beat "+Gates.INFO[Gates.kind(e[0],e[1])][0]:
+						continue
+					if g.gt.f!=null:
+						return ""
 					var F_=g.wd.fleet().filter(func(z): return g.warship(z))
 					var me=g.hud.strength(F_)
 					if me<g.gt.rec(e[0],e[1])*1.1:
-						return fleet_.call("guard",k,g.gt.rec(e[0],e[1]))
+						return fleet_.call("guard",Data.gal_of(from_),g.gt.rec(e[0],e[1]))
 					if F_.filter(func(z): return z.ar==from_).size()<F_.size()*.7:
 						for n in g.ad.F:
 							g.ad.order(n,"none")
 						g.wd.send(F_,from_,Vector3(0,6,40))
 						return "sends every warship to %s for the guardian"%Data.AREAS[from_].name
+					for n in g.ad.F:
+						g.ad.order(n,"none")
 					g.wd.look(from_)
 					g.gt.challenge(to)
-					return "goes for the guardian, %d against %d"%[me,g.gt.rec(e[0],e[1])]
+					return "goes for the guardian of %s, %d against %d"%[Data.AREAS[to].name,me,g.gt.rec(e[0],e[1])]
 			if t=="The Assembly is sitting":
 				g.asm.side(int(g.T)%2)
 				return "takes a side"
