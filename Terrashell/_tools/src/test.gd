@@ -564,7 +564,7 @@ func _ready():
 		g.wd.look(Data.GAL[0].areas[1]) if g.wd.has(Data.GAL[0].areas[1]) else null
 		run(.2)
 		if g.wk.was.size()>0 and g.view==0: no_.call("the trails followed you somewhere else")
-		print("DONE"); get_tree().quit(); return
+		print("DONE"); g.leave(); return
 	if "boomlook" in want:
 		# each part of a big explosion by itself, close to
 		g.hud.menu(false); g.late_game(); run(2.0)
@@ -580,7 +580,7 @@ func _ready():
 					"boom": g.boom(p,r)
 				await film([.1,.25,.4][k]); g.hud.toasts=[]; await shot("bl_%s_%d"%[w,k],1)
 			run(12.0)
-		print("DONE"); get_tree().quit(); return
+		print("DONE"); g.leave(); return
 	if "citydown" in want:
 		# a city that's worn down, falls, and is put back: its glass cracks, goes, and comes back a piece at a time
 		var bad=func(t): printerr("SCRIPT ERROR: CITYDOWN ",t)
@@ -615,7 +615,7 @@ func _ready():
 		c.fix=.2; run(8.0); look.call(3.1); await film(.2); g.hud.toasts=[]; await shot("glass_mended",1)
 		print("CITYDOWN after: dead ",c.dead," broke ",c.broke," cracks ",c.crk," hp ",int(100*c.hp/c.maxhp),"%")
 		if c.dead or c.broke>.01: bad.call("it didn't come back whole")
-		print("DONE"); get_tree().quit(); return
+		print("DONE"); g.leave(); return
 	if "fitted" in want:
 		# the yards keep every ship fitted, if they're asked to: what's furthest behind is made and put in, and it stops when there's nothing to spare
 		var nof=func(q): printerr("SCRIPT ERROR: FITTED ",q)
@@ -635,6 +635,7 @@ func _ready():
 		while g.T-t0<1500.0 and g.hg.behind().size()>0:
 			for k in ["cr","metal","crystal","circuits"]: g.res[k]=9e6
 			g.ev_t=9e9; g.party=9e9; run(3.0)
+			await get_tree().process_frame
 		var st1=g.hud.strength(g.wd.fleet().filter(func(z): return g.warship(z)))
 		print("FITTED behind ",b0," -> ",g.hg.behind().size()," in ",int(g.T-t0)," s, strength ",int(st0)," -> ",int(st1)," spares ",g.hg.stash.size())
 		if g.hg.behind().size()>b0/4: nof.call("they're still behind")
@@ -647,7 +648,7 @@ func _ready():
 		if g.hg.queue.any(func(q): return q.get("own",false)): nof.call("it spends what you haven't got")
 		g.save(); g.load_game(); run(1.0)
 		if not g.hg.keep: nof.call("it forgets")
-		print("DONE"); get_tree().quit(); return
+		print("DONE"); g.leave(); return
 	if "homeguard" in want:
 		# a few ships stay and see to raiders, and a fleet sent at a guardian isn't called away from it by what it was told before
 		var noh=func(q): printerr("SCRIPT ERROR: HOMEGUARD ",q)
@@ -689,7 +690,7 @@ func _ready():
 			print("HOMEGUARD at the gate: ",near_," of ",g.ad.ships(m_).size(),", ",g.ad.F[m_].st)
 			if near_<g.ad.ships(m_).size()/2: noh.call("they were called away from the guardian")
 		else: print("HOMEGUARD no guardian here to send them at")
-		print("DONE"); get_tree().quit(); return
+		print("DONE"); g.leave(); return
 	if "replay" in want:
 		# FROM=a save, TAKE=the name of a place: send every warship there as the card would have you do, and say how it goes every few seconds
 		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
@@ -705,7 +706,7 @@ func _ready():
 				if to<0 or absf(log(me_/g.ad.odds(i)/want_))<absf(log(me_/g.ad.odds(to)/want_)): to=i
 		if to<0:
 			for i in g.wd.all(): if g.fn.camped(i): print("REPLAY could take ",Data.AREAS[i].name," held with ",int(g.fn.garrison(i)))
-			print("DONE"); get_tree().quit(); return
+			print("DONE"); g.leave(); return
 		var L=g.wd.fleet().filter(func(z): return g.warship(z) and z.title!="Wayfarer")
 		for n in g.ad.F.keys(): g.ad.F.erase(n)
 		for z in L: z.group=0
@@ -728,7 +729,7 @@ func _ready():
 			if fought_ and (all_.is_empty() or g.fn.garrison(to)<=0.0 or in_.is_empty()):
 				print("REPLAY END x%.2f %s: ours left %d%% (%d of %d ships), theirs left %d%%, after %d s"%[m0[2],"WON" if g.fn.garrison(to)<=0.0 else "LOST" if all_.size()<m0[3]*.35 else "PULLED BACK",int(100*str_.call(all_)/m0[0]),all_.size(),m0[3],int(100*g.fn.garrison(to)/m0[1]),int(g.T-t0)]); break
 			if all_.is_empty() or g.fn.garrison(to)<=0.0: break
-		print("DONE"); get_tree().quit(); return
+		print("DONE"); g.leave(); return
 	if "stuck" in want:
 		# FROM=a save: what's left to do in it, and what stands in the way of each thing
 		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
@@ -749,7 +750,7 @@ func _ready():
 			g.wd.enter(a)
 			for q in g.portals:
 				if not g.gt.open(a,q.to): print("  gate %s -> %s (galaxy %d) ready %s barred %s guard %s needs %d"%[Data.AREAS[a].name,Data.AREAS[q.to].name,Data.gal_of(q.to),g.exit_ready(a,q.to),g.ind.barred(a,q.to),str(g.gt.for_gate(q.to).kind) if g.gt.for_gate(q.to)!=null else "none",int(g.gt.rec(a,q.to))])
-		print("DONE"); get_tree().quit(); return
+		print("DONE"); g.leave(); return
 	if "road" in want or "long" in want:
 		if OS.has_environment("MAPK"): g.map_=int(OS.get_environment("MAPK"))      # an older kind of map, to compare
 		# the whole campaign as an economy: build, research, claim planets, settle every place, beat each gate once the fleet is strong enough.
@@ -3756,7 +3757,7 @@ func _ready():
 				var from_=g.add_ship("cruiser",0,g.cam.global_position+Vector3(0,3,0)); from_.visible=false
 				for z in 9: q.sh=0.0; g.hurt(q,1.0,from_); await film(.05)
 				await shot("hit_%d"%n,1); g.gone(from_); from_.queue_free()
-			print("DONE"); get_tree().quit(); return
+			print("DONE"); g.leave(); return
 		for n in 5:
 			await film(2.0)
 			cam_.call(C_,[95.0,70.0,60.0,48.0,80.0][n],.7+n*.5,.22)
