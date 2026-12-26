@@ -41,6 +41,29 @@ func form(list):
 func put(s,n):
 	s.group=n
 	if s is Mem and s.q!=null: s.q.g=n
+func guards():
+	# somebody whose job is home, or nobody
+	return F.keys().filter(func(n): return F[n].o=="guard" and F[n].k==0 and ships(n).size()>0)
+func can_guard(): return free_()>0 and guards().is_empty() and g.wd.fleet().filter(func(s): return g.warship(s) and s.title!="Wayfarer").size()>=7
+func home_guard():
+	# a few of the smaller ones stay behind and see to raiders, so the rest can go and win the war
+	if not can_guard(): return 0
+	var L=g.wd.fleet().filter(func(s): return g.warship(s) and s!=g.pilot and s.title!="Wayfarer")
+	L.sort_custom(func(a,b): return a.maxhp+a.maxsh<b.maxhp+b.maxsh)
+	var all=full(L)
+	var o=[]
+	var v=0.0
+	for s in L:
+		if o.size()>=3 and v>=all*.16: break
+		o.append(s)
+		v+=s.maxhp+s.maxsh
+	var n=form(o)
+	if n==0: return 0
+	F[n].nm="The Home Guard"
+	F[n].how="careful"
+	order(n,"guard",0)
+	F[n].post=0
+	return n
 func part(n):
 	# the fleet is stood down. the ships stay where they are
 	for s in ships(n): put(s,0)
@@ -57,16 +80,20 @@ func might(L): return L.reduce(func(x,s): return x+s.hp+s.sh,0.0)
 func full(L): return L.reduce(func(x,s): return x+s.maxhp+s.maxsh,0.0)
 # ---- orders
 func all_out(i):
-	# everybody, together
+	# everybody, together, but for whoever is minding the house
 	var L=loose()
+	var stay=guards()
+	var out=F.keys().filter(func(n): return not n in stay)
 	if L.size()>0:
-		if F.is_empty(): form(L)
-		else: for s in L: put(s,F.keys()[0])
-	for n in F.keys(): order(n,"take",i)
+		if out.is_empty(): form(L)
+		else: for s in L: put(s,out[0])
+	for n in F.keys(): if not n in stay: order(n,"take",i)
 func order(n,o,x=-1):
 	if not F.has(n): return
 	var f=F[n]
 	f.o=o
+	f.hold=0.0
+	f.free=g.T+15.0
 	f.at=-1
 	f.r=-1
 	f.k=-1
@@ -189,6 +216,10 @@ func act(n):
 		return
 	var me=might(L)
 	var all=maxf(1.0,full(L))
+	if g.T<float(f.get("hold",0.0)):
+		# they've been sent at a guardian, and nothing else matters until that's over
+		f.st="Fighting a guardian."
+		return
 	if f.o=="none":
 		f.st="Standing by in %s."%Data.AREAS[where(n)].name
 		return
@@ -427,7 +458,7 @@ func guard(n,L,me,all):
 	# they keep to your side of the line, and go wherever there's trouble in the galaxy they've been given
 	var f=F[n]
 	var to=-1
-	if g.fn.on!=null and Data.gal_of(int(g.fn.on.i))==f.k: to=int(g.fn.on.i)
+	if g.fn.on!=null and Data.gal_of(int(g.fn.on.i))==f.k and float(g.fn.on.v)<me*1.5: to=int(g.fn.on.i)      # not one that would simply roll over them
 	if to<0 and g.pe.met(f.k) and g.pe.P[f.k].sg!=null: to=int(g.pe.P[f.k].sg.i)
 	if to<0: for h in g.hs.all(): if h.k==f.k and to<0: to=int(h.to)
 	if to<0:

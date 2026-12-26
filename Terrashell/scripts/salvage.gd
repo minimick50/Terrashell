@@ -388,7 +388,7 @@ func visit():
 	s.title="Independent salvager"
 	crews.append({s=s,t=200.0})
 	g.bd.add("event",CALL,g.seat(),190.0)
-	g.quiet("A salvage crew has turned up to work the wrecks. See Missions.","d0b48a",true)
+	g.quiet(Say.one("crewup"),"d0b48a",true)
 const CALL={id="salvagers",who="stranger",h="Finders, keepers",t="A salvage boat has started on the wrecks outside {city}. They've waved. It was a friendly sort of wave.",o=[{l="Let them work",fx={srel=8},r="They leave a crate on your dock on the way out. It's mostly biscuits."},{l="Hire them for a cut",c={cr=140},fx={shire=1},r="They work fast, they swear constantly, and they bring you two thirds."},{l="Tell them to leave",fx={srel=-14,sgo=1},r="They go. They write down the name of the place first."}]}
 func hire():
 	var got={}
@@ -421,5 +421,5 @@ func vultures():
 		s.home=w.pos
 		s.order="idle"
 		s.strip=w if i==0 else null
-	g.quiet("Raiders have come to pick over the wrecks.","ffb08a")
+	g.quiet(Say.one("pickers"),"ffb08a")
 

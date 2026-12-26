@@ -753,6 +753,7 @@ func p_fleets():
 		if L.size()>0:
 			v.add_child(slim(L.reduce(func(x,s): return x+s.hp,0.0)/maxf(1.0,L.reduce(func(x,s): return x+s.maxhp,0.0)),Color(Admiral.COL[n]),6))
 			v.add_child(fl_chips(n,L)[0])
+	if A.can_guard(): card("Leave a guard at home","A few of your smaller ships stay in %s and see to raiders by themselves, wherever they turn up. The rest are free to go."%Data.GAL[0].name,"","Do it",func(): A.home_guard(); refresh(),false,"",["shield",ACC])
 	if A.free_()>0:
 		var se=g.sel.filter(func(s): return is_instance_valid(s) and g.warship(s))
 		if se.size()>0: body.add_child(btn("A new fleet from the %d selected"%se.size(),func(): fsel=A.form(se); refresh()))
@@ -2209,7 +2210,7 @@ func place_front(i):
 	versus(int(v),str_of(al),"Garrison","Your warships")
 	if str_of(al)>0: body.add_child(lab(g.ad.verdict(i,float(str_of(al))),DIM,16))
 	fleet_btns(i,"take",i)
-	body.add_child(dress_btn(btn("Send every warship to clear it",func(): g.ad.all_out(i); refresh(),al.is_empty()),"go"))
+	body.add_child(dress_btn(btn("Send every warship to clear it" if g.ad.guards().is_empty() else "Send everybody but the home guard",func(): g.ad.all_out(i); refresh(),al.is_empty()),"go"))
 func steward_card(k):
 	# who looks after a galaxy for you, what for, and how freely
 	if not g.sd.can(k): return

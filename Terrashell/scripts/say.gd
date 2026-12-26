@@ -20,6 +20,13 @@ static func one(k):
 	bag[k+"_was"]=bag[k].pop_back()
 	return L[k][bag[k+"_was"]]
 const L={
+# wrecks, and who comes for them
+pickers=["Raiders have come to pick over the wrecks.","Somebody's going through the wrecks, and it isn't anybody of ours.","There are raiders in among the wrecks with a cutting torch.","The wrecks have visitors. They've brought sacks.","Raiders are towing off what's left out there.","Somebody has started on the wrecks without asking.","There's a light moving about in one of the wrecks.","Raiders have come for the scrap. They're being quite tidy about it."],
+crewup=["A salvage crew has turned up to work the wrecks. See Missions.","There's a salvage crew alongside, asking who the wrecks belong to. See Missions.","Somebody with a tug and a ladder would like a word about the wrecks. See Missions.","A salvage crew says they'll go halves on the wrecks. See Missions.","A family of salvagers has tied up near the wrecks, dog and all. See Missions.","An independent tug wants to work the wrecks, and says so politely. See Missions.","The salvage people have heard there's been a fight. See Missions.","There's a tug standing off the wrecks with its lamps on. See Missions."],
+# a city that's gone out, and one that's back
+dark=["%s has gone dark. It can be rebuilt.","%s has lost its glass. Everybody got out, and it can be rebuilt.","The lamps are out in %s. It can be rebuilt.","%s is down. The people are safe, and it can be rebuilt.","There's nobody left in %s but the cat. It can be rebuilt.","%s has fallen. It can be rebuilt."],
+lit=["%s has its lamps lit again.","%s is whole again, and everybody's home.","The glass is back in %s.","%s is open. Somebody has already hung out washing.","There are lamps in %s again.","%s has its people back."],
+comet=["A comet is crossing the system. Zoom out and catch it before it leaves.","There's a comet going over. Zoom out and catch it before it's gone.","A comet has come in, all tail and no manners. Zoom out and catch it.","Everybody in the system is looking up: there's a comet. Zoom out and catch it.","A comet's passing. It won't be back for four hundred years, so zoom out and catch it."],
 # raiders, who they are and what they're after
 raid_ship=["%s are after %s.","%s have their eye on %s.","%s are closing on %s.","%s want %s, and they've brought friends.","%s have picked out %s.","%s are running down %s."],
 raid_road=["%s are after %s.","%s are waiting along %s.","%s mean to cut %s.","%s are on %s, and nothing's getting past.","%s have come for %s.","%s are pulling up %s."],

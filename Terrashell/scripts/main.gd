@@ -2626,7 +2626,7 @@ func mend_city(c,dt):
 			apply_city(c)
 			c.hp=c.maxhp*.7
 			gr.changed()
-			notify(c.title+" has its lamps lit again.","f2c46d")
+			notify(Say.one("lit")%c.title,"f2c46d")
 			play("build")
 		return
 	if c.hp<=0:
@@ -4022,7 +4022,7 @@ func city_down(c,by):
 			c.dead=true
 			c.queue=[]
 			gr.recount()
-			notify("%s has gone dark. It can be rebuilt."%c.title,"ff7a5c")
+			notify(Say.one("dark")%c.title,"ff7a5c")
 			if c.owner_id==0:
 				gd.fallen()
 		play("alert")

@@ -259,10 +259,17 @@ func near(p): var o=null; var bd=1e9; for b in sleepers: if g.valid(b.s): var d=
 	;return [o,bd]
 func for_gate(to): for b in sleepers: if b.p!=null and b.p.to==to and g.valid(b.s): return b
 	;return null
+func hold(L,sec):
+	# whatever these ships' fleets had been told to do can wait
+	for s in L:
+		if not g.ad.F.has(s.group): continue
+		var f=g.ad.F[s.group]
+		if g.T>=float(f.get("free",0.0)) or sec>60.0: f.hold=maxf(float(f.get("hold",0.0)),g.T+sec)
 func challenge(to):
 	var b=for_gate(to); if b==null: return
 	var l=g.fleet_for("all").filter(func(s): return s.order!="repair"); if l.is_empty(): return
 	if b.kind=="rib": wake(b); return
+	hold(l,90.0)
 	g.select(null); for s in l: g.sel.append(s); s.sel=true
 	for i in l.size(): l[i].order="move"; l[i].tgt=null; l[i].goal=b.c-b.c.normalized()*36.0+g.formation(i,l.size(),l[i]); l[i].home=l[i].goal
 	g.hud.toast("The fleet is on its way to the gate.","9fd8ff"); g.hud.refresh()
@@ -306,6 +313,10 @@ func tick(dt):
 			continue
 		b.t+=dt; b.open=maxf(0.0,b.get("open",0.0)-dt); marks_tick(dt); var N=foes(b.s.position,230.0); if b.kind!="rib": N=N.filter(func(s): return s.position.distance_to(b.c)<185.0)
 		 b.quiet=0.0 if N.size()>0 else b.quiet+dt
+		b.hd=float(b.get("hd",0.0))-dt
+		if b.hd<=0.0:
+			b.hd=1.0
+			hold(N.filter(func(s): return s is Ship and s.side==0),6.0)
 		if b.quiet>14.0 and b.kind!="rib": rest(b); continue
 		if b.has("final") and not b.get("called",false) and g.valid(b.s) and b.s.hp<b.s.maxhp*[.4,.5,.6,.65][g.diff]:
 			# half beaten, a galaxy's guardian calls its own people

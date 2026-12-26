@@ -200,7 +200,7 @@ func strip(s,w):
 # ---- other people's salvagers
 func visit():
 	if wrecks.size()<2 or crews.size()>1: return
-	var a=randf()*TAU; var s=g.add_ship("salvager",3,Vector3(cos(a),.05,sin(a))*380.0*Data.SP); s.title="Independent salvager"; crews.append({s=s,t=200.0}); g.bd.add("event",CALL,g.seat(),190.0); g.quiet("A salvage crew has turned up to work the wrecks. See Missions.","d0b48a",true)
+	var a=randf()*TAU; var s=g.add_ship("salvager",3,Vector3(cos(a),.05,sin(a))*380.0*Data.SP); s.title="Independent salvager"; crews.append({s=s,t=200.0}); g.bd.add("event",CALL,g.seat(),190.0); g.quiet(Say.one("crewup"),"d0b48a",true)
 const CALL={id="salvagers",who="stranger",h="Finders, keepers",t="A salvage boat has started on the wrecks outside {city}. They've waved. It was a friendly sort of wave.",o=[{l="Let them work",fx={srel=8},r="They leave a crate on your dock on the way out. It's mostly biscuits."},{l="Hire them for a cut",c={cr=140},fx={shire=1},r="They work fast, they swear constantly, and they bring you two thirds."},{l="Tell them to leave",fx={srel=-14,sgo=1},r="They go. They write down the name of the place first."}]}
 func hire():
 	var got={}
@@ -216,4 +216,4 @@ func vultures():
 	# leave a battlefield alone and raiders come to strip it
 	var o=wrecks.filter(func(w): return not w.big and w.life<LIFE-170.0); if o.size()<2 or g.rv.here or g.gt.f!=null or g.ships.any(func(s): return s.side==2 and s.order=="raid"): return
 	var w=o.pick_random(); var a=randf()*TAU; var n=1+mini(2,g.tier_()/2); for i in n: var s=g.add_ship("fighter" if i else "corvette",2,w.pos+Vector3(cos(a),.1,sin(a))*150.0*Data.SP*.6+Vector3(i*4,0,0)); s.goal=w.pos; s.home=w.pos; s.order="idle"; s.strip=w if i==0 else null
-	g.quiet("Raiders have come to pick over the wrecks.","ffb08a")
+	g.quiet(Say.one("pickers"),"ffb08a")

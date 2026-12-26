@@ -214,8 +214,9 @@ func guard_word():
 	var L=fell.filter(func(q): return g.T-float(q.t)<1500.0)
 	if L.size()<2: return []
 	var have=warships()
-	if have>int(L[-1].s)*1.4+250: return []
+	if have>int(L[-1].s)*1.4+250 and not (L.size()>=4 and g.ad.can_guard()): return []
 	var say="%d of your cities have gone dark in the last %d minutes. "%[L.size(),maxi(5,int(ceilf((g.T-float(L[0].t))/60.0)))]
+	if g.ad.can_guard(): return ["Leave a guard at home",say+"Raiders come when the fleet is away. Open Fleet and leave a few ships behind to see to them.","fleets",""]
 	if not full() and not g.mine().any(func(c): return c.kind=="military"): return ["Build a Citadel",say+"A Citadel fires on raiders and makes room for more warships."+lacks(g.build_cost("military")),"build",""]
 	var q=stronger()
 	return [q[0],say+"Your fleet comes to %s. "%g.hud.nice(have)+q[1],q[2],""]

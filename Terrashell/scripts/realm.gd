@@ -393,7 +393,7 @@ func happen():
 	if comet==null and randf()<.45:
 		var a=randf()*TAU
 		comet={a=Vector3(cos(a),.05,sin(a))*1150.0,b=Vector3(cos(a+2.3),-.04,sin(a+2.3))*1150.0,t=0.0,T=150.0,got=false}
-		g.notify("A comet is crossing the system. Zoom out and catch it before it leaves.","9fd8ff")
+		g.notify(Say.one("comet"),"9fd8ff")
 		return
 	var gk=Data.gal_of(g.view)
 	var th=Data.GAL[gk].theme

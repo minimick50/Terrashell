@@ -1565,6 +1565,88 @@ func _ready():
 		print("DONE")
 		get_tree().quit()
 		return
+	if "homeguard" in want:
+		# a few ships stay and see to raiders, and a fleet sent at a guardian isn't called away from it by what it was told before
+		var noh=func(q):
+			printerr("SCRIPT ERROR: HOMEGUARD ",q)
+		g.hud.menu(false)
+		g.late_game()
+		run(2.0)
+		g.ev_t=9e9
+		g.party=9e9
+		g.fn.next=9e9
+		g.rv.next=9e9
+		for s in g.ships.duplicate():
+			if s.side!=0:
+				g.gone(s)
+				s.queue_free()
+		for n in g.ad.F.keys():
+			g.ad.part(n)
+		for n in 9:
+			var s=g.add_ship(["corvette","frigate","cruiser"][n%3],0,g.seat().position+Vector3(20+n*6,4,20))
+			s.crew=g.hg.need(s)
+			g.apply_ship(s)
+			s.hp=s.maxhp
+		var all_=g.hud.strength(g.wd.fleet().filter(func(z): return g.warship(z)))
+		if not g.ad.can_guard():
+			noh.call("it isn't offered")
+		g.hud.ftab="fleets"
+		g.hud.show_panel("fleet")
+		run(.2)
+		await shot("homeguard_ask")
+		g.hud.show_panel("")
+		var n_=g.ad.home_guard()
+		var L=g.ad.ships(n_)
+		print("HOMEGUARD ",L.size()," ships of ",g.wd.fleet().filter(func(z): return g.warship(z)).size(),", ",int(100*g.hud.strength(L)/all_),"% of the strength, ",g.ad.F[n_].o," ",g.ad.F[n_].k)
+		if L.size()<3 or g.hud.strength(L)>all_*.4 or g.ad.can_guard():
+			noh.call("a poor sort of guard")
+		# raiders come, with everybody else gone
+		for z in g.ad.loose():
+			z.position=Vector3(900,0,900)
+			z.home=z.position
+		var R_=[]
+		for k in 3:
+			var e=g.add_ship("corvette",2,g.seat().position+Vector3(90,5,k*8))
+			e.order="raid"
+			e.guard=g.mine()[k]
+			e.home=e.position
+			R_.append(e)
+		var t0=g.T
+		while g.T-t0<150.0 and R_.any(func(z): return g.valid(z)):
+			run(2.0)
+		print("HOMEGUARD raiders left ",R_.filter(func(z): return g.valid(z)).size()," after ",int(g.T-t0)," s, ",g.ad.F[n_].st)
+		if R_.any(func(z): return g.valid(z)):
+			noh.call("nobody saw to them")
+		# sent at a guardian, with other orders
+		if g.gt.for_gate(3)==null:
+			g.gt.st.erase(Gates.key(0,3))
+			g.gt.place()
+		var to_=-1
+		for q in g.portals:
+			if to_<0 and not g.gt.open(0,q.to) and g.gt.for_gate(q.to)!=null:
+				to_=q.to
+		if to_>=0:
+			for z in g.ad.loose():
+				z.position=g.seat().position+Vector3(randf_range(-30,30),6,randf_range(30,50))
+			var m_=g.ad.form(g.ad.loose())
+			g.ad.order(m_,"war",0)
+			g.T+=20.0
+			g.gt.challenge(to_)
+			var b_=g.gt.for_gate(to_)
+			var near_=0
+			for k in 45:
+				run(2.0)
+				near_=maxi(near_,g.ad.ships(m_).filter(func(z): return z.ar==0 and z.position.distance_to(b_.c)<120.0).size())
+				if near_>=g.ad.ships(m_).size()/2:
+					break
+			print("HOMEGUARD at the gate: ",near_," of ",g.ad.ships(m_).size(),", ",g.ad.F[m_].st)
+			if near_<g.ad.ships(m_).size()/2:
+				noh.call("they were called away from the guardian")
+		else:
+			print("HOMEGUARD no guardian here to send them at")
+		print("DONE")
+		get_tree().quit()
+		return
 	if "replay" in want:
 		# FROM=a save, TAKE=the name of a place: send every warship there as the card would have you do, and say how it goes every few seconds
 		DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
@@ -3837,16 +3919,19 @@ func _ready():
 			# one fleet does everything. it goes if it's strong enough for the job, and otherwise there's another ship to order
 			var F_=g.ad.loose()
 			if F_.size()>0:
-				if g.ad.F.is_empty():
+				var mn_=g.ad.F.keys().filter(func(n): return g.ad.F[n].nm!="The Home Guard")
+				if mn_.is_empty():
 					g.ad.form(F_)
 				else:
 					for z in F_:
-						g.ad.put(z,g.ad.F.keys()[0])
+						g.ad.put(z,mn_[0])
 			var me=g.hud.strength(g.wd.fleet().filter(func(z): return g.warship(z)))
 			if g.ad.F.is_empty() or me<need*(1.15 if o!="take" else .9):
 				var w_g=g.gd.stronger()
 				return "%s, having %d and wanting %d"%[again.f.call([w_g[0],w_g[1],w_g[2],""]),me,need*1.15]
 			for n in g.ad.F:
+				if g.ad.F[n].nm=="The Home Guard" or g.T<float(g.ad.F[n].get("hold",0.0)):
+					continue
 				if g.ad.F[n].o==o and x in [g.ad.F[n].at,g.ad.F[n].h,g.ad.F[n].k]:
 					return ""
 				g.ad.order(n,o,x)
@@ -3951,11 +4036,13 @@ func _ready():
 						return fleet_.call("guard",Data.gal_of(from_),g.gt.rec(e[0],e[1]))
 					if F_.filter(func(z): return z.ar==from_).size()<F_.size()*.7:
 						for n in g.ad.F:
-							g.ad.order(n,"none")
+							if g.ad.F[n].nm!="The Home Guard":
+								g.ad.order(n,"none")
 						g.wd.send(F_,from_,Vector3(0,6,40))
 						return "sends every warship to %s for the guardian"%Data.AREAS[from_].name
 					for n in g.ad.F:
-						g.ad.order(n,"none")
+						if g.ad.F[n].nm!="The Home Guard":
+							g.ad.order(n,"none")
 					g.wd.look(from_)
 					g.gt.challenge(to)
 					return "goes for the guardian of %s, %d against %d"%[Data.AREAS[to].name,me,g.gt.rec(e[0],e[1])]
@@ -4069,6 +4156,8 @@ func _ready():
 							return "gives %s a bigger hull, a %s"%[z.nm,n_h]
 			if t=="Rebuild the ships you've lost":
 				return "rebuilds %d ships"%g.hg.rebuild_all()
+			if t=="Leave a guard at home" and g.ad.home_guard()>0:
+				return "leaves a guard at home"
 			if t=="Have your ships fitted properly":
 				g.hg.keep=true
 				return "has the yards see to it"
@@ -8209,7 +8298,7 @@ func _ready():
 		g.party=9e9
 		run(1.0)
 		g.hud.show_panel("")
-		var fill_={raid_ship=["The Brood","your frigate"],raid_road=["The Brood","the road to Foundry"],raid_city=["The Brood","Foundry"],raid_captain=["An Ashjaw captain","Foundry"],nest=["The Brood"],back=["The Brood","Heron Landing",1250],there=["Heron Landing"],held=["Heron Landing",300],empty=["Heron Landing"],relit=["Heron Landing"],shut=["Heron Landing"],seen_watch=["Heron Landing"],seen_word=["Heron Landing"],help=["Heron Landing",900],mended=["The Patient Hour"],scope=[],gone=[]}
+		var fill_={pickers=[],crewup=[],comet=[],dark=["Foundry"],lit=["Foundry"],raid_ship=["The Brood","your frigate"],raid_road=["The Brood","the road to Foundry"],raid_city=["The Brood","Foundry"],raid_captain=["An Ashjaw captain","Foundry"],nest=["The Brood"],back=["The Brood","Heron Landing",1250],there=["Heron Landing"],held=["Heron Landing",300],empty=["Heron Landing"],relit=["Heron Landing"],shut=["Heron Landing"],seen_watch=["Heron Landing"],seen_word=["Heron Landing"],help=["Heron Landing",900],mended=["The Patient Hour"],scope=[],gone=[]}
 		for k in Say.L:
 			var seen_={}
 			for n in Say.L[k].size():

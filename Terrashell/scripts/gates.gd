@@ -451,6 +451,14 @@ func for_gate(to):
 		if b.p!=null and b.p.to==to and g.valid(b.s):
 			return b
 	return null
+func hold(L,sec):
+	# whatever these ships' fleets had been told to do can wait
+	for s in L:
+		if not g.ad.F.has(s.group):
+			continue
+		var f=g.ad.F[s.group]
+		if g.T>=float(f.get("free",0.0)) or sec>60.0:
+			f.hold=maxf(float(f.get("hold",0.0)),g.T+sec)
 func challenge(to):
 	var b=for_gate(to)
 	if b==null:
@@ -461,6 +469,7 @@ func challenge(to):
 	if b.kind=="rib":
 		wake(b)
 		return
+	hold(l,90.0)
 	g.select(null)
 	for s in l:
 		g.sel.append(s)
@@ -567,6 +576,10 @@ func tick(dt):
 		if b.kind!="rib":
 			N=N.filter(func(s): return s.position.distance_to(b.c)<185.0)
 		b.quiet=0.0 if N.size()>0 else b.quiet+dt
+		b.hd=float(b.get("hd",0.0))-dt
+		if b.hd<=0.0:
+			b.hd=1.0
+			hold(N.filter(func(s): return s is Ship and s.side==0),6.0)
 		if b.quiet>14.0 and b.kind!="rib":
 			rest(b)
 			continue

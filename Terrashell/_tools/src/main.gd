@@ -1017,7 +1017,7 @@ func patch(c):
 	pay(q); c.rep=true; play("build"); gr.gain("mara",3)
 func mend_city(c,dt):
 	if c.fix>0:
-		c.fix-=dt*mend_rate(); if c.fix<=0: c.fix=0.0; c.dead=false; apply_city(c); c.hp=c.maxhp*.7; gr.changed(); notify(c.title+" has its lamps lit again.","f2c46d"); play("build")
+		c.fix-=dt*mend_rate(); if c.fix<=0: c.fix=0.0; c.dead=false; apply_city(c); c.hp=c.maxhp*.7; gr.changed(); notify(Say.one("lit")%c.title,"f2c46d"); play("build")
 		return
 	if c.hp<=0: return
 	if c.mechs>0 and c.kind=="energy" and not c.rep and T-c.hit_at>8.0: c.hp=min(c.maxhp,c.hp+c.maxhp*.006*c.mechs*dt)
@@ -1623,7 +1623,7 @@ func city_down(c,by):
 			notify("%s was sacked. %s"%[c.title,"There was nothing left to take." if again else "Her stores are gone, but she stands."],"ff7a5c")
 		else:
 			c.dead=true; c.queue=[]; gr.recount()
-			notify("%s has gone dark. It can be rebuilt."%c.title,"ff7a5c")
+			notify(Say.one("dark")%c.title,"ff7a5c")
 			if c.owner_id==0: gd.fallen()
 		play("alert")
 		for s in ships: if s.tgt==c: s.tgt=null; if s.order=="raid": s.order="idle"; s.goal=s.home
