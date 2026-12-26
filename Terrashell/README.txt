@@ -1,4 +1,4 @@
-TERRASHELL - version 10.1: room for more (Claude build)
+TERRASHELL - version 10.2: in your hands (Claude build)
 
 Extract the zip, then run Terrashell.exe. Nothing to install.
 Windows may show a SmartScreen notice because the file is unsigned: More info > Run anyway.
@@ -8,6 +8,21 @@ New game            One home city and the Wayfarer. The Next card (bottom right)
                     twenty minutes, eleven steps, each with a Show me button. Skip it any time.
 Late-game sandbox   Your whole first galaxy settled, the way into the second open, and a good fleet.
 Old saves load, from versions 1 to 7, into the new connected world. A copy of the old save is kept.
+
+WHAT'S NEW IN 10.2
+The whole game can be played with a controller, and it's made to feel at home on a Steam Deck.
+  Press any button and it changes over, and touch the mouse or a trackpad and it changes back. Out in the world there's a ring in the
+  middle of the screen that takes hold of whatever is nearest: A picks it, X gives an order, and holding A opens a circle that picks
+  up every ship inside it. Pages turn with L1 and R1, tabs with L2 and R2, and the D-pad steps from one button to the next.
+  Flying is on both sticks and the triggers, with rumble. Rooms, the hangar and the camera all have their own.
+  A row along the bottom always says what the buttons do just now, and everything the game tells you to press is the button in your
+  hands: L1 on a Deck, LB on an Xbox pad, and crosses and circles on a PlayStation one. Settings, Controller has a drawing of it all.
+  On a Deck the game starts full screen, with larger words. How to put it in your Library is at the top of the Linux version's guide.
+  See WITH A CONTROLLER further down.
+Fixed: the page for a new founder ran off the sides of a small screen, or of any screen with larger text.
+Fixed: if a ship was lost while you were looking at her page, the Fleet page came up empty.
+Fixed: a ship's box stayed on the screen when you went indoors.
+Raiders who come from close by fly off properly when they leave.
 
 WHAT'S NEW IN 10.1
 FIXED, AND IT MATTERS: raiders never went home. When a raid had finished, or been beaten, whoever was left sat down beside your cities
@@ -592,6 +607,17 @@ Easy      Lost ships are towed home.
 Normal    Lost ships must be rebuilt and may lose a part or two.
 Hard      Gone, but you can fetch parts from the wreck.
 Brutal    Gone, with everyone aboard.
+
+WITH A CONTROLLER, OR ON A STEAM DECK
+Press any button and the game changes over to it. Touch the mouse, or a trackpad, and it changes back. Menu, Buttons shows all of this on a drawing of the pad.
+In the world        Left stick moves, right stick turns, R2 and L2 go closer and pull back. What's in the ring in the middle is what you've got hold of
+A pick (hold it to pick several, twice to go there)   X give an order   Y fly the ship you've picked   B back (hold it to go home)
+L1 and R1 go through the pages of the game   D-pad steps from button to button   L2 and R2 change tabs on a page   Right stick scrolls
+View pause (hold it for three times as fast)   Menu the menu   L3 all your warships   R3 go to the last trouble
+In the pilot's seat Left stick speed and sliding, right stick steers, R2 fires, L2 looks closer
+A boost   B dodge   X her special   Y next target   R1 up   L1 down   R3 have her fly herself   View leaves the ship
+D-pad: up changes the view, left looks aboard or strips a wreck, right lets her drift
+Settings, Controller has the steering speed, up and down the other way round, rumble, and the row of buttons along the bottom.
 
 YOUR OWN CHARACTER ART
 Put pictures in the portraits folder beside Terrashell.exe. Names:

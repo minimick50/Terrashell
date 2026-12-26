@@ -1,6 +1,6 @@
 # Worklog
 
-State: FINISHED. Session 7 (26 December, 11:05 to 14:50) published 10.1 for Windows and Linux and made the owner's design board for it. On `next`, not published yet: raiders who start close by fly well clear before they leave (`main.away`), tested with `raids` and `foes`. Nothing is half done.
+State: IN PROGRESS. Session 8 (26 December, 15:50): the owner asked for better controls on a Steam Deck. `pad.gd` is written (tests `pad`, `mash`); then the full list and 10.2, and after that carry on with the list below.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.

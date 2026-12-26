@@ -10426,6 +10426,71 @@ func _ready():
 		print("DONE")
 		g.leave()
 		return
+	if "mash" in want:
+		# a small child with a controller: anything pressed at any moment, for the best part of two thousand presses. nothing may break, and there's always a way back out. SEED=
+		var rng_=RandomNumberGenerator.new()
+		rng_.seed=int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 9
+		var P=g.pad
+		g.hud.menu(false)
+		g.late_game()
+		run(1.0)
+		var been_={}
+		var B_=[P.A,P.A,P.A,P.B,P.X,P.Y,P.L1,P.R1,P.L3,P.R3,P.VIEW,P.MENU,P.UP,P.DOWN,P.DOWN,P.LEFT,P.RIGHT,P.RIGHT]
+		for n in 1800:
+			if rng_.randf()<.35:
+				var e=InputEventJoypadMotion.new()
+				e.axis=rng_.randi()%6
+				e.axis_value=[0.0,0.0,1.0,-1.0,.6][rng_.randi()%5] if e.axis<4 else [0.0,0.0,1.0][rng_.randi()%3]
+				Input.parse_input_event(e)
+			else:
+				var b=B_[rng_.randi()%B_.size()]
+				if P.alive(P.at) and P.words_on(P.at)=="Quit" and b==P.A:
+					b=P.UP
+				for yes in [true,false]:
+					var e=InputEventJoypadButton.new()
+					e.button_index=b
+					e.pressed=yes
+					Input.parse_input_event(e)
+					if yes:
+						Input.flush_buffered_events()
+						run([.05,.05,.1,.5][rng_.randi()%4],.05)
+			Input.flush_buffered_events()
+			run(.05,.05)
+			await get_tree().process_frame
+			been_[P.there]=been_.get(P.there,0)+1
+			if not g.started:
+				# it found its way to a new game's first page, or gave the old one up
+				g.hud.menu(false)
+				g.late_game()
+				run(.5)
+		for a in 6:
+			var e=InputEventJoypadMotion.new()
+			e.axis=a
+			e.axis_value=0.0
+			Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		for n in 14:
+			if P.there=="world" and not P.ui and g.hud.panel=="":
+				break
+			for yes in [true,false]:
+				var e=InputEventJoypadButton.new()
+				e.button_index=P.VIEW if P.there=="pilot" else P.B
+				e.pressed=yes
+				Input.parse_input_event(e)
+				Input.flush_buffered_events()
+				run(.1,.05)
+			for w in 3:
+				await get_tree().process_frame
+				run(.05,.05)
+		print("MASH where it's been: ",been_)
+		print("MASH and it ends up in ",P.there,", on a button ",P.ui,", page '",g.hud.panel,"'")
+		if not P.there in ["world","far"]:
+			printerr("SCRIPT ERROR: MASH there's no way back out of "+P.there)
+		if been_.size()<6:
+			printerr("SCRIPT ERROR: MASH hardly went anywhere")
+		print("DONE")
+		g.leave()
+		return
 	if "outfit" in want:
 		# an expedition that's short of everything, and somebody with money: outfitters bring the rest, leave you your last credits, and it sails
 		var noO=func(q):
@@ -10704,6 +10769,9 @@ func _ready():
 			if not P.ui:
 				bad_.call("%s opens with the pointer nowhere"%g.hud.panel)
 				continue
+			for w in 6:
+				if not P.alive(P.at):
+					await get_tree().process_frame
 			var T_=P.things().filter(func(t): return g.hud.side.is_ancestor_of(t.n))
 			var got_=[]
 			var todo_=[T_.filter(func(t): return t.n==P.at.n and t.i==P.at.i)[0]] if T_.any(func(t): return t.n==P.at.n and t.i==P.at.i) else []
@@ -10784,6 +10852,7 @@ func _ready():
 		g.ev=null
 		g.ev={e=g.scaled(People.EVENTS.filter(func(e): return e.id=="a9")[0]),c=g.mine()[0],done=""}
 		g.hud.show_event()
+		var asked_=Time.get_ticks_msec()
 		await get_tree().process_frame
 		run(.3,.05)
 		if g.ev!=null and g.hud.card_ev.visible:
@@ -10793,10 +10862,11 @@ func _ready():
 			print("PAD asked: on ",on_.call())
 			await shot("pad_choice")
 			await push_.call(P.A)
-			if g.ev==null or g.ev.done!="":
+			if (g.ev==null or g.ev.done!="") and Time.get_ticks_msec()<asked_+600:
 				bad_.call("it answered before you could read it")
 			await get_tree().create_timer(.8).timeout
-			await push_.call(P.A)
+			if g.ev!=null and g.ev.done=="":
+				await push_.call(P.A)
 			run(.2,.05)
 			if g.ev!=null and g.ev.done=="":
 				bad_.call("it can't be answered")
@@ -10897,6 +10967,17 @@ func _ready():
 		await push_.call(P.B)
 		if g.ph.on:
 			bad_.call("B doesn't put the camera away")
+		# nothing it says is about a key or a mouse while there's a controller in hand
+		var said_=Guide.STEPS.map(func(q): return q[1])+["Right click to attack","Right click to go and look","Click for options","Click for more","Click to fit it","R  Go aboard","E  Rocket rack","G  Fly there","Space  Go to the trouble","Fly this ship  F"]
+		for C_ in Jobs.CHAIN:
+			for j in C_.j:
+				said_.append(j[1])
+		var key_=RegEx.create_from_string("(?i)\\bclick|\\bmouse\\b|\\bscroll|\\bwheel\\b|[Pp]ress [FGERTQZ]\\b|^[A-Z]  |Space  |  F$")
+		for t in said_:
+			var w=P.words(t)
+			if key_.search(w)!=null and not w.begins_with(P.nm(P.A)+"  ") and not w.begins_with(P.nm(P.X)+"  ") and not w.begins_with(P.nm(P.Y)+"  "):
+				bad_.call("it still talks about keys: "+w)
+		print("PAD says: ",P.words(Guide.STEPS[3][1])," | ",P.words("Right click to attack")," | ",P.words("E  Rocket rack"))
 		# picking up the mouse
 		for n in 4:
 			var e=InputEventMouseMotion.new()

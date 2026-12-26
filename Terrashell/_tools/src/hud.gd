@@ -484,6 +484,7 @@ func gbox_fit():
 	gbox.position=at
 func refresh():
 	if g==null or body==null: return
+	g.pad.made=Engine.get_process_frames()
 	g.sel=g.sel.filter(func(x): return g.valid(x))
 	if g.started: var nb_=g.total_bubbles(); var op={market=nb_>=3,paths=nb_>=4 or g.known_nem or g.wd.opened()>1,site=g.unlocked>=2,research=nb_>=3,council=nb_>=5,fleet=nb_>=2}; for k in op: if op[k] or g.stats_.has("tab_"+k): tabs[k].show(); g.stats_["tab_"+k]=1
 			else: tabs[k].hide()
@@ -721,7 +722,7 @@ func road_card(l,c):
 func sname(h): return "The "+h.nm.trim_prefix("The ") if h.nm!="" else h.title
 func p_fleet():
 	ptitle.text="Fleet"; var H=g.hg
-	if hship!=null and (not is_instance_valid(hship) or hship.hp<=0 or not hship in g.all_ships()): hship=null
+	if not is_instance_valid(hship) or hship.hp<=0 or not hship in g.all_ships(): hship=null
 	if hship is Mem: hship=g.wd.real(hship)
 	if hship!=null: return p_ship(hship)
 	if not g.bay.on: var bs_=g.all_ships().filter(func(q): return Hangar.SLOTS.has(q.cls) and q.drone==null); if bs_.size()>0: bs_.sort_custom(func(a,b): return int(a.title=="Wayfarer")>int(b.title=="Wayfarer")); body.add_child(btn("Visit the hangar",func(): g.bay.open(bs_[0])))
@@ -1722,6 +1723,7 @@ func sound_page():
 	if stab=="pad": stab="view"
 	settings()
 func settings():
+	g.pad.made=Engine.get_process_frames()
 	if menu_n: menu_n.queue_free()
 	menu_n=Control.new()
 	add_child(menu_n)

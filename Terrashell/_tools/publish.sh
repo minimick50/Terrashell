@@ -72,7 +72,14 @@ a=s.index("Extract the zip"); b=s.index("\n\n",a)
 s=s[:a]+"""This is the Linux version, for 64-bit PCs with a graphics card that can do Vulkan.
 Unzip it, open the folder and run Terrashell.x86_64. The first time, it puts the game together, which takes a few seconds.
 If double-clicking does nothing: right click it > Properties > allow it to run as a program. Or open a terminal in the folder and type
-  sh Terrashell.x86_64"""+s[b:]
+  sh Terrashell.x86_64
+
+ON A STEAM DECK
+1. Hold the power button, choose Switch to Desktop, and download the zip there.
+2. Right click it > Extract. In the folder that makes, right click Terrashell.x86_64 > Add to Steam.
+3. Go back to Gaming Mode. It's in your Library, under Non-Steam.
+The buttons, sticks and triggers all work as they are. For a mouse as well, choose the controller layout called Gamepad With Mouse Trackpad.
+If it runs slowly, Menu, Settings, Graphics: Fast. The words are larger there to begin with, and Text size changes them."""+s[b:]
 open('README.txt','w',encoding='utf-8').write(s)
 E
 }

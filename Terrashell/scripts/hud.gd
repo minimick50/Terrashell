@@ -788,6 +788,7 @@ func gbox_fit():
 func refresh():
 	if g==null or body==null:
 		return
+	g.pad.made=Engine.get_process_frames()
 	g.sel=g.sel.filter(func(x): return g.valid(x))
 	if g.started:
 		var nb_=g.total_bubbles()
@@ -1141,7 +1142,7 @@ func sname(h):
 func p_fleet():
 	ptitle.text="Fleet"
 	var H=g.hg
-	if hship!=null and (not is_instance_valid(hship) or hship.hp<=0 or not hship in g.all_ships()):
+	if not is_instance_valid(hship) or hship.hp<=0 or not hship in g.all_ships():
 		hship=null
 	if hship is Mem:
 		hship=g.wd.real(hship)
@@ -2781,6 +2782,7 @@ func sound_page():
 		stab="view"
 	settings()
 func settings():
+	g.pad.made=Engine.get_process_frames()
 	if menu_n:
 		menu_n.queue_free()
 	menu_n=Control.new()

@@ -43,7 +43,9 @@ var page=""
 var wt=0.0
 var rt=0.0
 var rd=null
-var gone=-1
+var made=0
+var gone=false
+var owed=false
 var fresh_=false
 var reach_t=0.0
 var wait_=0
@@ -73,8 +75,25 @@ func setup():
 	FB=g.hud.FB
 	if deck():
 		maker="deck"
-	if deck() and not Input.get_connected_joypads().is_empty():
-		wake(Input.get_connected_joypads()[0])
+	Input.joy_connection_changed.connect(plugged)
+	for d in Input.get_connected_joypads():
+		plugged(d,true)
+func plugged(d,yes):
+	# a Deck always has its own in hand. anywhere else it waits until somebody touches one, and if it's unplugged the mouse is all there is
+	if yes and maker=="deck":
+		wake(d)
+	elif not yes and d==dev:
+		ax.fill(0.0)
+		if on:
+			rest()
+func _notification(n):
+	# somebody has opened the Steam menu, or gone to another window. nothing stays held down
+	if n==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		ax.fill(0.0)
+		held={}
+		keys={}
+		q=[]
+		grow=0.0
 # ---- what the rest of the game asks
 func down(k):
 	return keys.has(k) or Input.is_key_pressed(k)
@@ -254,16 +273,31 @@ func take(t):
 	ui=t!=null
 	if t==null:
 		return
-	if t.s!=null and not shown(t):
-		t.s.ensure_control_visible(t.n)
-	fresh(t)
-	mp=t.r.get_center() if not t.n is Slider else t.r.get_center()
+	into_view(t)
+	mp=t.r.get_center()
 	was_=[mp-t.s.get_child(0).global_position if t.s!=null and t.s.get_child_count()>0 else mp,t.s,words_on(t)]
 	hover()
+func into_view(t):
+	# turns the page as far as it has to
+	fresh(t)
+	if t.s==null:
+		return
+	var p=t.s.get_global_rect()
+	var by=0.0
+	if t.r.end.y>p.end.y-6.0:
+		by=t.r.end.y-p.end.y+14.0
+	elif t.r.position.y<p.position.y+6.0:
+		by=t.r.position.y-p.position.y-14.0
+	if by==0.0:
+		return
+	var y=t.s.scroll_vertical
+	t.s.scroll_vertical=y+int(by)
+	t.r.position.y-=t.s.scroll_vertical-y
 func again():
-	# the page has been made again. the same thing is in the same place on it, or near enough
+	# the page has been made again. the same thing is in the same place on it, or near enough. true if it's the very same
 	if was_==null:
-		return take(null)
+		take(null)
+		return false
 	var best=null
 	var bd=1e9
 	for t in things():
@@ -274,12 +308,15 @@ func again():
 		if d<bd:
 			bd=d
 			best=t
-	if best!=null and bd<220.0:
+	var same=best!=null and words_on(best)==was_[2]
+	# another page altogether starts from its own top. or Back would leave you on whatever happens to be under it, and that might be Quit
+	if best!=null and bd<220.0 and (same or there!="menu"):
 		take(best)
 	elif there=="menu" or g.hud.panel!="":
 		first()
 	else:
 		leave_ui()
+	return same
 func step(d):
 	# the nearest thing that way, counting how far off to the side it is, and what's on the same page before anything else
 	if not ui:
@@ -295,7 +332,6 @@ func step(d):
 	if b==null:
 		return
 	take(b)
-	g.play("hover")
 static func beyond(a,d,L):
 	var best=null
 	var bd=1e9
@@ -336,7 +372,6 @@ func enter(d):
 		hover()
 	else:
 		take(b)
-	g.play("hover")
 func sky():
 	# the planets, places and galaxies you can see from a long way out
 	var L=[]
@@ -368,6 +403,9 @@ func first():
 func leave_ui():
 	ui=false
 	at=null
+	gone=false
+	fresh_=false
+	owed=false
 	mp=mid()
 	ringp=mp
 	hover()
@@ -386,16 +424,21 @@ func pages(d):
 	page=n
 	settle()
 func settle():
-	gone=Engine.get_process_frames()
+	made=Engine.get_process_frames()
+	gone=true
 	fresh_=true
 func find_place():
 	# once the page has been laid out
-	if gone<0 or Engine.get_process_frames()<gone+2:
+	if not gone or Engine.get_process_frames()<=made:
 		return
-	gone=-1
+	gone=false
 	if not fresh_:
-		return again()
+		if again() and owed and ui:
+			press()
+		owed=false
+		return
 	fresh_=false
+	owed=false
 	if there=="menu" or g.hud.panel!="" or card_:
 		first()
 func tabs(d):
@@ -450,7 +493,10 @@ func back():
 	if not g.sel.is_empty():
 		g.select(null)
 func press():
-	if stuck>0.0 or Time.get_ticks_msec()<wait_ or not alive(at):
+	if stuck>0.0 or Time.get_ticks_msec()<wait_:
+		return
+	if not alive(at):
+		owed=gone
 		return
 	fresh(at)
 	mp=at.r.get_center()
@@ -480,8 +526,8 @@ func tick(dt):
 	var now_=where()
 	if now_!=there:
 		moved(now_)
-	elif ui and not alive(at) and there!="pilot" and gone<0:
-		gone=Engine.get_process_frames()
+	elif ui and not alive(at) and there!="pilot":
+		gone=true
 	find_place()
 	if g.hud.card_ev.visible!=card_:
 		# somebody wants an answer. the pointer goes to it, and nothing is pressed until you've had time to see it
@@ -590,7 +636,10 @@ func paging(dt):
 				take(t)
 	if alive(at):
 		var r0=at.r
-		fresh(at)
+		if s.y==0.0:
+			into_view(at)
+		else:
+			fresh(at)
 		if at.r!=r0:
 			mp=at.r.get_center()
 			hover()
@@ -963,7 +1012,7 @@ func _draw():
 			draw_arc(p,20.0,a-.46,a+.46,10,Color(1.0,.95,.85),2.8,true)
 		draw_circle(p,3.6,Color(0,0,0,.6))
 		draw_circle(p,2.2,Color(1.0,.95,.85))
-	if ui and (alive(at) or gone>=0 and frame_.size!=Vector2.ZERO):
+	if ui and (alive(at) or gone and frame_.size!=Vector2.ZERO):
 		# a page that's being made again keeps its mark where it was until the new one is laid out
 		var r=at.r.grow(4.0) if alive(at) else frame_
 		if alive(at) and at.s!=null:
