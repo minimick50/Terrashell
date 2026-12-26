@@ -1,0 +1,25 @@
+#!/bin/sh
+# starts Terrashell. the first time, it joins the pieces the game was downloaded in
+cd "$(dirname "$(readlink -f "$0")")" || exit 1
+tell(){
+	# somebody who double-clicked it has no terminal to read
+	echo "$1" >&2
+	if [ ! -t 2 ]; then
+		if command -v zenity >/dev/null 2>&1; then zenity --error --title=Terrashell --text="$1"
+		elif command -v kdialog >/dev/null 2>&1; then kdialog --title Terrashell --error "$1"
+		elif command -v notify-send >/dev/null 2>&1; then notify-send Terrashell "$1"; fi
+	fi
+	exit 1
+}
+if [ ! -s terrashell ]; then
+	[ -s game.part1 ] || tell "Unzip the whole download first, then run Terrashell.x86_64 from the unzipped folder."
+	echo "Putting Terrashell together. This happens once and takes a few seconds..."
+	cat game.part1 game.part2 game.part3 game.part4 > joining.tmp || { rm -f joining.tmp; tell "There isn't room on the disk to put the game together. It needs about 300 MB more."; }
+	if command -v sha256sum >/dev/null 2>&1 && [ "$(sha256sum joining.tmp | cut -d' ' -f1)" != "253493ea21548f506b86fd12c42f31d93da99ca34668ab55896c46da7f80b9f5" ]; then
+		rm -f joining.tmp
+		tell "The download looks damaged. Please download it again."
+	fi
+	mv joining.tmp terrashell && rm -f game.part1 game.part2 game.part3 game.part4
+fi
+chmod +x terrashell 2>/dev/null
+exec ./terrashell "$@"
