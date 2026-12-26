@@ -691,6 +691,7 @@ func _ready():
 			if tick%60==0:
 				# what the Next card would be telling somebody who was really playing, and for how much of the time
 				g.gd.step=99
+				g.gd.patience(60.0)
 				var n_=g.gd.next()
 				var nk=digits.sub(str(n_[0]),"#",true)
 				for p_ in Data.AREAS: nk=nk.replace(p_.name,"@")
@@ -1612,6 +1613,22 @@ func _ready():
 		g.stats_.found=1; run(1); g.build("shipyard"); run(1); g.add_ship("frigate",0,h.position+Vector3(30,0,0)); run(1); print("GUIDE step ",g.gd.step," ",g.gd.next()[0])
 		for w in g.gd.STEPS.size(): print("GUIDE check ",w," ",g.gd.done(w))
 		g.gd.off=true; run(1); print("GUIDE after skip: ",g.gd.next()); await shot("guide_2")
+		# an idea nobody takes up steps aside, one sent away stays away, and what can't wait never goes
+		var noG=func(q): printerr("SCRIPT ERROR: GUIDE ",q)
+		var said_g=[g.gd.next()[0]]
+		for n in 6:
+			if not g.gd.can_wait(): break
+			if n==0: g.gd.not_now()
+			else: for m in 100: g.T+=10.0; g.gd.patience(10.0); if g.gd.rest.has(g.gd.up_) and float(g.gd.rest[g.gd.up_])>g.T: break
+			said_g.append(g.gd.next()[0])
+		print("GUIDE takes turns: ",said_g)
+		if said_g.size()<3 or said_g[0]==said_g[1] or said_g[1]==said_g[2]: noG.call("the card says the same thing for ever")
+		var dk=g.mine().filter(func(q): return q.kind=="ice")[0]
+		dk.dead=true
+		var d0=g.gd.next()[0]
+		for m in 200: g.gd.patience(10.0)
+		if g.gd.next()[0]!=d0 or g.gd.can_wait() or not d0.begins_with("Rebuild"): noG.call("a dark city was put aside: "+str(g.gd.next()))
+		dk.dead=false; g.gd.rest={}
 		# save and load keeps the step
 		g.save(); var sf=FileAccess.get_file_as_string(g.SAVE); print("GUIDE save has gd ",sf.contains("\"gd\""))
 		# late systems: goals, great projects, themed events, flare-ups and vaults

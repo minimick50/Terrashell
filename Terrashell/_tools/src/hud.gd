@@ -457,6 +457,7 @@ func guide_box():
 	gtitle=lab("",INK,20,true); gtitle.autowrap_mode=TextServer.AUTOWRAP_OFF; v.add_child(gtitle); gtext=lab("",Color("aaa195"),16); gtext.custom_minimum_size.x=330; v.add_child(gtext)
 	var r=HBoxContainer.new(); v.add_child(r); gshow=dress_btn(btn("Show me",func(): g.gd.go(gwhat)),"go"); r.add_child(gshow)
 	r.add_child(btn("Skip the tutorial",func(): g.gd.off=true; guide_upd())); r.get_child(1).name="skip"
+	var nn=btn("Not now",func(): g.gd.not_now(); guide_upd()); nn.name="later"; nn.tooltip_text="Put this aside for twenty minutes and see what else there is"; r.add_child(nn)
 func guide_upd():
 	if gbox==null: return
 	var on=g.started and g.pilot==null and menu_n==null and not g.room.on and not g.bay.on and g.gt.f==null and not card_ev.visible
@@ -465,6 +466,7 @@ func guide_upd():
 	var n=g.gd.next(); gtitle.text=n[0]; gtext.text=n[1]; gtext.custom_minimum_size=Vector2(330,F.get_multiline_string_size(n[1],HORIZONTAL_ALIGNMENT_LEFT,328,16).y+3); gwhat=n[2]; gstep.text=n[3]; var calm=gmin or (n[3]=="" and not gbox.get_global_rect().grow(6.0).has_point(get_local_mouse_position()))      # with the tutorial behind you it's one line until you point at it
 	gshow.visible=n[2]!="" and not calm; gtext.visible=not calm
 	var sk=gbox.get_child(0).get_child(3).get_node_or_null("skip"); if sk: sk.visible=n[3]!="" and not gmin
+	var nl=gbox.get_child(0).get_child(3).get_node_or_null("later"); if nl: nl.visible=g.gd.can_wait()
 	gbox.get_child(0).get_child(3).visible=not calm
 	gbox.get_child(0).get_child(0).visible=gmin or not calm
 	if calm and not gmin: gtitle.text="Next:  "+n[0]

@@ -738,6 +738,10 @@ func guide_box():
 	r.add_child(gshow)
 	r.add_child(btn("Skip the tutorial",func(): g.gd.off=true; guide_upd()))
 	r.get_child(1).name="skip"
+	var nn=btn("Not now",func(): g.gd.not_now(); guide_upd())
+	nn.name="later"
+	nn.tooltip_text="Put this aside for twenty minutes and see what else there is"
+	r.add_child(nn)
 func guide_upd():
 	if gbox==null:
 		return
@@ -759,6 +763,9 @@ func guide_upd():
 	var sk=gbox.get_child(0).get_child(3).get_node_or_null("skip")
 	if sk:
 		sk.visible=n[3]!="" and not gmin
+	var nl=gbox.get_child(0).get_child(3).get_node_or_null("later")
+	if nl:
+		nl.visible=g.gd.can_wait()
 	gbox.get_child(0).get_child(3).visible=not calm
 	gbox.get_child(0).get_child(0).visible=gmin or not calm
 	if calm and not gmin:

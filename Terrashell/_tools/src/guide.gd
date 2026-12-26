@@ -4,7 +4,6 @@ extends RefCounted
 var g
 var step=0          # tutorial step; past the end means it's finished
 var off=false       # the player turned the tutorial off
-var hide_t=0.0
 # text, what "Show me" opens, and when it counts as done
 const STEPS=[
 	["Build a Mining World","Everything is built from ore. Open Build and choose Mining World.","build"],
@@ -19,7 +18,7 @@ const STEPS=[
 	["Beat a gate guardian","Something old holds each gate. Open Empire to see what it is and how strong your fleet needs to be.","paths"],
 	["Settle the place behind it","Once a gate is open, open Empire, pick the place behind it and send a colony ship.","paths"]]
 var fell=[]         # when cities went dark lately, and what the fleet came to at the time
-func reset(): step=0; off=false; hide_t=0.0; fell=[]
+func reset(): step=0; off=false; fell=[]; rest={}; up_=""; up_was=""; up_t=0.0
 func dump(): return {s=step,o=off,f=fell}
 func undump(d): step=int(d.get("s",99)); off=d.get("o",false); fell=d.get("f",[])
 func fallen():
@@ -43,6 +42,7 @@ func done(i)->bool:
 	return true
 func tick(dt):
 	if g.cd>9500: g.stats_.saw_system=1
+	if step>=STEPS.size() or off: patience(dt)
 	if step>=STEPS.size(): return
 	while step<STEPS.size() and done(step):
 		step+=1; g.play("good")
@@ -68,54 +68,96 @@ func next():
 			return ["Build a second Home City","%s holds %d bubbles and has no room for more. Build another Home City, then %s beside it."%[g.seat().title,g.slots(g.seat()),what]+lacks(g.build_cost("home")),"build","Before step %d"%(step+1)]
 		var w=guardian() if step==9 else settle() if step==10 else ""
 		return [STEPS[step][0],w if w!="" else STEPS[step][1]+still(),STEPS[step][2],"Step %d of %d"%[step+1,STEPS.size()]]
-	if g.gt.f!=null and g.valid(g.gt.f.s):
-		var b=g.gt.f; var h=g.gt.hint(b); return ["Fight %s"%Gates.INFO[b.kind][0],h if h!="" else Gates.INFO[b.kind][3],"",""]
-	var dw=dark_word()
-	if dw.size()>0: return dw
-	if g.fn.on!=null:
-		var i=int(g.fn.on.i)
-		return ["Defend %s"%Data.AREAS[i].name,"%s want it back. %s. Send your warships from Empire."%[g.fn.who(i),g.fn.line(i)],"place_"+str(i),""]
-	var hw=host_word()
-	if hw.size()>0: return hw
-	var nw=g.nt.word()
-	if nw.size()>0: return nw
-	var pw=g.plo.word()
-	if pw.size()>0: return pw
-	var sw=short_word()
-	if sw.size()>0: return sw
-	var uw=guard_word()
-	if uw.size()>0: return uw
-	var gw=g.ind.glass_word()
-	if gw.size()>0: return gw
-	if g.rp_target=="" and Data.TECH.keys().any(func(k): return not g.tech.has(k) and g.why_locked(k)==""): return ["Pick a research project","The laboratories have nothing to save up for.","research",""]
-	# with a whole galaxy behind you, what can be won comes before tips about building
-	var fw=front_word()
-	var far=g.gals_reached()>1
-	if far and fw.size()>0 and fw[0]!="Build more warships": return fw
-	if far:
-		var bw=gate_word(true)
-		if bw.size()>0: return bw
+	var later=[]
+	for k in order():
+		var w=call(k)
+		if w.is_empty(): continue
+		if k in ALWAYS or g.T>=float(rest.get(k,0.0)):
+			up_=k
+			return w
+		if later.is_empty() or float(rest[k])<float(rest[later[0]]): later=[k,w]      # everything's been put aside: whichever has waited longest
+	if later.size()>0:
+		up_=later[0]
+		return later[1]
+	up_="w_grow"
+	return w_grow()
+# what there might be to say, the most pressing first. [title, why, where Show me goes, step]
+const ALWAYS=["w_fight","dark_word","w_defend","w_host"]      # these don't wait for anybody
+const SLOW=["w_story","w_night","w_settle","w_take","w_gate","w_cross"]      # these take a while to do, so they're given longer
+const NEAR=["w_fight","dark_word","w_defend","w_host","w_night","w_story","short_word","guard_word","w_glass","w_study","w_put","w_home","w_house","w_cross","w_line",
+	"w_role","w_settle","w_steward","w_fleets","w_take","w_more","w_gate","w_goal","w_great","w_route","w_cut","w_road","w_skill"]
+# with a whole galaxy behind you, what can be won comes before tips about building
+const FAR=["w_fight","dark_word","w_defend","w_host","w_night","w_story","short_word","guard_word","w_glass","w_study","w_role","w_settle","w_take","w_gate_sure","w_steward","w_fleets",
+	"w_cross","w_house","w_line","w_put","w_home","w_more","w_gate","w_goal","w_great","w_route","w_cut","w_road","w_skill"]
+func order(): return FAR if g.gals_reached()>1 else NEAR
+# an idea nobody takes up steps aside after a while and lets the next one have a turn
+var rest={}         # idea -> when it may be said again
+var up_=""          # what the card says now
+var up_was=""
+var up_t=0.0
+func patience(dt):
+	if up_!=up_was:
+		up_was=up_
+		up_t=0.0
+	up_t+=dt
+	if up_ in ALWAYS or up_=="" or up_t<(900.0 if up_ in SLOW else 300.0): return
+	rest[up_]=g.T+(300.0 if up_ in SLOW else 900.0)
+	up_t=0.0
+func not_now():
+	# sent away by hand: twenty minutes of peace
+	rest[up_]=g.T+1200.0
+	up_t=0.0
+func can_wait(): return (step>=STEPS.size() or off) and not up_ in ALWAYS and up_!="w_grow"
+func w_fight():
+	if g.gt.f==null or not g.valid(g.gt.f.s): return []
+	var b=g.gt.f
+	var h=g.gt.hint(b)
+	return ["Fight %s"%Gates.INFO[b.kind][0],h if h!="" else Gates.INFO[b.kind][3],"",""]
+func w_defend():
+	if g.fn.on==null: return []
+	var i=int(g.fn.on.i)
+	return ["Defend %s"%Data.AREAS[i].name,"%s want it back. %s. Send your warships from Empire."%[g.fn.who(i),g.fn.line(i)],"place_"+str(i),""]
+func w_host(): return host_word()
+func w_night(): return g.nt.word()
+func w_story(): return g.plo.word()
+func w_glass(): return g.ind.glass_word()
+func w_cross(): return g.ind.word()
+func w_house(): return g.asm.word()
+func w_line(): return g.fr.word()
+func w_road(): return g.cw.word()
+func w_study():
+	if g.rp_target!="" or not Data.TECH.keys().any(func(k): return not g.tech.has(k) and g.why_locked(k)==""): return []
+	return ["Pick a research project","The laboratories have nothing to save up for.","research",""]
+func w_put():
 	for c in g.mine():
-		if c.blds.size()<Builds.SLOTS and Builds.T.keys().any(func(id): return g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id)) and (c.kind=="home" or g.res.cr>g.bl.cost(c,id).get("cr",0)*2.2)): return ["Put a building in %s"%c.title,"It has room for %d more, and you can afford one."%(Builds.SLOTS-c.blds.size()),"city_"+str(c.id),""]
-	if full() and g.can(g.build_cost("home")): return ["Build another Home City","The ones you have hold all the bubbles they've room for. Another gives you nine more places.","build",""]
-	var aw=g.asm.word()
-	if aw.size()>0: return aw
-	var iw=g.ind.word()
-	if iw.size()>0: return iw
-	var lw=g.fr.word()
-	if lw.size()>0: return lw
-	if fw.size()>0: return fw
-	var gw_=gate_word(false)
-	if gw_.size()>0: return gw_
+		if c.blds.size()<Builds.SLOTS and Builds.T.keys().any(func(id): return g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id)) and (c.kind=="home" or g.res.cr>g.bl.cost(c,id).get("cr",0)*2.2)):
+			return ["Put a building in %s"%c.title,"It has room for %d more, and you can afford one."%(Builds.SLOTS-c.blds.size()),"city_"+str(c.id),""]
+	return []
+func w_home():
+	if not full() or not g.can(g.build_cost("home")): return []
+	return ["Build another Home City","The ones you have hold all the bubbles they've room for. Another gives you nine more places.","build",""]
+func w_gate_sure(): return gate_word(true)
+func w_gate(): return gate_word(false)
+func w_goal():
 	var k=Data.gal_of(g.view)
 	for q in g.gal_goals(k): if q.n<q.of and not g.goal_done(k,q.id): return [q.t,"%d of %d. Pays: %s."%[mini(q.n,q.of),q.of,q.r],"galaxy",""]
-	for kk in 5: if g.rl.gp_why(kk)=="" and g.can(g.rl.gp_cost(kk)): return ["Build %s"%Realm.GPROJ[Data.GAL[kk].theme][0],"Stage %d of 5 is ready to go up."%(int(g.rl.gp.get(kk,0))+1),"galaxy_"+str(kk),""]
-	for kk in 5: if g.route_why(kk)=="" and g.can(g.route_cost(kk)): var rr=g.route_pay(kk); return ["Open a trade route from %s"%Data.GAL[kk].name,"It would send home %s, %.1f a second."%[Data.RNAME[rr[0]].to_lower(),rr[1]],"galaxy_"+str(kk),""]
-	for kk in g.routes: if float(g.routes[kk].cut)>0: return ["Clear the raid in %s"%Data.GAL[kk].name,"Raiders have cut the trade route. Send the fleet, or wait %d seconds."%int(g.routes[kk].cut),"galaxy_"+str(kk),""]
-	var rw=g.cw.word()
-	if rw.size()>0: return rw
-	if g.gr.waiting()>0: return ["Choose what your people learned","Somebody has earned a new skill. Open People or a city to choose.","crew",""]
-	return ["Grow","Upgrade your cities, claim a planet, or hire another crew under Fleet.","build",""]
+	return []
+func w_great():
+	for k in 5: if g.rl.gp_why(k)=="" and g.can(g.rl.gp_cost(k)): return ["Build %s"%Realm.GPROJ[Data.GAL[k].theme][0],"Stage %d of 5 is ready to go up."%(int(g.rl.gp.get(k,0))+1),"galaxy_"+str(k),""]
+	return []
+func w_route():
+	for k in 5:
+		if g.route_why(k)!="" or not g.can(g.route_cost(k)): continue
+		var r=g.route_pay(k)
+		return ["Open a trade route from %s"%Data.GAL[k].name,"It would send home %s, %.1f a second."%[Data.RNAME[r[0]].to_lower(),r[1]],"galaxy_"+str(k),""]
+	return []
+func w_cut():
+	for k in g.routes: if float(g.routes[k].cut)>0: return ["Clear the raid in %s"%Data.GAL[k].name,"Raiders have cut the trade route. Send the fleet, or wait %d seconds."%int(g.routes[k].cut),"galaxy_"+str(k),""]
+	return []
+func w_skill():
+	if g.gr.waiting()<=0: return []
+	return ["Choose what your people learned","Somebody has earned a new skill. Open People or a city to choose.","crew",""]
+func w_grow(): return ["Grow","Upgrade your cities, claim a planet, or hire another crew under Fleet.","build",""]
 func gate_word(sure):
 	# the guardian on the way out of a finished galaxy: the one you're looking at first, and then any other. sure is only if your fleet would win
 	var K=[Data.gal_of(g.view)]+range(5)
@@ -228,18 +270,32 @@ func host_word():
 		return ["Meet %s"%h.nm,"%s Send a fleet to wait for it."%g.hs.line(h),"hosts",""]
 	return []
 func front_word():
-	# what the frontier wants: a role chosen, a cleared place settled, or the next garrison to beat
+	# what the frontier wants, before anything else is thought of
+	for k in ["w_role","w_settle","w_steward","w_fleets","w_take","w_more"]:
+		var w=call(k)
+		if w.size()>0: return w
+	return []
+func w_role():
+	if Data.big: for i in g.wd.all(): if g.fn.open_role(i): return ["Decide what %s is for"%Data.AREAS[i].name,"It has grown big enough to be known for something.","place_"+str(i),""]
+	return []
+func wants_taking(i): return i!=0 and not g.areas[i].won and not (g.areas[i].get("fallen",false) and g.fn.garrison(i)<=0.0) and not (g.pe.holds(i)>0 and not g.pe.sieged(i))
+func w_settle():
+	if Data.big: for i in g.wd.all(): if wants_taking(i) and g.wd.found_why(i)=="" and g.can(g.wd.found_cost(i)): return ["Settle %s"%Data.AREAS[i].name,"%s Nobody is left to stop you."%Data.AREAS[i].rule,"place_"+str(i),""]
+	return []
+func w_steward():
+	for k in 5: if g.sd.can(k) and not g.sd.S.has(k) and g.sd.held(k).size()>=6: return ["Give %s a steward"%Data.GAL[k].name,"Say what it should be known for, and its steward builds it up while you see to the war.","steward_%d"%k,""]
+	return []
+func w_fleets():
+	if g.ad.F.is_empty() and Data.big and g.ad.loose().size()>=6: return ["Give your warships one order","Put them in a fleet, tell it whose ground to take, and it sees to the rest.","fleets",""]
+	return []
+func weakest():
+	# the next garrison to beat, and what it comes to
 	if not Data.big: return []
 	var best=-1
 	var bv=1e12
 	for i in g.wd.all():
-		if i==0: continue
-		var nm=Data.AREAS[i].name
-		if g.fn.open_role(i): return ["Decide what %s is for"%nm,"It has grown big enough to be known for something.","place_"+str(i),""]
-		if g.pe.holds(i)>0 and not g.pe.sieged(i): continue
-		if g.areas[i].won or g.areas[i].get("fallen",false) and g.fn.garrison(i)<=0.0: continue
+		if not wants_taking(i): continue
 		var v=g.fn.garrison(i)
-		if g.wd.found_why(i)=="" and g.can(g.wd.found_cost(i)): return ["Settle %s"%nm,"%s Nobody is left to stop you."%Data.AREAS[i].rule,"place_"+str(i),""]
 		if v>0.0 and v<bv:
 			bv=v
 			best=i
@@ -252,11 +308,20 @@ func front_word():
 			if v<bv*1.35 and not g.wr.use(best) in ["yard","works","keep"]:
 				best=i
 				bv=v
-	for k in 5: if g.sd.can(k) and not g.sd.S.has(k) and g.sd.held(k).size()>=6: return ["Give %s a steward"%Data.GAL[k].name,"Say what it should be known for, and its steward builds it up while you see to the war.","steward_%d"%k,""]
-	if g.ad.F.is_empty() and Data.big and g.ad.loose().size()>=6: return ["Give your warships one order","Put them in a fleet, tell it whose ground to take, and it sees to the rest.","fleets",""]
-	var mine_=g.hud.strength(g.all_ships().filter(func(s): return not s.cls in Data.CIV and s.drone==null and s.cls!="scout"))
-	if mine_>=bv*1.25: return ["Take %s"%Data.AREAS[best].name,"%s hold it with %d. You have %d.%s"%[g.fn.who(best),int(bv),int(mine_)," "+War.USE[g.wr.use(best)].w if g.wr.use(best)!="" else ""],"place_"+str(best),""]
-	return ["Build more warships","The weakest place on the front is %s, held with %d. You have %d. About %d would do it."%[Data.AREAS[best].name,int(bv),int(mine_),int(snappedf(bv*1.25,50))],"fleet",""]
+	return [best,bv]
+func w_take():
+	var q=weakest()
+	if q.is_empty(): return []
+	var mine_=warships()
+	if mine_<q[1]*1.25: return []
+	var i=int(q[0])
+	return ["Take %s"%Data.AREAS[i].name,"%s hold it with %s. You have %s.%s"%[g.fn.who(i),g.hud.nice(q[1]),g.hud.nice(mine_)," "+War.USE[g.wr.use(i)].w if g.wr.use(i)!="" else ""],"place_"+str(i),""]
+func w_more():
+	var q=weakest()
+	if q.is_empty(): return []
+	var mine_=warships()
+	if mine_>=q[1]*1.25: return []
+	return ["Build more warships","The weakest place on the front is %s, held with %s. You have %s. About %s would do it."%[Data.AREAS[int(q[0])].name,g.hud.nice(q[1]),g.hud.nice(mine_),g.hud.nice(snappedf(q[1]*1.25,50))],"fleet",""]
 func go(what):
 	if what.begins_with("night_") or what.begins_with("plot_"):
 		g.hud.gsel=int(what.get_slice("_",1))
