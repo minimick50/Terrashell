@@ -1233,6 +1233,9 @@ func raiders_ai(dt):
 		if N.size()<2: var q=Vector3.ZERO; for tr in 40: var b=randf()*TAU; var d=randf_range(170,270)*Data.SP; q=Vector3(cos(b)*d,randf_range(-40,40)*Data.SP,sin(b)*d); if not cities.any(func(c): return c.position.distance_to(q)<70*Data.SP) and not portals.any(func(c): return c.pos.distance_to(q)<110*Data.SP): break
 			;add_signal({type="raiders",pos=q,seen=false,done=false,sub="home",v=randi()%3}); quiet(Say.one("nest")%A_().foe,"ffb08a")
 	party-=dt; if party>0 or mine().size()<3: return
+	if plo.gu.p!=null and plo.gu.at(cur)!=null and plo.gu.at(cur)[1]=="eyes" and randf()<.5:
+		party=randf_range(270,440)      # somebody's sitting up
+		return
 	if cur!=view and wd.many():
 		if T<wd.raid_at:
 			party=randf_range(140,300)

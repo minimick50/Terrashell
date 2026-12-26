@@ -9,6 +9,7 @@ extends RefCounted
 #   machines counting engines sit in your best places and take a share. drive them out, or cook the books, and the auditor comes
 #   shard    copies of your strongest fleet turn up in your own space. break enough and there's glass to find what's casting them
 #   abyss    something eats the convoys, one galaxy at a time. listen for it, then bait it
+#   guests   what comes after any of those four: whoever it left behind, and homes for them all over (guests.gd)
 # whoever comes to a place of yours is in V, and marches, lands and fights as the hosts of the Recall do (h.pl says whose they are)
 const LATE=4
 const T={
@@ -62,6 +63,7 @@ var nid=5000
 var t=0.0
 var was_=""
 var nd={}
+var gu=Guests.new()
 func reset():
 	Q={}
 	V=[]
@@ -106,6 +108,14 @@ func undump(d):
 		if q.has("job"):
 			for y in ["r","i"]:
 				q.job[y]=int(q.job[y])
+		if q.has("homes"):
+			for h in q.homes:
+				h.i=int(h.i)
+		if q.has("home"):
+			for y in ["i","rob"]:
+				q.home[y]=int(q.home[y])
+		if q.has("pick"):
+			q.pick=q.pick.map(func(i): return int(i))
 		Q[int(k)]=q
 	for h in d.v:
 		for x in ["id","k","at","to","took","pl"]:
@@ -126,9 +136,13 @@ func mine_(k,kd=""):
 func gifts():
 	var o={}
 	for th in fin:
-		var fx=END[fin[th]][2]
+		var fx=(END[fin[th]] if END.has(fin[th]) else Guests.END[fin[th]])[2]
 		for x in fx:
 			o[x]=o.get(x,0.0)+fx[x]
+	gu.p=self
+	var h_=gu.gifts()
+	for x in h_:
+		o[x]=o.get(x,0.0)+h_[x]
 	return o
 func pay_k(k):
 	return Data.PAY[Data.GAL[k].t]*Data.COST[Data.GAL[k].t]**.5
@@ -136,7 +150,7 @@ func pay_k(k):
 func out(i):
 	return hit.get(i,1.0)
 static func looks(th):
-	return "raiders" if th=="chair" else th
+	return "raiders" if th in ["chair","guests"] else th
 func kept(r):
 	# a captain who has stopped sending anybody anywhere: you hold his debt, or you put him where he is
 	if not Q.has(0) or r<0:
@@ -167,10 +181,16 @@ func sums():
 		if not sat(h):
 			continue
 		hit[h.to]=minf(hit.get(h.to,1.0),{toll=.66,nest=.5,count=.66,mirror=.6,walk=.0}.get(h.kd,1.0))
+	gu.p=self
+	for h in gu.homes():
+		if h[1]=="hands":
+			hit[h[0]]=hit.get(h[0],1.0)*1.2
 func sat(h):
 	return h.kd in ["toll","nest","count","mirror","walk","moot"] and h.took>0
 # ---- how it goes
 func tick(dt):
+	gu.g=g
+	gu.p=self
 	if not Data.war or g.won:
 		return
 	t+=dt
@@ -189,6 +209,9 @@ func second():
 			# he's gone, and there are still people who'd like to be him
 			if k==0 and q.th=="raiders" and not fin.has("chair") and captains(0).size()>0:
 				Q[0]={th="chair",a=0,n=0,b=0,sent=0,asked=0,low={},up={},t=300.0*lerpf(1.0,g.pace,.5)}
+			# and whoever the monster of a middle galaxy left behind it has nowhere to go
+			elif Guests.G.has(q.th) and fin.has(q.th) and not fin.has("guests_"+q.th) and held(k).size()>0:
+				gu.start(k,q.th)
 			continue
 		q.t-=1.0
 		if q.a==0:
@@ -220,6 +243,8 @@ func add(k,kd,nm,to,v,tm,at=-1):
 	return V[-1]
 func begin(k):
 	var q=Q[k]
+	if q.th=="guests":
+		return gu.begin(k,q)
 	var i=rim(k)
 	if i<0:
 		q.t=60.0
@@ -354,7 +379,7 @@ func onward(h):
 	return L.pick_random() if L.size()>0 else 0
 func dress(s,h):
 	var th=Data.THEMES[looks(Q[h.pl].th)]
-	s.title="%s %s"%[{raiders="Toll",chair="Escort",swarm="Brood",undead="Silent",machines="Counting",shard="Mirrored",abyss="Drowned"}[Q[h.pl].th],Data.SHIP[s.cls].name.to_lower()]
+	s.title="%s %s"%[{raiders="Toll",chair="Escort",swarm="Brood",undead="Silent",machines="Counting",shard="Mirrored",abyss="Drowned",guests="Hired"}[Q[h.pl].th],Data.SHIP[s.cls].name.to_lower()]
 	if h.kd=="mirror":
 		s.set_meta("trim","b48cff")
 		s.repaint("d8d2ee")
@@ -662,6 +687,13 @@ func crown(k,r):
 	done(k,"chair_yours")
 	g.notify(g.wr.say(r,"%s sat down, looked round for the others, and found that nobody minded much. He has no garrisons left to send home, so he has sent you the coat."%g.wr.lord(r)) if g.wr.broken(r) else g.wr.say(r,"%s sat down, and the others looked at the crates, and then at each other. His garrisons are nearly a third weaker, and nobody sets out from his ground again."%g.wr.lord(r)),"8fd07a")
 	g.wr.steady()
+# ---- whoever is left
+func do_guests(k,q):
+	gu.tick(k,q)
+func at_hunt(h,i,_near):
+	gu.at_hunt(h,i)
+func won_hunt(h,i,q):
+	gu.won_hunt(h,i,q)
 # ---- the Swarm
 func do_swarm(k,q):
 	if q.a==1:
@@ -1048,6 +1080,8 @@ func state(k):
 	var q=Q[k]
 	if q.a==9:
 		return "Over."
+	if q.th=="guests":
+		return gu.state(q)
 	match q.th:
 		"raiders":
 			return ["","%d ledgers of five."%q.n,"The ledgers are on the table. He'll come for them in %s."%g.hud.mmss(q.t),"He's on the road, with everybody who still owes him. Stop him before he gets to Emberhold.","He's beaten, and waiting to hear what happens to him."][int(q.a)]
@@ -1079,6 +1113,11 @@ func word():
 		for h in mine_(k):
 			if h.kd in ["mother","audit","beast","king"] and free.call(h):
 				return ["Meet %s"%h.nm,"%s Send a fleet."%line(h),show,""]
+		if q.th=="guests":
+			var w=gu.word(k,q,show,free)
+			if w.size()>0:
+				return w
+			continue
 		if q.th=="raiders" and q.a==2 and not q.has("who"):
 			return ["Decide what to do with the ledgers","Buy one captain's debt, or read them out to everybody.",show,""]
 		if q.th=="raiders" and q.a==4:
@@ -1104,7 +1143,7 @@ func word():
 	return []
 # ---- what you see of it, in the places that are awake
 func see():
-	var now_=str(V.map(func(h): return [h.id,h.to,h.took,g.wd.W.has(h.to)]))+str(Q.keys().map(func(k): return [Q[k].a,Q[k].n,Q[k].get("at",-1)]))
+	var now_=str(V.map(func(h): return [h.id,h.to,h.took,g.wd.W.has(h.to)]))+str(Q.keys().map(func(k): return [Q[k].a,Q[k].n,Q[k].get("at",-1)]))+str(gu.homes().map(func(h): return [h[0],g.wd.W.has(h[0])]))
 	if now_==was_ and not nd.values().any(func(L): return L.any(func(n): return not is_instance_valid(n))):
 		return
 	was_=now_
@@ -1116,6 +1155,8 @@ func see():
 	for h in V:
 		if sat(h):
 			put(h.id,h.to,h.kd,h.pl)
+	for h in gu.homes():
+		put(-100-h[0],h[0],"home_"+h[2],0)
 	for k in Q:
 		var q=Q[k]
 		if q.a==9 or q.a==0:
@@ -1167,6 +1208,30 @@ func put(id,i,kd,k):
 		"walk":
 			for n in 16:
 				L.append([["n_corvette_0","n_frigate_0","n_cruiser_0","n_lancer_0"][n%4],R*[.55,.8,1.05,.6][n%4],Vector3((n-7.5)*R*.72,R*(.95+.07*sin(n*1.7)),R*(1.35+.10*cos(n*2.1))),-1.0,null])
+		"home_swarm":
+			# a few on the glass, in a row, keeping out of the way, and lamps by the door
+			for n in 7:
+				var a=.5+n*.34
+				var d=Vector3(cos(a)*.62,.72,sin(a)*.62).normalized()
+				L.append(["b_brood_0",R*(.24+.04*(n%3)),d*R*1.07,.10,d])
+			for n in 3:
+				L.append(["p_lantern_0",R*.2,Vector3(R*(1.15+.1*n),R*(.5-.16*n),R*(.55-.5*n)),.8,Vector3.UP])
+		"home_undead":
+			L=[["monolith_0",R*.8,Vector3(-R*1.25,-R*.25,R*.6),.25,Vector3.UP]]
+			for n in 6:
+				L.append(["p_lantern_0",R*.17,Vector3(-R*1.25,R*(.12+.05*(n%2)),R*.6)+Vector3(cos(n*TAU/6),0,sin(n*TAU/6))*R*.42,.9,Vector3.UP])
+		"home_machines":
+			for n in 9:
+				L.append(["p_drone_0",R*.13,Vector3(cos(n*TAU/9),.16*sin(n*2.0),sin(n*TAU/9))*R*1.32,.6,null])
+		"home_shard":
+			for n in 7:
+				var a=TAU*n/7.0
+				L.append(["b_prism_0",R*(.22+.05*(n%3)),Vector3(cos(a)*R*1.3,R*(.62+.06*(n%2)),sin(a)*R*1.3),.35,Vector3.UP])
+		"home_abyss":
+			# the lighthouse, and the ship it came out of the thing in
+			L=[["p_lantern_0",R*.62,Vector3(R*1.35,R*.42,R*.5),1.2,Vector3.UP],["s_freighter_0",R*.9,Vector3(R*1.45,-R*.12,R*.55),.7,Vector3.UP]]
+			for n in 3:
+				L.append(["p_lantern_0",R*.14,Vector3(R*(1.1+.28*n),R*.02,R*(.95-.1*n)),.9,Vector3.UP])
 		"grave":
 			L=[["monolith_0",R*2.6,Vector3(0,-R*.3,-R*2.2),.2,Vector3.UP],["p_lantern_0",R*.45,Vector3(-R*.8,R*.2,-R*1.9),.5,Vector3.UP],["p_lantern_0",R*.45,Vector3(R*.8,R*.2,-R*1.9),.5,Vector3.UP]]
 	var many={}

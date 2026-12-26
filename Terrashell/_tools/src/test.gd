@@ -266,6 +266,9 @@ func play_plots():
 		if q.th=="chair":
 			if q.a==1 and randf()<.002: for h in P.mine_(k,"run"): P.let_by(h); break
 			if q.a==2 and randf()<.004 and P.captains(k).size()>0 and g.can(P.crown_cost(k)): P.crown(k,P.captains(k)[-1])
+		if q.th=="guests":
+			if q.has("pick") and randf()<.02: P.gu.choose(k,q.pick[0],["hands","eyes","heads"][q.n%3]); print("%5.1f min  PLOT home %d of 4 for %s in %s"%[g.T/60,q.n+1,Guests.G[q.of].who,Data.AREAS[int(q.home.i)].name if q.has("home") else "?"])
+			if q.a==2 and randf()<.02: P.gu.finish(k,"a" if randf()<.5 else "b")
 		if q.th=="abyss" and q.a==1: for j in g.gals_reached(): P.post(k,j)
 		if q.th=="abyss" and q.a==2 and P.mine_(k,"beast").is_empty() and P.held(k).size()>0: P.bait(k,P.held(k)[0])
 	var now_=str(P.Q.keys().map(func(k): return [k,P.Q[k].a,P.Q[k].n]))
@@ -715,6 +718,95 @@ func _ready():
 			print("HOMEGUARD at the gate: ",near_," of ",g.ad.ships(m_).size(),", ",g.ad.F[m_].st)
 			if near_<g.ad.ships(m_).size()/2: noh.call("they were called away from the guardian")
 		else: print("HOMEGUARD no guardian here to send them at")
+		print("DONE"); g.leave(); return
+	if "guests" in want:
+		# whoever a middle galaxy's monster left behind: four homes in as many galaxies as there are, people who are after them, and what they do for you, for all five sorts
+		var nu=func(q): printerr("SCRIPT ERROR: GUESTS ",q)
+		g.hud.menu(false); g.late_game(); run(1.0); g.ev_t=9e9; g.party=9e9; g.fn.next=9e9; g.rv.next=9e9; g.nest_t=9e9
+		for k in 3:
+			for i in Data.GAL[k].areas.slice(0,9):
+				if int(Data.AREAS[i].get("pw",-1))>=0: continue
+				if not g.wd.has(i): g.wd.open_area(i)
+				g.areas[i].won=true
+				if g.wd.hub(i)==null: g.wd.settle(i,3)
+			await get_tree().process_frame
+		var P=g.plo
+		P.tick(1.0)
+		for V_ in Guests.G:
+			var X=Guests.G[V_]
+			for t_ in [X.start,X.pick,X.last]: if "%s" in t_: nu.call("a gap nobody fills: "+t_)
+			for t_ in [X.hunted,X.robbed,X.safe]+X.home: if t_.count("%s")!=1: nu.call("wants one place: "+t_)
+			if X.home.size()!=Guests.HOMES: nu.call("homes with nothing said")
+			for e in ["a","b"]: if not Guests.END.has("guests_%s_%s"%[V_,e]) or g.gr.fx_text(Guests.END["guests_%s_%s"%[V_,e]][2])=="": nu.call("no ending "+V_+e)
+		var sorts=Guests.G.keys()
+		for n_ in sorts.size():
+			var of=sorts[n_]
+			# the monster's beaten. after a while somebody knocks
+			P.Q={0:{th="-",a=9,n=0,t=0.0},1:{th=of,a=9,n=0,t=0.0},2:{th="-",a=9,n=0,t=0.0},3:{th="-",a=9,n=0,t=0.0}}
+			P.fin={of:{swarm="swarm",undead="undead_kind",machines="machines",shard="shard",abyss="abyss"}[of]}
+			P.V=[]
+			P.tick(1.0)
+			if P.Q[1].th!="guests": nu.call("nobody came after "+of); continue
+			for m in 400: P.tick(1.0); if P.Q[1].has("pick"): break
+			var q=P.Q[1]
+			if not q.has("pick"): nu.call("nowhere to live"); continue
+			print("GUESTS ",of,": ",Guests.G[of].n,", three places ",q.pick.map(func(i): return Data.AREAS[i].name),", next card ",P.word()[0])
+			if n_==0:
+				g.hud.gsel=1; g.hud.sel_area=int(q.pick[0]); g.hud.show_panel("paths"); run(.3); await get_tree().process_frame; g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("guests_pick"); g.hud.show_panel("")
+			g.gr.changed(); g.gr.recount()
+			var base=g.gr.v("haul")
+			var robbed_=0
+			for h_ in 4:
+				for m in 2400:
+					for x in Guests.G[of].good: g.ind.room[x]=maxf(g.ind.room.get(x,0.0),1e5); g.res[x]=1e5
+					if q.has("pick"): P.gu.choose(1,q.pick[0],["hands","eyes","heads","hands"][h_])
+					P.tick(1.0)
+					g.T+=1.0
+					if q.n>h_: break
+					# the first lot are met by nobody. the rest are driven off
+					for v_ in P.mine_(1,"hunt"):
+						if n_==0 and h_==0: robbed_+=int(v_.t<=1.0); continue
+						if n_==1 and h_==0:
+							# and one lot are fought, by ships that were waiting for them
+							var o_=g.cur
+							g.wd.enter(int(v_.to))
+							for z in 8: var w_=g.add_ship("flagship",0,Vector3(-24+z*7,8,30)); w_.crew=g.hg.need(w_); g.apply_ship(w_); w_.hp=w_.maxhp
+							g.wd.store(); g.wd.enter(o_)
+							v_.t=2.0
+							var v0_=v_.v
+							var saw_=false
+							for y in 60:
+								run(3.0)
+								g.ev_t=9e9; g.party=9e9; g.fn.next=9e9; g.rv.next=9e9
+								saw_=saw_ or v_.here
+								if not P.V.has(v_): break
+								await get_tree().process_frame
+							print("GUESTS fought ",v_.nm,", ",int(v0_)," of them: landed ",saw_,", still there ",P.V.has(v_))
+							if not saw_ or P.V.has(v_): nu.call("nobody could stop them")
+							continue
+						if v_.t<200.0: P.beaten(v_,int(v_.to))
+					if m%200==0: await get_tree().process_frame
+				if q.n<=h_: nu.call("%s: home %d was never finished, %s"%[of,h_+1,P.state(1)]); break
+				if n_==0 and h_==1:
+					g.save(); g.load_game(); run(.5); P=g.plo; P.tick(1.0); q=P.Q[1]
+					if q.th!="guests" or q.n!=2 or q.homes.size()!=2: nu.call("the save lost them: "+str(q))
+			if q.homes.size()<4: continue
+			var gl={}
+			for h in q.homes: gl[Data.gal_of(int(h.i))]=1
+			g.gr.changed(); g.gr.recount()
+			print("GUESTS homes ",q.homes.map(func(h): return [Data.AREAS[int(h.i)].name,h.kd])," in ",gl.size()," galaxies, robbed ",robbed_,", supply lines +",int(100*(g.gr.v("haul")-base)),"%, the first makes x",P.out(int(q.homes[0].i)))
+			if gl.size()<mini(3,g.gals_reached()): nu.call("all in the same galaxy")
+			if P.out(int(q.homes[0].i))<1.1 and g.pe!=null: nu.call("they don't work")
+			for m in 30: P.tick(1.0)
+			if q.a!=2: nu.call("they never say thank you"); continue
+			var wd_=P.word()
+			P.gu.finish(1,"a" if n_%2==0 else "b")
+			if not P.fin.has("guests_"+of) or P.word()!=[] : nu.call("it isn't over: "+str(P.word()))
+			g.gr.changed(); g.gr.recount()
+			print("GUESTS ended: ",wd_[0]," -> ",P.fin["guests_"+of],", ",g.gr.fx_text(Guests.END[P.fin["guests_"+of]][2]))
+			if n_<5:
+				var i_=int(q.homes[0].i)
+				g.hud.show_panel(""); g.wd.look(i_); run(1.0); P.see(); g.follow=null; g.ct_g=Vector3(0,1,0); g.cd_g=52.0; g.cp_g=.24; run(3.0); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("guests_"+of); g.wd.look(0); run(.5)
 		print("DONE"); g.leave(); return
 	if "replay" in want:
 		# FROM=a save, TAKE=the name of a place: send every warship there as the card would have you do, and say how it goes every few seconds
@@ -1710,6 +1802,10 @@ func _ready():
 					if same_>300.0: g.plo.read_out(k); return "reads the ledgers out"
 				return ""
 			if t.begins_with("Decide what becomes of"): for k in g.plo.Q: if g.plo.Q[k].th=="raiders" and g.plo.Q[k].a==4: g.plo.done(k,"toll_kept"); return "gives him a job"
+			if t.begins_with("Find a home for "):
+				for k in g.plo.Q: if g.plo.Q[k].th=="guests" and g.plo.Q[k].has("pick"): g.plo.gu.choose(k,g.plo.Q[k].pick[0],["hands","eyes","heads"][g.plo.Q[k].n%3]); return "finds them a home"
+			if t.begins_with("Decide what ") and t.ends_with(" do next"):
+				for k in g.plo.Q: if g.plo.Q[k].th=="guests" and g.plo.Q[k].a==2: g.plo.gu.finish(k,"b"); return "decides"
 			if t.begins_with("Break up the Moot"):
 				for h_ in g.plo.V: if h_.kd=="moot": return fleet_.call("hunt",h_.id,h_.v)
 			if t.begins_with("Meet ") or t.begins_with("Stop "):

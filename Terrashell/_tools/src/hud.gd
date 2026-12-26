@@ -2345,10 +2345,11 @@ func the_plot(k):
 		# it's told on the page of its own galaxy, and of any it has got into
 		var here=P.mine_(x).filter(func(h): return int(h.k)==k)
 		if x!=k and here.is_empty() and not (q.th=="abyss" and k<g.gals_reached()): continue
-		var D=Plots.T[q.th]
+		var D=Plots.T[q.th] if q.th!="guests" else Guests.G[q.of]
 		head(D.n,D.ic)
 		body.add_child(lab(P.state(x),INK,17))
-		body.add_child(lab(D.how,DIM,15))
+		body.add_child(lab(D.how if q.th!="guests" else P.gu.how(q),DIM,15))
+		if q.th=="guests": guests_card(x,q)
 		if q.th=="raiders" and q.a==2 and not q.has("who"):
 			var dc=P.debt_cost(x)
 			for r in P.captains(x):
@@ -2388,6 +2389,29 @@ func the_plot(k):
 			if h.kd=="nest": priced_btn("Smoke it out",P.smoke_cost(h),func(): P.smoke(h); refresh(),h.here)
 			if h.kd=="count": priced_btn("Give it the wrong answers",P.lie_cost(h),func(): P.lie(h); refresh(),h.here)
 			fleet_btns(-1,"hunt",h.id)
+func guests_card(x,q):
+	# where they might live and what they'd do there, or what they do for you at the end of it
+	var U=g.plo.gu
+	if q.has("pick"):
+		for i in q.pick:
+			var c=card(Data.AREAS[i].name,"In %s. %s, %d bubble%s."%[Data.GAL[Data.gal_of(i)].name,Front.RANK[g.fn.rank(i)] if g.fn.rank(i)>0 else "A place",int(g.areas[i].n),"" if int(g.areas[i].n)==1 else "s"],"","Show it",func(): gsel=Data.gal_of(i); sel_area=i; refresh(),false,"",["home",ACC])
+			var r=HBoxContainer.new()
+			r.add_theme_constant_override("separation",6)
+			for kd in Guests.WORK:
+				var b=btn(Guests.WORK[kd].n,func(): U.choose(x,i,kd); refresh())
+				b.tooltip_text=Guests.WORK[kd].d+"."
+				b.size_flags_horizontal=SIZE_EXPAND_FILL
+				r.add_child(b)
+			c.get_meta("v").add_child(r)
+		for kd in Guests.WORK: body.add_child(lab("%s: %s."%[Guests.WORK[kd].n,Guests.WORK[kd].d.left(1).to_lower()+Guests.WORK[kd].d.substr(1)],Color("8fc8e8"),15))
+	if q.has("home"):
+		var i=int(q.home.i)
+		card(Data.AREAS[i].name,"They'll %s here."%Guests.WORK[q.home.kd].n.to_lower(),"","Show it",func(): gsel=Data.gal_of(i); sel_area=i; refresh(),false,"",[Guests.WORK[q.home.kd].ic,ACC])
+	if q.a==2:
+		for e in ["a","b"]:
+			var A=Guests.G[q.of][e]
+			card(A[0],"%s %s, for good."%[A[1],up1(g.gr.fx_text(Guests.END["guests_%s_%s"%[q.of,e]][2]))],"","This one",func(): U.finish(x,e); refresh(),false,"",["star",ACC])
+	if q.homes.size()>0: body.add_child(lab("Homes in "+", ".join(q.homes.map(func(h): return "%s (%s)"%[Data.AREAS[int(h.i)].name,Guests.WORK[h.kd].n.to_lower()])),Color("8fd07a"),15))
 func priced_btn(t,c,f,off=false):
 	var r=HBoxContainer.new()
 	r.add_theme_constant_override("separation",8)

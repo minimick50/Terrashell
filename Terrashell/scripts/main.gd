@@ -3121,6 +3121,9 @@ func raiders_ai(dt):
 	party-=dt
 	if party>0 or mine().size()<3:
 		return
+	if plo.gu.p!=null and plo.gu.at(cur)!=null and plo.gu.at(cur)[1]=="eyes" and randf()<.5:
+		party=randf_range(270,440)
+		return
 	if cur!=view and wd.many():
 		if T<wd.raid_at:
 			party=randf_range(140,300)
