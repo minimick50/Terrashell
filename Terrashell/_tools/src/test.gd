@@ -775,7 +775,7 @@ func _ready():
 							v_.t=2.0
 							var v0_=v_.v
 							var saw_=false
-							for y in 60:
+							for y in 150:
 								run(3.0)
 								g.ev_t=9e9; g.party=9e9; g.fn.next=9e9; g.rv.next=9e9
 								saw_=saw_ or v_.here
@@ -806,7 +806,9 @@ func _ready():
 			print("GUESTS ended: ",wd_[0]," -> ",P.fin["guests_"+of],", ",g.gr.fx_text(Guests.END[P.fin["guests_"+of]][2]))
 			if n_<5:
 				var i_=int(q.homes[0].i)
-				g.hud.show_panel(""); g.wd.look(i_); run(1.0); P.see(); g.follow=null; g.ct_g=Vector3(0,1,0); g.cd_g=52.0; g.cp_g=.24; run(3.0); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("guests_"+of); g.wd.look(0); run(.5)
+				g.hud.show_panel(""); g.wd.look(i_); run(1.0)
+				for z in g.ships.duplicate(): g.gone(z); z.queue_free()
+				g.wd.hub(i_).hp=g.wd.hub(i_).maxhp; run(1.0); P.see(); g.follow=null; g.ct_g=Vector3(0,1,0); g.cd_g=52.0; g.cp_g=.24; run(3.0); settle(); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("guests_"+of); g.wd.look(0); run(.5)
 		print("DONE"); g.leave(); return
 	if "replay" in want:
 		# FROM=a save, TAKE=the name of a place: send every warship there as the card would have you do, and say how it goes every few seconds

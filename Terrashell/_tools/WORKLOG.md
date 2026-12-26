@@ -1,6 +1,6 @@
 # Worklog
 
-State: IN PROGRESS. Session 6 (26 December, straight on from session 5): the second act for the middle galaxies (`guests.gd`), then larger later galaxies. The published game is 10.0.
+State: FINISHED. Session 6 (26 December, 08:45 to 09:15) wrote and tested the second act for the middle galaxies; it's on `next` and goes out with the next version. The published game is 10.0. Nothing is half done.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
@@ -42,6 +42,9 @@ Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no ne
 - [ ] Windows and a real graphics card have never been tried, and can't be from here.
 
 ## Entries (newest first)
+### 26 December, session 6 (08:45 to 09:15)
+The second act for the middle galaxies, `guests.gd`: whoever the monster left behind, four homes in as many galaxies, people who are after them, and what they do for you. All five sorts tested from beginning to end with a real battle, and photographed. Not published yet.
+Next, in this order: play `newcomer` on past the first galaxy (it has only been watched to three hours); larger later galaxies; how often raids knock cities out; credits with nothing to spend them on. Then the full list and a release.
 ### 26 December, session 5 (00:45 to 08:45)
 Published 10.0. All 77 tests pass on the packed game, `quality.sh` finds nothing cut down, pictures the same or better.
 - **The newcomer was taught to do everything the Next card says and left to play for hours.** Before: five places after four hours, and no fleet. After: fourteen to seventeen after three. What it found, in order: advice that couldn't be followed (more ships with no crew for them); hurt ships dragged out of dock; nests nobody counted; fleets arriving a ship at a time; no word on whether you'd win; lost ships keeping their crews' places; guardians two and three never mentioned; fleets called away from a guardian; the biggest ship left behind because heads were counted and not guns.

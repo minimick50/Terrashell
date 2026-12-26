@@ -4042,7 +4042,10 @@ func city_down(c,by):
 				for k in ["cr","metal","food","water"]:
 					res[k]*=1.0-f
 				c.set_meta("robbed",T)
-			notify("%s was sacked. %s"%[c.title,"There was nothing left to take." if again else "Her stores are gone, but she stands."],"ff7a5c")
+			if again:
+				quiet("%s was sacked again. There was nothing left to take."%c.title,"ff7a5c")
+			else:
+				notify("%s was sacked. Her stores are gone, but she stands."%c.title,"ff7a5c")
 		else:
 			c.dead=true
 			c.queue=[]

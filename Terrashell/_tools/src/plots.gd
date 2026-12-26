@@ -993,7 +993,7 @@ func put(id,i,kd,k):
 				L.append(["b_prism_0",R*(.22+.05*(n%3)),Vector3(cos(a)*R*1.3,R*(.62+.06*(n%2)),sin(a)*R*1.3),.35,Vector3.UP])
 		"home_abyss":
 			# the lighthouse, and the ship it came out of the thing in
-			L=[["p_lantern_0",R*.62,Vector3(R*1.35,R*.42,R*.5),1.2,Vector3.UP],["s_freighter_0",R*.9,Vector3(R*1.45,-R*.12,R*.55),.7,Vector3.UP]]
+			L=[["p_lantern_0",R*.62,Vector3(R*1.35,R*.42,R*.5),1.2,Vector3.UP],["s_freighter_0",R*1.15,Vector3(R*1.5,-R*.10,R*.35),.7,Vector3.UP,1.15]]
 			for n in 3: L.append(["p_lantern_0",R*.14,Vector3(R*(1.1+.28*n),R*.02,R*(.95-.1*n)),.9,Vector3.UP])
 		"grave": L=[["monolith_0",R*2.6,Vector3(0,-R*.3,-R*2.2),.2,Vector3.UP],["p_lantern_0",R*.45,Vector3(-R*.8,R*.2,-R*1.9),.5,Vector3.UP],["p_lantern_0",R*.45,Vector3(R*.8,R*.2,-R*1.9),.5,Vector3.UP]]
 	var many={}      # a crowd of one model is drawn all at once
@@ -1008,6 +1008,7 @@ func put(id,i,kd,k):
 			m.set_instance_shader_parameter("paint",Color(Color("8f9a88"),.95))
 			m.set_instance_shader_parameter("trim",Color(Color("5c6058"),.9))
 			m.set_instance_shader_parameter("tint",Vector3(.62,.70,.66))
+		elif q.size()>5: m.rotation.y=q[5]
 		elif q[4]==null: m.rotation=Vector3(r.randf_range(-.4,.4),r.randf()*TAU,r.randf_range(-.4,.4))
 		elif q[4]!=Vector3.UP:
 			var up=q[4]

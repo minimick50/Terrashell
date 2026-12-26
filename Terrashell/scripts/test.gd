@@ -1789,7 +1789,7 @@ func _ready():
 							v_.t=2.0
 							var v0_=v_.v
 							var saw_=false
-							for y in 60:
+							for y in 150:
 								run(3.0)
 								g.ev_t=9e9
 								g.party=9e9
@@ -1847,6 +1847,11 @@ func _ready():
 				var i_=int(q.homes[0].i)
 				g.hud.show_panel("")
 				g.wd.look(i_)
+				run(1.0)
+				for z in g.ships.duplicate():
+					g.gone(z)
+					z.queue_free()
+				g.wd.hub(i_).hp=g.wd.hub(i_).maxhp
 				run(1.0)
 				P.see()
 				g.follow=null
