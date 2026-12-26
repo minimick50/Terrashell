@@ -1,6 +1,6 @@
 # Worklog
 
-State: IN PROGRESS. Session 5 (26 December 00:45): what the Next card says through the first three galaxies, idle cities, engine trails. The published game is 9.9.
+State: IN PROGRESS. Session 6 (26 December, straight on from session 5): the second act for the middle galaxies (`guests.gd`), then larger later galaxies. The published game is 10.0.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
@@ -24,7 +24,7 @@ Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no ne
 ## What needs the most work (worst first, as things look now)
 - [ ] **Play it as it's played.** `newcomer` on two maps, 600 minutes, before and after everything: in session 5 it found in an evening what a hundred campaigns by arithmetic never did. The last look was at three hours: 16 and 17 places, 34,000 to 37,000 strength. It has never been past the first galaxy. Teach it whatever stops it next.
 - [ ] **Cities go dark about ten times in twenty minutes** from the first hour on, home guard or not. Governors rebuild them now (10.0). See whether raids themselves come too often for an empire of a hundred cities (`raiders_ai`, `spread()`, `raid_gap`).
-- [ ] **Length.** A campaign by arithmetic is won at 29 hours, and it wastes no time. The owner wants 60. Second acts for the middle galaxies, each reaching into the others, as The Empty Chair does for the first (`plots.gd`, theme `chair`).
+- [ ] **Length.** A campaign by arithmetic is won at 29 hours, and it wastes no time. The owner wants 60. The second act for the middle galaxies is written (`guests.gd`, test `guests`), not yet published. Next: a new kind of map (`Data.make(seed, 5)`) with the last three galaxies half as large again, the way 9.6 did it for the first two; old saves keep the map they were made on. Check speed with 200 places first.
 - [ ] Credits pile up unspent for a real player from the second hour (15,000 to 40,000).
 - [x] The first hour, as a new player sees it (9.7: test `newcomer`). In 9.8 it was played for 80 minutes on six maps (`NEWMIN=80 SEED= GSEED=`), which found lessons that could never end and a card that never said to build warships. A newcomer now ends with about twice the bubbles and fleet. Left: 10,000 credits still pile up by then with little to spend them on, because glass and circuits are what everything waits for.
 - [x] The middle of the first galaxy: The Empty Chair fills it from about 1 h 40 to 3 h 15 (9.7). From there to the second galaxy, at 4 h or so, is still mostly captains.
@@ -42,6 +42,12 @@ Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no ne
 - [ ] Windows and a real graphics card have never been tried, and can't be from here.
 
 ## Entries (newest first)
+### 26 December, session 5 (00:45 to 08:45)
+Published 10.0. All 77 tests pass on the packed game, `quality.sh` finds nothing cut down, pictures the same or better.
+- **The newcomer was taught to do everything the Next card says and left to play for hours.** Before: five places after four hours, and no fleet. After: fourteen to seventeen after three. What it found, in order: advice that couldn't be followed (more ships with no crew for them); hurt ships dragged out of dock; nests nobody counted; fleets arriving a ship at a time; no word on whether you'd win; lost ships keeping their crews' places; guardians two and three never mentioned; fleets called away from a guardian; the biggest ship left behind because heads were counted and not guns.
+- **Prove the cause before believing the cure.** A control run was no control because the file the game really runs still had the line in it. Edit `scripts/` as well as `_tools/src` in a copy, or run `chk.sh` there.
+- **Tests that fail only on the packed game** were both the tests: one quit outright and crashed the engine on its way out, one played five minutes without a picture and took half a minute to clear up. A log ends early when the packed game is killed, so DONE is lost.
+Not tested: Windows, a real graphics card, sound by ear.
 ### 25 December, session 4 (19:35 to 23:55)
 Published 9.9. All 74 tests pass on the packed game, `quality.sh` lists only the two glass shaders whose text moved into a shared file, and the pictures were compared with 9.8's: the same or better.
 - **A galaxy that couldn't be finished.** A simulated campaign on 9.8 took nothing for five hours in the third galaxy. The Cantons had taken the last places themselves, and nobody could see past them. The save goes on now, into the fifth galaxy. A quiet `road` log is worth stopping for: `STALLED` lines say so by themselves now, and `stuck` says why.
