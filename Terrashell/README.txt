@@ -19,6 +19,8 @@ FIXED, AND IT MATTERS: doing what the game told you could lose you your whole fl
   A badly hurt ship that pulled back to dock was thrown straight back into the fight, again and again. She stays in dock now.
   A fleet sent at a gate guardian was called away from it by whatever it had been told to do before, and the guardian mended. It stays now.
 Leave a guard at home. One click, under Fleet, keeps a few of your smaller ships in the first galaxy to see to raiders by themselves.
+Governors mend their own cities. A minute after the glass cracks, or a city goes dark, whoever runs it sees to it, if there's enough at
+  home to pay for it. "Governors rebuild after" in Settings sets how long, or stops them.
 The game says whether you'd win. Strength is hull and shield, and says nothing about how hard anybody hits, so the Next card, the page for
   a place and your fleets' own judgement count both. "You'd win, and lose some ships doing it" has been checked against real battles.
 The yards can keep every ship fitted. Say so once, under Fleet, Ships, and they make whatever is furthest behind and put it in whenever

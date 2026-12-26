@@ -22,11 +22,15 @@ The owner's words: "quality is mandatory", the whole time. Nothing may ever look
 Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no new galaxies, the settled looks stay as they are, no portraits painted, nothing personal in the repository.
 
 ## What needs the most work (worst first, as things look now)
+- [ ] **Play it as it's played.** `newcomer` on two maps, 600 minutes, before and after everything: in session 5 it found in an evening what a hundred campaigns by arithmetic never did. The last look was at three hours: 16 and 17 places, 34,000 to 37,000 strength. It has never been past the first galaxy. Teach it whatever stops it next.
+- [ ] **Cities go dark about ten times in twenty minutes** from the first hour on, home guard or not. Governors rebuild them now (10.0). See whether raids themselves come too often for an empire of a hundred cities (`raiders_ai`, `spread()`, `raid_gap`).
+- [ ] **Length.** A campaign by arithmetic is won at 29 hours, and it wastes no time. The owner wants 60. Second acts for the middle galaxies, each reaching into the others, as The Empty Chair does for the first (`plots.gd`, theme `chair`).
+- [ ] Credits pile up unspent for a real player from the second hour (15,000 to 40,000).
 - [x] The first hour, as a new player sees it (9.7: test `newcomer`). In 9.8 it was played for 80 minutes on six maps (`NEWMIN=80 SEED= GSEED=`), which found lessons that could never end and a card that never said to build warships. A newcomer now ends with about twice the bubbles and fleet. Left: 10,000 credits still pile up by then with little to spend them on, because glass and circuits are what everything waits for.
 - [x] The middle of the first galaxy: The Empty Chair fills it from about 1 h 40 to 3 h 15 (9.7). From there to the second galaxy, at 4 h or so, is still mostly captains.
 - [x] Rooms: all of them have been rebuilt or refurnished now (the theatre's set and the gun battery in 9.9).
 - [x] The enemy's shield pylon and the raiders' toll gate have models worth looking at (9.9). The strongholds (`nemesis`) were looked at and are fine.
-- [x] Battles close to: how a big ship dies, wrecks, debris and bars (9.8: tests `breakup`, `gunfight`, `armada`). Hits on bare plate throw sparks, and a falling city's glass shatters (9.9). Left: engine trails.
+- [x] Battles close to: how a big ship dies, wrecks, debris and bars (9.8: tests `breakup`, `gunfight`, `armada`). Hits on bare plate throw sparks, and a falling city's glass shatters (9.9). Engine trails (10.0).
 - [ ] The fifth galaxy: in the 9.9 campaign its first thirty places fall ten to sixteen minutes apart with six hosts between them, which is much better. See whether the end of it still slows down.
 - [ ] Half the cities in a late empire stand idle because their sheds are full (`BOOKS` lines in a `road` log).
 - [ ] Words: every text has been checked by rule for grammar and spelling (9.7), and the first hour's messages read. The rest still want reading for sense and repeats.

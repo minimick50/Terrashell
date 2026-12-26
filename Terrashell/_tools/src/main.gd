@@ -1015,7 +1015,22 @@ func patch(c):
 	var q=patch_cost(c); if c.rep or c.hp>=c.maxhp: return
 	if not can(q): return notify("Repairs need %d metal."%q.metal,"ff9a7a")
 	pay(q); c.rep=true; play("build"); gr.gain("mara",3)
+func gov_mend(c,dt):
+	# whoever runs a city sees to its glass, when there's enough by. they give you a minute to do it yourself first
+	if c.owner_id!=0 or op.v.gov_fix>=10.0 or c.fix>0.0 or c.rep: return
+	if not c.dead and (c.hp>c.maxhp*.9 or T-c.hit_at<20.0):
+		c.gw=0.0
+		return
+	c.gw+=dt
+	if c.gw<op.v.gov_fix*60.0: return
+	c.gw-=8.0      # and looks again in a few seconds, if there wasn't enough
+	var k=relight_cost(c) if c.dead else patch_cost(c)
+	for q in k: if res.get(q,0.0)<k[q]*(1.6 if c.dead else 2.5): return
+	if c.dead: relight(c); quiet(Say.one("glaziers")%[c.gov.get("n","Somebody"),c.title],"f2c46d")
+	else: patch(c)
+	c.gw=0.0
 func mend_city(c,dt):
+	gov_mend(c,dt)
 	if c.fix>0:
 		c.fix-=dt*mend_rate(); if c.fix<=0: c.fix=0.0; c.dead=false; apply_city(c); c.hp=c.maxhp*.7; gr.changed(); notify(Say.one("lit")%c.title,"f2c46d"); play("build")
 		return

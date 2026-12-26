@@ -181,7 +181,7 @@ func full():
 	# every Home City here has all the bubbles round it that it can hold
 	return g.cur==0 and not g.mine().any(func(c): return c.kind=="home" and not c.dead and g.slots(c)<g.slot_max(c))
 func dark_word():
-	for c in g.mine(): if c.dead and c.fix<=0: return ["Rebuild %s"%c.title,"It has gone dark. Open it and choose Rebuild."+lacks(g.relight_cost(c)),"city_"+str(c.id),""]
+	for c in g.mine(): if c.dead and c.fix<=0 and (g.op.v.gov_fix>=10.0 or c.gw>g.op.v.gov_fix*60.0+20.0 or not g.can(g.relight_cost(c))): return ["Rebuild %s"%c.title,"It has gone dark. Open it and choose Rebuild."+lacks(g.relight_cost(c)),"city_"+str(c.id),""]
 	return []
 const FIX={food="an Agri World",water="an Ice World",energy="a Reactor World",ore="a Mining World",metal="a Foundry"}
 func short_of(ahead=180.0):

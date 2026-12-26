@@ -191,6 +191,7 @@ var comf=0.0         # how many of the things its people want they are getting
 var scaf=null
 var fit=0.0          # changing over to other work
 var fix=0.0
+var gw=0.0            # how long the governor has been looking at the damage
 var rep=false
 var hit_at=-99.0
 var mute=-1.0

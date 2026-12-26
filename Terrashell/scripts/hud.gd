@@ -954,11 +954,11 @@ func p_city():
 		return
 	if c.dead:
 		var rc=g.relight_cost(c)
-		card("Gone dark","The glass held, but nobody lives here now. Rebuilding takes about %d seconds."%((40+14*c.level)/g.mend_rate()),rc,"Rebuild",func(): g.relight(c); refresh(),not g.can(rc),"",["warn",Color("ff8a6a")])
+		card("Gone dark","The glass has gone, and nobody lives here now. Rebuilding takes about %d seconds.%s"%[(40+14*c.level)/g.mend_rate(),"" if g.op.v.gov_fix>=10.0 else " %s will see to it as soon as there's enough."%c.gov.get("n","The governor")],rc,"Rebuild",func(): g.relight(c); refresh(),not g.can(rc),"",["warn",Color("ff8a6a")])
 		return
 	if c.hp<c.maxhp*.995:
 		var pc=g.patch_cost(c)
-		card("Cracked glass","Damage slows everything inside, and it won't mend by itself.%s"%(" Output is at %d%%."%(100*g.health(c))),{} if c.rep else pc,"Crews at work" if c.rep else "Repair",func(): g.patch(c); refresh(),c.rep or not g.can(pc),"Waiting for the shooting to stop." if c.rep and g.T-c.hit_at<8 else "",["warn",Color("ffb08a")])
+		card("Cracked glass","Damage slows everything inside.%s"%(" Output is at %d%%."%(100*g.health(c))),{} if c.rep else pc,"Crews at work" if c.rep else "Repair",func(): g.patch(c); refresh(),c.rep or not g.can(pc),"Waiting for the shooting to stop." if c.rep and g.T-c.hit_at<8 else "",["warn",Color("ffb08a")])
 	var mk={}
 	var us={}
 	var m=g.mult(c)
@@ -2818,7 +2818,7 @@ func settings():
 			h.add_child(s)
 			h.add_child(n)
 		# how much of the empire runs at once
-		for q in [["Places kept running","keep_n",0.0,30.0,1.0,func(x): return "%d"%x,"Places with your warships in them that go on running, most recently visited first. More is livelier. Fewer is quicker."],["Others run for","keep_t",.5,30.0,.5,func(x): return "always" if x>=30.0 else "%s min"%(("%.1f" if x<5.0 and fmod(x,1.0)>0.0 else "%d")%x),"How long any other place goes on running after you leave it. After that it sleeps: it still earns, and it wakes if it's attacked or you go back."],["Governors wait","gov_t",1.0,30.0,1.0,func(x): return "for ever" if x>=30.0 else "%d min"%x,"How long a governor waits for you to choose what they've learned. After that they make up their own minds."]]:
+		for q in [["Places kept running","keep_n",0.0,30.0,1.0,func(x): return "%d"%x,"Places with your warships in them that go on running, most recently visited first. More is livelier. Fewer is quicker."],["Others run for","keep_t",.5,30.0,.5,func(x): return "always" if x>=30.0 else "%s min"%(("%.1f" if x<5.0 and fmod(x,1.0)>0.0 else "%d")%x),"How long any other place goes on running after you leave it. After that it sleeps: it still earns, and it wakes if it's attacked or you go back."],["Governors wait","gov_t",1.0,30.0,1.0,func(x): return "for ever" if x>=30.0 else "%d min"%x,"How long a governor waits for you to choose what they've learned. After that they make up their own minds."],["Governors rebuild after","gov_fix",0.0,10.0,1.0,func(x): return "never" if x>=10.0 else "%d min"%x if x>0.0 else "at once","How long a governor waits before mending cracked glass, or rebuilding a city that has gone dark, out of what you have at home."]]:
 			var h=HBoxContainer.new()
 			h.add_theme_constant_override("separation",12)
 			h.tooltip_text=q[6]

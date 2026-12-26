@@ -1427,6 +1427,7 @@ func _ready():
 				g.gone(s)
 				s.queue_free()
 		g.struck(Vector3(400,0,0),.5)
+		g.op.v.gov_fix=10.0
 		var c=g.mine().filter(func(q): return q.kind=="foundry" and q.all.is_empty())[0]
 		var by=g.add_ship("frigate",1,c.position+Vector3(30,16,34))
 		by.order="idle"
@@ -1535,6 +1536,8 @@ func _ready():
 		g.hud.show_panel("")
 		g.hg.keep=true
 		var j0=g.journal.size()
+		var most_=int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+		print("FITTED nodes to begin with ",most_)
 		var t0=g.T
 		while g.T-t0<1500.0 and g.hg.behind().size()>0:
 			for k in ["cr","metal","crystal","circuits"]:
@@ -1542,21 +1545,52 @@ func _ready():
 			g.ev_t=9e9
 			g.party=9e9
 			run(3.0)
-			await get_tree().process_frame
+			if not OS.has_environment("NOFRAMES"):
+				await get_tree().process_frame
+			if int((g.T-t0)/150.0)!=int((g.T-t0-3.0)/150.0):
+				print("FITTED %4d s: %d nodes, %d MB"%[int(g.T-t0),int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),int(OS.get_static_memory_usage()/1048576)])
+			most_=maxi(most_,int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
 		var st1=g.hud.strength(g.wd.fleet().filter(func(z): return g.warship(z)))
+		print("FITTED nodes at most ",most_," at the end ",int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
 		print("FITTED behind ",b0," -> ",g.hg.behind().size()," in ",int(g.T-t0)," s, strength ",int(st0)," -> ",int(st1)," spares ",g.hg.stash.size())
-		if g.hg.behind().size()>b0/4:
-			nof.call("they're still behind")
+		if g.hg.behind().size()>0:
+			nof.call("they're still behind: "+str(g.hg.behind().map(func(q): return [q[0].title,Hangar.slots(q[0])[q[1]],q[0].parts[q[1]]])))
 		if st1<st0*1.1:
 			nof.call("and it did no good")
 		if g.journal.slice(0,60).filter(func(q): return "ready in the hangar" in q.s).size()>0:
 			nof.call("it talks too much")
 		# with little to spare it waits
-		g.tech["mark4"]=true
+		g.tech["mark5"]=true
+		for n in 40:
+			if g.hg.queue.any(func(q): return q.get("own",false)):
+				break
+			for k in ["cr","metal","crystal","circuits"]:
+				g.res[k]=9e6
+			run(.5)
+		if g.hg.queue.is_empty():
+			nof.call("a new mark, and nobody makes any")
+		# short of what guns are made of, they get on with the plating
+		g.hg.queue.clear()
+		for n in 12:
+			for k in ["cr","metal","hull"]:
+				g.res[k]=9e6
+			g.res.circuits=0.0
+			run(1.0)
+		print("FITTED without circuits they make ",g.hg.queue.map(func(q): return q.p.s))
+		if not g.hg.queue.any(func(q): return q.p.s=="plate"):
+			nof.call("being short of one thing stops everything")
+		var paid_=g.hg.queue.map(func(q): return q.p.id)
 		for k in ["cr","metal","crystal","circuits"]:
 			g.res[k]=300.0
 		run(8.0)
-		if g.hg.queue.any(func(q): return q.get("own",false)):
+		print("FITTED being made before: ",paid_," after: ",g.hg.queue.map(func(q): return [q.p.id,q.p.t])," a mark four costs ",g.hg.cost("guns",4))
+		if g.hg.behind().is_empty():
+			nof.call("nobody wants the new mark")
+		for n in 30:
+			for k in ["cr","metal","crystal","circuits"]:
+				g.res[k]=300.0
+			run(2.0)
+		if g.hg.queue.any(func(q): return q.get("own",false) and not q.p.id in paid_):
 			nof.call("it spends what you haven't got")
 		g.save()
 		g.load_game()
@@ -4373,6 +4407,7 @@ func _ready():
 		if said_g.size()<3 or said_g[0]==said_g[1] or said_g[1]==said_g[2]:
 			noG.call("the card says the same thing for ever")
 		var dk=g.mine().filter(func(q): return q.kind=="ice")[0]
+		g.op.v.gov_fix=10.0
 		dk.dead=true
 		var d0=g.gd.next()[0]
 		for m in 200:
@@ -4381,6 +4416,7 @@ func _ready():
 			noG.call("a dark city was put aside: "+str(g.gd.next()))
 		dk.dead=false
 		g.gd.rest={}
+		g.op.v.gov_fix=1.0
 		# save and load keeps the step
 		g.save()
 		var sf=FileAccess.get_file_as_string(g.SAVE)
@@ -8299,7 +8335,7 @@ func _ready():
 		g.party=9e9
 		run(1.0)
 		g.hud.show_panel("")
-		var fill_={pickers=[],crewup=[],comet=[],dark=["Foundry"],lit=["Foundry"],raid_ship=["The Brood","your frigate"],raid_road=["The Brood","the road to Foundry"],raid_city=["The Brood","Foundry"],raid_captain=["An Ashjaw captain","Foundry"],nest=["The Brood"],back=["The Brood","Heron Landing",1250],there=["Heron Landing"],held=["Heron Landing",300],empty=["Heron Landing"],relit=["Heron Landing"],shut=["Heron Landing"],seen_watch=["Heron Landing"],seen_word=["Heron Landing"],help=["Heron Landing",900],mended=["The Patient Hour"],scope=[],gone=[]}
+		var fill_={glaziers=["Hamish Brandt","Foundry"],pickers=[],crewup=[],comet=[],dark=["Foundry"],lit=["Foundry"],raid_ship=["The Brood","your frigate"],raid_road=["The Brood","the road to Foundry"],raid_city=["The Brood","Foundry"],raid_captain=["An Ashjaw captain","Foundry"],nest=["The Brood"],back=["The Brood","Heron Landing",1250],there=["Heron Landing"],held=["Heron Landing",300],empty=["Heron Landing"],relit=["Heron Landing"],shut=["Heron Landing"],seen_watch=["Heron Landing"],seen_word=["Heron Landing"],help=["Heron Landing",900],mended=["The Patient Hour"],scope=[],gone=[]}
 		for k in Say.L:
 			var seen_={}
 			for n in Say.L[k].size():
@@ -8444,6 +8480,33 @@ func _ready():
 			noG.call("%d messages about it"%L.size())
 		print("GOVERNORS chose ",M.map(func(c): return c.gov.pk).reduce(func(a,b): a[str(b)]=a.get(str(b),0)+1; return a,{}),"  output of the second ",out0," -> ",g.gr.cv(M[1],"out"))
 		# for ever means for ever
+		# and they rebuild their own cities, a minute after they fall, if there's enough by
+		var gf=g.mine().filter(func(q): return q.kind=="foundry")[0]
+		for k in ["cr","metal","glass","ore","food","water","energy","circuits","hull","parts"]:
+			g.res[k]=0.0
+		gf.hp=0.0
+		gf.dead=true
+		for n in 40:
+			g.res.cr=0.0
+			run(2.0)
+		if gf.fix>0.0 or not gf.dead:
+			printerr("SCRIPT ERROR: GOVERNORS rebuilt with nothing to build with")
+		for k in ["cr","metal","glass","ore","food","water","energy","circuits","hull","parts"]:
+			g.ind.room[k]=1e9
+			g.res[k]=9e5
+		run(12.0)
+		print("GOVERNORS rebuild: under way ",gf.fix>0.0," by ",gf.gov.n)
+		if gf.fix<=0.0:
+			printerr("SCRIPT ERROR: GOVERNORS left a city in the dark")
+		run(150.0)
+		if gf.dead:
+			printerr("SCRIPT ERROR: GOVERNORS never finished it")
+		gf.hp=gf.maxhp*.5
+		gf.hit_at=-99.0
+		run(75.0)
+		print("GOVERNORS mend: ",gf.rep or gf.hp>gf.maxhp*.55)
+		if not gf.rep and gf.hp<gf.maxhp*.55:
+			printerr("SCRIPT ERROR: GOVERNORS live with cracked glass")
 		g.op.v.gov_t=30.0
 		for c in M:
 			c.gov.xp=750.0

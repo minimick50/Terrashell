@@ -259,8 +259,9 @@ func behind():
 		for i in sl.size():
 			var p=h.parts[i] if i<h.parts.size() else null
 			if p!=null and p.q>=4 or p==null and sl[i]=="special": continue
-			var t=0 if p==null else int(p.t)-int(p.get("dm",false))
-			if t<top: o.append([h,i,t])
+			# a fine old one can be as good as a plain new one, and then there's nothing to put right
+			if p!=null and score(p)>=score({s=sl[i],k=p.k,t=top,q=1,dm=false})-.02: continue
+			o.append([h,i,0 if p==null else int(p.t)-int(p.get("dm",false))])
 	o.sort_custom(func(a,b): return a[2]<b[2])
 	return o
 func see_to_it(dt):
@@ -290,13 +291,13 @@ func see_to_it(dt):
 	if queue.size()>=2: return
 	var want={}
 	for q in L: want[slots(q[0])[q[1]]]=int(want.get(slots(q[0])[q[1]],0))+1
-	for q in stash+queue.map(func(x): return x.p): if int(q.t)>=top_tier() and want.has(q.s): want[q.s]-=1
+	for q in stash+queue.map(func(x): return x.p): if int(q.t)>=top_tier() and not q.get("dm",false) and want.has(q.s): want[q.s]-=1
+	if not g.wd.bubbles().any(func(y): return y.kind=="shipyard" and y.hp>0): return
 	for q in L:
 		var s=slots(q[0])[q[1]]
 		if want.get(s,0)<=0: continue
 		var c=cost(s,top_tier())
-		for k in c: if g.res.get(k,0.0)<c[k]*2.5: return
-		if not g.wd.bubbles().any(func(y): return y.kind=="shipyard" and y.hp>0): return
+		if c.keys().any(func(k): return g.res.get(k,0.0)<c[k]*2.5): continue      # something else, then
 		g.pay(c)
 		var p=q[0].parts[q[1]] if q[1]<q[0].parts.size() else null
 		queue.append({p=make(s,p.k if p!=null and KIND[s].has(p.k) else KIND[s].keys()[0],top_tier()),t=12.0+9.0*top_tier(),own=true})

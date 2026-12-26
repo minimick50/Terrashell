@@ -453,6 +453,7 @@ var comf=0.0
 var scaf=null
 var fit=0.0
 var fix=0.0
+var gw=0.0
 var rep=false
 var hit_at=-99.0
 var mute=-1.0
