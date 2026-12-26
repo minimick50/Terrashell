@@ -7186,6 +7186,9 @@ func _ready():
 		for k in ["metal","glass","ore","food","water","energy","crystal","circuits","parts","hull"]:
 			g.res[k]=g.ind.room.get(k,4000.0)*.9
 		D.charter(0,"forge")
+		var rooms_=func(home_):
+			return g.wd.bubbles().filter(func(c): return (c.kind=="home")==home_).reduce(func(x,c): return x+c.blds.size(),0)
+		var r0_=[rooms_.call(true),rooms_.call(false)]
 		D.hire(0,2)
 		var said0=g.journal.size()
 		var t0=g.T
@@ -7204,6 +7207,29 @@ func _ready():
 			no6.call("hardly anything was built")
 		if g.res.cr<0.0:
 			no6.call("it spent what you haven't got")
+		var in_={}
+		for c in g.wd.bubbles():
+			for id in c.blds:
+				in_[id]=int(in_.get(id,0))+1
+		var could_=g.wd.bubbles().filter(D.bare)
+		print("STEWARDS with room for more: ",could_.size()," of ",g.wd.bubbles().filter(func(c): return c.kind!="home" and c.level>=2).size()," past level 1, one costs ",g.bl.cost(could_[0],"workshop") if could_.size()>0 else "")
+		print("STEWARDS buildings in Home Cities ",r0_[0]," -> ",rooms_.call(true),", in the rest ",r0_[1]," -> ",rooms_.call(false),": ",in_)
+		if rooms_.call(true)!=r0_[0]:
+			no6.call("it chose what goes in a Home City")
+		if rooms_.call(false)<r0_[1]+5:
+			no6.call("it leaves the cities bare")
+		if g.wd.bubbles().any(func(c): return c.blds.size()>3):
+			no6.call("four buildings in three places")
+		var far_=g.wd.Z.keys().filter(func(i): return g.wd.Z[i].c.any(func(c): return not c.blds.is_empty()))
+		if far_.is_empty():
+			no6.call("nothing went up anywhere asleep")
+		else:
+			var had_=g.wd.Z[far_[0]].c.map(func(c): return c.blds.size())
+			g.wd.enter(far_[0])
+			var has_=g.cities.map(func(c): return c.blds.size())
+			g.wd.enter(0)
+			if had_!=has_:
+				no6.call("they're gone when it wakes: %s and then %s"%[had_,has_])
 		var loud=g.journal.slice(0,maxi(0,g.journal.size()-said0)).filter(func(q): return q.s.contains("laid out") or q.s.contains("Everything has arrived"))
 		if loud.size()>0:
 			no6.call("it talks too much: "+str(loud.slice(0,2)))

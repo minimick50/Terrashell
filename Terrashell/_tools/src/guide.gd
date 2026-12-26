@@ -87,8 +87,8 @@ const SLOW=["w_story","w_night","w_settle","w_take","w_gate","w_cross"]      # t
 const NEAR=["w_fight","dark_word","w_defend","w_host","w_night","w_story","short_word","guard_word","w_glass","w_study","w_put","w_home","w_house","w_cross","w_line","w_work","w_way","w_planet","w_job",
 	"w_role","w_settle","w_steward","w_fleets","w_take","w_more","w_gate","w_goal","w_great","w_route","w_cut","w_road","w_skill"]
 # once there's a war on, what can be won comes before tips about building
-const FAR=["w_fight","dark_word","w_defend","w_host","w_night","w_story","short_word","guard_word","w_glass","w_study","w_role","w_settle","w_take","w_gate_sure","w_steward","w_fleets",
-	"w_cross","w_work","w_house","w_line","w_put","w_home","w_way","w_planet","w_job","w_more","w_gate","w_goal","w_great","w_route","w_cut","w_road","w_skill"]
+const FAR=["w_fight","dark_word","w_defend","w_host","w_night","w_story","short_word","guard_word","w_glass","w_study","w_role","w_settle","w_take","w_gate_sure","w_steward","w_fleets","w_more",
+	"w_cross","w_work","w_house","w_line","w_put","w_home","w_way","w_planet","w_job","w_gate","w_goal","w_great","w_route","w_cut","w_road","w_skill"]
 func order(): return FAR if g.gals_reached()>1 or g.eco.won_n()>=5 else NEAR
 # an idea nobody takes up steps aside after a while and lets the next one have a turn
 var rest={}         # idea -> when it may be said again
@@ -130,6 +130,7 @@ func w_study():
 	return ["Pick a research project","The laboratories have nothing to save up for.","research",""]
 func w_put():
 	for c in g.mine():
+		if c.kind!="home" and g.sd.has(Data.gal_of(g.cur)): continue      # the steward sees to the rest
 		if c.blds.size()<Builds.SLOTS and Builds.T.keys().any(func(id): return g.bl.why(c,id)=="" and g.can(g.bl.cost(c,id)) and (c.kind=="home" or g.res.cr>g.bl.cost(c,id).get("cr",0)*2.2)):
 			return ["Put a building in %s"%c.title,"It has room for %d more, and you can afford one."%(Builds.SLOTS-c.blds.size()),"city_"+str(c.id),""]
 	return []

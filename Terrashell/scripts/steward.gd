@@ -1,7 +1,7 @@
 class_name Steward
 extends RefCounted
 # stewards. nobody should have to press "build" a thousand times: say what a galaxy ought to be known for and how freely to spend, and its steward
-# builds the cities, grows them, chooses their districts and says what each place is for. you can still do any of it yourself
+# builds the cities, grows them, chooses their districts, puts buildings in all but the Home Cities and says what each place is for. you can still do any of it yourself
 const CH={
 	any={n="A bit of everything",d="Whatever the empire is shortest of.",ic="city",k=[],g=[]},
 	forge={n="Forge country",d="Mines, furnaces and reactors. Ore, metal and energy +10% there.",ic="metal",k=["mining","foundry","energy"],g=["ore","metal","energy"]},
@@ -103,6 +103,8 @@ func wants(i):
 			return true
 	if n<h:
 		return true
+	if g.T>=float(S[Data.gal_of(i)].get("ft",0.0)) and L.any(bare):
+		return true
 	return L.any(func(c): return c.level<top and c.need.is_empty() and g.ind.grow_why(c)=="")
 func colonise(k,s):
 	# somewhere the enemy has been cleared out of, and nobody has moved in yet
@@ -202,9 +204,68 @@ func paper(i,s):
 		did=true
 		if c.need.is_empty():
 			g.ind.settle_up(c,i)
+	for n in clampi(g.mine().filter(bare).size()/2,int(s.p),12):
+		if furnish(i,s):
+			did=true
 	if did:
 		g.gr.stale=true
 	return did
+func bare(c):
+	return c.kind!="home" and not c.dead and c.need.is_empty() and c.level>=2 and c.blds.size()<Builds.SLOTS
+func furnish(i,s):
+	# buildings for the ordinary cities, one at a time. what goes in a Home City is for you to say
+	if g.T<float(s.get("ft",0.0)):
+		return false
+	var L=g.mine().filter(bare)
+	if L.is_empty():
+		return false
+	L.sort_custom(func(a,b): return a.blds.size()<b.blds.size() if a.blds.size()!=b.blds.size() else a.level>b.level)
+	for c in L.slice(0,3):
+		var id=suits(c,i)
+		if id=="":
+			continue
+		var k=g.bl.cost(c,id)
+		if not afford(k,s):
+			continue
+		g.pay(k)
+		c.blds=c.blds+[id]
+		if c is Mem:
+			c.q.bl=c.blds
+		s.nf=int(s.get("nf",0))+1
+		return true
+	s.ft=g.T+60.0
+	return false
+func suits(c,i):
+	# the building a city could do with most: what the empire is short of, calm if people are unhappy, and a gun or two where there are enemies about
+	var armed=g.mine().filter(func(q): return not g.bl.guns(q).is_empty()).size()
+	var want_=2 if g.fn.exposed(i) else 1
+	var b=""
+	var bv=0.0
+	var n=0
+	for id in Builds.T:
+		n+=1
+		if g.bl.why(c,id)!="":
+			continue
+		var F=Builds.T[id]
+		var v=0.0
+		if F.has("gun"):
+			v=1.2+n*.01 if armed<want_ and g.bl.guns(c).is_empty() else -1.0
+		for x in F.fx:
+			if x=="out":
+				v+=.5
+			elif x=="mood":
+				v+=clampf((72.0-c.mood)/34.0,0.0,1.0)*F.fx[x]/8.0
+			elif x.begins_with("x_"):
+				var k=x.substr(2)
+				if k in ["cr","rp"]:
+					v+=.45
+				else:
+					v+=.8*(1.0-g.res.get(k,0.0)/maxf(1.0,g.ind.room.get(k,400.0)))+(.3 if g.rate.get(k,0.0)<0.0 else 0.0)-(.9 if i!=0 and g.ind.full(i,k) else 0.0)
+		v-=.08*g.mine().filter(func(q): return id in q.blds).size()
+		if v>bv:
+			bv=v
+			b=id
+	return b
 func line_up(M):
 	# the home city first, since everything else hangs on it, and then whichever is furthest behind
 	var L=M.filter(func(c): return not c.dead and c.level<g.level_max() and c.need.is_empty() and not g.gr.dist_open(c) and g.ind.grow_why(c)=="")
@@ -260,6 +321,9 @@ func work(i,s):
 		s.ng+=1
 		left-=1
 		did=true
+	for n in clampi(g.mine().filter(bare).size()/2,int(s.p),12):
+		if furnish(i,s):
+			did=true
 	return did
 func best(i,h,s):
 	# which kind of city this place could do with most

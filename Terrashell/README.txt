@@ -20,6 +20,8 @@ It lets a fleet finish what it was sent to do, too. It could tell you to take on
 Outfitters. When an expedition to the next galaxy is short of something, they'll buy it and bring it straight aboard, for over half as
   much again as the Market asks. Open Empire and send for them. They never take your last credits.
 Governors wait until the shooting stops before they send anybody out to rebuild.
+Stewards put buildings in the cities they look after, whatever each place could do with most, and a gun or two where there's trouble about.
+  It was three clicks for every city in an empire of hundreds. What goes in a Home City is still for you to say.
 The last three galaxies are half as large again, in new games: 42, 48 and 53 places, in place of 30, 33 and 37. That makes 203 on the map.
   Games you've already started keep the map they began with.
 Whoever the monster left behind. Beat the Mother, the Auditor or any of the others in a middle galaxy and the story isn't over: there
