@@ -841,6 +841,10 @@ func fleet_marks(c,at,sc=1.0):
 		c.draw_colored_polygon(PackedVector2Array([p+Vector2(0,-8)*sc,p+Vector2(12,-4)*sc,p+Vector2(0,1)*sc]),Color(m.col))
 func p_ships():
 	var H=g.hg; var L=g.all_ships().filter(func(s): return s.drone==null and not s.cls in Data.CIV); L.sort_custom(func(a,b): return a.size()>b.size())
+	var gn=H.lost.filter(func(q): return q.has("need"))
+	if gn.size()>1:
+		var some=gn.filter(func(q): return g.can(H.rebuild_cost(q)))
+		card("Rebuild every ship you can","%d lost ships are waiting. Each costs half of what she did, and keeps her crew and her parts."%gn.size(),"","Rebuild",func(): H.rebuild_all(); refresh(),some.is_empty(),"",["build",ACC])
 	for q in H.lost:
 		var nm="The "+q.nm.trim_prefix("The ") if q.nm!="" else q.t
 		if q.has("need"): var c=H.rebuild_cost(q); card(nm,"Lost. What was saved of her is in the yard.",c,"Rebuild",func(): H.rebuild(q); refresh(),not g.can(c))
@@ -2203,8 +2207,9 @@ func place_front(i):
 	head("Held by %s"%g.fn.who(i),"sword")
 	var al=g.all_ships().filter(func(s): return not s.cls in Data.CIV and s.drone==null and s.cls!="scout")
 	versus(int(v),str_of(al),"Garrison","Your warships")
+	if str_of(al)>0: body.add_child(lab(g.ad.verdict(i,float(str_of(al))),DIM,16))
 	fleet_btns(i,"take",i)
-	body.add_child(dress_btn(btn("Send every warship to clear it",func(): g.wd.send(al,i,Vector3(0,6,40)); refresh(),al.is_empty()),"go"))
+	body.add_child(dress_btn(btn("Send every warship to clear it",func(): g.ad.all_out(i); refresh(),al.is_empty()),"go"))
 func steward_card(k):
 	# who looks after a galaxy for you, what for, and how freely
 	if not g.sd.can(k): return

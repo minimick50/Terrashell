@@ -648,6 +648,17 @@ func rebuild(q):
 	q.erase("need")
 	q.tow=25.0+Data.SHIP[q.c].time*.4
 	g.play("build")
+func rebuild_all():
+	# the biggest first, for as long as there's enough
+	var L=lost.filter(func(q): return q.has("need"))
+	L.sort_custom(func(a,b): return Data.SHIP[a.c].cap>Data.SHIP[b.c].cap)
+	var n=0
+	for q in L:
+		if not g.can(rebuild_cost(q)) or g.cap_used()+Data.SHIP[q.c].cap>g.cap_max():
+			continue
+		rebuild(q)
+		n+=1
+	return n
 func bring_back(q):
 	var o=g.cur
 	g.wd.enter(int(q.get("ar",0)))

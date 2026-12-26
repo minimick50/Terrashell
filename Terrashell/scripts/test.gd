@@ -1576,6 +1576,15 @@ func _ready():
 		for i in g.areas.size():
 			if Data.AREAS[i].name==OS.get_environment("TAKE"):
 				to=i
+		if OS.get_environment("TAKE").begins_with("x"):
+			# whichever place is nearest to the odds asked for
+			var me_=g.hud.strength(g.wd.fleet().filter(func(z): return g.warship(z) and z.title!="Wayfarer"))
+			var want_=float(OS.get_environment("TAKE").substr(1))
+			for i in g.wd.all():
+				if not g.fn.camped(i) or g.wd.route(0,i)==null:
+					continue
+				if to<0 or absf(log(me_/g.ad.odds(i)/want_))<absf(log(me_/g.ad.odds(to)/want_)):
+					to=i
 		if to<0:
 			for i in g.wd.all():
 				if g.fn.camped(i):
@@ -1593,9 +1602,12 @@ func _ready():
 		g.ad.order(fn_,"take",to)
 		var str_=func(A):
 			return A.reduce(func(x,z): return x+z.hp+z.sh,0.0)
+		print("REPLAY they hit for %.3f a point, we hit for %.3f: edge %.2f, matched at %d, we have %.2f of that. %s"%[g.ad.theirs(to),g.ad.punch(L),g.ad.edge(to,L),int(g.ad.odds(to,L)),g.hud.strength(L)/maxf(1.0,g.ad.odds(to,L)),g.ad.verdict(to,g.hud.strength(L))])
 		print("REPLAY %s: %d ships %d strength (%d hull and shield) against %d. ours: %s"%[OS.get_environment("TAKE"),L.size(),int(g.hud.strength(L)),int(str_.call(L)),int(g.fn.garrison(to)),str(L.map(func(z): return z.cls))])
 		var t0=g.T
 		var foe0=-1
+		var fought_=false
+		var m0=[1.0,1.0,1.0,1]
 		while g.T-t0<900.0:
 			run(4.0)
 			var all_=g.wd.fleet().filter(func(z): return g.warship(z) and z.title!="Wayfarer")
@@ -1606,6 +1618,13 @@ func _ready():
 				print("REPLAY not counted: ",foes.filter(func(z): return not z.has_meta("gar")).map(func(z): return [z.cls,z.side,z.order,z.title,z.get_meta_list(),int(z.hp+z.sh)]))
 				print("REPLAY theirs: ",foes.map(func(z): return z.cls+(" x%.1f"%float(z.get_meta("hk",1.0))))," dmg k ",foes.map(func(z): return snappedf(z.dmgk,.01)).slice(0,6)," ours dmg k ",all_.map(func(z): return snappedf(z.dmgk,.01)).slice(0,6))
 			print("REPLAY %4ds  there %d of %d (%d hp)  theirs %d ships %d hp, garrison %d  %s | orders %s"%[int(g.T-t0),in_.size(),all_.size(),int(str_.call(in_)),foes.size(),int(str_.call(foes)),int(g.fn.garrison(to)),g.ad.F[fn_].st if g.ad.F.has(fn_) else "-",str(in_.map(func(z): return z.order.left(4)))])
+			if in_.size()>0 and not fought_:
+				fought_=true
+				print("REPLAY MEET x%.2f ours %d theirs %d"%[g.hud.strength(L)/maxf(1.0,g.ad.odds(to)),int(str_.call(all_)),int(g.fn.garrison(to))])
+				m0=[str_.call(all_),g.fn.garrison(to),g.hud.strength(L)/maxf(1.0,g.ad.odds(to)),L.size()]
+			if fought_ and (all_.is_empty() or g.fn.garrison(to)<=0.0 or in_.is_empty()):
+				print("REPLAY END x%.2f %s: ours left %d%% (%d of %d ships), theirs left %d%%, after %d s"%[m0[2],"WON" if g.fn.garrison(to)<=0.0 else "LOST" if all_.size()<m0[3]*.35 else "PULLED BACK",int(100*str_.call(all_)/m0[0]),all_.size(),m0[3],int(100*g.fn.garrison(to)/m0[1]),int(g.T-t0)])
+				break
 			if all_.is_empty() or g.fn.garrison(to)<=0.0:
 				break
 		print("DONE")
@@ -3813,6 +3832,7 @@ func _ready():
 				g.upgrade(L[0])
 				return "raises %s to level %d"%[L[0].title,L[0].level]
 			return ""
+		var again={}
 		var fleet_=func(o,x,need=0.0):
 			# one fleet does everything. it goes if it's strong enough for the job, and otherwise there's another ship to order
 			var F_=g.ad.loose()
@@ -3823,12 +3843,9 @@ func _ready():
 					for z in F_:
 						g.ad.put(z,g.ad.F.keys()[0])
 			var me=g.hud.strength(g.wd.fleet().filter(func(z): return g.warship(z)))
-			if g.ad.F.is_empty() or me<need*1.15:
-				for k in ["flagship","cruiser","frigate","corvette"]:
-					if g.why_ship(k)=="" and g.can(Data.SHIP[k].cost) and g.res.cr>Data.SHIP[k].cost.cr*1.5:
-						g.order_ship(k)
-						return "orders a %s, having %d and wanting %d"%[k,me,need*1.15]
-				return ""
+			if g.ad.F.is_empty() or me<need*(1.15 if o!="take" else .9):
+				var w_g=g.gd.stronger()
+				return "%s, having %d and wanting %d"%[again.f.call([w_g[0],w_g[1],w_g[2],""]),me,need*1.15]
 			for n in g.ad.F:
 				if g.ad.F[n].o==o and x in [g.ad.F[n].at,g.ad.F[n].h,g.ad.F[n].k]:
 					return ""
@@ -4047,6 +4064,8 @@ func _ready():
 								return "brings %s in"%z.nm
 							g.hg.grow(z,n_h)
 							return "gives %s a bigger hull, a %s"%[z.nm,n_h]
+			if t=="Rebuild the ships you've lost":
+				return "rebuilds %d ships"%g.hg.rebuild_all()
 			if t=="Have your ships fitted properly":
 				g.hg.keep=true
 				return "has the yards see to it"
@@ -4062,20 +4081,16 @@ func _ready():
 					if me>=g.gt.rec(0,to[0])*1.1:
 						g.gt.challenge(to[0])
 						return "goes for the guardian, %d against %d"%[me,g.gt.rec(0,to[0])]
-					for k in ["frigate","corvette"]:
-						if g.why_ship(k)=="" and g.can(Data.SHIP[k].cost):
-							g.order_ship(k)
-							return "orders a %s, having %d and wanting %d"%[k,me,g.gt.rec(0,to[0])]
+					# not strong enough: whatever the lesson says would help
+					var w_g=g.gd.stronger()
+					return again.f.call([w_g[0],w_g[1],w_g[2],""])
 			if t.begins_with("Settle the place") and "send the fleet" in str(q[1]):
 				for i in [1,2,3]:
 					if g.fn.garrison(i)>0.0 and g.gt.open(0,i) and not g.areas[i].won:
 						var F_=g.wd.fleet().filter(func(x): return g.warship(x) and x.title!="Wayfarer")
 						if g.hud.strength(g.fleet_for("all"))<g.fn.garrison(i)*1.2:
-							for k in ["frigate","corvette"]:
-								if g.why_ship(k)=="" and g.can(Data.SHIP[k].cost):
-									g.order_ship(k)
-									return "orders a "+k
-							return ""
+							var w_g=g.gd.stronger()
+							return again.f.call([w_g[0],w_g[1],w_g[2],""])
 						if g.ad.F.is_empty() and F_.size()>0:
 							g.ad.form(F_)
 						for n in g.ad.F:
@@ -4140,6 +4155,7 @@ func _ready():
 					g.relight(c)
 					return "rebuilds "+c.title
 			return ""
+		again.f=act_
 		while g.T<until:
 			for i in 25:
 				run(1.0)

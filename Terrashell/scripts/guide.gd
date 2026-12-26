@@ -300,6 +300,16 @@ func stronger():
 	var P=[]
 	var can_=func(k):
 		return g.can(k)
+	# the ones you've lost keep their places aboard until they're rebuilt, for half of what they cost
+	var gone=g.hg.lost.filter(func(q): return q.has("need") and q.t!="Wayfarer")
+	if gone.size()>0:
+		gone.sort_custom(func(a,b): return Data.SHIP[a.c].cap>Data.SHIP[b.c].cap)
+		var q=gone[0]
+		for z in gone:
+			if g.can(g.hg.rebuild_cost(z)):
+				q=z
+				break
+		P.append(["Rebuild the ships you've lost","%d of them can be rebuilt for half of what they cost, with their crews and their parts. Until then nobody else can have their places. Open Fleet, Ships."%gone.size() if gone.size()>1 else "She can be rebuilt for half of what she cost, with her crew and her parts. Until then nobody else can have her place. Open Fleet, Ships.","ships",g.hg.rebuild_cost(q)])
 	var room_=g.cap_max()-g.cap_used()
 	var crews=g.hull_max()-g.hulls()
 	var yard=g.wd.bubbles().any(func(c): return c.owner_id==0 and c.kind=="shipyard" and c.hp>0)
@@ -471,19 +481,21 @@ func w_take():
 	if q.is_empty():
 		return []
 	var mine_=warships()
-	if mine_<q[1]*1.25:
-		return []
 	var i=int(q[0])
-	return ["Take %s"%Data.AREAS[i].name,"%s hold it with %s. You have %s.%s"%[g.fn.who(i),g.hud.nice(q[1]),g.hud.nice(mine_)," "+War.USE[g.wr.use(i)].w if g.wr.use(i)!="" else ""],"place_"+str(i),""]
+	if mine_<g.ad.odds(i)*1.2:
+		return []
+	return ["Take %s"%Data.AREAS[i].name,"%s hold it with %s. You have %s. %s%s"%[g.fn.who(i),g.hud.nice(q[1]),g.hud.nice(mine_),g.ad.verdict(i,mine_)," "+War.USE[g.wr.use(i)].w if g.wr.use(i)!="" else ""],"place_"+str(i),""]
 func w_more():
 	var q=weakest()
 	if q.is_empty():
 		return []
 	var mine_=warships()
-	if mine_>=q[1]*1.25:
+	var i=int(q[0])
+	var need=g.ad.odds(i)*1.2
+	if mine_>=need:
 		return []
 	var w=stronger()
-	return [w[0],"The weakest place on the front is %s, held with %s. You have %s, and about %s would do it. %s"%[Data.AREAS[int(q[0])].name,g.hud.nice(q[1]),g.hud.nice(mine_),g.hud.nice(snappedf(q[1]*1.25,50)),w[1]],w[2],""]
+	return [w[0],"The weakest place on the front is %s, held with %s. You have %s, and about %s would do it%s. %s"%[Data.AREAS[i].name,g.hud.nice(q[1]),g.hud.nice(mine_),g.hud.nice(snappedf(need,50)),", because they hit hard" if g.ad.edge(i)>1.25 else "",w[1]],w[2],""]
 func go(what):
 	if what.begins_with("night_") or what.begins_with("plot_"):
 		g.hud.gsel=int(what.get_slice("_",1))

@@ -56,6 +56,13 @@ func where(n):
 func might(L): return L.reduce(func(x,s): return x+s.hp+s.sh,0.0)
 func full(L): return L.reduce(func(x,s): return x+s.maxhp+s.maxsh,0.0)
 # ---- orders
+func all_out(i):
+	# everybody, together
+	var L=loose()
+	if L.size()>0:
+		if F.is_empty(): form(L)
+		else: for s in L: put(s,F.keys()[0])
+	for n in F.keys(): order(n,"take",i)
 func order(n,o,x=-1):
 	if not F.has(n): return
 	var f=F[n]
@@ -82,9 +89,47 @@ func aims(f):
 		"region": L=Data.REG[f.r].areas if f.r>=0 and f.r<Data.REG.size() else []
 		"war": L=Data.GAL[f.k].areas if f.k>=0 else []
 	return L.filter(func(i): return i>=0 and g.wd.has(i) and foe_at(i) and g.wd.route(0,i)!=null)
-func odds(i):
-	# what it would take, counting whoever would come to help
+# ---- a fair comparison. strength is hull and shield, and that's only half of a fight: the other half is how hard each side hits for its size
+var known_=.035        # what your ships hit for, for each point of strength, when none of them can be looked at
+var est={}             # place -> [garrison, what it hits for], for the ones nobody has woken
+func punch(L):
+	# damage a second, for each point of strength
+	var d=0.0
+	var h=0.0
+	for s in L:
+		if s is Mem or not is_instance_valid(s): continue
+		var D=Data.SHIP[s.cls]
+		d+=D.dmg/maxf(.05,D.cd)*s.dmgk
+		h+=s.maxhp+s.maxsh
+	return d/h if h>0.0 else -1.0
+func theirs(i):
+	if g.wd.W.has(i):
+		var p=punch(g.wr.gars(i) if i==g.cur else g.wd.W[i].ships.filter(func(s): return is_instance_valid(s) and s.has_meta("gar") and s.hp>0))
+		if p>0.0: return p
 	var v=g.fn.garrison(i)
+	if not est.has(i) or absf(est[i][0]-v)>v*.25:
+		var L=g.fn.muster(v)
+		var k=1.0+.13*(g.tier_()-1)
+		var h=0.0
+		var d=0.0
+		for c in L:
+			h+=(Data.SHIP[c].hp+Data.SHIP[c].sh)*k
+			d+=Data.SHIP[c].dmg/maxf(.05,Data.SHIP[c].cd)*k*[.8,1.0,1.1,1.25][g.diff]
+		est[i]=[v,d*sqrt(clampf(v/maxf(1.0,h),.7,60.0))/maxf(1.0,v)] if h>0.0 else [v,.04]
+	return est[i][1]
+func edge(i,L=null):
+	# how much more it takes to beat them than their strength says: 1 if they hit as hard for their size as you do, 1.4 if they hit twice as hard
+	var p=punch(L if L!=null else g.wd.fleet().filter(func(s): return g.warship(s)))
+	if p>0.0: known_=p
+	return clampf(sqrt(theirs(i)/maxf(.001,known_)),.7,2.5)
+const SAY=[[1.5,"You'd win this without much trouble."],[1.1,"You'd win, and lose some ships doing it."],[.8,"It would be close, and you'd lose most of the fleet either way."],[0.0,"You'd lose this one."]]
+func verdict(i,me):
+	var x=me/maxf(1.0,odds(i))
+	for q in SAY: if x>=q[0]: return q[1]
+	return SAY[-1][1]
+func odds(i,L=null):
+	# what it would take to match them, counting how hard they hit and whoever would come to help
+	var v=g.fn.garrison(i)*edge(i,L)
 	var r=g.wr.reg(i)
 	if r>=0 and not g.wr.broken(r) and g.fn.near(i).any(func(q): return g.wr.listens(q) and g.wr.stands(q)): v*=1.2
 	return v
@@ -229,8 +274,7 @@ func assault(n,i,L,me,all):
 			f.st="Gathering in %s to go for %s: %d of %d there."%[Data.AREAS[f.post].name,nm,near_.size(),L.size()]
 			return
 		if form_up(f,i,near_): return
-	var give={careful=.8,steady=.6,bold=.4}.get(f.how,.6)
-	if there.size()>0 and (me<all*.7 and me<g.fn.garrison(i)*give or me<all*.38 and me<g.fn.garrison(i)*.9):
+	if there.size()>0 and (losing(f,i,me,all) or me<all*.38 and me<g.fn.garrison(i)*.9):
 		# it's going badly
 		f.mend=true
 		f.at=-1
@@ -241,6 +285,17 @@ func assault(n,i,L,me,all):
 	var out=go(L,i)
 	f.st="On the way to %s."%nm if there.is_empty() else "Fighting in %s. %s of them left, %s of us."%[nm,g.hud.nice(int(g.fn.garrison(i))),g.hud.nice(int(me))]
 	press(i,there,out==0)
+func losing(f,i,me,all):
+	# which side runs out first, going by the last quarter of a minute. there's no sense in finding out
+	var v=g.fn.garrison(i)
+	if not f.has("tab") or f.tab.i!=i or g.T-float(f.tab.t)>60.0: f.tab={i=i,t=g.T,me=me,v=v}
+	if me<all*{careful=.95,steady=.88,bold=.7}.get(f.how,.88) and me<v*edge(i)*{careful=.75,steady=.6,bold=.45}.get(f.how,.6): return true      # never in it
+	if g.T-float(f.tab.t)<14.0: return false
+	var a=float(f.tab.me)-me
+	var b=float(f.tab.v)-v
+	f.tab={i=i,t=g.T,me=me,v=v}
+	if a<=me*.04 or me>all*{careful=.85,steady=.72,bold=.5}.get(f.how,.72): return false
+	return b<=0.0 or me/a<v/b*{careful=1.1,steady=.9,bold=.65}.get(f.how,.9)
 func form_up(f,i,L):
 	# everybody close to the gate before anybody goes through it, or the first ones there fight alone
 	if not f.has("form") or f.form.to!=i: f.form={to=i,t=g.T+80.0}
