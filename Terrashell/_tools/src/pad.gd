@@ -214,9 +214,11 @@ func take(t):
 	at=t
 	ui=t!=null
 	if t==null: return
+	fresh(t)
+	# where it is on the page, before the page is turned
+	was_=[t.r.get_center()-(t.s.get_child(0).global_position if t.s!=null and t.s.get_child_count()>0 else Vector2.ZERO),t.s,words_on(t)]
 	into_view(t)
 	mp=t.r.get_center()
-	was_=[mp-t.s.get_child(0).global_position if t.s!=null and t.s.get_child_count()>0 else mp,t.s,words_on(t)]
 	hover()
 func into_view(t):
 	# turns the page as far as it has to

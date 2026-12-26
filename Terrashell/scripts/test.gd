@@ -10808,17 +10808,17 @@ func _ready():
 		run(.2,.05)
 		await get_tree().process_frame
 		P.first()
-		for n in 4:
+		for n in 6:
 			await push_.call(P.DOWN)
 		var w0=on_.call()
-		var y0=P.mp
+		var y0=P.was_[0]
 		g.hud.refresh()
 		await get_tree().process_frame
 		run(.1,.05)
 		await get_tree().process_frame
 		run(.1,.05)
-		if on_.call()!=w0 or P.mp.distance_to(y0)>60.0:
-			bad_.call("it loses its place: %s at %s, then %s at %s"%[w0,y0,on_.call(),P.mp])
+		if on_.call()!=w0 or P.was_[0].distance_to(y0)>30.0 or not P.shown(P.at):
+			bad_.call("it loses its place: %s at %s, then %s at %s"%[w0,y0,on_.call(),P.was_[0]])
 		await push_.call(P.B)
 		if g.hud.panel!="":
 			bad_.call("B leaves the page open")
