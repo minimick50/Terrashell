@@ -46,7 +46,7 @@ page('''<img src="%s" style="position:absolute;inset:0;width:1920px;height:1080p
 
 num=lambda n,t:'<div><div style="font:600 64px/1.1 BC;color:#e0924b">%s</div><div>%s</div></div>'%(n,t)
 page('<div style="position:absolute;left:80px;top:215px;width:790px"><h1>What it is</h1><p style="font-size:30px;line-height:1.5;color:#f2e9dc;margin-top:26px">You are the founder of one small city, sealed in a glass bubble and drifting in space. You build more bubbles, join them with tram lines, and grow a network that spreads across five galaxies. Along the way you look after the people inside, build a fleet, and take on whatever is guarding the next gate.</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:26px 20px;margin-top:44px">'
- +num(5,'galaxies in every game')+num(160,'places on the map')+num(10,'kinds of city bubble')+num(18,'buildings and bubble guns')+num(20,'kinds of ship')+num(61,'technologies to research')
+ +num(5,'galaxies in every game')+num(203,'places on the map')+num(10,'kinds of city bubble')+num(18,'buildings and bubble guns')+num(20,'kinds of ship')+num(61,'technologies to research')
  +'</div></div><div class=f style="position:absolute;left:920px;top:255px;width:920px"><div class=i style="height:517px"><img src="%s"></div><p style="margin-top:14px">The main screen</p></div>'%pic('o:001'))
 
 six('The story','',[('o:002','One city and a ship','You start with a single Home City and an old ship called the Wayfarer. A small card in the corner always says what would help most.'),
@@ -103,8 +103,8 @@ ct=[('Pick a bubble or ship','Left click'),('Give an order','Right click'),('Tur
 page('<div style="display:grid;grid-template-columns:1fr 640px;column-gap:70px"><div><h1>How it plays</h1><div style="display:grid;grid-template-columns:1fr 1fr;gap:34px 46px;margin-top:36px">'+''.join('<div><h3 style="font-size:28px;margin-bottom:4px">%s</h3><p style="font-size:24px;line-height:1.42">%s</p></div>'%(e(a),e(b)) for a,b in ht)
  +'</div></div><div class=box style="padding:32px 40px 26px"><h2>Controls</h2>'+''.join('<div style="display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #6b5f50;padding:12px 0;font-size:23px;line-height:1.35"><span style="color:#f2e9dc">%s</span><span>%s</span></div>'%(e(a),e(b)) for a,b in ct)+'</div></div>')
 inc=[('Cities',['Home City and 9 kinds of specialist','A second design for each specialist','City levels from 1 to 10','11 buildings and 7 kinds of bubble gun','12 rooms to look inside','Festivals for every kind of city','Governors who mend their own cities']),
-('The map',['5 galaxies, new every game','160 places','Planets with up to three jobs each','Free ports in the later galaxies','5 great works to build','Dozens of derelicts and oddities to find']),
-('Friends and rivals',['Six crew, each with a story','Four other peoples to befriend','Two trading neighbours','An Assembly that votes on the laws','Captains who hold a grudge']),
+('The map',['5 galaxies, new every game','203 places','Planets with up to three jobs each','Free ports in the later galaxies','5 great works to build','Dozens of derelicts and oddities to find']),
+('Friends and rivals',['Six crew, each with a story','Four other peoples to befriend','Two trading neighbours','An Assembly that votes on the laws','Captains who hold a grudge','Whoever the monsters leave behind, looking for a home']),
 ('Enemies',['Raiders, four captains and the Toll King','The Dead','The Machines','The Swarm','The Shardborn','The Deep','The Crimson Dominion']),
 ('Fleet',['20 kinds of ship','Parts to find, make and fit','Up to 8 fleets with standing orders','A home guard','Convoys, sieges and yard raids to take on','Flying and dogfighting by hand']),
 ('Ways to play',['New game with your own founder','Late-game sandbox','Long-war sandbox','Danger settings','Photo mode','Windows and Linux'])]

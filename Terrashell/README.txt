@@ -12,7 +12,7 @@ Old saves load, from versions 1 to 7, into the new connected world. A copy of th
 WHAT'S NEW IN 10.1
 FIXED, AND IT MATTERS: raiders never went home. When a raid had finished, or been beaten, whoever was left sat down beside your cities
   and stayed, for the rest of the game, and broke each one again as soon as it was rebuilt. One mining world was knocked out every
-  ninety seconds for half an hour. They leave now, and so does whatever is left of a bigger attack. Load a game you're playing and
+  ninety seconds for twenty-five minutes. They leave now, and so does whatever is left of a bigger attack. Load a game you're playing and
   the ones already sitting there go within a minute.
 The Next card talks about the big things. The five great works, a bigger hull and Terrashells for the Wayfarer, planets to claim and jobs
   to give them: it never mentioned any of them, however much money you had. It does now, once you've plenty.
