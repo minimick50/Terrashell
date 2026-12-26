@@ -1,6 +1,6 @@
 # Worklog
 
-State: IN PROGRESS. Session 7 (26 December, 11:05): first the owner's design board for 10.0 on their page of games; then a new kind of map (`Data.make(seed, 5)`, `Data.far`: 203 places, the last three galaxies half as large again). Written, old kinds proved unchanged by hash; still to do: play it (`maps`, `road`, `newcomer`), speed with everything settled, README and CLAUDE.md. Not to be published before that.
+State: IN PROGRESS. Session 7 (26 December, 11:05): 10.1 is packed and the full list is running on it. Publish it if everything passes, then make the owner's design board again (`_tools/board`), which says which version it is.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
@@ -22,10 +22,10 @@ The owner's words: "quality is mandatory", the whole time. Nothing may ever look
 Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no new galaxies, the settled looks stay as they are, no portraits painted, nothing personal in the repository.
 
 ## What needs the most work (worst first, as things look now)
-- [ ] **Play it as it's played.** `newcomer` on two maps, 600 minutes, before and after everything: in session 5 it found in an evening what a hundred campaigns by arithmetic never did. The last look was at three hours: 16 and 17 places, 34,000 to 37,000 strength. It has never been past the first galaxy. Teach it whatever stops it next.
-- [ ] **Cities go dark about ten times in twenty minutes** from the first hour on, home guard or not. Governors rebuild them now (10.0). See whether raids themselves come too often for an empire of a hundred cities (`raiders_ai`, `spread()`, `raid_gap`).
-- [ ] **Length.** A campaign by arithmetic is won at 29 hours, and it wastes no time. The owner wants 60. The second act for the middle galaxies is written (`guests.gd`, test `guests`), not yet published. Next: a new kind of map (`Data.make(seed, 5)`) with the last three galaxies half as large again, the way 9.6 did it for the first two; old saves keep the map they were made on. Check speed with 200 places first.
-- [ ] Credits pile up unspent for a real player from the second hour (15,000 to 40,000).
+- [ ] **Play it as it's played.** `newcomer` on two maps after everything. In session 7 it finished the first galaxy for the first time (200 to 220 minutes) and fought its way into the second: 29 places at six hours. Its logs are the best list of faults there is: read what the card says in order, and look for the same two lines taking turns. Next: from six hours on, the stories of the middle galaxies, and the third galaxy.
+- [x] Cities went dark ten times in twenty minutes because raiders never went home (10.1). Now about five in forty minutes. Test `raids`, with `FROM=` a saved game, says who did it.
+- [ ] **Length.** The owner wants 60 hours. A campaign by arithmetic on the old map was won at 29 and wastes no time; the new map (10.1, 203 places) was at 984 minutes with the fourth galaxy half done when it was last looked at (`road`, carry on with `FROM=`). A real player takes 3 h 20 min for the first galaxy. See where the new map ends, and whether the later galaxies hold up.
+- [x] Credits piled up because the card never mentioned the great works, planets, planet jobs or the Wayfarer's rebuilds (10.1). Outfitters take the rest when an expedition is loading.
 - [x] The first hour, as a new player sees it (9.7: test `newcomer`). In 9.8 it was played for 80 minutes on six maps (`NEWMIN=80 SEED= GSEED=`), which found lessons that could never end and a card that never said to build warships. A newcomer now ends with about twice the bubbles and fleet. Left: 10,000 credits still pile up by then with little to spend them on, because glass and circuits are what everything waits for.
 - [x] The middle of the first galaxy: The Empty Chair fills it from about 1 h 40 to 3 h 15 (9.7). From there to the second galaxy, at 4 h or so, is still mostly captains.
 - [x] Rooms: all of them have been rebuilt or refurnished now (the theatre's set and the gun battery in 9.9).
@@ -42,6 +42,14 @@ Rules that don't change are in `CLAUDE.md`: old saves load, five galaxies, no ne
 - [ ] Windows and a real graphics card have never been tried, and can't be from here.
 
 ## Entries (newest first)
+### 26 December, session 7 (11:05 to 15:00)
+The owner's design board made again for 10.0 (19 pages, 66 pictures), then 10.1.
+- **Raiders never went home.** One rule had five ways round it. Every time a ship is told to `flee` without `local`, it ends up idle where it stands: use `send_off`. Found by replaying a saved game and printing who was near each city as it fell (test `raids`).
+- **The card undid itself:** two ideas that each send the fleet somewhere took turns every 25 seconds, and it never arrived. `off_to()` stops that. Any new idea that sends ships has to ask it.
+- **What the card doesn't mention, nobody finds.** It never spoke of five great works, planets or the Wayfarer. When there's a new system, give it an idea in `guide.gd`.
+- **Stewards furnish cities** now, all but the Home Cities.
+- The new map: old kinds proved the same by hash. Tests that set up a few places by hand can find them with no neighbours on another map.
+Not tested: Windows, a real graphics card, sound by ear, anything past six hours of real play on the new map.
 ### 26 December, asked for by the owner (11:00)
 Linux version of 10.0 published on `play-linux`, run from the public download as far as the menu. `publish.sh` now does both systems every time: they must always be the same version.
 ### 26 December, session 6 (08:45 to 09:15)
