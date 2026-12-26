@@ -69,6 +69,7 @@ Published 9.8. How it was found and what was done:
 - **The first eighty minutes** on six maps found a lesson that could never end.
 - **Words.** 30 radio lines became 264, and 3 survey reports became 38.
 Tested: 71 tests on the packed game. `night` failed once: the fleet lost a fight it loses about one time in four in the published game too. The test now sends it in time, and it passed on the packed game when run again. `quality.sh` lists 39: 36 crude far-off ships replaced by the `mid_` ones, and three shaders whose text moved into shared files.
+The owner's design board (`boards/terrashell.pdf` in their page repository, attached here as `/home/user/minimick50.github.io`) says which version it shows and counts places, technologies and so on. After a release make it again with `_tools/board/board.py`: check the counts first, look at the pages, and set its size in `games.js`.
 When the version goes up, README's first line has to change too: `publish.sh` stops if it hasn't.
 A test that finds a loser by luck should give the fleet time to arrive, or try more than once. The scratch clock only runs while commands do, so writing words costs nothing while tests wait.
 ### 25 December, session 1 (04:10 to 07:05)
