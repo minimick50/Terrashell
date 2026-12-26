@@ -3,12 +3,16 @@ extends RefCounted
 # settings that outlive a game
 static var PATH="user://test_settings.json" if OS.has_environment("TS_TEST") else "user://settings.json"
 var g
-var v={music=.8,sfx=.8,shake=1.0,ui=1.0,quality=-1,mouse=1.0,flip=false,full=false,keep_n=5.0,keep_t=5.0,gov_t=6.0,gov_fix=1.0,bar=0}
+var v={music=.8,sfx=.8,shake=1.0,ui=1.0,quality=-1,mouse=1.0,flip=false,full=false,keep_n=5.0,keep_t=5.0,gov_t=6.0,gov_fix=1.0,bar=0,stick=1.0,pad_flip=false,rumble=true,prompts=true}
 func load_():
 	for b in ["Music","Sfx"]: if AudioServer.get_bus_index(b)<0: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count-1,b)
 	if FileAccess.file_exists(PATH):
 		var d=JSON.parse_string(FileAccess.get_file_as_string(PATH))
 		if d is Dictionary: for k in v: if d.has(k): v[k]=d[k]
+	elif Pad.deck():
+		# a seven-inch screen wants bigger words, and all of itself
+		v.ui=1.2
+		v.full=true
 	apply()
 func put(k,x):
 	v[k]=x; apply(); var f=FileAccess.open(PATH,FileAccess.WRITE)

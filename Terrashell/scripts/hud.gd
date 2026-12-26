@@ -295,10 +295,13 @@ func good(f):
 func tabs_row(L,cur,f):
 	# [key, words, number] along the top of a panel
 	var h=HBoxContainer.new()
+	h.set_meta("tabs",true)
 	h.add_theme_constant_override("separation",4)
 	for q in L:
 		var b=btn(q[1]+("  %d"%q[2] if q.size()>2 and q[2]>0 else ""),func(): f.call(q[0]); refresh())
 		dress_btn(b,"on" if q[0]==cur else "",6)
+		if q[0]==cur:
+			b.set_meta("tab_on",true)
 		b.size_flags_horizontal=SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size",17)
 		if q[0]==cur:
@@ -539,7 +542,7 @@ func knows():
 var slim_=false
 func rail_fit():
 	# folded to its icons until you point at it, once you know what they are
-	var want_=knows() and droppan.visible and not droppan.get_global_rect().grow(4.0).has_point(get_local_mouse_position())
+	var want_=knows() and droppan.visible and not droppan.get_global_rect().grow(4.0).has_point(g.pad.pointer())
 	if want_==slim_:
 		return
 	slim_=want_
@@ -554,7 +557,7 @@ var job_t=0.0
 var low_={}
 func bar_fit():
 	# along the top: credits, and whatever is running out. the rest are pictures until you point at them, or open something that costs
-	var want_=int(g.op.v.bar)==0 and knows() and panel=="" and not topbar.get_global_rect().grow(6.0).has_point(get_local_mouse_position())
+	var want_=int(g.op.v.bar)==0 and knows() and panel=="" and not topbar.get_global_rect().grow(6.0).has_point(g.pad.pointer())
 	var now_={}
 	for k in top:
 		var r=g.rate.get(k,0.0)+g.eco.flow.get(k,0.0)
@@ -604,7 +607,7 @@ func btn(t,f,dis=false):
 	return b
 func lab(t,c=INK,sz=18,bold=false):
 	var l=Label.new()
-	l.text=t
+	l.text=g.pad.words(t) if g!=null else t
 	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_color_override("font_color",c)
 	l.add_theme_font_size_override("font_size",sz)
@@ -753,11 +756,12 @@ func guide_upd():
 	gbox.modulate.a=1.0 if was else 0.0
 	var n=g.gd.next()
 	gtitle.text=n[0]
-	gtext.text=n[1]
-	gtext.custom_minimum_size=Vector2(330,F.get_multiline_string_size(n[1],HORIZONTAL_ALIGNMENT_LEFT,328,16).y+3)
+	var gw_=g.pad.words(n[1])
+	gtext.text=gw_
+	gtext.custom_minimum_size=Vector2(330,F.get_multiline_string_size(gw_,HORIZONTAL_ALIGNMENT_LEFT,328,16).y+3)
 	gwhat=n[2]
 	gstep.text=n[3]
-	var calm=gmin or (n[3]=="" and not gbox.get_global_rect().grow(6.0).has_point(get_local_mouse_position()))
+	var calm=gmin or (n[3]=="" and not gbox.get_global_rect().grow(6.0).has_point(g.pad.pointer()))
 	gshow.visible=n[2]!="" and not calm
 	gtext.visible=not calm
 	var sk=gbox.get_child(0).get_child(3).get_node_or_null("skip")
@@ -827,7 +831,7 @@ func refresh():
 		c.queue_free()
 	sel_pics()
 	if n>0:
-		order_row.add_child(dress_btn(btn("Fly this ship  F",func(): g.enter_pilot(g.sel[0])),"go"))
+		order_row.add_child(dress_btn(btn(g.pad.words("Fly this ship  F"),func(): g.enter_pilot(g.sel[0])),"go"))
 		if n==1 and g.sel[0].side==0 and Hangar.SLOTS.has(g.sel[0].cls):
 			order_row.add_child(btn("Hangar",func(): g.bay.open(g.sel[0])))
 		order_row.add_child(btn("Stop",do_stop))
@@ -2196,6 +2200,7 @@ func m_out(sg):
 			if q==sel_sig:
 				p.add_theme_stylebox_override("panel",p_card(9,true))
 			p.gui_input.connect(look_at_sig.bind(q))
+			p.set_meta("pick",true)
 	else:
 		body.add_child(lab("Nothing new in sight. Send a ship further out, or look in another place.",DIM,17))
 func m_gates(J):
@@ -2594,6 +2599,7 @@ func p_journal():
 			for j in g.journal:
 				body.add_child(lab("%02d:%02d  %s"%[int(j.t)/60,int(j.t)%60,j.s],Color(j.c),17))
 func toast(t,c="e8d5b0"):
+	t=g.pad.words(t)
 	toasts=toasts.filter(func(q): return q.t!=t)
 	toasts.append({t=t,c=Color(c),l=5.0})
 	if toasts.size()>3:
@@ -2682,7 +2688,9 @@ func menu(on):
 		L.append(["Late-game sandbox",func(): g.shelve(); menu(false); g.late_game(); help_t=25.0; show_panel("")])
 		if FileAccess.file_exists(g.WAR_START):
 			L.append(["Long-war sandbox",func(): g.shelve(); menu(false); g.start_war(); show_panel("")])
-		L.append(["Settings",settings])
+		if g!=null and g.pad.on:
+			L.append(["Buttons",func(): stab="pad"; settings()])
+		L.append(["Settings",sound_page])
 		L.append(["Quit",func(): g.leave()])
 		for q in L:
 			var b=btn(q[0],q[1])
@@ -2768,6 +2776,10 @@ func cap(t):
 	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	l.custom_minimum_size=Vector2(28,26)
 	return l
+func sound_page():
+	if stab=="pad":
+		stab="view"
+	settings()
 func settings():
 	if menu_n:
 		menu_n.queue_free()
@@ -2779,7 +2791,7 @@ func settings():
 	pn.add_theme_stylebox_override("panel",p_panel(22))
 	menu_n.add_child(pn)
 	pn.position=Vector2(60,clampf(vs.y*.07,16,70))
-	pn.custom_minimum_size=Vector2(560,0)
+	pn.custom_minimum_size=Vector2(minf(vs.x-120.0,1120.0) if stab=="pad" else 600.0,0)
 	var v=VBoxContainer.new()
 	v.add_theme_constant_override("separation",13)
 	pn.add_child(v)
@@ -2788,8 +2800,11 @@ func settings():
 	var tr_=HBoxContainer.new()
 	tr_.add_theme_constant_override("separation",5)
 	v.add_child(tr_)
-	for q in [["view","Sound and picture"],["city","Keys"],["fly","Keys in flight"]]:
+	tr_.set_meta("tabs",true)
+	for q in [["view","Sound and picture"],["city","Keys"],["fly","Keys in flight"],["pad","Controller"]]:
 		var b=tab(q[1],func(): stab=q[0]; settings(),stab==q[0])
+		if stab==q[0]:
+			b.set_meta("tab_on",true)
 		b.size_flags_horizontal=SIZE_EXPAND_FILL
 		tr_.add_child(b)
 	if stab=="view":
@@ -2857,10 +2872,12 @@ func settings():
 				var b=tab(q[1][i],func(): q[3].call(i); settings(),i==q[2])
 				b.size_flags_horizontal=SIZE_EXPAND_FILL
 				h.add_child(b)
+	elif stab=="pad":
+		pad_page(v)
 	else:
 		var sc=ScrollContainer.new()
 		sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-		sc.custom_minimum_size=Vector2(516,minf(vs.y-290.0,34.0*KEYS[stab].size()))
+		sc.custom_minimum_size=Vector2(556,minf(vs.y-290.0,34.0*KEYS[stab].size()))
 		v.add_child(sc)
 		var kv=VBoxContainer.new()
 		kv.size_flags_horizontal=SIZE_EXPAND_FILL
@@ -2889,6 +2906,55 @@ func set_quality(q):
 	var vp=get_viewport()
 	vp.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_4X,Viewport.MSAA_8X][q]
 	vp.scaling_3d_scale=[.8,1.0,1.0][q]
+func pad_page(v):
+	# a drawing of the pad with everything it does, and how it should feel
+	var O=g.op
+	var c=Control.new()
+	c.custom_minimum_size=Vector2(0,minf(get_viewport_rect().size.y-390.0,430.0))
+	c.draw.connect(func(): Pad.chart(c,g.pad.maker,F,FB))
+	v.add_child(c)
+	var grid=GridContainer.new()
+	grid.columns=2
+	grid.add_theme_constant_override("h_separation",34)
+	grid.add_theme_constant_override("v_separation",8)
+	v.add_child(grid)
+	var h=HBoxContainer.new()
+	h.size_flags_horizontal=SIZE_EXPAND_FILL
+	h.add_theme_constant_override("separation",12)
+	grid.add_child(h)
+	var l=lab("Steering",INK,19)
+	l.size_flags_horizontal=SIZE_SHRINK_BEGIN
+	l.custom_minimum_size.x=150
+	h.add_child(l)
+	var s=HSlider.new()
+	s.min_value=.4
+	s.max_value=2.0
+	s.step=.05
+	s.value=O.v.stick
+	s.size_flags_horizontal=SIZE_EXPAND_FILL
+	s.custom_minimum_size=Vector2(170,28)
+	s.focus_mode=FOCUS_NONE
+	var n=lab("%d%%"%roundi(s.value*100),ACC,18,true)
+	n.size_flags_horizontal=SIZE_SHRINK_END
+	n.custom_minimum_size.x=48
+	n.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	s.value_changed.connect(func(x): O.put("stick",x); n.text="%d%%"%roundi(x*100))
+	h.add_child(s)
+	h.add_child(n)
+	for q in [["Up and down",["Normal","Flipped"],"pad_flip",false],["Rumble",["On","Off"],"rumble",true],["What the buttons do",["Always shown","Hidden"],"prompts",true]]:
+		var hb=HBoxContainer.new()
+		hb.size_flags_horizontal=SIZE_EXPAND_FILL
+		hb.add_theme_constant_override("separation",5)
+		grid.add_child(hb)
+		var lb=lab(q[0],INK,19)
+		lb.size_flags_horizontal=SIZE_SHRINK_BEGIN
+		lb.custom_minimum_size.x=157
+		hb.add_child(lb)
+		for i in 2:
+			var val=q[3] if i==0 else not q[3]
+			var b=tab(q[1][i],func(): O.put(q[2],val); settings(),O.v[q[2]]==val)
+			b.size_flags_horizontal=SIZE_EXPAND_FILL
+			hb.add_child(b)
 var opt_done=false
 func _process(dt):
 	if g.started and droppan!=null:
@@ -2933,7 +2999,7 @@ func _process(dt):
 		if side.visible and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			side_refresh()
 		var n=g.sel.size()
-		selbox.visible=n>0 and g.pilot==null and menu_n==null and not g.bay.on
+		selbox.visible=n>0 and g.pilot==null and menu_n==null and not g.bay.on and not g.room.on
 		if n>0:
 			var by={}
 			var hp=0.0
@@ -2950,7 +3016,7 @@ func _process(dt):
 			if n==1 and g.sel[0].rk>0:
 				a[0]+=", %s, %d kills"%[Yard.RANK[g.sel[0].rk].to_lower(),g.sel[0].kl]
 			sellab.text="[b]%s[/b]   strength %d%%   %s"%[", ".join(a),100*hp/max(1,mh),{"idle":"mining" if g.sel[0].cls=="miner" else "holding","move":"moving","attack":"attacking","guard":"guarding","survey":"exploring","repair":"in dock" if g.sel[0].docked else "heading for repairs"}.get(g.sel[0].order,"")]
-		hint.visible=not g.room.on and (g.pilot!=null or not knows() or help_t>0.0)
+		hint.visible=not g.pad.on and not g.room.on and (g.pilot!=null or not knows() or help_t>0.0)
 		hint.text=("W S throttle   A D slide   Shift boost   Q dodge   E special   T target   G autopilot   V view   F leave" if g.pilot else "Click a marked world to see it   wheel zoom   right drag orbit   Page Up and Page Down change level   H home" if g.cd>9500 else "Left click select   right click order   right drag turn   wheel zoom   WASD move   F fly   J missions   G warships   O photo   Space trouble   Esc for every key" if help_t>0 else "") if menu_n==null and not g.bay.on else ""
 	var vr=get_viewport_rect().size
 	if size!=vr:
@@ -3274,10 +3340,12 @@ func p_paths():
 		c.custom_minimum_size=Vector2(404,370)
 		c.draw.connect(func(): draw_ground(c,gsel))
 		c.gui_input.connect(func(e): ground_click(e,gsel))
+		c.set_meta("spots",func(): return Data.GAL[gsel].areas.map(func(i): return spot_(i,gsel)))
 	else:
 		c.custom_minimum_size=Vector2(360,352)
 		c.draw.connect(func(): draw_paths(c))
 		c.gui_input.connect(func(e): path_click(e))
+		c.set_meta("spots",func(): return range(Data.AREAS.size()).map(node_at))
 	body.add_child(c)
 	if Data.big:
 		crossing(gsel)
@@ -4110,7 +4178,9 @@ func founder_screen(shuffle=false):
 	bgp.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var root=VBoxContainer.new()
 	menu_n.add_child(root)
-	root.position=Vector2(size.x/2-690,54)
+	var fit_=minf(1.0,minf((size.x-36.0)/1380.0,(size.y-(58.0 if g.pad.on else 24.0))/850.0))
+	root.scale=Vector2.ONE*fit_
+	root.position=Vector2(size.x/2-690*fit_,54 if fit_>=1.0 else 14)
 	root.custom_minimum_size=Vector2(1380,0)
 	root.add_theme_constant_override("separation",10)
 	root.add_child(lab("Create your founder",ACC,50,true))
@@ -4260,6 +4330,7 @@ func ntxt(p,t,c,sz=15):
 	lused.append(rc)
 	txt(p,t,c,sz)
 func txt(p,t,c,sz=17,center=true,f=null):
+	t=g.pad.words(t)
 	f=f if f else F
 	var w=f.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x
 	var q=p-Vector2(w/2 if center else 0,0)
@@ -4346,7 +4417,7 @@ func _draw():
 		draw_polyline(PackedVector2Array([p+Vector2(0,-k),p+Vector2(k,0),p+Vector2(0,k),p+Vector2(-k,0),p+Vector2(0,-k)]),col,2,true)
 		if s.get("prog",0.0)>0:
 			draw_arc(p,12,-PI/2,-PI/2+TAU*s.prog,32,col,2.5,true)
-		if g.cd<150*Data.SP or s.type=="distress" or s==sel_sig or p.distance_to(get_local_mouse_position())<60:
+		if g.cd<150*Data.SP or s.type=="distress" or s==sel_sig or p.distance_to(g.pad.pointer())<60:
 			ntxt(p+Vector2(0,24),g.sig_name(s)+("  "+mmss(s.get("t",0)) if s.type=="distress" else ""),col,15)
 	if not far and g.cd<1300*Data.SP:
 		for w in g.sv.wrecks:
@@ -4397,14 +4468,14 @@ func _draw():
 			var q=3.2+s.size()*.16
 			draw_colored_polygon(PackedVector2Array([p+Vector2(0,-q),p+Vector2(q,q),p+Vector2(-q,q)]),col)
 		var whole=s.hp>s.maxhp*.97 and s.sh>s.maxsh*.97
-		if (s.sel and not many) or s.side in [1,2] and (mob_<=14 or not whole or after.has(s) or p.distance_to(get_local_mouse_position())<r+14.0) or s.hp<s.maxhp*.97:
+		if (s.sel and not many) or s.side in [1,2] and (mob_<=14 or not whole or after.has(s) or p.distance_to(g.pad.pointer())<r+14.0) or s.hp<s.maxhp*.97:
 			if r>6 or s.sel:
 				bar(p+Vector2(0,-r-9),clampf(r*1.2,18,70),s.hp/s.maxhp,col)
 				if s.sh>1:
 					bar(p+Vector2(0,-r-14),clampf(r*1.2,18,70),s.sh/s.maxsh,Color(.5,.7,1,.8))
 		if s.sel and not many and s.side==0 and r>6:
 			txt(p+Vector2(0,-r-20),"%d  /  %d"%[s.hp,s.sh],INK,13)
-		if s.side==0 and s.drone==null and ((s.title=="Wayfarer" and d>25) or (s.nm!="" and d>18 and d<170 and (crowd_<=16 or s.sel or p.distance_to(get_local_mouse_position())<60.0))):
+		if s.side==0 and s.drone==null and ((s.title=="Wayfarer" and d>25) or (s.nm!="" and d>18 and d<170 and (crowd_<=16 or s.sel or p.distance_to(g.pad.pointer())<60.0))):
 			ntxt(p+Vector2(0,r+16),"Wayfarer" if s.title=="Wayfarer" else s.nm,col,14)
 		elif s.title.ends_with("captain"):
 			txt(p+Vector2(0,r+16),s.title,Color("ffb08a"),14)
@@ -4446,7 +4517,7 @@ func _draw():
 			if r<11:
 				draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),Color(0,0,0,.6))
 				draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),c,false,1.8)
-			if p.distance_to(get_local_mouse_position())<70 or (g.pilot and cp.distance_to(q.pos)<90) or g.sel.any(func(s): return s.cls=="miner"):
+			if p.distance_to(g.pad.pointer())<70 or (g.pilot and cp.distance_to(q.pos)<90) or g.sel.any(func(s): return s.cls=="miner"):
 				ntxt(p+Vector2(0,r+15),"%s  %d"%[Data.DEP[q.k],q.left],Color(c,.85),14)
 		# how far along anything being mined is
 		for d in g.worked.duplicate():
@@ -4483,7 +4554,7 @@ func _draw():
 				txt(p+Vector2(0,r+16),a.name,c,17,true,FB)
 				txt(p+Vector2(0,r+34),(("Home of "+Peoples.WHO[g.pe.holds(q.to)].n if g.wd.has(q.to) and g.pe.holds(q.to)>0 else ("Their "+g.wr.word(q.to) if g.wr.word(q.to)!="" else "Held by "+g.fn.who(q.to)) if g.wd.has(q.to) and g.fn.garrison(q.to)>0.0 else "Nobody has been there" if not g.wd.has(q.to) else "Open") if q.k>.5 else "The expedition is loading" if g.ind.barred(g.cur,q.to) else Gates.INFO[g.gt.holder(g.cur,q.to)][0]+" is here"),Color(c,.85),15)
 	if g.fa.near():
-		txt(Vector2(vs.x/2,vs.y-128),"R  Drift with the herd",Color("8fe0d4"),22)
+		txt(Vector2(vs.x/2,vs.y-128-g.pad.lift()),"R  Drift with the herd",Color("8fe0d4"),22)
 	if not far and menu_n==null and g.started:
 		var q=g.jb.job()
 		var yb=vs.y-74.0
@@ -4492,7 +4563,7 @@ func _draw():
 			var p=g.jb.progress()
 			var f=clampf(float(p[0])/max(1,p[1]),0,1)
 			var tw=FB.get_string_size(q[0],0,-1,18).x
-			if Rect2(xb,yb-26,maxf(372.0,tw+70.0),72).has_point(get_local_mouse_position()):
+			if Rect2(xb,yb-26,maxf(372.0,tw+70.0),72).has_point(g.pad.pointer()):
 				job_t=.35
 			job_t-=get_process_delta_time()
 			if job_t<=0.0:
@@ -4519,7 +4590,7 @@ func _draw():
 			txt(Vector2(vs.x/2,82+ry),t,Color(.78,.9,1,a),18)
 	if menu_n==null and g.started and g.pilot==null and not far and not g.orbit and g.drag0==null and not over_ui():
 		g.hov_t-=get_process_delta_time()
-		var mp=get_local_mouse_position()
+		var mp=g.pad.pointer()
 		if g.hov_t<=0:
 			g.hov_t=.06
 			g.hov=g.what(mp)
@@ -4533,7 +4604,7 @@ func _draw():
 			if W.s!="":
 				ln.append([W.s,INK,15])
 			if W.a!="":
-				ln.append([W.a,ACC,15])
+				ln.append([g.pad.words(W.a),ACC,15])
 			var w=0.0
 			for q in ln:
 				w=max(w,F.get_string_size(q[0],0,-1,q[2]).x)
@@ -4547,13 +4618,13 @@ func _draw():
 		txt(Vector2(vs.x/2,140),"Space  Go to the trouble",Color(1,.62,.48,.6+.4*sin(g.T*5)),18)
 	var nw=g.near_wreck() if g.pilot and g.near_signal()==null else null
 	if nw!=null:
-		txt(Vector2(vs.x/2,vs.y-128),"R  Strip the wreck%s"%(", there's a part aboard" if nw.parts.size()>0 else ""),ACC,22,true,FB)
+		txt(Vector2(vs.x/2,vs.y-128-g.pad.lift()),"R  Strip the wreck%s"%(", there's a part aboard" if nw.parts.size()>0 else ""),ACC,22,true,FB)
 	var ns=g.near_signal() if g.pilot or (g.cd<260 and g.cd>75) else null
 	if ns and not g.pilot and ns.type!="distress":
 		ns=null
-	var py=205.0 if selbox.visible else 160.0
+	var py=(205.0 if selbox.visible else 160.0)+(g.pad.lift() if g.pilot else 0.0)
 	if ns:
-		var t={"world":"R  Restore this world (credits 70, metal 30)","derelict":"R  Go aboard","anomaly":"R  Take a closer look","cache":"R  Go aboard","distress":"R  Take the crew aboard","ruin":"R  Land and look around"}[ns.type]
+		var t=g.pad.words({"world":"R  Restore this world (credits 70, metal 30)","derelict":"R  Go aboard","anomaly":"R  Take a closer look","cache":"R  Go aboard","distress":"R  Take the crew aboard","ruin":"R  Land and look around"}[ns.type])
 		var w=FB.get_string_size(t,0,-1,22).x
 		plq(Rect2(vs.x/2-w/2-18,vs.y-py,w+36,43),ACC)
 		txt(Vector2(vs.x/2,vs.y-py+29),t,INK,22,true,FB)
@@ -4703,7 +4774,7 @@ func plain(i,q):
 		return false
 	if g.wr.use(i)=="keep" and g.wd.has(i) and g.wr.stands(i):
 		return false
-	return q.distance_to(get_local_mouse_position())>26.0
+	return q.distance_to(g.pad.pointer())>26.0
 func place_mark(p,i,f=1.0,off=Vector2(0,28),show=true):
 	# one of your places, seen from far off
 	var st=g.areas[i]
@@ -4846,7 +4917,7 @@ func draw_far_(cam,vs):
 	var R=g.rl
 	if t<2:
 		return
-	var mp=get_local_mouse_position()
+	var mp=g.pad.pointer()
 	if t==3:
 		draw_gals(cam,vs,mp)
 		return
@@ -5209,7 +5280,7 @@ func draw_pilot(cam,vs):
 		txt(Vector2(vs.x/2,150),"%.1f"%f.run.t,Color("ffe0a0"),40,true,FB)
 		txt(Vector2(vs.x/2,176),"Ring %d of %d.  Gold %.0f  Silver %.0f  Bronze %.0f%s"%[f.run.i,f.rings.size(),md[0],md[1],md[2],"  Best %.1f"%f.best[str(f.ring_a)] if f.best.has(str(f.ring_a)) else ""],DIM,16)
 	# her dashboard
-	var b=Vector2(vs.x/2,vs.y-62)
+	var b=Vector2(vs.x/2,vs.y-62-g.pad.lift())
 	draw_style_box(sb(Color(.03,.028,.032,.82),Color(.3,.24,.18,.8),4,4),Rect2(b-Vector2(270,34),Vector2(540,84)))
 	txt(b-Vector2(252,9),sname(p),INK,21,false,FB)
 	var sp="%d m/s"%(p.vel.length()*10)
@@ -5217,7 +5288,7 @@ func draw_pilot(cam,vs):
 	for q in [["Hull",p.hp/p.maxhp,Color("f0b070") if p.hp>p.maxhp*.3 else Color("ff6a4a"),-202],["Shield",p.sh/maxf(1.0,p.maxsh),Color("7fb0ff"),-67],["Throttle",abs(g.throttle),Color("7fe0c0"),67],["Boost",f.tank/100.0,Color("ff8a6a") if f.hot else Color("9fd8ff"),202]]:
 		bar(b+Vector2(q[3],10),118,q[1],q[2])
 		txt(b+Vector2(q[3],32),q[0]+({"Hull":"  %d/%d"%[p.hp,p.maxhp],"Shield":"  %d/%d"%[p.sh,p.maxsh]}.get(q[0],"")),DIM if q[0] in ["Throttle","Boost"] else INK,15)
-	txt(Vector2(vs.x/2,vs.y-104),"E  "+f.SPEC[p.cls][0]+("" if f.spec_t<=0 else "  %d"%ceil(f.spec_t)),Color(1,.82,.5,1.0 if f.spec_t<=0 else .45),16)
+	txt(Vector2(vs.x/2,vs.y-104-g.pad.lift()),"E  "+f.SPEC[p.cls][0]+("" if f.spec_t<=0 else "  %d"%ceil(f.spec_t)),Color(1,.82,.5,1.0 if f.spec_t<=0 else .45),16)
 	if f.goal!=null:
 		txt(Vector2(vs.x/2,104),"Autopilot: "+f.goal.n,Color("9fd8ff"),18)
 	if g.T-p.hitT<.5 and p.sh<=0:

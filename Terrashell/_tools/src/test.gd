@@ -5162,6 +5162,282 @@ func _ready():
 		if g.ind.cx.has(k_): noO.call("it never sailed")
 		if g.gals_reached()<2: noO.call("and the galaxy isn't open")
 		print("DONE"); g.leave(); return
+	if "pad" in want:
+		# the whole game with nothing but a controller in hand, on a screen the size of a Steam Deck's. every button on every page has to be within reach
+		var bad_=func(q): printerr("SCRIPT ERROR: PAD ",q)
+		var P=g.pad
+		get_window().size=Vector2i(1280,800)
+		g.op.v.ui=1.2
+		g.op.apply()
+		for n in 4: await get_tree().process_frame
+		var send=func(e):
+			Input.parse_input_event(e)
+			Input.flush_buffered_events()
+		var hold_=func(b,yes):
+			var e=InputEventJoypadButton.new()
+			e.button_index=b
+			e.pressed=yes
+			send.call(e)
+		var push_=func(b,sec=.1):
+			hold_.call(b,true)
+			run(sec,.05)
+			hold_.call(b,false)
+			run(.05,.05)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			run(.05,.05)
+		var stick_=func(a,v):
+			var e=InputEventJoypadMotion.new()
+			e.axis=a
+			e.axis_value=v
+			send.call(e)
+		var on_=func(): return P.words_on(P.at) if P.alive(P.at) else "nothing"
+		# the menu
+		await push_.call(P.A)
+		if not P.on or P.there!="menu": bad_.call("it doesn't wake up")
+		print("PAD menu starts on ",on_.call())
+		await shot("pad_menu")
+		var seen_=[on_.call()]
+		for n in 9:
+			await push_.call(P.DOWN)
+			if not on_.call() in seen_: seen_.append(on_.call())
+		print("PAD down the menu: ",seen_)
+		if not "New game" in seen_ or not "Settings" in seen_ or not "Quit" in seen_: bad_.call("part of the menu is out of reach")
+		for n in 12: if on_.call()!="New game": await push_.call(P.UP)
+		await push_.call(P.A)
+		run(.4,.05)
+		for n in 3: await get_tree().process_frame; run(.05,.05)
+		await shot("pad_founder")
+		for n in 3: await get_tree().process_frame; run(.05,.05)
+		print("PAD founder on ",on_.call()," of ",P.things().size())
+		# a page that's made again at every press, and the pointer stays where it was
+		for n in 3: await push_.call(P.DOWN)
+		for n in 3: if on_.call()!=">": await push_.call(P.RIGHT)
+		var pf_=[P.at.r.position,g.hud.pickf.duplicate()]
+		await push_.call(P.A)
+		run(.3,.05)
+		await push_.call(P.A)
+		run(.3,.05)
+		if on_.call()!=">" or P.at.r.position.distance_to(pf_[0])>12.0 or g.hud.pickf==pf_[1]: bad_.call("it loses its place on the founder's page: on '%s'"%on_.call())
+		await push_.call(P.B)
+		run(.3,.05)
+		for n in 12: if on_.call()!="Settings": await push_.call(P.DOWN)
+		await push_.call(P.A)
+		run(.4,.05)
+		for n in 3: await push_.call(P.R1)
+		run(.4,.05)
+		print("PAD settings page ",g.hud.stab," on ",on_.call())
+		if g.hud.stab!="pad": bad_.call("R1 doesn't go through the settings")
+		await shot("pad_chart")
+		for n in 9: if not (P.alive(P.at) and P.at.n is Slider): await push_.call(P.DOWN)
+		if P.alive(P.at) and P.at.n is Slider:
+			var v0=g.op.v.stick
+			await push_.call(P.RIGHT)
+			await push_.call(P.RIGHT)
+			if g.op.v.stick<=v0: bad_.call("a slider can't be moved")
+			g.op.put("stick",1.0)
+		else: bad_.call("a slider can't be reached")
+		await push_.call(P.B)
+		run(.3,.05)
+		# out in the world
+		g.hud.menu(false); g.late_game(); g.ev_t=9e9; g.fn.next=9e9; g.party=9e9; g.rv.next=9e9; g.bj.next=9e9
+		for z in g.ships.duplicate(): if z.side!=0: g.gone(z); z.queue_free()
+		run(1.0,.05)
+		var c0=g.seat()
+		g.focus(c0,60.0)
+		run(2.0,.05)
+		if P.there!="world" or P.ui: bad_.call("it isn't out in the world: %s %s"%[P.there,P.ui])
+		await push_.call(P.A)
+		print("PAD picks ",g.sel_city.title if g.sel_city!=null else "nothing")
+		if g.sel_city!=c0: bad_.call("the city under the ring can't be picked")
+		run(.5,.05)
+		await shot("pad_world")
+		await push_.call(P.B)
+		await push_.call(P.B)
+		if not g.sel.is_empty() or g.hud.panel!="": bad_.call("B doesn't let go of it")
+		var was=[g.ct_g,g.cy_g,g.cd_g]
+		stick_.call(JOY_AXIS_LEFT_X,1.0); run(.6,.05); stick_.call(JOY_AXIS_LEFT_X,0.0)
+		stick_.call(JOY_AXIS_RIGHT_X,1.0); run(.6,.05); stick_.call(JOY_AXIS_RIGHT_X,0.0)
+		stick_.call(JOY_AXIS_TRIGGER_LEFT,1.0); run(.8,.05); stick_.call(JOY_AXIS_TRIGGER_LEFT,0.0)
+		print("PAD moved ",snappedf(g.ct_g.distance_to(was[0]),.1),", turned ",snappedf(g.cy_g-was[1],.01),", out ",int(was[2])," -> ",int(g.cd_g))
+		if g.ct_g.distance_to(was[0])<5.0 or absf(g.cy_g-was[1])<.3 or g.cd_g<was[2]*1.3: bad_.call("the sticks don't move the view")
+		var d0=g.cd_g
+		stick_.call(JOY_AXIS_TRIGGER_RIGHT,1.0); run(.6,.05); stick_.call(JOY_AXIS_TRIGGER_RIGHT,0.0)
+		if g.cd_g>=d0: bad_.call("the right trigger doesn't go in")
+		await push_.call(P.X)
+		# a ship, an order, and several at once
+		var F_=g.fleet_for("all").filter(func(z): return z.title!="Wayfarer").slice(0,4)
+		g.select(null)
+		for i in F_.size(): F_[i].position=Vector3(300+i*8,60,300); F_[i].order="idle"; F_[i].home=F_[i].position; F_[i].goal=null
+		g.follow=null; g.ct_g=F_[0].position; g.ct=g.ct_g; g.cd_g=46.0; g.cd=46.0; g.cp_g=.5
+		run(.4,.05)
+		await push_.call(P.A)
+		if not F_[0] in g.sel: bad_.call("a ship under the ring can't be picked: %s"%[g.sel.map(func(z): return z.title)])
+		g.ct_g+=Vector3(0,0,90)
+		run(1.5,.05)
+		await push_.call(P.X)
+		print("PAD order: ",F_[0].order," goal ",F_[0].goal)
+		if F_[0].goal==null: bad_.call("X gives no order")
+		g.select(null)
+		for i in F_.size(): F_[i].position=Vector3(300+i*8,60,300); F_[i].order="idle"; F_[i].goal=null
+		g.ct_g=Vector3(312,60,300); g.cd_g=90.0
+		run(1.5,.05)
+		hold_.call(P.A,true); run(1.0,.05)
+		await shot("pad_circle")
+		hold_.call(P.A,false); run(.1,.05)
+		print("PAD the circle took ",g.sel.size())
+		if g.sel.size()<3: bad_.call("holding A doesn't pick several")
+		await push_.call(P.B)
+		# every page, and everything on it
+		var page_=[]
+		for n in 14:
+			await push_.call(P.R1)
+			run(.3,.05)
+			await get_tree().process_frame
+			if g.hud.panel in page_: break
+			page_.append(g.hud.panel)
+			if not P.ui: bad_.call("%s opens with the pointer nowhere"%g.hud.panel); continue
+			var T_=P.things().filter(func(t): return g.hud.side.is_ancestor_of(t.n))
+			var got_=[]
+			var todo_=[T_.filter(func(t): return t.n==P.at.n and t.i==P.at.i)[0]] if T_.any(func(t): return t.n==P.at.n and t.i==P.at.i) else []
+			while todo_.size()>0:
+				var t=todo_.pop_back()
+				got_.append(t)
+				for d in P.WAY.values():
+					var o=Pad.beyond(t,d,T_)
+					if o!=null and not o in got_ and not o in todo_: todo_.append(o)
+			var lost_=T_.filter(func(t): return not t in got_)
+			print("PAD page %-10s %d of %d within reach, starts on '%s'"%[g.hud.panel,got_.size(),T_.size(),on_.call()])
+			if lost_.size()>0: bad_.call("on %s these can't be reached: %s"%[g.hud.panel,lost_.slice(0,4).map(func(t): return [P.words_on(t),t.i,t.r])])
+			if g.hud.panel in ["build","paths","fleet"]: await shot("pad_"+g.hud.panel)
+			if g.hud.panel=="research":
+				var tb_=func(): return P.rows_()[0].filter(func(b): return b.has_meta("tab_on")).map(func(b): return b.text)
+				var t0_=tb_.call()
+				stick_.call(JOY_AXIS_TRIGGER_RIGHT,1.0); run(.1,.05); stick_.call(JOY_AXIS_TRIGGER_RIGHT,0.0); run(.1,.05)
+				await get_tree().process_frame
+				print("PAD R2 goes from ",t0_," to ",tb_.call())
+				if t0_==tb_.call(): bad_.call("the triggers don't change tabs")
+		print("PAD pages ",page_)
+		if page_.size()<8: bad_.call("R1 doesn't go through the pages")
+		# and it still knows where it was after the page is made again
+		g.hud.show_panel("build"); run(.2,.05); await get_tree().process_frame; P.first()
+		for n in 4: await push_.call(P.DOWN)
+		var w0=on_.call()
+		var y0=P.mp
+		g.hud.refresh(); await get_tree().process_frame; run(.1,.05); await get_tree().process_frame; run(.1,.05)
+		if on_.call()!=w0 or P.mp.distance_to(y0)>60.0: bad_.call("it loses its place: %s at %s, then %s at %s"%[w0,y0,on_.call(),P.mp])
+		await push_.call(P.B)
+		if g.hud.panel!="": bad_.call("B leaves the page open")
+		# off to the sides
+		for q in [[P.UP,"up"],[P.RIGHT,"right"],[P.LEFT,"left"]]:
+			await push_.call(q[0])
+			await get_tree().create_timer(.6).timeout
+			print("PAD from the middle, ",q[1],": ",on_.call()," ",P.at.n.tooltip_text if P.alive(P.at) else "")
+			if not P.ui: bad_.call("there's nothing "+q[1])
+			if q[1]=="right": await shot("pad_next")
+			if q[1]=="right" and P.at.n!=g.hud.gshow: bad_.call("the Next card can't be reached")
+			await push_.call(P.B)
+		# paused, and the menu
+		await push_.call(P.VIEW)
+		if g.speed!=0.0: bad_.call("it doesn't pause")
+		await push_.call(P.VIEW)
+		await push_.call(P.MENU)
+		run(.4,.05)
+		if g.hud.menu_n==null or on_.call()!="Resume": bad_.call("the menu starts on "+on_.call())
+		await push_.call(P.B)
+		if g.hud.menu_n!=null: bad_.call("B doesn't leave the menu")
+		run(.3,.05)
+		# somebody wants an answer
+		g.speed=1.0
+		g.ev=null
+		g.ev={e=g.scaled(People.EVENTS.filter(func(e): return e.id=="a9")[0]),c=g.mine()[0],done=""}; g.hud.show_event()
+		await get_tree().process_frame; run(.3,.05)
+		if g.ev!=null and g.hud.card_ev.visible:
+			for n in 3: await get_tree().process_frame; run(.05,.05)
+			print("PAD asked: on ",on_.call())
+			await shot("pad_choice")
+			await push_.call(P.A)
+			if g.ev==null or g.ev.done!="": bad_.call("it answered before you could read it")
+			await get_tree().create_timer(.8).timeout
+			await push_.call(P.A)
+			run(.2,.05)
+			if g.ev!=null and g.ev.done=="": bad_.call("it can't be answered")
+			g.ev=null; g.hud.show_event(); run(.2,.05)
+		else: print("PAD nobody asked anything")
+		# a long way out
+		g.select(null); g.hud.show_panel(""); g.jump(2); run(6.0,.05)
+		if P.there!="far": bad_.call("it doesn't know it's far out: "+P.there)
+		await push_.call(P.RIGHT)
+		await push_.call(P.A)
+		print("PAD far out: ",g.sel_site.name if g.sel_site!=null else g.hud.sel_x if g.hud.sel_x!="" else Data.AREAS[g.hud.sel_area].name,", page ",g.hud.panel)
+		if g.hud.panel=="": bad_.call("nothing out there can be picked")
+		await shot("pad_far")
+		g.hud.show_panel(""); g.sel_site=null; g.jump(1); run(5.0,.05)
+		# in the pilot's seat
+		await push_.call(P.B)
+		var w_=g.fleet_for("all").filter(func(z): return z.title=="Wayfarer")[0]
+		w_.position=c0.position+Vector3(70,20,70)
+		g.select(w_)
+		await push_.call(P.Y)
+		if g.pilot==null: bad_.call("Y doesn't fly her")
+		else:
+			var t0=g.throttle
+			var a0=g.fl.ay
+			stick_.call(JOY_AXIS_LEFT_Y,-1.0); run(.5,.05); stick_.call(JOY_AXIS_LEFT_Y,0.0)
+			stick_.call(JOY_AXIS_RIGHT_X,1.0); run(.5,.05); stick_.call(JOY_AXIS_RIGHT_X,0.0)
+			stick_.call(JOY_AXIS_TRIGGER_RIGHT,1.0); run(.6,.05)
+			var shots_=g.bolts.size()
+			await shot("pad_fly")
+			stick_.call(JOY_AXIS_TRIGGER_RIGHT,0.0)
+			var tank0=g.fl.tank
+			hold_.call(P.A,true); run(.6,.05); hold_.call(P.A,false)
+			print("PAD flying: throttle ",snappedf(t0,.01)," -> ",snappedf(g.throttle,.01),", turned ",snappedf(g.fl.ay-a0,.01),", bolts ",shots_,", boost ",int(tank0)," -> ",int(g.fl.tank))
+			if g.throttle<=t0 or absf(g.fl.ay-a0)<.2 or shots_==0 or g.fl.tank>=tank0: bad_.call("she doesn't fly properly")
+			await push_.call(P.B)
+			if g.fl.roll_t>1.0: bad_.call("B doesn't dodge")
+			await push_.call(P.VIEW)
+			if g.pilot!=null: bad_.call("there's no getting out")
+		run(1.0,.05)
+		# rooms, the hangar and the camera
+		c0.blds=["market","lab","theatre"]; g.room.open(c0,"market"); run(1.0,.05)
+		var y1=g.room.yaw
+		stick_.call(JOY_AXIS_RIGHT_X,1.0); run(.5,.05); stick_.call(JOY_AXIS_RIGHT_X,0.0)
+		await shot("pad_room")
+		await push_.call(P.R1)
+		print("PAD room turned ",snappedf(g.room.yaw-y1,.01),", next door is ",g.room.kind)
+		if g.room.kind=="market": bad_.call("R1 doesn't go to the next room")
+		await push_.call(P.B)
+		if g.room.on: bad_.call("B doesn't leave the room")
+		run(.5,.05)
+		g.bay.open(w_); run(1.0,.05)
+		await shot("pad_bay")
+		var s0=g.bay.ship
+		await push_.call(P.R1); run(.3,.05)
+		if g.bay.ship==s0: bad_.call("R1 doesn't go to the next ship")
+		await push_.call(P.DOWN)
+		if not P.ui: bad_.call("the D-pad doesn't reach the parts")
+		await push_.call(P.B)
+		await push_.call(P.B)
+		if g.bay.on: bad_.call("B doesn't leave the hangar")
+		run(.5,.05)
+		g.ph.open(); run(.5,.05)
+		await shot("pad_photo")
+		await push_.call(P.B)
+		if g.ph.on: bad_.call("B doesn't put the camera away")
+		# picking up the mouse
+		for n in 4:
+			var e=InputEventMouseMotion.new()
+			e.relative=Vector2(8,3)
+			e.position=Vector2(300+n*8,300)
+			send.call(e)
+		run(.1,.05)
+		if P.on: bad_.call("the mouse isn't listened to")
+		var took_=Time.get_ticks_usec()
+		await push_.call(P.B)
+		took_=Time.get_ticks_usec()
+		for n in 60: P.reach(1.0)
+		print("PAD finding what's under the ring takes %.2f ms"%((Time.get_ticks_usec()-took_)/60000.0))
+		print("DONE"); g.leave(); return
 	if "maps" in want:
 		# maps are made again from their seed when a save is loaded, so the old kinds must never change. HASHES are what they were
 		for kind_ in [0,1,2,3,4]:

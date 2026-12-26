@@ -112,8 +112,8 @@ func tick(dt):
 	var vs=g.get_viewport().get_visible_rect().size
 	bar.modulate.a=clampf(5.0-idle,0.0,1.0)
 	bar.reset_size()
-	bar.position=Vector2((vs.x-bar.size.x)*.5,vs.y-bar.size.y-18.0)
-	if note.text=="" : note.text="Drag to turn   wheel closer   WASD move   Enter takes it   Esc when you're done"
+	bar.position=Vector2((vs.x-bar.size.x)*.5,vs.y-bar.size.y-18.0-g.pad.lift())
+	if note.text=="" and not g.pad.on: note.text="Drag to turn   wheel closer   WASD move   Enter takes it   Esc when you're done"
 	flash.color.a=maxf(0.0,flash.color.a-dt*2.5)
 	var a=SHAPE[i[3]][1]
 	var w=vs.x

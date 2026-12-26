@@ -10,14 +10,14 @@ var res={}; var rate={}; var cities=[]; var ships=[]; var signals=[]; var links=
 var T=0.0; var speed=1.0; var started=false; var nid=1; var rp_target=""; var known_nem=false; var nem={power=0.0,next=240.0,raid=600.0,res=0.0}; var won=false; var stats_={kills=0,lost=0,built=0,found=0}
 var cam:Camera3D; var ct=Vector3.ZERO; var cd=34.0; var cyaw=0.0; var cpitch=.44; var ct_g=Vector3.ZERO; var cd_g=34.0; var cy_g=0.0; var cp_g=.5; var pilot=null; var pv=Vector2.ZERO; var throttle=0.0; var pcam=Basis.IDENTITY; var shake=0.0; var follow=null
 var sel_city=null; var sel=[]; var drag0=null; var orbit=false; var rmb0=Vector2.ZERO; var rmbm=0.0; var hud; var env:Environment; var skym
-var wk=Wake.new(); var sg=Saga.new(); var bj=Feats.new(); var nb=Neigh.new(); var ph=Photo.new(); var vy=Vey.new(); var tr=Trade.new(); var fn=Front.new(); var ind=Industry.new(); var wr=War.new(); var ad=Admiral.new(); var pe=Peoples.new(); var sd=Steward.new(); var hs=Recall.new(); var cw=Causeway.new(); var nt=Night.new(); var fr=Freight.new(); var plo=Plots.new(); var sld=Solid.new(); var asm=Assembly.new(); var hushed=false; var ax_t=0.0; var ng=0; var routes={}; var gd=Guide.new(); var hired=0; var cine={}; var bl=Builds.new(); var sel_gal=-1; var room; var risen_q=[]; var gal_said={}; var goods_h=1.0; var ws=7; var tram_mi; var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var goods={}; var tram_data=[]; var snd={}; var link_mat; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var balls=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
+var pad=Pad.new(); var wk=Wake.new(); var sg=Saga.new(); var bj=Feats.new(); var nb=Neigh.new(); var ph=Photo.new(); var vy=Vey.new(); var tr=Trade.new(); var fn=Front.new(); var ind=Industry.new(); var wr=War.new(); var ad=Admiral.new(); var pe=Peoples.new(); var sd=Steward.new(); var hs=Recall.new(); var cw=Causeway.new(); var nt=Night.new(); var fr=Freight.new(); var plo=Plots.new(); var sld=Solid.new(); var asm=Assembly.new(); var hushed=false; var ax_t=0.0; var ng=0; var routes={}; var gd=Guide.new(); var hired=0; var cine={}; var bl=Builds.new(); var sel_gal=-1; var room; var risen_q=[]; var gal_said={}; var goods_h=1.0; var ws=7; var tram_mi; var bolts=[]; var bmm:MultiMesh; var trams:MultiMesh; var goods={}; var tram_data=[]; var snd={}; var link_mat; var rocks=[]; var sim_acc=0.0; var autosave=0.0; var planet; var gate; var quality=1; var net; var cosmos; var sites=[]; var bon={}; var flat=0.0; var founder={}; var ev=null; var ev_t=75.0; var ev_last=[]; var boosts=[]; var debt=0.0; var pace=1.0; var cinematic=0.0; var said=[]; var say_t=3.0; var sel_site=null; var unlocked=1; var areas=[]; var cur=0; var free=false; var portals=[]; var warp={}; var local_rate={}; var au; var eco=Econ.new(); var rv=Rival.new(); var yd=Yard.new(); var fa=Fauna.new(); var gr=Grow.new(); var bd=Board.new(); var gt=Gates.new(); var hg=Hangar.new(); var sv=Salvage.new(); var rd2=Roads.new(); var diff=1; var party=240.0; var nest_t=500.0; var jb=Jobs.new(); var rad=Radio.new(); var sig_t=200.0; var op=Opts.new(); var hulks=[]; var balls=[]; var rings=[]; var alert_p=null; var alert_t=-99.0; var hov=null; var hov_t=0.0; var deps=[]; var scen=[]; var junk=[]; var shpool=[]; var shi=0; var wd=World.new(); var view=0; var glob:Node3D; var alert_a=0; var bay=Bay.new(); var rx=Rocks.new(); var worked=[]; var rl=Realm.new(); var fl=Flight.new(); var st=Sights.new(); var dark=1.0
 func _ready():
 	get_tree().auto_accept_quit=false; cam=Camera3D.new(); cam.fov=38; cam.near=.15; cam.far=600000; add_child(cam)
 	env=Environment.new(); var sky=Sky.new(); skym=ShaderMaterial.new(); skym.shader=load("res://shaders/sky.gdshader"); sky.sky_material=skym; sky.radiance_size=Sky.RADIANCE_SIZE_32; sky.process_mode=Sky.PROCESS_MODE_QUALITY; env.background_mode=Environment.BG_SKY; env.sky=sky; env.ambient_light_source=Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED; env.tonemap_mode=Environment.TONE_MAPPER_ACES; env.tonemap_exposure=1.05; env.glow_enabled=true; env.glow_intensity=.5; env.glow_bloom=.03; env.glow_hdr_threshold=1.0; env.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
 	var we=WorldEnvironment.new(); we.environment=env; add_child(we)
-	wk.g=self; sg.g=self; bj.g=self; nb.g=self; vy.g=self; tr.g=self; fn.g=self; ind.g=self; wr.g=self; ad.g=self; pe.g=self; sd.g=self; hs.g=self; cw.g=self; nt.g=self; fr.g=self; plo.g=self; sld.g=self; asm.g=self; op.g=self; op.load_(); eco.g=self; rv.g=self; gt.g=self; hg.g=self; sv.g=self; rd2.g=self; yd.g=self; fa.g=self; jb.g=self; gr.g=self; bd.g=self; rad.g=self; au=Sound.new(); au.g=self; add_child(au)
+	pad.g=self; wk.g=self; sg.g=self; bj.g=self; nb.g=self; vy.g=self; tr.g=self; fn.g=self; ind.g=self; wr.g=self; ad.g=self; pe.g=self; sd.g=self; hs.g=self; cw.g=self; nt.g=self; fr.g=self; plo.g=self; sld.g=self; asm.g=self; op.g=self; op.load_(); eco.g=self; rv.g=self; gt.g=self; hg.g=self; sv.g=self; rd2.g=self; yd.g=self; fa.g=self; jb.g=self; gr.g=self; bd.g=self; rad.g=self; au=Sound.new(); au.g=self; add_child(au)
 	glob=Node3D.new(); add_child(glob); net=glob; wd.g=self; rl.g=self; fl.g=self; st.g=self; bl.g=self; gd.g=self; build_space(); link_mat_ready(); cosmos=Cosmos.new(); cosmos.g=self; add_child(cosmos); rl.make_sites()
-	bay.g=self; add_child(bay); bay.visible=false; room=Room.new(); room.g=self; add_child(room); room.visible=false; wd.reset(); hud=load("res://scripts/hud.gd").new(); hud.g=self; var cl=CanvasLayer.new(); add_child(cl); cl.add_child(hud); ph.g=self; add_child(ph)
+	bay.g=self; add_child(bay); bay.visible=false; room=Room.new(); room.g=self; add_child(room); room.visible=false; wd.reset(); hud=load("res://scripts/hud.gd").new(); hud.g=self; var cl=CanvasLayer.new(); add_child(cl); cl.add_child(hud); cl.add_child(pad); pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); pad.setup(); ph.g=self; add_child(ph)
 	City.statics(); var home=add_city("home",Vector3.ZERO,0); home.title="Emberhold"; ct_g=Vector3(0,-.4,0)
 	if OS.has_environment("TS_TEST"): add_child(load("res://scripts/test.gd").new())
 const NEARBY=["cannon","laser","hit","boom","bigboom","shield","salvage","hush","sonar"]
@@ -1803,7 +1803,7 @@ var tram_near=[]
 var tram_look=0.0
 var tram_n=0
 func _process(dt):
-	dt=min(dt,.1); if laying.size()>0: lay_tick()
+	dt=min(dt,.1); pad.tick(dt); if laying.size()>0: lay_tick()
 	warp_tick(dt); wd.trip_tick(dt); portal_tick(dt); au.tick(dt); fx_tick(dt); var sd=dt*speed if started else 0.0; T+=sd
 	if started and sd>0: fa.tick(sd); eco.spin(sd); pe.spin(sd); rad.tick(sd); if pilot: jb.c.flown+=sd
 	if started and sd>0:
@@ -1933,7 +1933,7 @@ func camera(dt):
 				if push<.995: cam.position=cosmos.F+dir*pl*push
 			else: push=1.0
 		if not started and hud.founder_ui==null: cam.translate(Vector3(-5.2,0,0))
-		if started and not hud.typing():
+		if started and not hud.typing() and not pad.on:
 			var m=Vector2(Input.get_axis("ui_left","ui_right"),Input.get_axis("ui_up","ui_down")); if Input.is_key_pressed(KEY_A): m.x-=1
 			if Input.is_key_pressed(KEY_D): m.x+=1
 			if Input.is_key_pressed(KEY_W): m.y-=1
@@ -1948,7 +1948,10 @@ func enter_pilot(s=null): fl.enter(s)
 func leave_pilot(): fl.leave()
 func fly(dt): fl.tick(dt)
 func _input(e):
-	if e is InputEventMouseMotion and not ph.on: fl.input(e)
+	if pad.hear(e):
+		get_viewport().set_input_as_handled()
+		return
+	if e is InputEventMouseMotion and not ph.on and e.device!=Pad.DEV: fl.input(e)
 var bump=-9.0; var pdist=1.0; var lock=null; var lock_on=false; var pturn=Vector2.ZERO
 var dust:MultiMeshInstance3D; var dpos=PackedVector3Array(); var hitm=0.0; var aimz=0.0
 func dust_tick(dt):

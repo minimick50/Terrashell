@@ -701,4 +701,4 @@ func draw(c,F,FB):
 	c.txt(Vector2(72,bar+104),L[1],Color(Color("ece3d4"),a*.9),20,false)
 	c.txt(Vector2(72,bar+134),L[2],Color(Color("cfc5b6"),a*.95),17,false)
 	c.txt(Vector2(72,bar+160),L[3],Color(Color("a6d8f2"),a*.95),16,false)
-	c.txt(Vector2(vs.x/2,vs.y-bar*.42),"Drag to look round    wheel closer    Space lets the camera drift again    A and D the others here    Esc leave",Color("9a9288"),16)
+	c.txt(Vector2(vs.x/2,vs.y-bar*.42),"" if g.pad.on else "Drag to look round    wheel closer    Space lets the camera drift again    A and D the others here    Esc leave",Color("9a9288"),16)

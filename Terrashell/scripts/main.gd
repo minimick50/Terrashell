@@ -53,6 +53,7 @@ var rmbm=0.0
 var hud
 var env:Environment
 var skym
+var pad=Pad.new()
 var wk=Wake.new()
 var sg=Saga.new()
 var bj=Feats.new()
@@ -193,6 +194,7 @@ func _ready():
 	var we=WorldEnvironment.new()
 	we.environment=env
 	add_child(we)
+	pad.g=self
 	wk.g=self
 	sg.g=self
 	bj.g=self
@@ -257,6 +259,9 @@ func _ready():
 	var cl=CanvasLayer.new()
 	add_child(cl)
 	cl.add_child(hud)
+	cl.add_child(pad)
+	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pad.setup()
 	ph.g=self
 	add_child(ph)
 	City.statics()
@@ -4347,6 +4352,7 @@ var tram_look=0.0
 var tram_n=0
 func _process(dt):
 	dt=min(dt,.1)
+	pad.tick(dt)
 	if laying.size()>0:
 		lay_tick()
 	warp_tick(dt)
@@ -4576,7 +4582,7 @@ func camera(dt):
 				push=1.0
 		if not started and hud.founder_ui==null:
 			cam.translate(Vector3(-5.2,0,0))
-		if started and not hud.typing():
+		if started and not hud.typing() and not pad.on:
 			var m=Vector2(Input.get_axis("ui_left","ui_right"),Input.get_axis("ui_up","ui_down"))
 			if Input.is_key_pressed(KEY_A):
 				m.x-=1
@@ -4607,7 +4613,10 @@ func leave_pilot():
 func fly(dt):
 	fl.tick(dt)
 func _input(e):
-	if e is InputEventMouseMotion and not ph.on:
+	if pad.hear(e):
+		get_viewport().set_input_as_handled()
+		return
+	if e is InputEventMouseMotion and not ph.on and e.device!=Pad.DEV:
 		fl.input(e)
 var bump=-9.0
 var pdist=1.0

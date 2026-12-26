@@ -262,7 +262,7 @@ func tick(dt):
 		burst(dis.position+Vector3(randf_range(-.07,.07)*dis.length(),.05*dis.length(),randf_range(-.35,.35)*dis.length()))
 	pick()
 func pick():
-	var mp=g.get_viewport().get_mouse_position()
+	var mp=g.pad.pointer()
 	hov=-1
 	hovr=null
 	if g.hud.over_ui(): return
@@ -372,7 +372,7 @@ func draw(c,F,FB):
 			var cur=ship.parts[i] if i>=0 and i<ship.parts.size() else null
 			var ln=[[Hg.full(r.p),Color(Hangar.QCOL[r.p.q])],[Hg.lines(r.p),Color("ece3d4")]]
 			if cur!=null: ln.append(["Fitted now: %s, %s"%[Hg.full(cur),Hg.lines(cur)],Color("9a9288")])
-			ln.append(["Click to fit it",Color("d9a25c")])
+			ln.append([g.pad.words("Click to fit it"),Color("d9a25c")])
 			var wd_=0.0
 			for q in ln: wd_=maxf(wd_,F.get_string_size(q[0],0,-1,16).x)
 			var o=Vector2(clampf(p.x+26,10,vs.x-wd_-30),clampf(p.y-40,60,vs.y-130))
@@ -381,4 +381,4 @@ func draw(c,F,FB):
 		else: c.draw_arc(p,4,0,TAU,14,Color(Color(Hangar.QCOL[r.p.q]),.8),1.6,true)
 	c.txt(Vector2(vs.x/2+120,78),c.sname(ship),Color("d9a25c"),34,true,FB)
 	c.txt(Vector2(vs.x/2+120,102),Data.SHIP[ship.cls].name if ship.cls!="scout" else Data.WAYN[ship.stage],Color("9a9288"),18)
-	c.txt(Vector2(vs.x/2+120,vs.y-26),"Drag to walk round her    wheel closer    click a mount or a spare    A and D next ship    F fly her    Esc leave",Color("9a9288"),16)
+	if not g.pad.on: c.txt(Vector2(vs.x/2+120,vs.y-26),"Drag to walk round her    wheel closer    click a mount or a spare    A and D next ship    F fly her    Esc leave",Color("9a9288"),16)

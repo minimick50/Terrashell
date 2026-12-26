@@ -203,10 +203,12 @@ func good(f): return Color("8fd07a") if f>.66 else Color("e8c05a") if f>.33 else
 func tabs_row(L,cur,f):
 	# [key, words, number] along the top of a panel
 	var h=HBoxContainer.new()
+	h.set_meta("tabs",true)
 	h.add_theme_constant_override("separation",4)
 	for q in L:
 		var b=btn(q[1]+("  %d"%q[2] if q.size()>2 and q[2]>0 else ""),func(): f.call(q[0]); refresh())
 		dress_btn(b,"on" if q[0]==cur else "",6)
+		if q[0]==cur: b.set_meta("tab_on",true)
 		b.size_flags_horizontal=SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size",17)
 		if q[0]==cur: b.add_theme_color_override("font_color",Color("ffe3b0"))
@@ -328,7 +330,7 @@ func knows(): return g.gd.off or g.gd.step>=Guide.STEPS.size()      # the tutori
 var slim_=false
 func rail_fit():
 	# folded to its icons until you point at it, once you know what they are
-	var want_=knows() and droppan.visible and not droppan.get_global_rect().grow(4.0).has_point(get_local_mouse_position())
+	var want_=knows() and droppan.visible and not droppan.get_global_rect().grow(4.0).has_point(g.pad.pointer())
 	if want_==slim_: return
 	slim_=want_
 	for k in tabs:
@@ -342,7 +344,7 @@ var job_t=0.0
 var low_={}
 func bar_fit():
 	# along the top: credits, and whatever is running out. the rest are pictures until you point at them, or open something that costs
-	var want_=int(g.op.v.bar)==0 and knows() and panel=="" and not topbar.get_global_rect().grow(6.0).has_point(get_local_mouse_position())
+	var want_=int(g.op.v.bar)==0 and knows() and panel=="" and not topbar.get_global_rect().grow(6.0).has_point(g.pad.pointer())
 	var now_={}
 	for k in top:
 		var r=g.rate.get(k,0.0)+g.eco.flow.get(k,0.0)
@@ -380,7 +382,7 @@ var fitw=0.0
 var fitx=100.0
 func short(n): return "%.2fm"%(n/1e6) if n>=1e6 else "%.1fk"%(n/1e3) if n>=1e4 else "%d"%n
 func btn(t,f,dis=false): var b=Button.new(); b.mouse_entered.connect(func(): if not b.disabled: g.play("hover")); b.text=t; b.pressed.connect(func(): g.play("click"); f.call()); b.disabled=dis; b.focus_mode=FOCUS_NONE; return b
-func lab(t,c=INK,sz=18,bold=false): var l=Label.new(); l.text=t; l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.add_theme_color_override("font_color",c); l.add_theme_font_size_override("font_size",sz); if bold: l.add_theme_font_override("font",FB)
+func lab(t,c=INK,sz=18,bold=false): var l=Label.new(); l.text=g.pad.words(t) if g!=null else t; l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.add_theme_color_override("font_color",c); l.add_theme_font_size_override("font_size",sz); if bold: l.add_theme_font_override("font",FB)
 	;l.size_flags_horizontal=SIZE_EXPAND_FILL; return l
 func typing(): return menu_n!=null or get_viewport().gui_get_focus_owner() is LineEdit
 func over_ui(): var h=get_viewport().gui_get_hovered_control(); return h!=null and h!=self
@@ -463,7 +465,7 @@ func guide_upd():
 	var on=g.started and g.pilot==null and menu_n==null and not g.room.on and not g.bay.on and g.gt.f==null and not card_ev.visible
 	var was=gbox.visible; gbox.visible=on; if not on: return
 	gbox.modulate.a=1.0 if was else 0.0   # it is the wrong height until its words have been laid out once
-	var n=g.gd.next(); gtitle.text=n[0]; gtext.text=n[1]; gtext.custom_minimum_size=Vector2(330,F.get_multiline_string_size(n[1],HORIZONTAL_ALIGNMENT_LEFT,328,16).y+3); gwhat=n[2]; gstep.text=n[3]; var calm=gmin or (n[3]=="" and not gbox.get_global_rect().grow(6.0).has_point(get_local_mouse_position()))      # with the tutorial behind you it's one line until you point at it
+	var n=g.gd.next(); gtitle.text=n[0]; var gw_=g.pad.words(n[1]); gtext.text=gw_; gtext.custom_minimum_size=Vector2(330,F.get_multiline_string_size(gw_,HORIZONTAL_ALIGNMENT_LEFT,328,16).y+3); gwhat=n[2]; gstep.text=n[3]; var calm=gmin or (n[3]=="" and not gbox.get_global_rect().grow(6.0).has_point(g.pad.pointer()))      # with the tutorial behind you it's one line until you point at it
 	gshow.visible=n[2]!="" and not calm; gtext.visible=not calm
 	var sk=gbox.get_child(0).get_child(3).get_node_or_null("skip"); if sk: sk.visible=n[3]!="" and not gmin
 	var nl=gbox.get_child(0).get_child(3).get_node_or_null("later"); if nl: nl.visible=g.gd.can_wait()
@@ -498,7 +500,7 @@ func refresh():
 	for c in order_row.get_children(): order_row.remove_child(c); c.queue_free()
 	sel_pics()
 	if n>0:
-		order_row.add_child(dress_btn(btn("Fly this ship  F",func(): g.enter_pilot(g.sel[0])),"go")); if n==1 and g.sel[0].side==0 and Hangar.SLOTS.has(g.sel[0].cls): order_row.add_child(btn("Hangar",func(): g.bay.open(g.sel[0])))
+		order_row.add_child(dress_btn(btn(g.pad.words("Fly this ship  F"),func(): g.enter_pilot(g.sel[0])),"go")); if n==1 and g.sel[0].side==0 and Hangar.SLOTS.has(g.sel[0].cls): order_row.add_child(btn("Hangar",func(): g.bay.open(g.sel[0])))
 		 order_row.add_child(btn("Stop",do_stop))
 		pass
 		if g.sel.any(func(s): return s.hp<s.maxhp*.98): order_row.add_child(btn("Repair",func(): dock(g.sel,false)))
@@ -1409,7 +1411,7 @@ func m_out(sg):
 		for q in sg.slice(0,12):
 			var on=g.ships.any(func(h): return h.side==0 and h.sig==q); var fight=q.type=="raiders"; var de={"world":"Nobody has lived here for a long time. Costs 70 credits and 30 metal to wake.","derelict":"A dead ship. Somebody should look inside.","anomaly":"Nobody knows. That's why it's called that.","cache":"A freighter with nobody answering.","raiders":"Raiders live here. Send warships.","ruin":"What's left after the fighting."}[q.type]
 			var p=card(g.sig_name(q),de if q==sel_sig or sg.size()<5 else "","","On the way" if on else "Attack" if fight else "Send nearest",func(): go_look(q),on,"%d%% surveyed"%(100*q.prog) if q.get("prog",0.0)>0 else "",[{world="city",derelict="wreck",anomaly="star",cache="gift",raiders="sword",ruin="home"}[q.type],{world=Color("9fe0a8"),derelict=Color("d0b48a"),anomaly=Color("c79bff"),cache=Color("f2c46d"),raiders=Color("ff7a5c"),ruin=Color("c8a890")}[q.type]],q==sel_sig); if q==sel_sig: p.add_theme_stylebox_override("panel",p_card(9,true))
-			p.gui_input.connect(look_at_sig.bind(q))
+			p.gui_input.connect(look_at_sig.bind(q)); p.set_meta("pick",true)
 	else: body.add_child(lab("Nothing new in sight. Send a ship further out, or look in another place.",DIM,17))
 func m_gates(J):
 	if g.cur==0:
@@ -1655,7 +1657,7 @@ func p_journal():
 			if not any: body.add_child(lab("There are strange places out there: old trees, broken wheels, trains with nowhere to go. Fly close to one and it's written down here.",DIM,17))
 		"log":
 			for j in g.journal: body.add_child(lab("%02d:%02d  %s"%[int(j.t)/60,int(j.t)%60,j.s],Color(j.c),17))
-func toast(t,c="e8d5b0"): toasts=toasts.filter(func(q): return q.t!=t); toasts.append({t=t,c=Color(c),l=5.0}); if toasts.size()>3: toasts.pop_front()
+func toast(t,c="e8d5b0"): t=g.pad.words(t); toasts=toasts.filter(func(q): return q.t!=t); toasts.append({t=t,c=Color(c),l=5.0}); if toasts.size()>3: toasts.pop_front()
 func float_text(p,t,c):
 	if g.cur!=g.view or floats.any(func(q): return q.p.distance_to(p)<16.0): return      # one thing said in one spot at a time
 	floats.append({p=p,t=t,c=c,l=1.6}); if floats.size()>14: floats.pop_front()
@@ -1679,7 +1681,8 @@ func menu(on):
 		L.append(["New game",func(): founder_screen()]); if FileAccess.file_exists(g.SAVE) if g else false: L.append(["Load last save",func(): menu(false); g.load_game(); refresh()])
 		L.append(["Late-game sandbox",func(): g.shelve(); menu(false); g.late_game(); help_t=25.0; show_panel("")])
 		if FileAccess.file_exists(g.WAR_START): L.append(["Long-war sandbox",func(): g.shelve(); menu(false); g.start_war(); show_panel("")])
-		L.append(["Settings",settings]);  L.append(["Quit",func(): g.leave()])
+		if g!=null and g.pad.on: L.append(["Buttons",func(): stab="pad"; settings()])
+		L.append(["Settings",sound_page]);  L.append(["Quit",func(): g.leave()])
 		for q in L: var b=btn(q[0],q[1]); b.custom_minimum_size=Vector2(330,44); b.size_flags_horizontal=SIZE_SHRINK_BEGIN; b.alignment=HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size",21); v.add_child(b)
 	refresh()
 func epilogue():
@@ -1715,6 +1718,9 @@ func cap(t):
 	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	l.custom_minimum_size=Vector2(28,26)
 	return l
+func sound_page():
+	if stab=="pad": stab="view"
+	settings()
 func settings():
 	if menu_n: menu_n.queue_free()
 	menu_n=Control.new()
@@ -1725,7 +1731,7 @@ func settings():
 	pn.add_theme_stylebox_override("panel",p_panel(22))
 	menu_n.add_child(pn)
 	pn.position=Vector2(60,clampf(vs.y*.07,16,70))
-	pn.custom_minimum_size=Vector2(560,0)
+	pn.custom_minimum_size=Vector2(minf(vs.x-120.0,1120.0) if stab=="pad" else 600.0,0)
 	var v=VBoxContainer.new()
 	v.add_theme_constant_override("separation",13)
 	pn.add_child(v)
@@ -1734,8 +1740,10 @@ func settings():
 	var tr_=HBoxContainer.new()
 	tr_.add_theme_constant_override("separation",5)
 	v.add_child(tr_)
-	for q in [["view","Sound and picture"],["city","Keys"],["fly","Keys in flight"]]:
+	tr_.set_meta("tabs",true)
+	for q in [["view","Sound and picture"],["city","Keys"],["fly","Keys in flight"],["pad","Controller"]]:
 		var b=tab(q[1],func(): stab=q[0]; settings(),stab==q[0])
+		if stab==q[0]: b.set_meta("tab_on",true)
 		b.size_flags_horizontal=SIZE_EXPAND_FILL
 		tr_.add_child(b)
 	if stab=="view":
@@ -1802,10 +1810,11 @@ func settings():
 				var b=tab(q[1][i],func(): q[3].call(i); settings(),i==q[2])
 				b.size_flags_horizontal=SIZE_EXPAND_FILL
 				h.add_child(b)
+	elif stab=="pad": pad_page(v)
 	else:
 		var sc=ScrollContainer.new()
 		sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-		sc.custom_minimum_size=Vector2(516,minf(vs.y-290.0,34.0*KEYS[stab].size()))
+		sc.custom_minimum_size=Vector2(556,minf(vs.y-290.0,34.0*KEYS[stab].size()))
 		v.add_child(sc)
 		var kv=VBoxContainer.new()
 		kv.size_flags_horizontal=SIZE_EXPAND_FILL
@@ -1828,6 +1837,55 @@ func settings():
 	b.size_flags_horizontal=SIZE_SHRINK_BEGIN
 	v.add_child(b)
 func set_quality(q): g.quality=q; City.bias=[.55,1.0,1.35][q]; var vp=get_viewport(); vp.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_4X,Viewport.MSAA_8X][q]; vp.scaling_3d_scale=[.8,1.0,1.0][q]
+func pad_page(v):
+	# a drawing of the pad with everything it does, and how it should feel
+	var O=g.op
+	var c=Control.new()
+	c.custom_minimum_size=Vector2(0,minf(get_viewport_rect().size.y-390.0,430.0))
+	c.draw.connect(func(): Pad.chart(c,g.pad.maker,F,FB))
+	v.add_child(c)
+	var grid=GridContainer.new()
+	grid.columns=2
+	grid.add_theme_constant_override("h_separation",34)
+	grid.add_theme_constant_override("v_separation",8)
+	v.add_child(grid)
+	var h=HBoxContainer.new()
+	h.size_flags_horizontal=SIZE_EXPAND_FILL
+	h.add_theme_constant_override("separation",12)
+	grid.add_child(h)
+	var l=lab("Steering",INK,19)
+	l.size_flags_horizontal=SIZE_SHRINK_BEGIN
+	l.custom_minimum_size.x=150
+	h.add_child(l)
+	var s=HSlider.new()
+	s.min_value=.4
+	s.max_value=2.0
+	s.step=.05
+	s.value=O.v.stick
+	s.size_flags_horizontal=SIZE_EXPAND_FILL
+	s.custom_minimum_size=Vector2(170,28)
+	s.focus_mode=FOCUS_NONE
+	var n=lab("%d%%"%roundi(s.value*100),ACC,18,true)
+	n.size_flags_horizontal=SIZE_SHRINK_END
+	n.custom_minimum_size.x=48
+	n.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	s.value_changed.connect(func(x): O.put("stick",x); n.text="%d%%"%roundi(x*100))
+	h.add_child(s)
+	h.add_child(n)
+	for q in [["Up and down",["Normal","Flipped"],"pad_flip",false],["Rumble",["On","Off"],"rumble",true],["What the buttons do",["Always shown","Hidden"],"prompts",true]]:
+		var hb=HBoxContainer.new()
+		hb.size_flags_horizontal=SIZE_EXPAND_FILL
+		hb.add_theme_constant_override("separation",5)
+		grid.add_child(hb)
+		var lb=lab(q[0],INK,19)
+		lb.size_flags_horizontal=SIZE_SHRINK_BEGIN
+		lb.custom_minimum_size.x=157
+		hb.add_child(lb)
+		for i in 2:
+			var val=q[3] if i==0 else not q[3]
+			var b=tab(q[1][i],func(): O.put(q[2],val); settings(),O.v[q[2]]==val)
+			b.size_flags_horizontal=SIZE_EXPAND_FILL
+			hb.add_child(b)
 var opt_done=false
 func _process(dt):
 	if g.started and droppan!=null:
@@ -1854,13 +1912,13 @@ func _process(dt):
 			res_b[k].rate.add_theme_color_override("font_color",Color("ff9a7a") if r<-.005 else Color("8fc878") if absf(r)>=.05 else DIM)
 			res_b[k].r.tooltip_text="%s: %s, %+.2f a second%s"%[Data.RNAME[k],nice(g.res[k]),r,". Gone in %s at this rate."%mmss(left_) if left_<3600.0 else ""]
 		if side.visible and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): side_refresh()
-		var n=g.sel.size(); selbox.visible=n>0 and g.pilot==null and menu_n==null and not g.bay.on
+		var n=g.sel.size(); selbox.visible=n>0 and g.pilot==null and menu_n==null and not g.bay.on and not g.room.on
 		if n>0: var by={}; var hp=0.0; var mh=0.0; for s in g.sel: by[s.title]=by.get(s.title,0)+1; hp+=s.hp+s.sh; mh+=s.maxhp+s.maxsh
 			;var a=[]; for k in by: a.append(("%d x "%by[k] if by[k]>1 else "")+k)
 			;if n==1 and g.sel[0].nm!="": a=["The %s[/b], %s[b]"%[g.sel[0].nm.trim_prefix("The "),g.sel[0].title.to_lower()]]
 			;if n==1 and g.sel[0].rk>0: a[0]+=", %s, %d kills"%[Yard.RANK[g.sel[0].rk].to_lower(),g.sel[0].kl]
 			;sellab.text="[b]%s[/b]   strength %d%%   %s"%[", ".join(a),100*hp/max(1,mh),{"idle":"mining" if g.sel[0].cls=="miner" else "holding","move":"moving","attack":"attacking","guard":"guarding","survey":"exploring","repair":"in dock" if g.sel[0].docked else "heading for repairs"}.get(g.sel[0].order,"")]
-		hint.visible=not g.room.on and (g.pilot!=null or not knows() or help_t>0.0)      # once you know your way about it's only in the way. Settings lists every key
+		hint.visible=not g.pad.on and not g.room.on and (g.pilot!=null or not knows() or help_t>0.0)      # once you know your way about it's only in the way. Settings lists every key
 		hint.text=("W S throttle   A D slide   Shift boost   Q dodge   E special   T target   G autopilot   V view   F leave" if g.pilot else "Click a marked world to see it   wheel zoom   right drag orbit   Page Up and Page Down change level   H home" if g.cd>9500 else "Left click select   right click order   right drag turn   wheel zoom   WASD move   F fly   J missions   G warships   O photo   Space trouble   Esc for every key" if help_t>0 else "") if menu_n==null and not g.bay.on else ""
 	var vr=get_viewport_rect().size
 	if size!=vr: position=Vector2.ZERO; size=vr
@@ -2001,9 +2059,9 @@ func p_paths():
 		head("%s: %d of %d places"%[G_.name,g.gal_held(gsel),G_.areas.size()] if kn else "A galaxy you haven't reached","galaxy")
 		c.custom_minimum_size=Vector2(404,370)
 		c.draw.connect(func(): draw_ground(c,gsel))
-		c.gui_input.connect(func(e): ground_click(e,gsel))
+		c.gui_input.connect(func(e): ground_click(e,gsel)); c.set_meta("spots",func(): return Data.GAL[gsel].areas.map(func(i): return spot_(i,gsel)))
 	else:
-		c.custom_minimum_size=Vector2(360,352); c.draw.connect(func(): draw_paths(c)); c.gui_input.connect(func(e): path_click(e))
+		c.custom_minimum_size=Vector2(360,352); c.draw.connect(func(): draw_paths(c)); c.gui_input.connect(func(e): path_click(e)); c.set_meta("spots",func(): return range(Data.AREAS.size()).map(node_at))
 	body.add_child(c)
 	if Data.big: crossing(gsel)
 	else: for kx in g.ind.cx: crossing(int(kx))
@@ -2605,7 +2663,7 @@ func founder_screen(shuffle=false):
 	if pickf.is_empty() or shuffle: for k in People.ORDER: pickf[k]=randi()%People.FOUNDER[k].size() if shuffle else 0
 	menu(true); for c in menu_n.get_children(): menu_n.remove_child(c); c.queue_free()
 	founder_ui=menu_n; menu_n.theme=theme; var bgp=ColorRect.new(); bgp.color=Color(.01,.01,.015,.62); menu_n.add_child(bgp); bgp.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var root=VBoxContainer.new(); menu_n.add_child(root); root.position=Vector2(size.x/2-690,54); root.custom_minimum_size=Vector2(1380,0); root.add_theme_constant_override("separation",10); root.add_child(lab("Create your founder",ACC,50,true)); root.add_child(lab("One city, one ship. Choose what you bring with you.",INK,21))
+	var root=VBoxContainer.new(); menu_n.add_child(root); var fit_=minf(1.0,minf((size.x-36.0)/1380.0,(size.y-(58.0 if g.pad.on else 24.0))/850.0)); root.scale=Vector2.ONE*fit_; root.position=Vector2(size.x/2-690*fit_,54 if fit_>=1.0 else 14); root.custom_minimum_size=Vector2(1380,0); root.add_theme_constant_override("separation",10); root.add_child(lab("Create your founder",ACC,50,true)); root.add_child(lab("One city, one ship. Choose what you bring with you.",INK,21))
 	var h=HBoxContainer.new(); h.add_theme_constant_override("separation",22); root.add_child(h); var L=PanelContainer.new(); h.add_child(L); var lh=HBoxContainer.new(); lh.add_theme_constant_override("separation",24); L.add_child(lh); var F_=People.FOUNDER; var lk=F_.look[pickf.look]
 	var pc=VBoxContainer.new(); pc.add_theme_constant_override("separation",8); lh.add_child(pc); var pt_=People.portrait(lk[0]); pc.add_child(face(lk[0],lk[1],350 if pt_==null or pt_.get_height()>=300 else 124)); pc.add_child(lab(lk[1]+" "+F_.family[pickf.family],INK,30,true)); pc.add_child(lab(F_.background[pickf.background][0],ACC,20)); var th=HBoxContainer.new(); pc.add_child(th)
 	for i in F_.look.size(): var b=TextureButton.new(); b.texture_normal=People.portrait(F_.look[i][0]); b.ignore_texture_size=true; b.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_COVERED; b.custom_minimum_size=Vector2(66,80); b.modulate=Color.WHITE if i==pickf.look else Color(.5,.5,.5); b.pressed.connect(func(): pickf.look=i; founder_screen()); th.add_child(b)
@@ -2648,7 +2706,7 @@ func ntxt(p,t,c,sz=15):
 	lused.append(rc)
 	txt(p,t,c,sz)
 func txt(p,t,c,sz=17,center=true,f=null):
-	f=f if f else F; var w=f.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x; var q=p-Vector2(w/2 if center else 0,0); draw_string_outline(f,q,t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,5,Color(0,0,0,.75*c.a)); draw_string(f,q,t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,c)
+	t=g.pad.words(t); f=f if f else F; var w=f.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x; var q=p-Vector2(w/2 if center else 0,0); draw_string_outline(f,q,t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,5,Color(0,0,0,.75*c.a)); draw_string(f,q,t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,c)
 func plq(r,ac=null,a=1.0):
 	# a small plate behind words drawn over the world
 	var st=plate(Color(.105,.090,.082,.93),Color(.045,.040,.042,.93),Color(.36,.28,.19) if ac==null else Color(ac.r,ac.g,ac.b,1.0),4,4)
@@ -2686,7 +2744,7 @@ func _draw():
 		if s.get("held",false): continue
 		var col={"world":Color("9fe0a8"),"derelict":Color("d0b48a"),"anomaly":Color("c79bff"),"cache":Color("f2c46d"),"raiders":Color("ff7a5c"),"distress":Color("ffb08a"),"ruin":Color("c8a890")}[s.type]; var d=cp.distance_to(s.pos); if d<26: continue
 		var k=7.0; draw_colored_polygon(PackedVector2Array([p+Vector2(0,-k),p+Vector2(k,0),p+Vector2(0,k),p+Vector2(-k,0)]),Color(0,0,0,.6)); draw_polyline(PackedVector2Array([p+Vector2(0,-k),p+Vector2(k,0),p+Vector2(0,k),p+Vector2(-k,0),p+Vector2(0,-k)]),col,2,true); if s.get("prog",0.0)>0: draw_arc(p,12,-PI/2,-PI/2+TAU*s.prog,32,col,2.5,true)
-		if g.cd<150*Data.SP or s.type=="distress" or s==sel_sig or p.distance_to(get_local_mouse_position())<60: ntxt(p+Vector2(0,24),g.sig_name(s)+("  "+mmss(s.get("t",0)) if s.type=="distress" else ""),col,15)
+		if g.cd<150*Data.SP or s.type=="distress" or s==sel_sig or p.distance_to(g.pad.pointer())<60: ntxt(p+Vector2(0,24),g.sig_name(s)+("  "+mmss(s.get("t",0)) if s.type=="distress" else ""),col,15)
 	if not far and g.cd<1300*Data.SP: for w in g.sv.wrecks: if not cam.is_position_behind(w.pos) and (w.parts.size()>0 or g.sel.any(func(h): return h.cls=="salvager") or g.pilot): var p=cam.unproject_position(w.pos); var d=cp.distance_to(w.pos); if d<420 and Rect2(Vector2.ZERO,vs).has_point(p): draw_arc(p,6,0,TAU,6,Color("d0b48a") if w.parts.is_empty() else Color("f2c46d"),1.8,true); if w.parts.size()>0 and d<260 and not g.pilot: ntxt(p+Vector2(0,20),g.sv.name_of(w),Color("f2c46d"),14)
 	if g.gt.f!=null and g.valid(g.gt.f.s): boss_bar(vs,cam)
 	var many=g.sel.size()>8
@@ -2709,9 +2767,9 @@ func _draw():
 			; if s.goal!=null and not cam.is_position_behind(s.goal): draw_dashed_line(p,cam.unproject_position(s.goal),Color(.5,.8,1,.35),1.2,7)
 		if r<7: var q=3.2+s.size()*.16; draw_colored_polygon(PackedVector2Array([p+Vector2(0,-q),p+Vector2(q,q),p+Vector2(-q,q)]),col)
 		var whole=s.hp>s.maxhp*.97 and s.sh>s.maxsh*.97
-		if (s.sel and not many) or s.side in [1,2] and (mob_<=14 or not whole or after.has(s) or p.distance_to(get_local_mouse_position())<r+14.0) or s.hp<s.maxhp*.97: if r>6 or s.sel: bar(p+Vector2(0,-r-9),clampf(r*1.2,18,70),s.hp/s.maxhp,col); if s.sh>1: bar(p+Vector2(0,-r-14),clampf(r*1.2,18,70),s.sh/s.maxsh,Color(.5,.7,1,.8))
+		if (s.sel and not many) or s.side in [1,2] and (mob_<=14 or not whole or after.has(s) or p.distance_to(g.pad.pointer())<r+14.0) or s.hp<s.maxhp*.97: if r>6 or s.sel: bar(p+Vector2(0,-r-9),clampf(r*1.2,18,70),s.hp/s.maxhp,col); if s.sh>1: bar(p+Vector2(0,-r-14),clampf(r*1.2,18,70),s.sh/s.maxsh,Color(.5,.7,1,.8))
 		if s.sel and not many and s.side==0 and r>6: txt(p+Vector2(0,-r-20),"%d  /  %d"%[s.hp,s.sh],INK,13)
-		if s.side==0 and s.drone==null and ((s.title=="Wayfarer" and d>25) or (s.nm!="" and d>18 and d<170 and (crowd_<=16 or s.sel or p.distance_to(get_local_mouse_position())<60.0))): ntxt(p+Vector2(0,r+16),"Wayfarer" if s.title=="Wayfarer" else s.nm,col,14)
+		if s.side==0 and s.drone==null and ((s.title=="Wayfarer" and d>25) or (s.nm!="" and d>18 and d<170 and (crowd_<=16 or s.sel or p.distance_to(g.pad.pointer())<60.0))): ntxt(p+Vector2(0,r+16),"Wayfarer" if s.title=="Wayfarer" else s.nm,col,14)
 		elif s.title.ends_with("captain"): txt(p+Vector2(0,r+16),s.title,Color("ffb08a"),14)
 	if cp.y>-1e9 and g.cd>700 and not far and g.pilot==null: draw_empire(cam)
 	for q in pings: if not cam.is_position_behind(q.p): draw_arc(cam.unproject_position(q.p),6+26*(1-q.l),0,TAU,40,Color(q.c,q.l),2,true)
@@ -2727,7 +2785,7 @@ func _draw():
 			var p=cam.unproject_position(q.pos); if not Rect2(Vector2.ZERO,vs).has_point(p): continue
 			var c=Color(Data.RCOL[q.k])
 			var r=max(6.0,cam.unproject_position(q.pos+cam.global_basis.y*5).distance_to(p)); if r<11: draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),Color(0,0,0,.6)); draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),c,false,1.8)
-			if p.distance_to(get_local_mouse_position())<70 or (g.pilot and cp.distance_to(q.pos)<90) or g.sel.any(func(s): return s.cls=="miner"): ntxt(p+Vector2(0,r+15),"%s  %d"%[Data.DEP[q.k],q.left],Color(c,.85),14)
+			if p.distance_to(g.pad.pointer())<70 or (g.pilot and cp.distance_to(q.pos)<90) or g.sel.any(func(s): return s.cls=="miner"): ntxt(p+Vector2(0,r+15),"%s  %d"%[Data.DEP[q.k],q.left],Color(c,.85),14)
 		# how far along anything being mined is
 		for d in g.worked.duplicate():
 			if g.T-d.wk>1.5 or d.left<=0: d.erase("wk"); g.worked.erase(d); continue
@@ -2741,13 +2799,13 @@ func _draw():
 			var a=Data.AREAS[q.to]; var r=cam.unproject_position(q.pos+cam.global_basis.y*13).distance_to(p); var c=Color(Data.DCOL[a.t]) if not g.areas[q.to].won else Color("9fd8ff"); if r<9: draw_arc(p,7,0,TAU,24,c,2,true); r=9
 			var pn_=Rect2(p+Vector2(-FB.get_string_size(a.name,0,-1,17).x*.5-8,r),Vector2(FB.get_string_size(a.name,0,-1,17).x+16,38))
 			if r<260 and fits(pn_): lused.append(pn_); txt(p+Vector2(0,r+16),a.name,c,17,true,FB); txt(p+Vector2(0,r+34),(("Home of "+Peoples.WHO[g.pe.holds(q.to)].n if g.wd.has(q.to) and g.pe.holds(q.to)>0 else ("Their "+g.wr.word(q.to) if g.wr.word(q.to)!="" else "Held by "+g.fn.who(q.to)) if g.wd.has(q.to) and g.fn.garrison(q.to)>0.0 else "Nobody has been there" if not g.wd.has(q.to) else "Open") if q.k>.5 else "The expedition is loading" if g.ind.barred(g.cur,q.to) else Gates.INFO[g.gt.holder(g.cur,q.to)][0]+" is here"),Color(c,.85),15)
-	if g.fa.near(): txt(Vector2(vs.x/2,vs.y-128),"R  Drift with the herd",Color("8fe0d4"),22)
+	if g.fa.near(): txt(Vector2(vs.x/2,vs.y-128-g.pad.lift()),"R  Drift with the herd",Color("8fe0d4"),22)
 	if not far and menu_n==null and g.started:
 		var q=g.jb.job(); var yb=vs.y-74.0; var xb=12.0 if rail_off else 56.0 if knows() else 94.0
 		if g.areas[g.view].won and q and g.pilot==null and not side.visible and (g.gd.off or g.gd.step>=Guide.STEPS.size()):
 			var p=g.jb.progress(); var f=clampf(float(p[0])/max(1,p[1]),0,1)
 			var tw=FB.get_string_size(q[0],0,-1,18).x
-			if Rect2(xb,yb-26,maxf(372.0,tw+70.0),72).has_point(get_local_mouse_position()): job_t=.35
+			if Rect2(xb,yb-26,maxf(372.0,tw+70.0),72).has_point(g.pad.pointer()): job_t=.35
 			job_t-=get_process_delta_time()
 			if job_t<=0.0:
 				# one line until you point at it
@@ -2765,20 +2823,20 @@ func _draw():
 				draw_rect(Rect2(xb+49,yb+23,310*f,3),ACC)
 		var R=g.rad.now; if not R.is_empty(): var t=(R.w+":  " if R.w!="" else "")+R.t; var a=clampf(min(R.l,R.get("of",3.2)-R.l)*5.0,0,1); var w=F.get_string_size(t,0,-1,18).x; var ry=134.0 if g.gt.f!=null else 0.0; plq(Rect2(vs.x/2-w/2-14,62+ry,w+28,29),null,a); txt(Vector2(vs.x/2,82+ry),t,Color(.78,.9,1,a),18)
 	if menu_n==null and g.started and g.pilot==null and not far and not g.orbit and g.drag0==null and not over_ui():
-		g.hov_t-=get_process_delta_time(); var mp=get_local_mouse_position(); if g.hov_t<=0: g.hov_t=.06; g.hov=g.what(mp)
+		g.hov_t-=get_process_delta_time(); var mp=g.pad.pointer(); if g.hov_t<=0: g.hov_t=.06; g.hov=g.what(mp)
 		var W=g.hov
 		if W and not cam.is_position_behind(W.p):
 			var c0=cam.unproject_position(W.p); var rr=clampf(cam.unproject_position(W.p+cam.global_basis.x*W.r).distance_to(c0)+6,12,520); for k in 4: draw_arc(c0,rr,k*PI/2+.5,k*PI/2+PI/2-.5,14,Color(W.c,.75),1.6,true)
 			var ln=[[W.n,W.c,17]]; if W.s!="": ln.append([W.s,INK,15])
-			if W.a!="": ln.append([W.a,ACC,15])
+			if W.a!="": ln.append([g.pad.words(W.a),ACC,15])
 			var w=0.0; for q in ln: w=max(w,F.get_string_size(q[0],0,-1,q[2]).x)
 			var o=mp+Vector2(20,14); o.x=min(o.x,vs.x-w-24); o.y=min(o.y,vs.y-22.0*ln.size()-14); plq(Rect2(o-Vector2(2,1),Vector2(w+24,20.0*ln.size()+14)),W.c.darkened(.35)); for i in ln.size(): txt(o+Vector2(9,20+20*i),ln[i][0],ln[i][1],ln[i][2],false)
 	if g.alert_p!=null and g.gt.f==null and g.T-g.alert_t<14 and g.pilot==null and not far and menu_n==null and g.alert_p.distance_to(g.ct)>90: txt(Vector2(vs.x/2,140),"Space  Go to the trouble",Color(1,.62,.48,.6+.4*sin(g.T*5)),18)
-	var nw=g.near_wreck() if g.pilot and g.near_signal()==null else null; if nw!=null: txt(Vector2(vs.x/2,vs.y-128),"R  Strip the wreck%s"%(", there's a part aboard" if nw.parts.size()>0 else ""),ACC,22,true,FB)
+	var nw=g.near_wreck() if g.pilot and g.near_signal()==null else null; if nw!=null: txt(Vector2(vs.x/2,vs.y-128-g.pad.lift()),"R  Strip the wreck%s"%(", there's a part aboard" if nw.parts.size()>0 else ""),ACC,22,true,FB)
 	var ns=g.near_signal() if g.pilot or (g.cd<260 and g.cd>75) else null
 	if ns and not g.pilot and ns.type!="distress": ns=null
-	var py=205.0 if selbox.visible else 160.0
-	if ns: var t={"world":"R  Restore this world (credits 70, metal 30)","derelict":"R  Go aboard","anomaly":"R  Take a closer look","cache":"R  Go aboard","distress":"R  Take the crew aboard","ruin":"R  Land and look around"}[ns.type]; var w=FB.get_string_size(t,0,-1,22).x; plq(Rect2(vs.x/2-w/2-18,vs.y-py,w+36,43),ACC); txt(Vector2(vs.x/2,vs.y-py+29),t,INK,22,true,FB)
+	var py=(205.0 if selbox.visible else 160.0)+(g.pad.lift() if g.pilot else 0.0)
+	if ns: var t=g.pad.words({"world":"R  Restore this world (credits 70, metal 30)","derelict":"R  Go aboard","anomaly":"R  Take a closer look","cache":"R  Go aboard","distress":"R  Take the crew aboard","ruin":"R  Land and look around"}[ns.type]); var w=FB.get_string_size(t,0,-1,22).x; plq(Rect2(vs.x/2-w/2-18,vs.y-py,w+36,43),ACC); txt(Vector2(vs.x/2,vs.y-py+29),t,INK,22,true,FB)
 	draw_toasts(vs)
 	var pz=112.0 if g.gt.f!=null else 0.0
 	if g.speed==0: plq(Rect2(vs.x/2-70,82+pz,140,42),ACC); txt(Vector2(vs.x/2,113+pz),"PAUSED",ACC,28,true,FB)
@@ -2848,7 +2906,7 @@ func plain(i,q):
 	if not g.fn.wild(i): return false
 	if int(g.areas[i].get("foe",0))>0 or (g.fn.on!=null and int(g.fn.on.i)==i) or i==g.view: return false
 	if g.wr.use(i)=="keep" and g.wd.has(i) and g.wr.stands(i): return false
-	return q.distance_to(get_local_mouse_position())>26.0
+	return q.distance_to(g.pad.pointer())>26.0
 func place_mark(p,i,f=1.0,off=Vector2(0,28),show=true):
 	# one of your places, seen from far off
 	var st=g.areas[i]; var c=Color("f0d09a") if st.won else Color("9fd8ff"); var trouble=int(st.get("foe",0))>0; if trouble: c=Color(1,.45,.35)
@@ -2926,7 +2984,7 @@ func draw_far(cam,vs):
 	plot_marks(self,func(i): return P.get(i),1.15)
 func draw_far_(cam,vs):
 	var co=g.cosmos; var t=co.tier(g.cd); var R=g.rl; if t<2: return
-	var mp=get_local_mouse_position()
+	var mp=g.pad.pointer()
 	if t==3: draw_gals(cam,vs,mp); return
 	var f=clampf(.5+(log(Cosmos.VIEW[2]*2.6)-log(g.cd))*1.2,0,1); var P={}; var N=R.nodes(co.gal_k); var hv=null; var hd=26.0
 	var w0=co.world(1,co.h0[1]); if not cam.is_position_behind(w0): P[-1]=cam.unproject_position(w0)
@@ -3100,8 +3158,8 @@ func draw_pilot(cam,vs):
 		var n=f.rings[f.run.i%f.rings.size()].position; var e=edge(cam,n,vs); if not e[0]: arrow(e[1],e[2],Color("ffc870"),"ring")
 		var md=f.medals(f.ring_a); txt(Vector2(vs.x/2,150),"%.1f"%f.run.t,Color("ffe0a0"),40,true,FB); txt(Vector2(vs.x/2,176),"Ring %d of %d.  Gold %.0f  Silver %.0f  Bronze %.0f%s"%[f.run.i,f.rings.size(),md[0],md[1],md[2],"  Best %.1f"%f.best[str(f.ring_a)] if f.best.has(str(f.ring_a)) else ""],DIM,16)
 	# her dashboard
-	var b=Vector2(vs.x/2,vs.y-62); draw_style_box(sb(Color(.03,.028,.032,.82),Color(.3,.24,.18,.8),4,4),Rect2(b-Vector2(270,34),Vector2(540,84))); txt(b-Vector2(252,9),sname(p),INK,21,false,FB); var sp="%d m/s"%(p.vel.length()*10); txt(b+Vector2(252,0)-Vector2(F.get_string_size(sp,0,-1,20).x,9),sp,Color("9fd8ff"),20,false)
+	var b=Vector2(vs.x/2,vs.y-62-g.pad.lift()); draw_style_box(sb(Color(.03,.028,.032,.82),Color(.3,.24,.18,.8),4,4),Rect2(b-Vector2(270,34),Vector2(540,84))); txt(b-Vector2(252,9),sname(p),INK,21,false,FB); var sp="%d m/s"%(p.vel.length()*10); txt(b+Vector2(252,0)-Vector2(F.get_string_size(sp,0,-1,20).x,9),sp,Color("9fd8ff"),20,false)
 	for q in [["Hull",p.hp/p.maxhp,Color("f0b070") if p.hp>p.maxhp*.3 else Color("ff6a4a"),-202],["Shield",p.sh/maxf(1.0,p.maxsh),Color("7fb0ff"),-67],["Throttle",abs(g.throttle),Color("7fe0c0"),67],["Boost",f.tank/100.0,Color("ff8a6a") if f.hot else Color("9fd8ff"),202]]: bar(b+Vector2(q[3],10),118,q[1],q[2]); txt(b+Vector2(q[3],32),q[0]+({"Hull":"  %d/%d"%[p.hp,p.maxhp],"Shield":"  %d/%d"%[p.sh,p.maxsh]}.get(q[0],"")),DIM if q[0] in ["Throttle","Boost"] else INK,15)
-	txt(Vector2(vs.x/2,vs.y-104),"E  "+f.SPEC[p.cls][0]+("" if f.spec_t<=0 else "  %d"%ceil(f.spec_t)),Color(1,.82,.5,1.0 if f.spec_t<=0 else .45),16)
+	txt(Vector2(vs.x/2,vs.y-104-g.pad.lift()),"E  "+f.SPEC[p.cls][0]+("" if f.spec_t<=0 else "  %d"%ceil(f.spec_t)),Color(1,.82,.5,1.0 if f.spec_t<=0 else .45),16)
 	if f.goal!=null: txt(Vector2(vs.x/2,104),"Autopilot: "+f.goal.n,Color("9fd8ff"),18)
 	if g.T-p.hitT<.5 and p.sh<=0: draw_rect(Rect2(Vector2.ZERO,vs),Color(1,.2,.1,.10*(1.0-(g.T-p.hitT)*2.0)))

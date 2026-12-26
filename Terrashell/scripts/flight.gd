@@ -79,7 +79,7 @@ func enter(s=null):
 	rings_up()
 
 func leave():
-	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode=Input.MOUSE_MODE_HIDDEN if g.pad.on else Input.MOUSE_MODE_VISIBLE
 	var p=g.pilot
 	if p and is_instance_valid(p):
 		p.piloted=false
@@ -117,7 +117,7 @@ func input(e):
 				tapk=e.keycode
 				tapt=g.T
 			KEY_Q:
-				dodge(-1.0 if Input.is_key_pressed(KEY_D) else 1.0)
+				dodge(-1.0 if g.pad.down(KEY_D) else 1.0)
 				return true
 			KEY_E:
 				special()
@@ -226,7 +226,7 @@ func tick(dt):
 	burst=maxf(0.0,burst-dt)
 	scan=maxf(0.0,scan-dt)
 	# ---- looking
-	g.aimz=lerpf(g.aimz,1.0 if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not held() else 0.0,1.0-exp(-dt*9.0))
+	g.aimz=lerpf(g.aimz,1.0 if (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or g.pad.aims()) and not held() else 0.0,1.0-exp(-dt*9.0))
 	var sens=.0022*g.op.v.mouse*(1.0-.55*g.aimz)
 	if g.hud.test_mouse!=null:
 		mouse+=g.hud.test_mouse*dt*700.0
@@ -235,15 +235,19 @@ func tick(dt):
 	mouse=Vector2.ZERO
 	# ---- throttle
 	var typed=false
-	if Input.is_key_pressed(KEY_W):
+	if g.pad.down(KEY_W):
 		g.throttle=minf(1.0,g.throttle+dt*1.5)
 		typed=true
-	if Input.is_key_pressed(KEY_S):
+	if g.pad.down(KEY_S):
 		g.throttle=maxf(-.4,g.throttle-dt*1.8)
 		typed=true
-	if Input.is_key_pressed(KEY_X):
+	if g.pad.down(KEY_X):
 		g.throttle=0.0
 		typed=true
+	var js=g.pad.ls() if g.pad.flying() and not held() else Vector2.ZERO
+	if absf(js.y)>.05:
+		g.throttle=clampf(g.throttle-js.y*dt*1.7,-.4,1.0)
+		typed=typed or absf(js.y)>.3
 	if typed:
 		goal=null
 	var cruise=1.0
@@ -276,7 +280,7 @@ func tick(dt):
 	var pit=asin(clampf(b.z.y,-1.0,1.0))
 	var ey=wrapf(ay-yaw,-PI,PI)
 	var ep=ap-pit
-	var boost=Input.is_key_pressed(KEY_SHIFT) and tank>0.0 and not hot and not held()
+	var boost=g.pad.down(KEY_SHIFT) and tank>0.0 and not hot and not held()
 	var rate=d.turn*1.45*p.turnk*lerpf(1.0,.72,clampf(absf(g.throttle),0.0,1.0))*(.75 if boost else 1.0)
 	var want=Vector2(clampf(ey*3.4,-rate,rate),clampf(ep*3.4,-rate*.8,rate*.8))
 	av=av.lerp(want,1.0-exp(-dt*lerpf(9.0,2.6,hv)))
@@ -297,20 +301,21 @@ func tick(dt):
 			hot=false
 	var st=Vector3.ZERO
 	if not held():
-		if Input.is_key_pressed(KEY_A):
+		if g.pad.down(KEY_A):
 			st+=b.x
-		if Input.is_key_pressed(KEY_D):
+		if g.pad.down(KEY_D):
 			st-=b.x
-		if Input.is_key_pressed(KEY_SPACE):
+		if g.pad.down(KEY_SPACE):
 			st+=Vector3.UP
-		if Input.is_key_pressed(KEY_C):
+		if g.pad.down(KEY_C):
 			st-=Vector3.UP
+	st-=b.x*js.x
 	var sp=top()
 	var go=z*sp*g.throttle*(2.3 if boost else cruise)+st*sp*.6
 	if boost and g.throttle<.5:
 		go=z*sp*2.0+st*sp*.6
 	var grip=lerpf(2.8,1.1,hv)
-	if Input.is_key_pressed(KEY_Z):
+	if g.pad.down(KEY_Z):
 		grip=.12
 	if roll_t<.35:
 		grip*=.35
@@ -398,7 +403,7 @@ func shoot(dt,p,d,a,b):
 	p.cd-=dt
 	if g.T-p.hitT>5.0:
 		p.sh=minf(p.maxsh,p.sh+p.maxsh*.05*dt)
-	if held() or p.cd>0.0 or not (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or g.hud.test_fire):
+	if held() or p.cd>0.0 or not (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or g.pad.fire() or g.hud.test_fire):
 		return
 	if mine(p,a,d):
 		return
@@ -586,7 +591,7 @@ func camera(dt):
 	g.ct=p.position
 	g.ct_g=g.ct
 	var cap=not held() and DisplayServer.get_name()!="headless" and g.get_window().has_focus()
-	var m=Input.MOUSE_MODE_CAPTURED if cap else Input.MOUSE_MODE_VISIBLE
+	var m=Input.MOUSE_MODE_HIDDEN if g.pad.on else Input.MOUSE_MODE_CAPTURED if cap else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode!=m:
 		Input.mouse_mode=m
 	trails()
