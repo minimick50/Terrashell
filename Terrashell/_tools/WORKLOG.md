@@ -1,6 +1,6 @@
 # Worklog
 
-State: IN PROGRESS. Session 7 (26 December, 11:05): 10.1 is packed and the full list is running on it. Publish it if everything passes, then make the owner's design board again (`_tools/board`), which says which version it is.
+State: FINISHED. Session 7 (26 December, 11:05 to 14:50) published 10.1 for Windows and Linux and made the owner's design board for it. On `next`, not published yet: raiders who start close by fly well clear before they leave (`main.away`), tested with `raids` and `foes`. Nothing is half done.
 
 ## Quality comes first, always
 The owner's words: "quality is mandatory", the whole time. Nothing may ever look, sound or play worse than it did: not the people, their faces, the rooms, cities, ships, space or sound, and not for the sake of size, speed or a deadline.
@@ -49,6 +49,8 @@ The owner's design board made again for 10.0 (19 pages, 66 pictures), then 10.1.
 - **What the card doesn't mention, nobody finds.** It never spoke of five great works, planets or the Wayfarer. When there's a new system, give it an idea in `guide.gd`.
 - **Stewards furnish cities** now, all but the Home Cities.
 - The new map: old kinds proved the same by hash. Tests that set up a few places by hand can find them with no neighbours on another map.
+Published: all 80 tests pass on the packed game, `quality.sh` finds nothing cut down, pictures the same or better. The machine restarted during the list; what had been running was run again.
+Next: `newcomer` from six hours on (saves in a session's scratch folder don't last, so play from the start with `SEED=8 GSEED=4141`), and `road` to the end of the new map.
 Not tested: Windows, a real graphics card, sound by ear, anything past six hours of real play on the new map.
 ### 26 December, asked for by the owner (11:00)
 Linux version of 10.0 published on `play-linux`, run from the public download as far as the menu. `publish.sh` now does both systems every time: they must always be the same version.

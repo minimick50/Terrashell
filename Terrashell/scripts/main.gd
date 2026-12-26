@@ -3216,6 +3216,9 @@ func raider(s,by=null):
 func nest_by(p):
 	return signals.any(func(q): return q.type=="raiders" and not q.done and q.pos.distance_to(p)<40.0)
 func go_home(s):
+	# somebody whose way home is only a step off flies well clear first, and isn't seen to blink out
+	if s.home.distance_to(s.position)<150.0 and not nest_by(s.home):
+		away(s)
 	s.order="flee"
 	s.tgt=null
 	s.road=null
@@ -3229,10 +3232,12 @@ func send_off(s):
 		if s.has_meta(k):
 			s.remove_meta(k)
 	s.set_meta("rdr",1)
+	away(s)
+	go_home(s)
+func away(s):
 	var out=s.position
 	out.y=0.0
 	s.home=(out.normalized() if out.length()>1.0 else Vector3.RIGHT)*(out.length()+240.0)
-	go_home(s)
 func band(i):
 	var B=Data.BAND[Data.like(cur)]
 	if BANDS.has(theme_here()) and Data.gal_of(cur)>0:
