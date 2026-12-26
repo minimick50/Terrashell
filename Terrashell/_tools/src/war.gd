@@ -358,12 +358,7 @@ func quit_(i):
 		z.s.s=z.s.s.filter(func(q): return int(q.get("gar",0))==0)
 		g.areas[i].gar=0.0
 		return
-	for s in gars(i):
-		s.remove_meta("gar")
-		s.local=false
-		s.tgt=null
-		s.order="flee"
-		s.fl=g.T+30.0
+	for s in gars(i): g.send_off(s)
 	g.fn.garrison(i)
 # ---- words for the screens
 func word(i): return USE[use(i)].n.to_lower() if use(i)!="" else ""

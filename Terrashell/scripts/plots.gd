@@ -309,10 +309,7 @@ func done(k,how):
 	g.save()
 func clear_(h):
 	for s in g.hs.crew(h,int(h.to)):
-		s.remove_meta("host")
-		s.order="flee"
-		s.local=false
-		s.fl=g.T+30.0
+		g.send_off(s)
 	V.erase(h)
 	was_=""
 # ---- somebody in a place of yours, or on the way to it

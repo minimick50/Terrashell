@@ -439,11 +439,7 @@ func quit_(i):
 		g.areas[i].gar=0.0
 		return
 	for s in gars(i):
-		s.remove_meta("gar")
-		s.local=false
-		s.tgt=null
-		s.order="flee"
-		s.fl=g.T+30.0
+		g.send_off(s)
 	g.fn.garrison(i)
 # ---- words for the screens
 func word(i):

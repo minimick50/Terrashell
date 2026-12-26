@@ -375,7 +375,7 @@ func warp_tick(dt):
 	if warp.is_empty(): return
 	warp.t+=dt/2.6; if warp.t>=.5 and not warp.done: warp.done=true; arrive(warp.to,warp.list,warp.pilot)
 	if warp.t>=1.0: warp={}
-func pack(s): return {hk=float(s.get_meta("hk",0.0)),jm=int(s.get_meta("hj",0)),pnt=s.get_meta("paint",""),trm=s.get_meta("trim",""),dm=s.get_meta("domes",[]),sg=s.stage,c=s.cls,s=s.side,p=v3(s.position),h=v3(s.home),hp=s.hp,sh=s.sh,g=s.group,t=s.title,r=v3(s.rotation),ld=s.load,lk=s.lk,hu=s.hush,nm=s.nm,xp=s.xp,kl=s.kl,rk=s.rk,tr=s.tr,rt=v3(s.ret) if s.ret!=null else null,od=s.order if s.order=="repair" else "",pt=s.parts,cw=s.crew,of=s.officer,lc=s.local,du=s.duty,wy=s.way,cgo=tr.note(s,"cg"),jbo=tr.note(s,"jb"),mde=s.get_meta("made",0.0),gar=int(s.has_meta("gar")),uid=int(s.get_meta("uid",0)),mm=[s.maxhp,s.maxsh,s.dmgk,s.spdk,s.rngk,s.dk,s.fx.get("run",5.0)],mx=[s.maxhp,s.maxsh,s.dmgk] if s.side!=0 else null}
+func pack(s): return {hk=float(s.get_meta("hk",0.0)),jm=int(s.get_meta("hj",0)),pnt=s.get_meta("paint",""),trm=s.get_meta("trim",""),dm=s.get_meta("domes",[]),sg=s.stage,c=s.cls,s=s.side,p=v3(s.position),h=v3(s.home),hp=s.hp,sh=s.sh,g=s.group,t=s.title,r=v3(s.rotation),ld=s.load,lk=s.lk,hu=s.hush,nm=s.nm,xp=s.xp,kl=s.kl,rk=s.rk,tr=s.tr,rt=v3(s.ret) if s.ret!=null else null,od=s.order if s.order=="repair" else "",pt=s.parts,cw=s.crew,of=s.officer,lc=s.local,du=s.duty,wy=s.way,cgo=tr.note(s,"cg"),jbo=tr.note(s,"jb"),mde=s.get_meta("made",0.0),gar=int(s.has_meta("gar")),rdr=int(s.has_meta("rdr")),uid=int(s.get_meta("uid",0)),mm=[s.maxhp,s.maxsh,s.dmgk,s.spdk,s.rngk,s.dk,s.fx.get("run",5.0)],mx=[s.maxhp,s.maxsh,s.dmgk] if s.side!=0 else null}
 func arrive(to,list,fly_):
 	var lead=pilot if pilot and is_instance_valid(pilot) else null
 	if lead: lead.piloted=false
@@ -455,7 +455,7 @@ func spawn_sig(p,tg,road=null):
 	var s=add_ship(S.c,2,p,S.get("hush",false)); if S.body!="": s.body=S.body; s.blen=S.bl; s.remodel()
 	if cur==view and T-float(get_meta("sting_t",-99.0))>20.0: set_meta("sting_t",T); play("s_"+th)
 	s.title=S.n; s.set_meta("sig",th); s.maxhp*=S.hp; s.hp=s.maxhp; s.dmgk*=S.dmg; s.spdk*=S.sp; s.loot=hg.roll(hg.drop_tier(),.3); foe_paint(s)
-	s.home=p; s.order="raid"; s.guard=tg; s.road=road; s.fl=T+60.0; s.goal=tg.position if tg!=null else (road.pts[road.pts.size()/2] if road!=null else Vector3.ZERO)
+	s.home=p; s.order="raid"; s.guard=tg; s.road=road; s.fl=T+60.0; s.goal=tg.position if tg!=null else (road.pts[road.pts.size()/2] if road!=null else Vector3.ZERO); raider(s)
 	if th=="abyss": s.cloak=true
 	if th=="undead":
 		# the lamp somebody left burning in her
@@ -470,11 +470,11 @@ func sig_ai(s,dt):
 		"undead":
 			if st<=0.0:
 				s.set_meta("st",11.0); var n=ships.filter(func(x): return x.has_meta("risen") and x.hp>0).size()
-				if n<10: for i in 2: var q=add_ship(["corvette","frigate"][i],2,s.position+Vector3(randf_range(-14,14),randf_range(-5,5),randf_range(-14,14))); q.set_meta("risen",1); q.maxhp*=.5; q.hp=q.maxhp; q.sh=0.0; q.title="Risen "+q.title.to_lower(); q.order="raid"; q.guard=s.guard; q.road=s.road; q.home=s.home; q.repaint("7fe0a0"); if cur==view: boom(q.position,1.6,true)
+				if n<10: for i in 2: var q=add_ship(["corvette","frigate"][i],2,s.position+Vector3(randf_range(-14,14),randf_range(-5,5),randf_range(-14,14))); q.set_meta("risen",1); q.maxhp*=.5; q.hp=q.maxhp; q.sh=0.0; q.title="Risen "+q.title.to_lower(); q.order="raid"; q.guard=s.guard; q.road=s.road; q.home=s.home; raider(q,s); q.repaint("7fe0a0"); if cur==view: boom(q.position,1.6,true)
 		"swarm":
 			if st<=0.0:
 				s.set_meta("st",14.0); var n=ships.filter(func(x): return x.side==2 and x.cls=="fighter").size()
-				if n<24: for i in 3: var q=add_ship("fighter",2,s.position+Vector3(randf_range(-6,6),randf_range(-3,3),randf_range(-6,6))); q.order="raid"; q.guard=s.guard; q.road=s.road; q.home=s.home; q.title="Brood"
+				if n<24: for i in 3: var q=add_ship("fighter",2,s.position+Vector3(randf_range(-6,6),randf_range(-3,3),randf_range(-6,6))); q.order="raid"; q.guard=s.guard; q.road=s.road; q.home=s.home; q.title="Brood"; raider(q,s)
 		"shard":
 			if st<=0.0:
 				s.set_meta("st",1.0); for o in ships: if o.side==2 and o!=s and o.hp>0 and o.position.distance_to(s.position)<60.0: o.sh=minf(o.maxsh,o.sh+o.maxsh*.07)
@@ -1254,7 +1254,7 @@ func raiders_ai(dt):
 	sg.join_raid(from,tg,road)
 	if th_=="undead" and Data.gal_of(cur)>0 and diff>=1: for i in diff: risen_q.append({c="corvette",p=from+Vector3(randf_range(-20,20),0,randf_range(-20,20)),t=T+40.0+i*3.0,a=cur,h=from,o="raid",gd=tg})
 	for i in n:
-		var cl=band(i); var s=add_ship(cl,2,from+Vector3(randf_range(-9,9),randf_range(-3,3),randf_range(-9,9)),th_=="abyss" and cl in Ship.HM); s.home=from; s.order="raid"; s.guard=tg; s.road=road; s.fl=T+42.0+from.distance_to(tg.position if tg!=null else road.pts[0])/9.0; s.goal=tg.position if tg!=null else road.pts[road.pts.size()/2]
+		var cl=band(i); var s=add_ship(cl,2,from+Vector3(randf_range(-9,9),randf_range(-3,3),randf_range(-9,9)),th_=="abyss" and cl in Ship.HM); s.home=from; s.order="raid"; s.guard=tg; s.road=road; s.fl=T+42.0+from.distance_to(tg.position if tg!=null else road.pts[0])/9.0; s.goal=tg.position if tg!=null else road.pts[road.pts.size()/2]; raider(s)
 		if i==0 and not boss_ and tier_()>=2 and randf()<.22:
 			# an elite: one of the Reeds that come loose from the old gates, fast and cruel to the weak
 			s.body="b_reed"; s.blen=Gates.BL.b_reed*.55; s.remodel(); s.title="A Reed"; s.maxhp*=3.2; s.hp=s.maxhp; s.dmgk*=1.7; s.spdk*=1.4; s.loot=hg.roll(hg.drop_tier(),.3); notify("A Reed is with the raiders. It goes for whatever is weakest.","ffb08a")
@@ -1266,6 +1266,28 @@ func raiders_ai(dt):
 		quiet(say_,"ffb08a")
 		hud.toast(say_,"ffb08a")
 	if cur==view: play("s_"+(th_ if Data.THEMES.has(th_) else "raiders"))
+func raider(s,by=null):
+	# one of the everyday sort, who goes home when it's over. captains, garrisons and whoever belongs to a story see to themselves
+	if by==null or by.has_meta("rdr"):
+		s.set_meta("rdr",1)
+		if s.fl<=0.0: s.fl=T+70.0
+func nest_by(p): return signals.any(func(q): return q.type=="raiders" and not q.done and q.pos.distance_to(p)<40.0)
+func go_home(s):
+	s.order="flee"
+	s.tgt=null
+	s.road=null
+	s.guard=null
+	s.goal=s.home
+	s.fl=T+40.0
+	s.local=true
+func send_off(s):
+	# beaten, or finished here: whoever they were, they go, and they don't settle down beside a city on the way
+	for k in ["host","fr","gar","feat"]: if s.has_meta(k): s.remove_meta(k)
+	s.set_meta("rdr",1)
+	var out=s.position
+	out.y=0.0
+	s.home=(out.normalized() if out.length()>1.0 else Vector3.RIGHT)*(out.length()+240.0)
+	go_home(s)
 func band(i):
 	var B=Data.BAND[Data.like(cur)]
 	if BANDS.has(theme_here()) and Data.gal_of(cur)>0: B=BANDS[theme_here()].slice(0,mini(BANDS[theme_here()].size(),3+tier_()/2))
@@ -1431,9 +1453,10 @@ func ship_ai(s,dt):
 		var q=s.shot; if q==null or not valid(q) or q.position.distance_to(s.position)>s.rng(): q=null; if s.think<.12 or s.shot!=null: q=targets(s); if q is City: q=null
 			;s.shot=q
 		if q!=null and q.position.distance_to(s.position)<s.rng(): s.cd=Data.SHIP[s.cls].cd*randf_range(.9,1.4); fire(s,q,Data.SHIP[s.cls].dmg*s.dmgk*gunk(s,q)*.85,0)
-	if s.side==2 and s.order!="flee" and s.hp<s.maxhp*.35 and s.size()>3: s.order="flee"; s.tgt=null; s.goal=s.home+(s.home-s.position).normalized()*10.0; s.fl=T+22.0
+	if s.side==2 and s.order!="flee" and s.hp<s.maxhp*.35 and s.size()>3: s.order="flee"; s.tgt=null; s.goal=s.home+(s.home-s.position).normalized()*10.0; s.fl=T+22.0; if s.has_meta("rdr"): s.local=true
+	if s.order=="idle" and s.has_meta("rdr") and (s.side==2 or rv.at!=cur) and not nest_by(s.home): go_home(s)      # nothing left for them here
 	if s.side==2 and s.order=="raid" and s.fl>0 and T>s.fl: s.order="flee"; s.tgt=null; s.road=null; s.goal=s.home; s.fl=T+40.0; s.local=true
-	if s.order=="flee" and s.local and s.side==2 and (T>s.fl or s.position.distance_to(s.home)<14) and not signals.any(func(q): return q.type=="raiders" and not q.done and q.pos.distance_to(s.home)<30): gone(s); s.hp=0; s.queue_free(); return
+	if s.order=="flee" and s.local and (s.side==2 or s.has_meta("rdr")) and (T>s.fl or s.position.distance_to(s.home)<14) and not signals.any(func(q): return q.type=="raiders" and not q.done and q.pos.distance_to(s.home)<30): gone(s); s.hp=0; s.queue_free(); return
 	if s.order=="flee" and (T>s.fl or (s.goal!=null and s.position.distance_to(s.goal)<8.0)): s.order="idle"; s.goal=null; s.home=s.position
 	s.steer(dt)
 	s.cd-=dt
@@ -1514,7 +1537,7 @@ func rise_tick():
 	for q in risen_q.duplicate():
 		if q.a!=cur or T<q.t: continue
 		risen_q.erase(q)
-		var s=add_ship(q.c,2,q.p); s.set_meta("risen",1); s.maxhp*=.5; s.hp=s.maxhp; s.sh=0.0; s.title="Risen "+s.title.to_lower(); s.home=q.h; s.order=q.o if q.o in ["raid","idle"] else "idle"; s.guard=q.gd if is_instance_valid(q.gd) else null; s.repaint("7fe0a0")
+		var s=add_ship(q.c,2,q.p); s.set_meta("risen",1); s.maxhp*=.5; s.hp=s.maxhp; s.sh=0.0; s.title="Risen "+s.title.to_lower(); s.home=q.h; s.order=q.o if q.o in ["raid","idle"] else "idle"; s.guard=q.gd if is_instance_valid(q.gd) else null; s.repaint("7fe0a0"); raider(s)
 		if cur==view: boom(q.p,2.0,true); if randf()<.4: quiet("A wreck has got up again.","9fe8b0")
 func turret_fire(c,dt):
 	# the turrets in a bubble's buildings: each galaxy teaches its own
@@ -1645,7 +1668,14 @@ func city_down(c,by):
 			notify(Say.one("dark")%c.title,"ff7a5c")
 			if c.owner_id==0: gd.fallen()
 		play("alert")
-		for s in ships: if s.tgt==c: s.tgt=null; if s.order=="raid": s.order="idle"; s.goal=s.home
+		for s in ships:
+			if s.tgt!=c: continue
+			s.tgt=null
+			if s.order!="raid": continue
+			if s.has_meta("rdr"): go_home(s)
+			else:
+				s.order="idle"
+				s.goal=s.home
 func relight_cost(c): var o=build_cost(c.kind); for k in o: o[k]=int(o[k]*.5)
 	;return o
 func relight(c):
@@ -2255,6 +2285,8 @@ func old_dist(q):
 	return o
 func vet(s,q): if q.has("dm"): s.set_meta("domes",q.dm)
 	if int(q.get("gar",0))>0: s.set_meta("gar",1)
+	# older saves never said which were only passing. they're the raiders with nobody's name on them, and whoever an attack left behind
+	elif s.side in [1,2] and int(q.get("rdr",int(s.title==Data.SHIP[s.cls].name or s.title=="Brood" or s.title.begins_with("Risen ") if s.side==2 else not q.get("lc",false))))>0: s.set_meta("rdr",1)
 	if int(q.get("jm",0))>0: s.set_meta("hj",int(q.jm))
 	if float(q.get("hk",0.0))>0.0:
 		s.set_meta("hk",float(q.hk))
@@ -2552,7 +2584,7 @@ func old_tick(dt):
 	var a=old.pick_random(); var o=cur; wd.enter(a); var m=mine().filter(func(c): return c.hp>0)
 	if m.is_empty(): wd.enter(o); return
 	var tg=m.pick_random(); var from=tg.position+Vector3(randf_range(-1,1),.1,randf_range(-1,1)).normalized()*200.0
-	for i in 3+tier_(): var cl=band(i); var q=add_ship(cl,2,from+Vector3(randf_range(-9,9),randf_range(-3,3),randf_range(-9,9))); q.home=from; q.order="raid"; q.guard=tg; q.fl=T+90.0; q.goal=tg.position
+	for i in 3+tier_(): var cl=band(i); var q=add_ship(cl,2,from+Vector3(randf_range(-9,9),randf_range(-3,3),randf_range(-9,9))); q.home=from; q.order="raid"; q.guard=tg; q.fl=T+90.0; q.goal=tg.position; raider(q)
 	spawn_sig(from,tg)
 	var gk_=Data.gal_of(a); if routes.has(gk_): routes[gk_].cut=360.0; notify("Raiders have cut the trade route from %s. Clear them out, or it reopens in six minutes."%Data.GAL[gk_].name,"ffb08a")
 	if randf()<.5:

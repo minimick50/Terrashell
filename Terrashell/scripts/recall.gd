@@ -64,10 +64,7 @@ func second():
 			else:
 				if h.here:
 					for s in crew(h,int(h.to)):
-						s.remove_meta("host")
-						s.order="flee"
-						s.local=false
-						s.fl=g.T+30.0
+						g.send_off(s)
 				H.erase(h)
 		return
 	if H.is_empty():
@@ -188,10 +185,7 @@ func fight(h,i):
 	var hub=g.wd.hub(i)
 	if L.is_empty() or v<g.fn.force(i)*.03:
 		for s in L:
-			s.remove_meta("host")
-			s.order="flee"
-			s.local=false
-			s.fl=g.T+30.0
+			g.send_off(s)
 		return broken(h,i)
 	for s in L:
 		if s.order in ["idle","flee"]:

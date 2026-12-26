@@ -4449,8 +4449,11 @@ func _ready():
 		calmT.call()
 		var L_=Data.GAL[0].areas.filter(func(i): return g.fn.wild(i))
 		L_.sort_custom(func(a,b): return int(Data.AREAS[a].dep)<int(Data.AREAS[b].dep))
-		for i in L_.slice(0,6): g.areas[i].won=true; if not g.wd.has(i): g.wd.open_area(i)
-		for i in L_.slice(0,6): if g.wd.hub(i)==null: g.wd.settle(i,3)
+		# five near home, and one that lies next to one of them
+		var six_=L_.slice(0,5)
+		for i in L_: if six_.size()<6 and not i in six_ and Data.lanes(i).any(func(o): return o in six_): six_.append(i)
+		for i in six_: g.areas[i].won=true; if not g.wd.has(i): g.wd.open_area(i)
+		for i in six_: if g.wd.hub(i)==null: g.wd.settle(i,3)
 		for c in ["cruiser","cruiser","cruiser","frigate","frigate","frigate","flagship","flagship"]: var s=g.add_ship(c,0,Vector3(randf_range(-40,40),8,randf_range(40,80))); s.home=s.position
 		run(2.0)
 		P.reset(); P.second()
@@ -4957,6 +4960,94 @@ func _ready():
 			for i in 30: g.camera(.1)
 			g.cd=g.cd_g; settle(); g.cosmos.update(g.cd,0); g.hud.toasts=[]; g.hud.bigt.l=0.0; await shot("dark_"+q[0])
 		print("DONE")
+	if "raids" in want:
+		# who knocks cities out, and whether the same ones fall again and again. FROM= a saved game, MIN= how many minutes, SEED=
+		seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 4)
+		g.hud.menu(false)
+		if OS.has_environment("FROM"):
+			DirAccess.copy_absolute(OS.get_environment("FROM"),ProjectSettings.globalize_path(g.SAVE))
+			g.load_game()
+		else:
+			# raiders who've finished go home, whatever it was that finished them, and so does whoever an attack leaves behind
+			var bad_=func(q): printerr("SCRIPT ERROR: RAIDS ",q)
+			g.late_game()
+			g.ev_t=9e9
+			g.fn.next=9e9
+			g.party=9e9
+			run(2.0)
+			for z in g.ships.duplicate(): if z.side!=0 or g.warship(z): g.gone(z); z.queue_free()
+			g.signals=g.signals.filter(func(q): return q.type!="raiders")
+			var c0=g.mine().filter(func(c): return c.kind=="mining")[0]
+			var party_=func(n,by):
+				var L=[]
+				for k in n:
+					var z=g.add_ship("corvette",2,c0.position+Vector3(60+k*4,6,0))
+					z.home=c0.position+Vector3(90,0,40)
+					z.order="raid"
+					z.guard=c0
+					z.goal=c0.position
+					z.fl=g.T+by
+					g.raider(z)
+					L.append(z)
+				return L
+			var left_=func(): return g.ships.filter(func(z): return is_instance_valid(z) and z.hp>0 and z.side in [1,2] and z.boss==null and not z.has_meta("gar"))
+			var four_=party_.call(4,300.0)
+			for z in four_: z.tgt=c0
+			c0.hp=0.0
+			g.city_down(c0,four_[0])
+			run(1.0)
+			print("RAIDS a city falls to four: dark ",c0.dead,", and they ",left_.call().map(func(z): return z.order))
+			for n in 50: run(1.0)
+			if left_.call().size()>0: bad_.call("they stayed after the city fell: %s"%[left_.call().map(func(z): return z.order)])
+			c0.dead=false
+			c0.hp=c0.maxhp
+			var hurt_=party_.call(3,300.0)
+			for z in hurt_: z.hp=z.maxhp*.2; z.sh=0.0
+			for n in 60: run(1.0)
+			if left_.call().size()>0: bad_.call("the hurt ones settled down here")
+			c0.hp=c0.maxhp
+			party_.call(3,300.0)
+			run(1.0)
+			g.save()
+			g.load_game()
+			run(.5)
+			print("RAIDS after a save ",left_.call().size()," of three, ",left_.call().map(func(z): return z.order))
+			for n in 60: run(1.0)
+			if left_.call().size()>0: bad_.call("a saved raid never went home")
+			for k in 3:
+				var z=g.add_ship("cruiser",1,g.seat().position+Vector3(50+k*12,8,0))
+				z.order="raid"
+				z.set_meta("host",7)
+				g.send_off(z)
+			for n in 60: run(1.0)
+			if left_.call().size()>0: bad_.call("a beaten host stayed: %s"%[left_.call().map(func(z): return z.order)])
+			# a nest keeps its own
+			g.add_signal({type="raiders",pos=Vector3(0,0,420),seen=true,done=false,sub="home",v=1})
+			run(2.0)
+			var nest_=left_.call().size()
+			for n in 20: run(1.0)
+			print("RAIDS a nest has ",nest_," and a minute later ",left_.call().size())
+			if nest_==0 or left_.call().size()<nest_: bad_.call("a nest lost its guards")
+			print("DONE"); g.leave(); return
+		var end_=g.T+float(OS.get_environment("MIN"))*60.0
+		var fell_={}
+		var was_={}
+		var from_=g.T
+		while g.T<end_:
+			run(1.0)
+			await get_tree().process_frame
+			for c in g.wd.bubbles():
+				var i=g.wd.area_of(c)
+				var k_="%s %d in %s"%[c.title,c.id,Data.AREAS[i].name]
+				if c.dead and not was_.get(k_,false):
+					fell_[k_]=fell_.get(k_,0)+1
+					var by=g.ships.filter(func(z): return z.side!=0 and z.position.distance_to(c.position)<120.0) if i==g.cur else (g.wd.W[i].ships.filter(func(z): return is_instance_valid(z) and z.side!=0 and z.position.distance_to(c.position)<120.0) if g.wd.W.has(i) else [])
+					print("%5.1f min  RAIDS %s falls, level %d, guns %s, shell %d, to %s"%[g.T/60.0,k_,c.level,g.bl.guns(c),int(c.maxhp),by.slice(0,6).map(func(z): return "%s %s side %d fl %d meta %s guard %s home %d"%[z.title,z.order,z.side,int(z.fl-g.T),z.get_meta_list(),z.guard.title if is_instance_valid(z.guard) and z.guard!=null else "-",int(z.home.distance_to(z.position))])])
+				was_[k_]=c.dead
+		var worst=0
+		for k in fell_: worst=maxi(worst,fell_[k])
+		print("RAIDS in %d minutes %d fell, the worst of them %d times: %s"%[int((g.T-from_)/60.0),fell_.values().reduce(func(x,y): return x+y,0),worst,fell_])
+		print("DONE"); g.leave(); return
 	if "maps" in want:
 		# maps are made again from their seed when a save is loaded, so the old kinds must never change. HASHES are what they were
 		for kind_ in [0,1,2,3,4]:

@@ -170,11 +170,7 @@ func rout(i):
 	if v>float(g.areas[i].get("gf",force(i)))*.07:
 		return
 	for s in gar:
-		s.remove_meta("gar")
-		s.local=false
-		s.tgt=null
-		s.order="flee"
-		s.fl=g.T+30.0
+		g.send_off(s)
 	g.quiet(Say.one("empty")%Data.AREAS[i].name,"8fd07a")
 func camp(i,net):
 	var c=Node3D.new()
@@ -394,9 +390,7 @@ func fight(dt):
 			s.goal=h.position
 	if L.is_empty() or on.t>540.0:
 		for s in L:
-			s.order="flee"
-			s.fl=g.T+30.0
-			s.local=false
+			g.send_off(s)
 		on=null
 		beaten+=1
 		var pay=int(snappedf(180.0*Data.PAY[Data.AREAS[i].t]*pow(Data.COST[Data.AREAS[i].t],.7)*(1.0+.02*beaten),10))
